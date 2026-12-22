@@ -324,6 +324,7 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     ac.set_codigo(SharedString::new());
     ac.set_relatorio(SharedString::new());
     ac.set_fase("app".into());
+    crate::tema::atualizar(ui, &e.dados.cfg.extras);
     crate::mostrar(ui, &e);
     ui.invoke_focar();
 }
@@ -352,6 +353,8 @@ fn voltar_ao_acesso(ui: &Principal) {
     ac.set_em_demo(false);
     ac.set_tem_pin(false);
     ac.set_boas_vindas(false);
+    // a tela de acesso não é de nenhum perfil: volta à aparência padrão
+    crate::tema::atualizar(ui, &fc_core::entidades::Extras::new());
     ac.set_fase("acesso".into());
 }
 

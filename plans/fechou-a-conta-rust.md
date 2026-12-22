@@ -490,5 +490,7 @@ Caminho crítico: 0 → 1 → 3 → 9a → 9b → 11 → 13e/13g → 15 → 16 (
 | 2026-12-21 | Tabelas guardam a entidade inteira em `dados` (JSON nativo, dinheiro em centavos) e as colunas de filtro/soma (`venc`, `valor_centavos`, `cat_id`…) são **colunas geradas** pelo SQLite a partir dele; `ordem INTEGER PRIMARY KEY` com índice não único em `id` | Uma fonte só (as colunas nunca divergem do JSON), nenhum campo se perde, e um id repetido no backup antigo não impede a importação |
 | 2026-12-21 | Constantes do original (`CFG_PADRAO`, `CFG_LOCAL`, categorias e fontes iniciais) lidas de `fixtures/golden/constantes.json`, gravado pelo oráculo | Mesmos valores do original sem copiar à mão |
 | 2026-12-21 | Argon2id com parâmetros fixos (64 MiB, t=3) em vez de calibrados | Calibrar se o desbloqueio ficar lento em PCs fracos |
+| 2026-12-22 | Tour guiado sai do 12c e vai para o 13f; sons saem do 12c e vão para o 14 | O tour aponta para as telas, que só ficam prontas no 13; os sons tocam junto com as notificações |
+| 2026-12-22 | O painel de aparência (12c) fica em `app/ui/aparencia.slint` e aparece em Configurações até o 13f montar as seções | O 12c precisava de uma tela para conferir as opções |
 
 Plano original: Carlos Guilherme Klein — https://gist.github.com/carlosguilhermeklein/34a57d470310017b2a457efe62d505d8

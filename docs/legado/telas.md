@@ -25,7 +25,7 @@
 | `projecao` | Projeção dos próximos meses | 13g |
 | `fechamento` | Fechamento do mês | 13g |
 | `motivos` | Motivos de desconto | 13g |
-| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f (aparência: 12c; senha, PIN e código de recuperação: funções do 12b em `acesso::Sessao`, formulário no 13f) |
+| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f (Cores e fonte e Conforto: feitos no 12c, `ui/aparencia.slint`; senha, PIN e código de recuperação: funções do 12b em `acesso::Sessao`, formulário no 13f) |
 | `sobre` | Sobre, ajuda e novidades | 13f |
 | Tela de acesso (`#acesso`), PIN (`#cadeado`), primeira execução, modo demo | login PBKDF2, pergunta secreta, bloqueio por inatividade; "Vamos começar? São 3 passos" | 12b (feito) |
 | `dlgSemana` | Resumo da semana | 14 |
@@ -38,8 +38,8 @@
 | `dlgLer` | Conferência de documentos lidos | 13c |
 | `dlgConta` | Editar conta / documento | 13a |
 | Atalhos de teclado (`ATALHOS`, `atalhosOff`) | | 12a |
-| Sons, toasts, menosAnim, discreto (esconder valores) | | 12c |
+| Sons, toasts, menosAnim, discreto (esconder valores) | | toasts e discreto: 12a; menosAnim: 12c (`Tema.menos-anim`, as telas do 13 respeitam); sons: 14 |
 | Filtros lembrados (`restaurarFiltros`) | | 12a |
-| Tour guiado | | 12c (não coube no 12a) |
+| Tour guiado | | 13f (precisa das telas prontas para apontar) |
 | PDF da tela atual (`imprimir`), PDF caprichado | | 11 |
 | Bandeja, abrir com o Windows, notificações, verificação de versão | | 14 |

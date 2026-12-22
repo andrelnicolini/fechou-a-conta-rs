@@ -1,8 +1,14 @@
-// Tela "Configurações": vazia até o passo 13f, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Configurações": por enquanto só Cores e fonte e Conforto (passo 12c); o passo 13f preenche as outras seções.
+import { Tema } from "../tema.slint";
+import { PainelAparencia } from "../aparencia.slint";
 
-export component TelaConfig inherits TelaVazia {
-    icone: "⚙️";
-    titulo: "Configurações";
-    passo: "13f";
+export component TelaConfig inherits Rectangle {
+    in property <string> vis;
+    VerticalLayout {
+        padding: 32px;
+        spacing: 10px;
+        Text { text: "⚙️  Configurações"; font-size: Tema.tamanho * 1.83; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+        Text { text: "As outras seções chegam no passo 13f da reescrita."; color: Tema.apagado; wrap: word-wrap; }
+        PainelAparencia { }
+    }
 }

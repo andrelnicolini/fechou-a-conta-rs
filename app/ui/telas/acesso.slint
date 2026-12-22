@@ -1,8 +1,8 @@
 // Tela de acesso (#acesso do original): primeira execução, entrar, criar perfil, esqueci a senha, código de
 // recuperação e importação do app antigo; e o cadeado do PIN (#cadeado). A lógica fica em src/acesso/.
-import { LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Marcar } from "../comum.slint";
 
 export struct PerfilAntigo {
     rotulo: string,
@@ -276,7 +276,7 @@ export component Acesso inherits Rectangle {
                         }
                     }
                 }
-                anotei := CheckBox { text: "Anotei o código num lugar seguro"; }
+                anotei := Marcar { text: "Anotei o código num lugar seguro"; }
                 Botao { texto: "Continuar"; primario: true; ativo: anotei.checked; clicked => { Ac.codigo-ok(); } }
             }
 
@@ -299,7 +299,7 @@ export component Acesso inherits Rectangle {
                     Rotulo { text: "Escolha os perfis para trazer"; }
                     for a[i] in Ac.antigos: HorizontalLayout {
                         spacing: 8px;
-                        CheckBox {
+                        Marcar {
                             checked: a.marcado;
                             toggled => { Ac.antigos[i].marcado = self.checked; }
                         }

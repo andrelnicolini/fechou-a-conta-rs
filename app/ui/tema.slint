@@ -1,5 +1,5 @@
 // Cores, fonte e tamanho do tema (valores do tema claro padrão do original: --accent, --bg, --surface…).
-// Fixos por enquanto: o passo 12c liga estas propriedades às Configurações › Aparência.
+// src/tema.rs troca tudo ao abrir um perfil e a cada mudança em Configurações › Aparência.
 export global Tema {
     in-out property <color> destaque: #16a34a;
     in-out property <color> sobre-destaque: #ffffff;
@@ -8,12 +8,49 @@ export global Tema {
     in-out property <color> texto: #0f2a3a;
     in-out property <color> apagado: #5f7180;
     in-out property <color> borda: #e2e7ec;
-    in-out property <color> menu-fundo: #14532d;
+    in-out property <color> menu-fundo: #0d4159;
     in-out property <color> menu-texto: #ffffff;
     in-out property <color> negativo: #c62828;
     in-out property <string> fonte: "Inter";
-    in-out property <length> tamanho: 14px;
+    in-out property <length> tamanho: 12px;
+    // espaço em cima e embaixo de cada linha das listas (Compacto 3, Normal 6, Confortável 11)
+    in-out property <length> linha: 6px;
+    in-out property <bool> escuro: false;
+    in-out property <bool> menos-anim: false;
+    // frases cinzas de explicação embaixo dos formulários e das listas
+    in-out property <bool> dicas: true;
     in-out property <length> raio: 12px;
     // valores escondidos (Ctrl+D): as telas mostram "R$ •••"
     in-out property <bool> discreto: false;
+}
+
+export struct TemaPronto { id: string, nome: string, destaque: color, menu: color, superficie: color, fundo: color }
+export struct Amostra { hex: string, cor: color }
+
+// Painel Configurações › Cores e fonte e › Conforto: listas fixas e o que está escolhido (src/tema.rs).
+export global Aparencia {
+    in property <[TemaPronto]> temas;
+    in property <[string]> fontes;
+    in property <[string]> tamanhos;
+    in property <[string]> densidades;
+    in property <[string]> zooms;
+    in property <[Amostra]> cores;
+    in property <[Amostra]> cores-menu;
+    in property <string> tema-atual;
+    in property <string> modo: "auto";
+    in property <string> destaque-atual;
+    in property <string> menu-atual;
+    in-out property <int> fonte-atual: 1;
+    in-out property <int> tamanho-atual: 2;
+    in-out property <int> densidade-atual: 1;
+    in-out property <int> zoom-atual: 1;
+    in-out property <bool> contraste;
+    in-out property <bool> menos-anim;
+    in-out property <bool> dicas: true;
+    callback escolher-tema(string);
+    // chave do cfg e valor (tema, destaque, corMenu, contraste, menosAnim, dicas)
+    callback mudar(string, string);
+    // chave do cfg e posição na lista (fonte, tamPc, densidade, zoom)
+    callback escolher(string, int);
+    callback padrao();
 }

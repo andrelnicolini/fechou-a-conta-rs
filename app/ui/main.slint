@@ -1,15 +1,39 @@
 // Janela principal: menu lateral, barra com o título da tela e o mês, conteúdo da tela atual e as camadas
 // comuns (busca Ctrl+K, confirmação, aviso). A lógica fica no Rust (src/main.rs e src/telas/).
+// as 24 fontes de Configurações › Cores e fonte (licenças OFL ao lado de cada arquivo)
+import "../fonts/cinzel.ttf";
+import "../fonts/comfortaa.ttf";
+import "../fonts/cormorant-garamond.ttf";
+import "../fonts/dm-sans.ttf";
+import "../fonts/eb-garamond.ttf";
+import "../fonts/figtree.ttf";
 import "../fonts/inter.ttf";
-import { Button } from "std-widgets.slint";
-import { Tema } from "tema.slint";
+import "../fonts/josefin-sans.ttf";
+import "../fonts/jost.ttf";
+import "../fonts/lexend.ttf";
+import "../fonts/lora.ttf";
+import "../fonts/manrope.ttf";
+import "../fonts/montserrat.ttf";
+import "../fonts/nunito-sans.ttf";
+import "../fonts/outfit.ttf";
+import "../fonts/playfair-display.ttf";
+import "../fonts/plus-jakarta-sans.ttf";
+import "../fonts/quicksand.ttf";
+import "../fonts/raleway.ttf";
+import "../fonts/red-hat-display.ttf";
+import "../fonts/rubik.ttf";
+import "../fonts/sora.ttf";
+import "../fonts/urbanist.ttf";
+import "../fonts/work-sans.ttf";
+import { Button, Palette } from "std-widgets.slint";
+import { Tema, Aparencia, TemaPronto, Amostra } from "tema.slint";
 import { Menu, GrupoMenu, ItemMenu } from "menu.slint";
 import { Aviso, Confirmar, Busca, ResultadoBusca } from "comum.slint";
 import { Conteudo } from "telas.slint";
 import { Acesso, Cadeado, Ac, PerfilAntigo } from "telas/acesso.slint";
 import { BoasVindas } from "telas/primeira.slint";
 
-export { Tema, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo }
+export { Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo }
 
 export component Principal inherits Window {
     title: "Fechou a Conta!";
@@ -44,6 +68,9 @@ export component Principal inherits Window {
     callback buscar(string);
 
     public function focar() { teclado.focus(); }
+    // largura copiada num handler: ler root.width direto numa propriedade faz laço com o layout
+    property <length> largura: 1280px;
+    changed width => { root.largura = self.width; }
 
     teclado := FocusScope {
         key-pressed(e) => {
@@ -62,37 +89,52 @@ export component Principal inherits Window {
                 ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
             }
             VerticalLayout {
-                Rectangle {
-                    height: 60px;
+                barra := Rectangle {
                     background: Tema.superficie;
                     Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
-                    HorizontalLayout {
+                    // medidas fora dos layouts (sem laço): o título só divide a barra quando não cabe ao lado dos botões
+                    medida := Text { visible: false; text: root.titulo; font-size: Tema.tamanho * 1.67; font-weight: 700; }
+                    property <bool> estreito: root.largura - 264px - 48px - 10px < medida.preferred-width + resto.preferred-width;
+                    VerticalLayout {
                         padding-left: 28px;
                         padding-right: 20px;
                         padding-top: 12px;
                         padding-bottom: 12px;
-                        spacing: 10px;
-                        Text {
+                        spacing: 8px;
+                        if barra.estreito: Text {
                             text: root.titulo;
-                            font-size: 20px;
+                            font-size: Tema.tamanho * 1.67;
                             font-weight: 700;
                             color: Tema.texto;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            overflow: elide;
+                            wrap: word-wrap;
                         }
-                        Button { text: "◀"; width: 40px; clicked => { root.mudar-mes(-1); teclado.focus(); } }
-                        Text { text: root.mes-rotulo; color: Tema.texto; font-weight: 600; vertical-alignment: center; min-width: 140px; horizontal-alignment: center; }
-                        Button { text: "▶"; width: 40px; clicked => { root.mudar-mes(1); teclado.focus(); } }
-                        Button { text: "🔎 Buscar"; clicked => { root.busca-visivel = true; } }
-                        if Ac.em-demo: Rectangle {
-                            border-radius: 8px;
-                            background: #fef3c7;
-                            width: demo-txt.preferred-width + 20px;
-                            demo-txt := Text { text: "🧪 Dados de exemplo"; color: #92400e; font-weight: 600; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: barra.estreito ? "" : root.titulo;
+                                font-size: Tema.tamanho * 1.67;
+                                font-weight: 700;
+                                color: Tema.texto;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            resto := HorizontalLayout {
+                                spacing: 10px;
+                                horizontal-stretch: 0;
+                                Button { text: "◀"; width: 40px; clicked => { root.mudar-mes(-1); teclado.focus(); } }
+                                Text { text: root.mes-rotulo; color: Tema.texto; font-weight: 600; vertical-alignment: center; min-width: self.preferred-width + 16px; horizontal-alignment: center; }
+                                Button { text: "▶"; width: 40px; clicked => { root.mudar-mes(1); teclado.focus(); } }
+                                Button { text: "🔎 Buscar"; clicked => { root.busca-visivel = true; } }
+                                if Ac.em-demo: Rectangle {
+                                    border-radius: 8px;
+                                    background: #fef3c7;
+                                    width: demo-txt.preferred-width + 20px;
+                                    demo-txt := Text { text: "🧪 Dados de exemplo"; color: #92400e; font-weight: 600; }
+                                }
+                                if Ac.tem-pin && !Ac.em-demo: Button { text: "🔒"; width: 40px; clicked => { Ac.bloquear(); } }
+                                Button { text: Ac.em-demo ? "Sair do exemplo" : "Sair"; clicked => { Ac.sair(); } }
+                            }
                         }
-                        if Ac.tem-pin && !Ac.em-demo: Button { text: "🔒"; width: 40px; clicked => { Ac.bloquear(); } }
-                        Button { text: Ac.em-demo ? "Sair do exemplo" : "Sair"; clicked => { Ac.sair(); } }
                     }
                 }
                 if Ac.boas-vindas && root.tela == "painel": VerticalLayout {

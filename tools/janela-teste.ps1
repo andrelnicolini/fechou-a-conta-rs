@@ -1,6 +1,6 @@
 # Captura e manda cliques/teclas para a janela do app em segundo plano (PostMessage, sem tirar o foco de ninguém).
-# Uso: janela.ps1 foto <arquivo> | clique <x> <y> | texto <texto> | tecla <vk>
-param([string]$acao, [string]$a1, [string]$a2)
+# Uso: janela.ps1 foto <arquivo> | clique <x> <y> | texto <texto> | tecla <vk> | rolar <x> <y> <passos (+ desce)>
+param([string]$acao, [string]$a1, [string]$a2, [string]$a3)
 $code = @'
 using System; using System.Runtime.InteropServices; using System.Drawing;
 public class Jan {
@@ -22,6 +22,16 @@ public class Jan {
     PostMessage(h, 0x0201, (IntPtr)1, l);
     System.Threading.Thread.Sleep(60);
     PostMessage(h, 0x0202, IntPtr.Zero, l);
+  }
+  // roda do mouse: o WM_MOUSEWHEEL leva coordenadas de tela; borda da janela = (9, 38) a 125%
+  public static void Rolar(IntPtr h, int x, int y, int passos) {
+    RECT r; GetWindowRect(h, out r);
+    int sx = r.L + x + 9, sy = r.T + y + 38;
+    PostMessage(h, 0x0200, IntPtr.Zero, (IntPtr)((y << 16) | (x & 0xFFFF)));
+    for (int i = 0; i < Math.Abs(passos); i++) {
+      PostMessage(h, 0x020A, (IntPtr)((passos < 0 ? 120 : -120) << 16), (IntPtr)((sy << 16) | (sx & 0xFFFF)));
+      System.Threading.Thread.Sleep(40);
+    }
   }
   [DllImport("user32.dll")] public static extern short VkKeyScan(char c);
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint c, uint t);
@@ -45,5 +55,6 @@ switch ($acao) {
   "clique" { [Jan]::Clique($h, [int]$a1, [int]$a2) }
   "texto"  { [Jan]::Texto($h, $a1) }
   "tecla"  { [Jan]::Tecla($h, [int]$a1) }
+  "rolar"  { [Jan]::Rolar($h, [int]$a1, [int]$a2, [int]$a3) }
 }
 "ok"

@@ -31,6 +31,52 @@ export component Botao inherits Rectangle {
     }
 }
 
+// Caixa de marcar da casa: a CheckBox do Fluent também usa o azul do Windows. Espaço marca quando tem foco.
+export component Marcar inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    callback toggled();
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.text;
+    accessible-action-default => { root.alternar(); }
+    function alternar() {
+        root.checked = !root.checked;
+        root.toggled();
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { foco.focus(); root.alternar(); }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 5px;
+                background: root.checked ? Tema.destaque : Tema.superficie;
+                border-width: root.checked ? 0 : (foco.has-focus ? 2px : 1.5px);
+                border-color: foco.has-focus ? Tema.destaque : Tema.apagado;
+                Text { text: "✓"; visible: root.checked; color: Tema.sobre-destaque; font-size: 14px; font-weight: 800; }
+                foco := FocusScope {
+                    focus-on-click: false;
+                    key-pressed(e) => {
+                        if (e.text == " ") {
+                            root.alternar();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+        if root.text != "": Text { text: root.text; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+    }
+}
+
 export struct ResultadoBusca {
     tela: string,
     vis: string,
@@ -47,7 +93,7 @@ export component TelaVazia inherits Rectangle {
         padding: 32px;
         spacing: 10px;
         alignment: start;
-        Text { text: root.icone + "  " + root.titulo; font-size: 22px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+        Text { text: root.icone + "  " + root.titulo; font-size: Tema.tamanho * 1.83; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
         Text {
             text: "Esta tela chega no passo " + root.passo + " da reescrita." + (root.vis == "" ? "" : "  (vista: " + root.vis + ")");
             color: Tema.apagado;

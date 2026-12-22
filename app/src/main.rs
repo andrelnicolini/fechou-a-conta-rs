@@ -8,6 +8,7 @@ mod registro;
 mod servicos;
 mod sistema;
 mod telas;
+mod tema;
 mod trabalho;
 
 use std::cell::RefCell;
@@ -149,6 +150,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ligar_navegacao(&ui, &estado);
     ligar_atalhos(&ui, &estado);
     telas::ligar_todas(&ui, &estado);
+    tema::ligar(&ui, &estado);
     acesso::tela::ligar(&ui, &estado);
     sistema::iniciar_bandeja();
     // shortcut: com --minimizado o passo 14 deixa a janela só na bandeja; até lá abre normalmente

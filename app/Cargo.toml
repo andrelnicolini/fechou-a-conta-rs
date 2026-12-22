@@ -34,6 +34,10 @@ secrecy = { workspace = true }
 argon2 = { workspace = true }
 rand = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+# claro ou escuro do Windows (o estilo fixo fluent-light esconde isso do Slint)
+windows-registry = "0.6"
+
 [dev-dependencies]
 tempfile = { workspace = true }
 
