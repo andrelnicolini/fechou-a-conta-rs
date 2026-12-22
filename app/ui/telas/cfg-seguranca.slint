@@ -1,0 +1,91 @@
+// Configurações › Segurança: "Usuário e senha" e "PIN de acesso" (os painéis fTrocarSenha e fPin do original).
+// A lógica fica em src/telas/config/seguranca.rs; Sair e Bloquear agora são os mesmos da tela de acesso.
+import { LineEdit } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Bloco, Dica, Rotulo } from "../aparencia.slint";
+import { Ac } from "acesso.slint";
+
+export global CfSeg {
+    in property <bool> com-sessao;
+    in property <bool> tem-pin;
+    in property <string> info-acesso;
+    in property <string> info-pin;
+    in-out property <bool> ocupado;
+    in-out property <string> senha-atual;
+    in-out property <string> senha-nova;
+    in-out property <string> senha-repete;
+    in-out property <string> pin-atual;
+    in-out property <string> pin-novo;
+    in-out property <string> pin-repete;
+    callback trocar-senha();
+    callback salvar-pin();
+    callback tirar-pin();
+}
+
+component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    in-out property <string> texto;
+    in property <bool> ativo: true;
+    callback ok();
+    horizontal-stretch: 1;
+    spacing: 6px;
+    Rotulo { text: root.rotulo; }
+    LineEdit {
+        input-type: password;
+        text <=> root.texto;
+        enabled: root.ativo;
+        accessible-label: root.rotulo;
+        accepted => { root.ok(); }
+    }
+}
+
+component Info inherits Text {
+    color: Tema.apagado;
+    wrap: word-wrap;
+}
+
+export component SecaoSeguranca inherits VerticalLayout {
+    spacing: 16px;
+    Bloco {
+        titulo: "👤 Usuário e senha";
+        Info { text: CfSeg.info-acesso; }
+        if CfSeg.com-sessao: HorizontalLayout {
+            spacing: 12px;
+            Campo { rotulo: "Senha atual"; texto <=> CfSeg.senha-atual; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
+            Campo { rotulo: "Nova senha (6 ou mais)"; texto <=> CfSeg.senha-nova; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
+            Campo { rotulo: "Repita a nova senha"; texto <=> CfSeg.senha-repete; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
+        }
+        if CfSeg.com-sessao: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Botao {
+                texto: CfSeg.ocupado ? "Trocando…" : "Trocar senha";
+                primario: true;
+                ativo: !CfSeg.ocupado;
+                clicked => { CfSeg.trocar-senha(); }
+            }
+            Botao { texto: "🚪 Sair"; clicked => { Ac.sair(); } }
+        }
+    }
+    Bloco {
+        titulo: "🔒 PIN de acesso";
+        Info { text: CfSeg.info-pin; }
+        if CfSeg.com-sessao: HorizontalLayout {
+            spacing: 12px;
+            if CfSeg.tem-pin: Campo { rotulo: "PIN atual (ou a senha)"; texto <=> CfSeg.pin-atual; ok => { CfSeg.salvar-pin(); } }
+            Campo { rotulo: "Novo PIN (4 a 8 números)"; texto <=> CfSeg.pin-novo; ok => { CfSeg.salvar-pin(); } }
+            Campo { rotulo: "Repita o novo PIN"; texto <=> CfSeg.pin-repete; ok => { CfSeg.salvar-pin(); } }
+        }
+        if CfSeg.com-sessao: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Botao { texto: "Salvar PIN"; primario: true; clicked => { CfSeg.salvar-pin(); } }
+            if CfSeg.tem-pin: Botao { texto: "Remover PIN"; clicked => { CfSeg.tirar-pin(); } }
+            if CfSeg.tem-pin: Botao { texto: "🔒 Bloquear agora"; clicked => { Ac.bloquear(); } }
+        }
+        Dica {
+            text: "O PIN só trava a tela: os dados já ficam cifrados pela sua senha. Esqueceu o PIN? Digite a senha no campo do PIN atual para trocar ou remover.";
+        }
+    }
+}

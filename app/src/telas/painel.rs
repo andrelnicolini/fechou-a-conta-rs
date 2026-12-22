@@ -184,7 +184,7 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
         ));
     }
     if !tem_pin && !demo {
-        let t = "Crie um PIN — o app passa a pedir o PIN ao abrir e depois de 15 minutos sem uso".to_owned();
+        let t = "Crie um PIN — o app trava e pede o PIN depois de 15 minutos sem uso".to_owned();
         it.push(aviso("🔒", t, "Criar PIN", "ir:config/seguranca"));
     }
     for a in d.aplic.iter().filter(|a| a.meta.is_some_and(|m| m.0 > 0 && super::aplic::saldo(a) >= m)) {

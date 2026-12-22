@@ -2,6 +2,8 @@
 //! do original (gravada pelo oráculo em `constantes.json`) e são desenhadas por um só componente; as seções com
 //! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
+mod seguranca;
+
 use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
@@ -22,10 +24,9 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 12] = [
+const FALTA: [(&str, &str); 11] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
     ("perfil", "perfis e levar as configurações para outro aparelho"),
-    ("seguranca", "usuário e senha, PIN de acesso"),
     ("lancar", "banco padrão por categoria e lançamento rápido (favoritos)"),
     ("listas", "colunas visíveis"),
     ("bancos", "ordem dos bancos, bancos encerrados e cartões de crédito"),
@@ -247,6 +248,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     if sec == "aparencia" {
         super::painel::mostrar_blocos(&ui.global::<Pn>(), d);
     }
+    seguranca::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -281,6 +283,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         })
         .collect();
     cf.set_secoes(modelo(secoes));
+    seguranca::ligar(ui);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {

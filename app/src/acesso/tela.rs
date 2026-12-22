@@ -36,7 +36,7 @@ thread_local! {
     static DESTRAVA: Timer = Timer::default();
 }
 
-fn estado() -> Estado {
+pub fn estado() -> Estado {
     ESTADO.with(|e| e.borrow().clone().expect("acesso::tela::ligar já rodou"))
 }
 

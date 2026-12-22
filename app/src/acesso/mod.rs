@@ -109,6 +109,26 @@ pub fn senha_valida(senha: &str, repete: &str) -> Result<(), Erro> {
     Ok(())
 }
 
+/// Troca a senha de um perfil conferindo a atual, com a mesma trava de tentativas da entrada (Configurações ›
+/// Segurança). Pesado (Argon2): rode fora da interface.
+///
+/// # Errors
+/// Senha atual errada (com espera depois de vários erros), erro de disco.
+pub fn trocar_senha(raiz: &Path, perfil: &str, atual: &SecretString, nova: &SecretString) -> Result<(), Erro> {
+    let pasta = raiz.join(nome_valido(perfil)?);
+    Ok(Cofre::desbloquear(&pasta, perfil.trim(), atual)?.trocar_senha(&pasta, nova)?)
+}
+
+/// Confere a senha sem abrir o banco: quem esqueceu o PIN troca ou tira o PIN com a senha. Pesado, como `trocar_senha`.
+///
+/// # Errors
+/// Senha errada (com espera depois de vários erros), perfil inexistente.
+pub fn senha_confere(raiz: &Path, perfil: &str, senha: &SecretString) -> Result<(), Erro> {
+    let pasta = raiz.join(nome_valido(perfil)?);
+    Cofre::desbloquear(&pasta, perfil.trim(), senha)?;
+    Ok(())
+}
+
 /// Perfis criados neste computador, em ordem alfabética.
 #[must_use]
 pub fn perfis(raiz: &Path) -> Vec<String> {
@@ -269,13 +289,6 @@ impl Sessao {
     /// Erro de SQL.
     pub fn ler_anexo(&self, id: &str) -> Result<Option<Vec<u8>>, Erro> {
         Ok(fc_store::anexos::ler(self.base.conexao(), id)?.map(|a| a.dados))
-    }
-
-    /// # Errors
-    /// Se o `chaves.json` não puder ser gravado.
-    #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]
-    pub fn trocar_senha(&self, nova: &SecretString) -> Result<(), Erro> {
-        Ok(self.cofre.trocar_senha(&self.pasta, nova)?)
     }
 
     /// # Errors
@@ -460,6 +473,11 @@ mod testes {
         assert!(!s.tem_pin());
         drop(s);
         assert!(Sessao::entrar(raiz.path(), "Casa", &senha("nova-senha")).is_ok());
+
+        // Configurações › Segurança: trocar a senha pede a atual; a senha também vale no lugar do PIN
+        trocar_senha(raiz.path(), "Casa", &senha("nova-senha"), &senha("terceira")).unwrap();
+        senha_confere(raiz.path(), "Casa", &senha("terceira")).unwrap();
+        assert_eq!(senha_confere(raiz.path(), "Casa", &senha("nova-senha")).unwrap_err(), Erro("Senha errada.".into()));
     }
 
     #[test]

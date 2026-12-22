@@ -6,6 +6,7 @@ import { Botao, Marcar } from "../comum.slint";
 import { Bloco, Dica, PainelConforto, PainelCores } from "../aparencia.slint";
 import { Painel } from "contas.slint";
 import { ListaBlocos, Pn } from "painel.slint";
+import { SecaoSeguranca } from "cfg-seguranca.slint";
 
 // grupo != "": a seção abre um grupo do menu ("Meu perfil", "Visual"…)
 export struct SecaoCf { k: string, nome: string, grupo: string }
@@ -182,6 +183,7 @@ export component TelaConfig inherits Rectangle {
                         for o in Cf.opcoes: LinhaOpcao { o: o; }
                     }
                 }
+                if Cf.secao == "seguranca": SecaoSeguranca { }
                 if Cf.falta != "": Text {
                     text: "Ainda vem para esta seção (próximas partes do passo 13f): " + Cf.falta + ".";
                     color: Tema.apagado;
