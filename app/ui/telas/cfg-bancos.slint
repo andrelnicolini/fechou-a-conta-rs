@@ -1,0 +1,130 @@
+// Configurações › Bancos e cartões: ordem, cor e "encerrado" dos bancos; banco e limite de cada cartão.
+// A lógica fica em src/telas/config/bancos.rs; a cor usa a paleta e o Bc.cor de Cadastros › Bancos.
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Marcar, Selo } from "../comum.slint";
+import { Bloco, Dica } from "../aparencia.slint";
+import { Bc } from "bancos.slint";
+
+export struct LinhaBancoCfg { id: string, nome: string, hex: string, selo-fundo: color, selo-letra: color, selo: string, encerrado: bool }
+export struct LinhaCartaoCfg { nome: string, banco: int, limite: string, usado: string }
+
+export global CfBancos {
+    in property <[LinhaBancoCfg]> bancos;
+    in property <[string]> opcoes;
+    in property <[LinhaCartaoCfg]> cartoes;
+    callback mover(int, int);
+    callback encerrado(int, bool);
+    callback cartao-banco(int, int);
+    callback cartao-limite(int, string);
+}
+
+component Linha inherits Rectangle {
+    height: 1px;
+    background: Tema.borda;
+}
+
+component Titulo inherits Text {
+    color: Tema.apagado;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+export component SecaoBancos inherits VerticalLayout {
+    spacing: 16px;
+    Bloco {
+        titulo: "🏦 Bancos";
+        Dica { text: "Use Subir e Descer para a ordem em que aparecem nas listas. Um banco encerrado some das listas de escolha e dos avisos, mas o histórico continua. Clique no selo para mudar a cor."; }
+        if CfBancos.bancos.length == 0: Text { text: "Nenhum banco cadastrado."; color: Tema.apagado; }
+        VerticalLayout {
+            for b[i] in CfBancos.bancos: VerticalLayout {
+                HorizontalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 12px;
+                    Botao { texto: "⬆️ Subir"; ativo: i > 0; clicked => { if i > 0 { CfBancos.mover(i, -1); } } }
+                    Botao { texto: "⬇️ Descer"; ativo: i < CfBancos.bancos.length - 1; clicked => { if i < CfBancos.bancos.length - 1 { CfBancos.mover(i, 1); } } }
+                    VerticalLayout {
+                        alignment: center;
+                        Selo {
+                            fundo: b.selo-fundo;
+                            letra: b.selo-letra;
+                            texto: b.selo;
+                            accessible-role: button;
+                            accessible-label: "Mudar a cor de " + b.nome;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Bc.cor-aberta = Bc.cor-aberta == b.id ? "" : b.id; }
+                            }
+                        }
+                    }
+                    Text { text: b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                    Marcar {
+                        text: "Encerrado";
+                        checked: b.encerrado;
+                        toggled => { CfBancos.encerrado(i, self.checked); }
+                    }
+                }
+                if Bc.cor-aberta == b.id: FlexboxLayout {
+                    padding-bottom: 10px;
+                    spacing: 6px;
+                    for a in Bc.cores: Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 13px;
+                        background: a.cor;
+                        border-width: a.hex == b.hex ? 3px : 1px;
+                        border-color: a.hex == b.hex ? Tema.texto : Tema.borda;
+                        accessible-role: button;
+                        accessible-label: a.hex;
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { Bc.cor(b.id, a.hex); Bc.cor-aberta = ""; }
+                        }
+                    }
+                }
+                Linha { }
+            }
+        }
+    }
+    Bloco {
+        titulo: "💳 Cartões de crédito";
+        Dica { text: "De qual banco sai o pagamento de cada fatura, e o limite (para o aviso de limite, em Avisos e lembretes). Deixe o limite vazio para \"sem limite\"."; }
+        if CfBancos.cartoes.length == 0: Text { text: "Nenhum cartão cadastrado."; color: Tema.apagado; }
+        if CfBancos.cartoes.length > 0: HorizontalLayout {
+            spacing: 12px;
+            Titulo { text: "Cartão"; horizontal-stretch: 2; }
+            Titulo { text: "Fatura paga pelo banco"; horizontal-stretch: 2; }
+            Titulo { text: "Limite (R$)"; horizontal-stretch: 1.5; }
+            Titulo { text: "Usado agora"; horizontal-stretch: 1.2; horizontal-alignment: right; }
+        }
+        VerticalLayout {
+            for k[i] in CfBancos.cartoes: VerticalLayout {
+                HorizontalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 12px;
+                    Text { text: k.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 2; wrap: word-wrap; }
+                    ComboBox {
+                        horizontal-stretch: 2;
+                        model: CfBancos.opcoes;
+                        current-index: k.banco;
+                        selected => { CfBancos.cartao-banco(i, self.current-index); }
+                    }
+                    LineEdit {
+                        horizontal-stretch: 1.5;
+                        text: k.limite;
+                        placeholder-text: "sem limite";
+                        accessible-label: "Limite de " + k.nome;
+                        accepted => { CfBancos.cartao-limite(i, self.text); }
+                        changed has-focus => {
+                            if !self.has-focus { CfBancos.cartao-limite(i, self.text); }
+                        }
+                    }
+                    Text { text: k.usado; color: Tema.texto; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1.2; }
+                }
+                Linha { }
+            }
+        }
+    }
+}

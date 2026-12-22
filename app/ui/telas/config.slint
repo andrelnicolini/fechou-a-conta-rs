@@ -12,6 +12,7 @@ import { SecaoPerfil } from "cfg-perfil.slint";
 import { SecaoSync } from "cfg-sync.slint";
 import { SecaoLancar } from "cfg-lancar.slint";
 import { SecaoListas } from "cfg-listas.slint";
+import { SecaoBancos } from "cfg-bancos.slint";
 
 // grupo != "": a seção abre um grupo do menu ("Meu perfil", "Visual"…)
 export struct SecaoCf { k: string, nome: string, grupo: string }
@@ -194,6 +195,7 @@ export component TelaConfig inherits Rectangle {
                 if Cf.secao == "sync": SecaoSync { }
                 if Cf.secao == "lancar": SecaoLancar { }
                 if Cf.secao == "listas": SecaoListas { }
+                if Cf.secao == "bancos": SecaoBancos { }
                 if Cf.falta != "": Text {
                     text: "Ainda vem para esta seção (próximas partes do passo 13f): " + Cf.falta + ".";
                     color: Tema.apagado;

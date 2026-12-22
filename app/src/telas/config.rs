@@ -2,6 +2,7 @@
 //! do original (gravada pelo oráculo em `constantes.json`) e são desenhadas por um só componente; as seções com
 //! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
+mod bancos;
 pub mod dados;
 pub mod lancar;
 pub mod listas;
@@ -29,9 +30,8 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 6] = [
+const FALTA: [(&str, &str); 5] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
-    ("bancos", "ordem dos bancos, bancos encerrados e cartões de crédito"),
     ("categorias", "subcategorias, regras aprendidas e entradas fixas"),
     ("relatorios", "o que vai no PDF e exportar para Excel"),
     ("comportamento", "atalhos de teclado"),
@@ -254,6 +254,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     sync::mostrar(ui, e);
     lancar::mostrar(ui, e);
     listas::mostrar(ui, e);
+    bancos::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -294,6 +295,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     sync::ligar(ui, estado);
     lancar::ligar(ui, estado);
     listas::ligar(ui, estado);
+    bancos::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {
