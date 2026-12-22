@@ -1,8 +1,86 @@
-// Tela "Motivos de desconto": vazia até o passo 13g, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Motivos de desconto" (`boxMotivos` do original). A lógica fica em src/telas/motivos.rs.
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Painel, Dica, Acao } from "contas.slint";
 
-export component TelaMotivos inherits TelaVazia {
-    icone: "💸";
-    titulo: "Motivos de desconto";
-    passo: "13g";
+export struct LinhaMotivo { nome: string, contas: int }
+
+export global Mt {
+    in property <[LinhaMotivo]> lista;
+    in property <int> versao;
+    in-out property <string> novo;
+    callback adicionar();
+    callback renomear(int, string);
+    callback excluir(int);
+    callback padrao();
+}
+
+// volta ao nome salvo quando o app recusa a troca (vazio ou repetido)
+component NomeMotivo inherits LineEdit {
+    in property <string> nome;
+    in property <int> versao;
+    callback salvar(string);
+    text: self.nome;
+    changed versao => { self.text = self.nome; }
+    accepted => { self.salvar(self.text); }
+    changed has-focus => {
+        if !self.has-focus && self.text != self.nome { self.salvar(self.text); }
+    }
+}
+
+export component TelaMotivos inherits Rectangle {
+    in property <string> vis;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: "💰 Motivos de desconto"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        LineEdit {
+                            text <=> Mt.novo;
+                            placeholder-text: "Novo motivo";
+                            accessible-label: "Novo motivo de desconto";
+                            accepted => { Mt.adicionar(); }
+                        }
+                        Botao { texto: "Adicionar motivo"; primario: true; clicked => { Mt.adicionar(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: "Motivo (clique para mudar)"; color: Tema.apagado; font-weight: 600; horizontal-stretch: 1; min-width: 0; preferred-width: 0; wrap: word-wrap; }
+                        Text { text: "Contas"; color: Tema.apagado; font-weight: 600; width: 80px; horizontal-alignment: right; }
+                        Rectangle { width: 48px; }
+                    }
+                    if Mt.lista.length == 0: Text { text: "Nenhum motivo. Adicione acima."; color: Tema.apagado; }
+                    for m[i] in Mt.lista: VerticalLayout {
+                        HorizontalLayout {
+                            spacing: 12px;
+                            padding-bottom: 6px;
+                            NomeMotivo {
+                                horizontal-stretch: 1;
+                                nome: m.nome;
+                                versao: Mt.versao;
+                                accessible-label: "Nome do motivo " + m.nome;
+                                salvar(t) => { Mt.renomear(i, t); }
+                            }
+                            Text { text: m.contas; color: Tema.texto; width: 80px; horizontal-alignment: right; vertical-alignment: center; }
+                            Acao { width: 48px; texto: "🗑️"; descricao: "Excluir motivo " + m.nome; clicked => { Mt.excluir(i); } }
+                        }
+                        Rectangle { height: 1px; background: Tema.borda; }
+                    }
+                    Dica { text: "Aparecem como sugestão na hora de pagar uma conta com desconto. As contas já pagas guardam o nome da época."; }
+                    HorizontalLayout {
+                        alignment: start;
+                        Botao { texto: "Voltar aos motivos padrão"; clicked => { Mt.padrao(); } }
+                    }
+                }
+            }
+        }
+    }
 }

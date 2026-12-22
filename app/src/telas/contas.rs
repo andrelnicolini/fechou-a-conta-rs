@@ -374,7 +374,7 @@ pub fn data_no_dia(d: &Dados, hoje: NaiveDate, mes: AnoMes, dia: Option<u32>) ->
     fc_core::data::dia_no_mes(base, dia.unwrap_or(if base == AnoMes::de(hoje) { hoje_dia } else { 1 }))
 }
 
-fn motivos(d: &Dados) -> Vec<String> {
+pub(crate) fn motivos(d: &Dados) -> Vec<String> {
     let cfg: Vec<String> = d
         .cfg
         .extras
