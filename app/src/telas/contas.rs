@@ -2,8 +2,7 @@
 //! `duplicarConta`, `excluirConta` do original). A parte de cima é pura (testada sem janela); `ligar` e `mostrar`
 //! copiam para o global `Ct` do Slint.
 //!
-//! shortcut: ainda sem o "Mostrar mais" (`cfg.porPagina`) e sem "📎 Comprovantes e nota" no painel ao lado (vem com
-//! os documentos, no passo 13c).
+//! shortcut: ainda sem "📎 Comprovantes e nota" no painel ao lado (vem com os documentos, no passo 13c).
 
 use std::cell::RefCell;
 
@@ -464,6 +463,24 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
     })
 }
 
+/// `cfg.porPagina` (25, 50 ou 0 = todos); o original guarda número ou texto.
+#[must_use]
+pub fn por_pagina(d: &Dados) -> usize {
+    let v = d.cfg.extras.get("porPagina");
+    let n = v.and_then(Value::as_u64).or_else(|| v.and_then(Value::as_str).and_then(|s| s.parse().ok()));
+    n.and_then(|n| usize::try_from(n).ok()).unwrap_or(0)
+}
+
+/// O próximo limite depois de "Mostrar mais" (o clique em `data-mais` do original).
+#[must_use]
+pub fn mais_um_tanto(d: &Dados, atual: usize) -> usize {
+    let passo = match por_pagina(d) {
+        0 => 25,
+        n => n,
+    };
+    (if atual > 0 { atual } else { passo }) + passo
+}
+
 /// Uma parcela da prévia do cadastro em lote.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parcela {
@@ -606,6 +623,8 @@ struct Listas {
     /// Contas marcadas para a barra de ações em várias.
     sel: Vec<Id>,
     cats_massa: Vec<Id>,
+    /// `limLista.contas`: quantas mostrar depois de "Mostrar mais" (0 = o `cfg.porPagina`).
+    lim: usize,
 }
 
 thread_local! {
@@ -830,6 +849,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     mostrar_lista(ui, e);
 }
 
+/// Quantas contas (ou blocos) mostrar agora; 0 = todas.
+fn limite(d: &Dados) -> usize {
+    match LISTAS.with(|l| l.borrow().lim) {
+        0 => por_pagina(d),
+        n => n,
+    }
+}
+
 fn vista_lista(d: &Dados) -> bool {
     d.cfg.extras.get("vistaContas").and_then(Value::as_str) == Some("lista")
 }
@@ -838,17 +865,28 @@ fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
     let semanas = proximas(d, f, e.hoje);
+    let todas: usize = semanas.iter().map(|s| s.contas.len()).sum();
+    let total: i64 = semanas.iter().flat_map(|s| &s.contas).map(|c| c.valor.0).sum();
+    let mut sobra = match limite(d) {
+        0 => usize::MAX,
+        n => n,
+    };
     let mut linhas = Vec::new();
-    let (mut n, mut total) = (0, 0);
+    let mut n = 0;
     for s in &semanas {
-        let soma: i64 = s.contas.iter().map(|c| c.valor.0).sum();
+        if sobra == 0 {
+            break;
+        }
+        let ver = &s.contas[..s.contas.len().min(sobra)];
+        sobra -= ver.len();
+        let soma: i64 = ver.iter().map(|c| c.valor.0).sum();
         linhas.push(LinhaProxima {
             titulo: s.titulo.as_str().into(),
             vencidas: s.vencidas,
             valor: Centavos(soma).to_string().into(),
             ..LinhaProxima::default()
         });
-        for c in &s.contas {
+        for c in ver {
             let (cat, cat_cor) = rotulo_cat(d, c.cat_id.as_ref());
             let (prazo_txt, urgente) = prazo(c, e.hoje);
             linhas.push(LinhaProxima {
@@ -866,11 +904,12 @@ fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
                 ..LinhaProxima::default()
             });
         }
-        n += s.contas.len();
-        total += soma;
+        n += ver.len();
     }
     ct.set_proximas(modelo(linhas));
-    ct.set_total_proximas(format!("Total em aberto · {n} conta(s)").into());
+    let mostrando = if n < todas { format!(" (mostrando {n})") } else { String::new() };
+    ct.set_total_proximas(format!("Total em aberto · {todas} conta(s){mostrando}").into());
+    ct.set_mais(if n < todas { format!("Mostrar mais ({})", todas - n) } else { String::new() }.into());
     ct.set_total_proximas_valor(Centavos(total).to_string().into());
     ct.set_blocos(modelo(Vec::new()));
     let vazio = match (semanas.is_empty(), d.contas.iter().any(|c| !c.paga)) {
@@ -937,7 +976,13 @@ fn mostrar_lista(ui: &Principal, e: &AppEstado) {
         .filter(|b| b.aberto)
         .flat_map(|b| b.parcelas.iter().map(|p| p.id).collect::<Vec<_>>())
         .collect();
-    let (lista, quitadas) = blocos(d, &f, e.hoje);
+    let (mut lista, quitadas) = blocos(d, &f, e.hoje);
+    let resto = match limite(d) {
+        0 => 0,
+        n => lista.len().saturating_sub(n),
+    };
+    lista.truncate(lista.len() - resto);
+    ct.set_mais(if resto > 0 { format!("Mostrar mais ({resto})") } else { String::new() }.into());
     let abrir_tudo = !f.busca.trim().is_empty();
     ct.set_blocos(modelo(
         lista
@@ -1350,7 +1395,17 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         }
     };
     let (fraca_vista, est_vista) = (ui.as_weak(), estado.clone());
-    ct.on_filtrar(com(|ui, e| mostrar_lista(ui, e)));
+    ct.on_filtrar(com(|ui, e| {
+        LISTAS.with(|l| l.borrow_mut().lim = 0);
+        mostrar_lista(ui, e);
+    }));
+    ct.on_mostrar_mais(com(|ui, e| {
+        LISTAS.with(|l| {
+            let mut l = l.borrow_mut();
+            l.lim = mais_um_tanto(&e.dados, l.lim);
+        });
+        mostrar_lista(ui, e);
+    }));
     ct.on_cancelar(com(|ui, e| limpar_form(ui, e)));
     ct.on_salvar(com(ao_salvar));
     ct.on_desc_pronta(com(ao_sair_da_desc));
@@ -1386,6 +1441,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         if let Some(ui) = fraca_vista.upgrade() {
             let mut e = est_vista.borrow_mut();
             e.dados.cfg.extras.insert("vistaContas".into(), Value::from(if i == 1 { "lista" } else { "grupos" }));
+            LISTAS.with(|l| l.borrow_mut().lim = 0);
             gravar(&ui, &mut e);
         }
     });
@@ -1644,5 +1700,15 @@ mod testes {
         assert_eq!(rotulos, ["Vencimento", "Categoria", "Desconto", "Observação"], "sem banco, loja nem anexos");
         assert_eq!(p.linhas[2].1, "R$\u{a0}50,00 · Pagamento antecipado");
         assert!(info_painel(&dados, &Id("x".into()), d("2026-12-15")).is_none());
+    }
+
+    #[test]
+    fn mostrar_mais_pelo_por_pagina() {
+        let mut dados = Dados::default();
+        assert_eq!((por_pagina(&dados), mais_um_tanto(&dados, 0)), (0, 50), "sem porPagina: tudo; o botão soma 25");
+        dados.cfg.extras.insert("porPagina".into(), Value::from("50"));
+        assert_eq!((por_pagina(&dados), mais_um_tanto(&dados, 0), mais_um_tanto(&dados, 100)), (50, 100, 150));
+        dados.cfg.extras.insert("porPagina".into(), Value::from(25));
+        assert_eq!(por_pagina(&dados), 25, "número também vale");
     }
 }

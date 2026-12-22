@@ -52,6 +52,9 @@ export global Ct {
     in property <[BlocoConta]> blocos;
     in property <string> vazio;
     in property <string> rodape;
+    // "Mostrar mais (N)" quando a lista passa de cfg.porPagina
+    in property <string> mais;
+    callback mostrar-mais();
     // abas: 0 = uma conta, 1 = lote; vista 0 = agrupadas, 1 = todas as próximas
     in-out property <int> modo;
     in property <int> vista;
@@ -172,11 +175,16 @@ component Chip inherits Rectangle {
     in property <string> texto;
     in property <color> cor;
     visible: root.texto != "";
-    height: rot.preferred-height + 6px;
-    width: rot.preferred-width + 14px;
-    border-radius: self.height / 2;
+    border-radius: 11px;
     background: root.cor.with-alpha(0.16);
-    rot := Text { text: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; }
+    // é um layout: numa coluna estreita o nome quebra linha em vez de passar por cima da coluna ao lado
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        Text { text: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; wrap: word-wrap; vertical-alignment: center; }
+    }
 }
 
 component Prazo inherits Text {
@@ -434,7 +442,7 @@ component Proximas inherits VerticalLayout {
         Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Conta"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 1.0; min-width: 0; preferred-width: 0; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: "Prazo"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
         if Ct.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 230px; }
@@ -462,9 +470,13 @@ component Proximas inherits VerticalLayout {
                     toggled => { Ct.marcar(l.id, self.checked); }
                 }
                 Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: l.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-                HorizontalLayout { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; alignment: start; Chip { y: (parent.height - self.height) / 2; texto: l.cat; cor: l.cat-cor; } }
+                HorizontalLayout {
+                    horizontal-stretch: 1.5; min-width: 0; preferred-width: 0;
+                    alignment: start;
+                    VerticalLayout { alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
+                }
                 Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                Text { horizontal-stretch: 1.0; min-width: 0; preferred-width: 0; text: l.venc; color: Tema.apagado; vertical-alignment: center; }
+                Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: l.venc; color: Tema.apagado; vertical-alignment: center; }
                 Prazo { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: l.prazo; urgente: l.urgente; paga: false; }
                 VerticalLayout {
                     horizontal-stretch: 1.05; min-width: valor-l.preferred-width; preferred-width: 0;
@@ -637,6 +649,7 @@ export component TelaContas inherits Rectangle {
                         b: b;
                         alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
                     }
+                    if Ct.mais != "": Botao { texto: Ct.mais; clicked => { Ct.mostrar-mais(); } }
                     if Ct.vazio != "": Text { text: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
                     if Ct.rodape != "" && Ct.vista == 0: Dica { text: Ct.rodape; }
                 }
