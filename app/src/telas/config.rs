@@ -8,6 +8,7 @@ mod categorias;
 mod comportamento;
 pub mod dados;
 pub mod eu;
+mod eu_listas;
 pub mod lancar;
 pub mod listas;
 mod perfil;
@@ -35,10 +36,7 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 2] = [
-    ("eu", "endereços (com CEP), telefones e e-mails, contatos de emergência e redes sociais"),
-    ("app", "procurar versão nova e abrir o app quando o computador ligar"),
-];
+const FALTA: [(&str, &str); 1] = [("app", "procurar versão nova e abrir o app quando o computador ligar")];
 
 /// Uma linha de `OPC`: `[seção, chave, tipo, rótulo, dica, padrão, extra, só]`.
 struct Opc {
@@ -262,6 +260,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     comportamento::mostrar(ui, e);
     ajuda::mostrar(ui, e);
     eu::mostrar(ui, e);
+    eu_listas::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -308,6 +307,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     comportamento::ligar(ui, estado);
     ajuda::ligar(ui, estado);
     eu::ligar(ui, estado);
+    eu_listas::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {

@@ -62,7 +62,7 @@ fn pj(d: &Dados) -> bool {
 }
 
 /// `encaixa`: só os dígitos, na máscara (`#` = dígito).
-fn mascara(v: &str, m: &str) -> String {
+pub(super) fn mascara(v: &str, m: &str) -> String {
     let mut dig = v.chars().filter(char::is_ascii_digit);
     let mut out = String::new();
     for c in m.chars() {

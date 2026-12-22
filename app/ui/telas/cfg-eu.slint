@@ -2,6 +2,7 @@
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
 import { Botao } from "../comum.slint";
+import { Acao } from "contas.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
 export global CfEu {
@@ -25,6 +26,21 @@ export global CfEu {
     callback campo(string, string);
     callback estado-civil(int);
     callback tipo(bool);
+}
+
+export struct CampoEuF { k: string, rotulo: string, valor: string, opcoes: [string], atual: int, dica: string }
+export struct LinhaEuF { campos: [CampoEuF] }
+export struct CardEu { tit: string, linha: string, sub: string, principal: bool, pode-principal: bool, link: bool, copia: string }
+export struct ListaEuV { titulo: string, vazio: string, cards: [CardEu], form-tit: string, editando: bool, versao: int, botao: string, linhas: [LinhaEuF], info: string }
+
+// as listas de Meu perfil (src/telas/config/eu_listas.rs)
+export global CfEuL {
+    in property <[ListaEuV]> listas;
+    callback campo(int, string, string);
+    callback salvar(int);
+    callback cancelar(int);
+    callback acao(int, int, string);
+    callback copiada();
 }
 
 // salva ao apertar Enter ou ao sair do campo, como o "change" do original
@@ -63,8 +79,91 @@ export component Avatar inherits Rectangle {
     }
 }
 
+// um campo do formulário das listas; `versao` muda quando o app troca o rascunho (salvou, editar, cancelar, CEP)
+// e devolve o texto ao campo, que deixa de seguir `f.valor` assim que a pessoa digita
+component TextoLista inherits LineEdit {
+    in property <string> valor;
+    in property <int> versao;
+    text: self.valor;
+    changed versao => { self.text = self.valor; }
+}
+
+component EscolhaLista inherits ComboBox {
+    in property <int> atual;
+    in property <int> versao;
+    current-index: self.atual;
+    changed versao => { self.current-index = self.atual; }
+}
+
+component CampoLista inherits VerticalLayout {
+    in property <CampoEuF> f;
+    in property <int> versao;
+    callback mudou(string);
+    callback enter();
+    spacing: 4px;
+    horizontal-stretch: 1;
+    Text { text: root.f.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    if root.f.opcoes.length > 0: EscolhaLista {
+        model: root.f.opcoes;
+        atual: root.f.atual;
+        versao: root.versao;
+        selected(v) => { root.mudou(v); }
+    }
+    if root.f.opcoes.length == 0: TextoLista {
+        valor: root.f.valor;
+        versao: root.versao;
+        placeholder-text: root.f.dica;
+        edited(t) => { root.mudou(t); }
+        accepted => { root.enter(); }
+    }
+    @children
+}
+
+component CartaoEu inherits Rectangle {
+    in property <CardEu> c;
+    callback acao(string);
+    callback copiar(string);
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: root.c.principal ? Tema.destaque : Tema.borda;
+    background: Tema.superficie;
+    min-height: corpo.preferred-height;
+    corpo := VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: root.c.tit; color: Tema.texto; font-weight: 700; horizontal-stretch: 1; wrap: word-wrap; }
+            if root.c.principal: Text { text: "⭐ Principal"; color: Tema.destaque; font-weight: 600; }
+        }
+        Text {
+            text: root.c.linha;
+            color: root.c.link ? Tema.destaque : Tema.texto;
+            wrap: word-wrap;
+            TouchArea { enabled: root.c.link; mouse-cursor: root.c.link ? pointer : default; clicked => { root.acao("abrir"); } }
+        }
+        if root.c.sub != "": Text { text: root.c.sub; color: Tema.apagado; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 2px;
+            if root.c.pode-principal && !root.c.principal: Acao { texto: "⭐"; descricao: "Tornar principal"; clicked => { root.acao("principal"); } }
+            Acao { texto: "📋"; descricao: "Copiar"; clicked => { root.copiar(root.c.copia); } }
+            Acao { texto: "✏️"; descricao: "Editar"; clicked => { root.acao("editar"); } }
+            Acao { texto: "🗑️"; descricao: "Excluir"; clicked => { root.acao("excluir"); } }
+        }
+    }
+}
+
 export component SecaoEu inherits VerticalLayout {
     spacing: 16px;
+    // área de transferência: o Slint copia o que está selecionado num TextInput (como em Chaves PIX)
+    area := TextInput { visible: false; width: 0; height: 0; }
+    function copiar(t: string) {
+        area.text = t;
+        area.select-all();
+        area.copy();
+        CfEuL.copiada();
+    }
     Bloco {
         titulo: "🖼️ Foto ou avatar";
         Dica { text: "Aparece ao lado da saudação no Dashboard."; }
@@ -133,5 +232,36 @@ export component SecaoEu inherits VerticalLayout {
         Dica { text: CfEu.pj
             ? "Salva sozinho ao sair de cada campo. O faturamento entra na “renda comprometida” dos meses sem entradas lançadas; a razão social e o CNPJ saem na capa do relatório em PDF."
             : "Salva sozinho ao sair de cada campo. A renda entra na “renda comprometida” dos meses sem entradas lançadas; o nome completo e o CPF saem na capa do relatório em PDF."; }
+    }
+    for l[li] in CfEuL.listas: Bloco {
+        titulo: l.titulo;
+        if l.cards.length == 0: Text { text: l.vazio; color: Tema.apagado; }
+        FlexboxLayout {
+            spacing: 10px;
+            for x[i] in l.cards: CartaoEu {
+                width: 300px;
+                c: x;
+                acao(a) => { CfEuL.acao(li, i, a); }
+                copiar(t) => { root.copiar(t); }
+            }
+        }
+        Text { text: l.form-tit; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.05; wrap: word-wrap; }
+        for linha in l.linhas: HorizontalLayout {
+            spacing: 12px;
+            for f in linha.campos: CampoLista {
+                f: f;
+                versao: l.versao;
+                mudou(v) => { CfEuL.campo(li, f.k, v); }
+                enter => { CfEuL.salvar(li); }
+                if f.k == "cep": Text { text: l.info; color: Tema.apagado; wrap: word-wrap; }
+            }
+            if linha.campos.length == 1: Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            if l.editando: Botao { texto: "Cancelar"; clicked => { CfEuL.cancelar(li); } }
+            Botao { texto: l.botao; primario: true; clicked => { CfEuL.salvar(li); } }
+        }
     }
 }
