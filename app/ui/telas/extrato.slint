@@ -1,8 +1,240 @@
-// Tela "Conciliação bancária": vazia até o passo 13d, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Conciliação bancária" (renderExtrato): importa o extrato (OFX ou CSV), compara o saldo do banco com o do app
+// e liga cada lançamento do extrato a uma conta paga ou entrada recebida.
+import { ComboBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Marcar, Dinheiro, Campo } from "../comum.slint";
+import { Painel, Linha, Dica, Acao } from "contas.slint";
 
-export component TelaExtrato inherits TelaVazia {
-    icone: "🔗";
-    titulo: "Conciliação bancária";
-    passo: "13d";
+// tem = o banco já tem saldo de extrato; bate = diferença zero
+export struct LinhaDif {
+    id: string,
+    nome: string,
+    tem: bool,
+    extrato: string,
+    em: string,
+    app: string,
+    pend: string,
+    dif: string,
+    bate: bool,
+}
+
+// cands = rótulos dos pares possíveis (na ordem de `candidatos`); cand = o escolhido
+export struct LinhaExt {
+    id: string,
+    data: string,
+    banco: string,
+    desc: string,
+    valor: string,
+    neg: bool,
+    conc: bool,
+    sit: string,
+    cands: [string],
+    cand: int,
+}
+
+export global Ex {
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    in-out property <string> msg;
+    in-out property <bool> so-pend: true;
+    in property <[LinhaDif]> saldos;
+    in property <[LinhaExt]> linhas;
+    in property <string> largo;
+    in property <string> vazio;
+    callback importar();
+    callback filtrar();
+    callback auto();
+    callback apagar-pendentes();
+    callback igualar(string);
+    callback conciliar(string, int);
+    callback desfazer(string);
+    callback criar(string);
+    callback excluir(string);
+}
+
+component Cab inherits Text {
+    color: Tema.apagado;
+    font-weight: 600;
+    preferred-width: 0;
+    wrap: word-wrap;
+    vertical-alignment: bottom;
+}
+
+component Titulo inherits Text {
+    color: Tema.texto;
+    font-size: Tema.tamanho * 1.25;
+    font-weight: 700;
+    wrap: word-wrap;
+}
+
+component Celula inherits Text {
+    preferred-width: 0;
+    color: Tema.texto;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+export component TelaExtrato inherits Rectangle {
+    in property <string> vis;
+    m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
+    m-data := Text { visible: false; text: "00/00/0000"; }
+    m-desc := Text { visible: false; text: Ex.largo; }
+    property <length> w-valor: m-valor.preferred-width;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Titulo { text: "Importar extrato"; }
+                    Linha {
+                        alignment: start;
+                        Campo {
+                            horizontal-stretch: 0;
+                            min-width: Tema.tamanho * 18;
+                            rotulo: "Conta bancária";
+                            ComboBox { model: Ex.bancos; current-index <=> Ex.banco; }
+                        }
+                        VerticalLayout {
+                            alignment: end;
+                            Botao { texto: "📥 Escolher o arquivo (.ofx ou .csv)…"; primario: true; clicked => { Ex.importar(); } }
+                        }
+                    }
+                    if Ex.msg != "": Text { text: Ex.msg; color: Tema.texto; wrap: word-wrap; }
+                    Dica {
+                        text: "OFX ou CSV exportado no app/site do banco. O CSV é lido pelo cabeçalho (Data, Descrição/Histórico, Valor ou Crédito/Débito, Saldo); sem cabeçalho, use data;descrição;valor (ex.: 10/12/2026;Aluguel;-1500,00). Linhas de “Saldo” não viram lançamentos.";
+                    }
+                }
+            }
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Titulo { text: "Saldo: banco × app"; }
+                    if Ex.saldos.length == 0: Text { text: "Cadastre suas contas bancárias primeiro."; color: Tema.apagado; wrap: word-wrap; }
+                    if Ex.saldos.length > 0: VerticalLayout {
+                        Linha {
+                            padding-bottom: 6px;
+                            Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 8; text: "Conta"; }
+                            Cab { width: root.w-valor + m-data.preferred-width; text: "Saldo no extrato"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; text: "Saldo no app"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; text: "Pendentes"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; text: "Diferença"; horizontal-alignment: right; }
+                            Rectangle { width: Tema.tamanho * 6; }
+                        }
+                        for s in Ex.saldos: Rectangle {
+                            Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                            VerticalLayout {
+                                if !s.tem: Linha {
+                                    padding-top: Tema.linha;
+                                    padding-bottom: Tema.linha;
+                                    Celula { horizontal-stretch: 0; min-width: Tema.tamanho * 8; text: s.nome; font-weight: 700; }
+                                    Celula {
+                                        horizontal-stretch: 1;
+                                        text: "Importe um extrato com saldo (OFX, ou CSV com coluna/linha de saldo) para comparar.";
+                                        color: Tema.apagado;
+                                    }
+                                }
+                                if s.tem: Linha {
+                                    padding-top: Tema.linha;
+                                    padding-bottom: Tema.linha;
+                                    Celula { horizontal-stretch: 1; min-width: Tema.tamanho * 8; text: s.nome; font-weight: 700; }
+                                    VerticalLayout {
+                                        width: root.w-valor + m-data.preferred-width;
+                                        alignment: center;
+                                        Dinheiro { valor: s.extrato; }
+                                        Text { text: s.em; color: Tema.apagado; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
+                                    }
+                                    Dinheiro { width: root.w-valor; valor: s.app; vertical-alignment: center; }
+                                    Dinheiro { width: root.w-valor; valor: s.pend; vertical-alignment: center; }
+                                    Dinheiro {
+                                        width: root.w-valor;
+                                        valor: s.dif;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                        color: s.bate ? #16a34a : Tema.negativo;
+                                    }
+                                    HorizontalLayout {
+                                        width: Tema.tamanho * 6;
+                                        alignment: end;
+                                        if !s.bate: Acao { texto: "Igualar"; descricao: "Igualar o saldo inicial de " + s.nome; clicked => { Ex.igualar(s.id); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Dica {
+                        text: "Diferença = saldo do extrato − (saldo no app + lançamentos do extrato ainda pendentes). Se sobrar diferença com tudo conciliado, o saldo inicial da conta está errado ou há contas pagas no app que não saíram desse banco. “Igualar” corrige o saldo inicial.";
+                    }
+                }
+            }
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Linha {
+                        Titulo { horizontal-stretch: 1; text: "Lançamentos do extrato"; vertical-alignment: center; }
+                        Marcar {
+                            text: "Só pendentes";
+                            checked <=> Ex.so-pend;
+                            toggled => { Ex.filtrar(); }
+                        }
+                        Botao { texto: "⚡ Conciliar automático"; primario: true; clicked => { Ex.auto(); } }
+                        Botao { texto: "🗑️ Apagar pendentes"; clicked => { Ex.apagar-pendentes(); } }
+                    }
+                    if Ex.linhas.length == 0: Text { text: Ex.vazio; color: Tema.apagado; wrap: word-wrap; }
+                    if Ex.linhas.length > 0: VerticalLayout {
+                        Linha {
+                            padding-bottom: 6px;
+                            Cab { width: m-data.preferred-width; text: "Data"; }
+                            Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 6; text: "Banco"; }
+                            Cab { horizontal-stretch: 3; min-width: m-desc.preferred-width; text: "Descrição"; }
+                            Cab { width: root.w-valor; text: "Valor"; horizontal-alignment: right; }
+                            Cab { horizontal-stretch: 2; min-width: Tema.tamanho * 10; text: "Situação"; }
+                        }
+                        for l in Ex.linhas: Rectangle {
+                            Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                            VerticalLayout {
+                                padding-top: Tema.linha;
+                                padding-bottom: Tema.linha;
+                                spacing: 6px;
+                                Linha {
+                                    Celula { width: m-data.preferred-width; text: l.data; color: Tema.apagado; }
+                                    Celula { horizontal-stretch: 1; min-width: Tema.tamanho * 6; text: l.banco; }
+                                    Celula { horizontal-stretch: 3; min-width: m-desc.preferred-width; text: l.desc; }
+                                    Dinheiro {
+                                        width: root.w-valor;
+                                        valor: l.valor;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                        color: l.neg ? Tema.negativo : #16a34a;
+                                    }
+                                    Celula { horizontal-stretch: 2; min-width: Tema.tamanho * 10; text: l.sit; color: l.conc ? Tema.texto : Tema.apagado; }
+                                }
+                                HorizontalLayout {
+                                    alignment: end;
+                                    spacing: 8px;
+                                    if l.conc: Acao { texto: "Desfazer"; descricao: "Desfazer a conciliação de " + l.desc; clicked => { Ex.desfazer(l.id); } }
+                                    if !l.conc && l.cands.length > 0: ComboBox {
+                                        min-width: Tema.tamanho * 16;
+                                        model: l.cands;
+                                        current-index <=> l.cand;
+                                    }
+                                    if !l.conc && l.cands.length > 0: Acao { texto: "🔗 Conciliar"; clicked => { Ex.conciliar(l.id, l.cand); } }
+                                    if !l.conc: Acao { texto: "➕ Criar lançamento"; clicked => { Ex.criar(l.id); } }
+                                    if !l.conc: Acao { texto: "🗑️"; descricao: "Excluir lançamento do extrato"; clicked => { Ex.excluir(l.id); } }
+                                }
+                            }
+                        }
+                    }
+                    Dica {
+                        text: "Conciliar liga o lançamento do extrato a uma conta (saída) ou entrada de mesmo valor e a marca como paga/recebida. Sem par? Use “Criar lançamento”.";
+                    }
+                }
+            }
+        }
+    }
 }
