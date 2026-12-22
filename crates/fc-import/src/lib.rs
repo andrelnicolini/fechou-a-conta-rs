@@ -4,6 +4,7 @@ pub mod boleto;
 pub mod comum;
 pub mod csv;
 pub mod cupom;
+pub mod documento;
 pub mod itens;
 pub mod nfce;
 pub mod nfe;

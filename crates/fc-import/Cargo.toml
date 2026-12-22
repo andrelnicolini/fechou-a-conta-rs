@@ -29,4 +29,5 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
+qrcode = { workspace = true }
 httpmock = { workspace = true }

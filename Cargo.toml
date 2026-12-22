@@ -43,6 +43,7 @@ open = "5.4.5"
 directories = "6.0.0"
 proptest = "1.12.0"
 httpmock = "0.9.0"
+qrcode = { version = "0.15.0", default-features = false, features = ["image"] }
 tempfile = "3.27.0"
 fc-core = { path = "crates/fc-core" }
 fc-vault = { path = "crates/fc-vault" }
@@ -71,6 +72,12 @@ strip = true
 codegen-units = 1
 
 # Argon2 sem otimização leva vários segundos por derivação nos testes
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.rqrr]
+opt-level = 3
+
 [profile.dev.package.argon2]
 opt-level = 3
 

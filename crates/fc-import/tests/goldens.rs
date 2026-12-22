@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
 use fc_import::comum::{acha_chave, chave_valida, parse_data, parse_valor};
+use fc_import::documento::{Contexto, ler_documento};
+use fc_import::sefaz::ErroSefaz;
 use fc_import::{boleto, csv, cupom, itens, nfce, nfe, nfse, ofx, texto};
 use serde::Serialize;
 use serde_json::Value;
@@ -85,6 +87,20 @@ fn leitores_iguais_ao_original() {
         let txt = texto::ler_texto(&fs::read(&p).expect("ler"));
         if golden("lerTexto", &base).is_some_and(|g| g != txt) {
             falhas.push(format!("lerTexto({base}): texto diferente"));
+        }
+        let mime = match ext.as_str() {
+            "xml" => "text/xml",
+            "pdf" => "application/pdf",
+            "html" => "text/html",
+            "csv" => "text/csv",
+            "ofx" => "application/x-ofx",
+            _ => "text/plain",
+        };
+        let sem_rede = |_: &str| Err(ErroSefaz::NaoEhSefaz);
+        let ctx = Contexto { hoje: hoje(), ocr: None, buscar: &sem_rede };
+        if matches!(ext.as_str(), "pdf" | "xml" | "txt") {
+            let nome = p.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+            confere("lerDocumento", &base, &ler_documento(nome, mime, &fs::read(&p).expect("ler"), &ctx), &mut falhas);
         }
         match ext.as_str() {
             "ofx" => confere("parseOFX", &base, &ofx::parse_ofx(&txt), &mut falhas),

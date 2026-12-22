@@ -7,6 +7,10 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Exportação JSON (backup, sync) | grava `"campo": null` | não grava o campo | o app original trata `null` e ausente do mesmo jeito (`?.`, `||`, `??`); o teste de ida e volta compara sem os `null` |
 | `parseCupomTexto` (cupom sem coluna de código e sem cabeçalho "Descrição/Qtd") | o primeiro item engole loja, endereço e títulos; itens sem código se perdem | itens começam depois do último título/endereço; código do item é opcional | defeito achado pelo oráculo; saídas esperadas em `fixtures/corrigido/` (texto-cupom, texto-danfe) |
 | Expressões com `\b` e `\d` | ASCII (JS sem a flag `u`) | Unicode (`fancy-regex`) | só muda junto de letras acentuadas ou dígitos não latinos, que não aparecem nos rótulos procurados; os goldens batem |
+| PDF escaneado (só imagem) | desenha a página (pdf.js) e passa o OCR; também procura QR na página | usa o pouco texto que o PDF tiver | falta um renderizador de PDF no Rust (pdfium); fica para a tela 13c junto com o OCR (`Contexto.ocr` já recebe a função) |
+| `lerCupom` em PDF | junta o texto do pdf.js com `textoPdf` (leitura crua das strings do PDF) | só o texto da extração por linha, mais os links das páginas | os goldens de PDF batem; `textoPdf` só servia para achar o link da SEFAZ, que agora vem das anotações do PDF |
+| Consulta à SEFAZ | segue redirecionamento para qualquer endereço | redirecionamento só para `.gov.br` (até 5) | segurança: a lista de permissão valia só para o primeiro endereço |
+| `lerCupom`: campos `lida` e `erro` | devolvidos junto dos dados | não devolvidos | a tela não usa `lida`; a falha da SEFAZ aparece como dúvida no total |
 | `cfg.pin`, `cfg.pastaSync` e outros de `CFG_LOCAL` | junto das outras configurações | iguais, mas `pin` não migra | ver "Decisões" do plano: senhas e PIN antigos não migram |
 
 ## Defeitos do original encontrados pelo oráculo (corrigir no Rust e registrar acima)

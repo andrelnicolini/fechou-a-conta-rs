@@ -1,6 +1,8 @@
 //! Nenhum leitor pode travar com arquivo estranho: texto qualquer entra, resultado (ou nada) sai.
 
 use chrono::NaiveDate;
+use fc_import::documento::{Contexto, ler_documento};
+use fc_import::sefaz::ErroSefaz;
 use fc_import::{boleto, comum, csv, cupom, itens, nfce, nfe, nfse, ofx, texto};
 use proptest::prelude::*;
 
@@ -21,6 +23,14 @@ fn todos(t: &str) {
     let _ = texto::dados_do_texto(tipo, t, hoje);
 }
 
+fn arquivos(b: &[u8]) {
+    let buscar = |_: &str| Err(ErroSefaz::NaoEhSefaz);
+    let ctx = Contexto { hoje: NaiveDate::from_ymd_opt(2026, 12, 15).expect("data"), ocr: None, buscar: &buscar };
+    for (nome, mime) in [("a.pdf", "application/pdf"), ("a.xml", "text/xml"), ("a.png", "image/png")] {
+        let _ = ler_documento(nome, mime, b, &ctx);
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(300))]
 
@@ -35,5 +45,16 @@ proptest! {
     #[test]
     fn bytes_quaisquer(b in proptest::collection::vec(any::<u8>(), 0..400)) {
         todos(&texto::ler_texto(&b));
+        arquivos(&b);
+    }
+
+    /// PDF de verdade com pedaços trocados: o leitor de PDF não pode derrubar o app.
+    #[test]
+    fn pdf_estragado(pos in 0usize..2000, lixo in proptest::collection::vec(any::<u8>(), 1..40)) {
+        let mut b = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/entrada/darf.pdf")).expect("pdf");
+        let p = pos % b.len();
+        let fim = (p + lixo.len()).min(b.len());
+        b.splice(p..fim, lixo);
+        arquivos(&b);
     }
 }
