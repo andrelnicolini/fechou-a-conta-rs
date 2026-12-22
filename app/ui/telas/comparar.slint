@@ -1,8 +1,74 @@
-// Tela "Comparar meses": vazia até o passo 13g, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Comparar meses" (`renderComparar`): dois meses lado a lado, por categoria e por loja.
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo } from "../comum.slint";
+import { Painel } from "contas.slint";
+import { LinhaRl, Tabela, Secao } from "relatorio.slint";
 
-export component TelaComparar inherits TelaVazia {
-    icone: "⚖️";
-    titulo: "Comparar meses";
-    passo: "13g";
+export global Cp {
+    in property <string> nome-a;
+    in property <string> nome-b;
+    in property <[Resumo]> cards;
+    in property <[LinhaRl]> cats;
+    in property <[LinhaRl]> lojas;
+    // qual: 0 = mês A, 1 = mês B; passo: -1 ou +1
+    callback mudar(int, int);
+    callback anterior();
+    callback ano-passado();
+}
+
+component Mes inherits HorizontalLayout {
+    in property <string> rotulo;
+    in property <string> nome;
+    callback passo(int);
+    spacing: 6px;
+    alignment: start;
+    Text { text: root.rotulo; color: Tema.apagado; font-weight: 600; vertical-alignment: center; }
+    Botao { texto: "◀"; clicked => { root.passo(-1); } }
+    Text { text: root.nome; color: Tema.texto; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
+    Botao { texto: "▶"; clicked => { root.passo(1); } }
+}
+
+export component TelaComparar inherits Rectangle {
+    in property <string> vis;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Painel {
+                FlexboxLayout {
+                    padding: 16px;
+                    spacing: 16px;
+                    Mes { rotulo: "Mês A"; nome: Cp.nome-a; passo(p) => { Cp.mudar(0, p); } }
+                    Mes { rotulo: "Mês B"; nome: Cp.nome-b; passo(p) => { Cp.mudar(1, p); } }
+                    Botao { texto: "Mês anterior × atual"; clicked => { Cp.anterior(); } }
+                    Botao { texto: "Mesmo mês do ano passado"; clicked => { Cp.ano-passado(); } }
+                }
+            }
+            Cartoes { itens: Cp.cards; }
+            Secao {
+                titulo: "Saídas por categoria";
+                Tabela {
+                    cab: ["Categoria", Cp.nome-a, Cp.nome-b, "Diferença", "Variação"];
+                    larg: [2.2, 1, 1, 1, 0.8];
+                    num: [false, true, true, true, true];
+                    linhas: Cp.cats;
+                    vazio: "Sem saídas nesses meses.";
+                    col-valor: 3;
+                }
+            }
+            Secao {
+                titulo: "Onde gastei (lojas)";
+                Tabela {
+                    cab: ["Estabelecimento", Cp.nome-a, Cp.nome-b, "Diferença", "Variação"];
+                    larg: [2.2, 1, 1, 1, 0.8];
+                    num: [false, true, true, true, true];
+                    linhas: Cp.lojas;
+                    vazio: "Sem compras com loja nesses meses (importe notas fiscais).";
+                    col-valor: 3;
+                }
+            }
+        }
+    }
 }

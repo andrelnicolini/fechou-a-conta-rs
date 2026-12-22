@@ -577,10 +577,19 @@ mod testes {
         drop(s);
 
         assert_eq!(Sessao::entrar(raiz.path(), "Casa", &senha("errada")).unwrap_err(), Erro("Senha errada.".into()));
-        let espera = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap_err();
-        assert!(espera.0.starts_with("Muitas tentativas"), "o cofre segura tentativas seguidas: {espera}");
-        std::thread::sleep(Duration::from_millis(2100));
-        let (s, lido) = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap();
+        // a trava depois da senha errada dura ~2 s (o tempo exato está testado no fc-vault); com a máquina
+        // ocupada a próxima tentativa pode já chegar depois dela, então aqui só se espera ela passar
+        let mut tentativas = 0;
+        let (s, lido) = loop {
+            match Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")) {
+                Ok(x) => break x,
+                Err(e) if e.0.starts_with("Muitas tentativas") && tentativas < 20 => {
+                    tentativas += 1;
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                Err(e) => panic!("{e}"),
+            }
+        };
         assert_eq!(lido.cfg.extras["nome"], "Ana Maria");
         assert!(s.tem_pin() && s.pin_confere("2468"), "PIN fica no banco cifrado");
         assert!(

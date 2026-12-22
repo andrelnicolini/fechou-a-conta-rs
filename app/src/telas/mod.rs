@@ -78,6 +78,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "sobre" => sobre::mostrar(ui, e),
         "motivos" => motivos::mostrar(ui, e),
         "projecao" => projecao::mostrar(ui, e),
+        "comparar" => comparar::mostrar(ui, e),
         "saldos" => saldos::mostrar(ui, e),
         "extrato" => extrato::mostrar(ui, e),
         _ => {}

@@ -21,7 +21,7 @@
 | `saldos` | Saldos do fim do mês por banco e aplicação (o "Novo cofrinho" rápido desta tela só existe no celular; no notebook fica em Aplicações) | 13d (feito) |
 | `relatorio` | Relatório do mês, PDF, CSV | 13e (feito) |
 | `anual` | Relatório anual e PDF | 13g |
-| `comparar` | Comparar meses | 13g |
+| `comparar` | Comparar meses | 13g (feita): mês A e B com ◀ ▶, "Mês anterior × atual", "Mesmo mês do ano passado", cartões e as tabelas por categoria e por loja com diferença e variação |
 | `projecao` | Projeção dos próximos meses | 13g (feita): cartões (saldo de hoje, sobra de cada mês e o aviso do pior mês), mês a mês e as 10 maiores saídas |
 | `fechamento` | Fechamento do mês | 13g |
 | `motivos` | Motivos de desconto | 13g (feita): adicionar, renomear no próprio campo (Enter ou ao sair), excluir com confirmação, quantas contas usam cada um e voltar aos 4 padrão |
