@@ -206,3 +206,86 @@ pub fn em_silencio(d: &Dados, hora: &str) -> bool {
     }
     if de < ate { hora >= de && hora < ate } else { hora >= de || hora < ate }
 }
+
+// ---- resumo da semana (`resumoSemana`): aparece uma vez por semana, a partir do dia escolhido ----
+
+fn dia_sem(d: NaiveDate) -> i64 {
+    i64::from(d.weekday().num_days_from_sunday())
+}
+
+/// Dia da semana configurado (0 = domingo); padrão segunda.
+fn dia_cfg(d: &Dados, chave: &str) -> i64 {
+    d.cfg.extras.get(chave).and_then(serde_json::Value::as_i64).unwrap_or(1)
+}
+
+/// `diaDoResumo`: o último dia escolhido para o resumo (hoje ou antes).
+#[must_use]
+pub fn dia_do_resumo(d: &Dados, hoje: NaiveDate) -> NaiveDate {
+    add_dias(hoje, -(dia_sem(hoje) - dia_cfg(d, "semanaDia")).rem_euclid(7))
+}
+
+/// Se o resumo ainda não apareceu nesta semana (e o aviso está ligado).
+#[must_use]
+pub fn mostrar_resumo(d: &Dados, hoje: NaiveDate) -> bool {
+    ligado(d, "avSemana") && texto(d, "resumoSemana") != Some(dia_do_resumo(d, hoje).to_string().as_str())
+}
+
+/// Números do resumo da semana.
+#[derive(Clone, Debug)]
+pub struct ResumoSemana<'a> {
+    /// Até quando: fim da semana; perto dele, o fim da próxima.
+    pub fim: NaiveDate,
+    /// Contas em aberto até `fim` (inclui as já vencidas), por vencimento.
+    pub contas: Vec<&'a crate::entidades::Conta>,
+    pub vencidas: usize,
+    /// Entradas a receber de hoje até `fim`.
+    pub entradas: Vec<&'a crate::entidades::Recebimento>,
+    pub negativos: Vec<crate::regras::analises::SaldoNegativo<'a>>,
+}
+
+#[must_use]
+pub fn resumo_semana(d: &Dados, hoje: NaiveDate) -> ResumoSemana<'_> {
+    let ini = add_dias(hoje, -(dia_sem(hoje) - dia_cfg(d, "semanaInicio")).rem_euclid(7));
+    let mut fim = add_dias(ini, 6);
+    if dias(hoje, fim) < 2 {
+        fim = add_dias(fim, 7);
+    }
+    let mut contas: Vec<_> = d.contas.iter().filter(|c| !c.paga && c.venc <= fim).collect();
+    contas.sort_by_key(|c| c.venc);
+    ResumoSemana {
+        fim,
+        vencidas: contas.iter().filter(|c| c.venc < hoje).count(),
+        contas,
+        entradas: d.receb.iter().filter(|r| !r.recebido && r.data >= hoje && r.data <= fim).collect(),
+        negativos: previsao_negativa(d, hoje),
+    }
+}
+
+#[cfg(test)]
+mod testes_semana {
+    use super::{dia_do_resumo, mostrar_resumo, resumo_semana};
+    use crate::entidades::Dados;
+    use chrono::NaiveDate;
+
+    fn dia(s: &str) -> NaiveDate {
+        s.parse().expect("data")
+    }
+
+    #[test]
+    fn semana_e_fim() {
+        let mut d = Dados::exemplo();
+        // quinta 17/12/2026: semana de segunda 14 a domingo 20
+        assert_eq!(resumo_semana(&d, dia("2026-12-17")).fim, dia("2026-12-20"));
+        // sábado 19: perto do fim, vai até o domingo seguinte
+        assert_eq!(resumo_semana(&d, dia("2026-12-19")).fim, dia("2026-12-27"));
+        assert_eq!(dia_do_resumo(&d, dia("2026-12-17")), dia("2026-12-14"));
+        assert_eq!(dia_do_resumo(&d, dia("2026-12-14")), dia("2026-12-14"));
+        assert!(mostrar_resumo(&d, dia("2026-12-17")));
+        d.cfg.extras.insert("resumoSemana".into(), "2026-12-14".into());
+        assert!(!mostrar_resumo(&d, dia("2026-12-17")));
+        assert!(mostrar_resumo(&d, dia("2026-12-21")));
+        let r = resumo_semana(&d, dia("2026-12-17"));
+        assert!(r.contas.iter().all(|c| !c.paga && c.venc <= r.fim));
+        assert!(r.contas.windows(2).all(|w| w[0].venc <= w[1].venc));
+    }
+}
