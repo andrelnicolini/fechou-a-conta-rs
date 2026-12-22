@@ -18,7 +18,7 @@
 | `lojas` | Estabelecimentos ("onde gastei") | 13c (feito) |
 | `gastos` | Gastos por produto ("com o que gastei", `prodPainel`; o `itemPainel` é o painel de conta, feito no 13a) | 13c (feito) |
 | `extrato` | Importar OFX/CSV, conciliação, saldo banco × app | 13d |
-| `saldos` | Saldos do fim do mês por banco e aplicação | 13d |
+| `saldos` | Saldos do fim do mês por banco e aplicação (o "Novo cofrinho" rápido desta tela só existe no celular; no notebook fica em Aplicações) | 13d (feito) |
 | `relatorio` | Relatório do mês, PDF, CSV | 13e |
 | `anual` | Relatório anual e PDF | 13g |
 | `comparar` | Comparar meses | 13g |

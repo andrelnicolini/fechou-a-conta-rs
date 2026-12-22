@@ -1,8 +1,132 @@
-// Tela "Saldos do mês (1º e último dia)": vazia até o passo 13d, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Saldos do mês (1º e último dia)" (renderSaldos): digita o saldo do banco no dia 1 e no último dia; o app
+// mostra a variação, o que entrou e saiu pelo app e o rendimento (ou a diferença).
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Cartoes, Resumo, Dinheiro } from "../comum.slint";
+import { Painel, Linha, Dica } from "contas.slint";
+import { Editavel } from "entradas.slint";
 
-export component TelaSaldos inherits TelaVazia {
-    icone: "📒";
-    titulo: "Saldos do mês (1º e último dia)";
-    passo: "13d";
+// nivel: 0 banco, 1 cofrinho ou investimento, 2 título de grupo; sinal do rendimento: 1, -1 ou 0
+export struct LinhaSaldo {
+    id: string,
+    nome: string,
+    tipo: string,
+    nivel: int,
+    inicio: string,
+    dica: string,
+    fim: string,
+    variacao: string,
+    mov: string,
+    rend: string,
+    sinal: int,
+}
+
+export global Sd {
+    in property <[Resumo]> cards;
+    in property <[LinhaSaldo]> linhas;
+    in property <string> largo;
+    callback mudar(string, string, string);
+}
+
+component Cab inherits Text {
+    color: Tema.apagado;
+    font-weight: 600;
+    preferred-width: 0;
+    wrap: word-wrap;
+    vertical-alignment: bottom;
+}
+
+export component TelaSaldos inherits Rectangle {
+    in property <string> vis;
+    m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
+    m-nome := Text { visible: false; text: "      " + Sd.largo; font-weight: 700; }
+    m-campo := Text { visible: false; text: "00.000,00 (mês anterior)"; }
+    property <length> w-valor: m-valor.preferred-width;
+    property <length> w-campo: m-campo.preferred-width + 28px;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Cartoes { itens: Sd.cards; }
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Dica {
+                        text: "Digite o saldo que o banco mostra no primeiro e no último dia do mês escolhido no topo. Se o dia 1 ficar vazio, vale o último dia do mês anterior. Rendimento = saldo final − saldo inicial − o que entrou e saiu pelo app no mês (nos investimentos: aportes e resgates).";
+                    }
+                    if Sd.linhas.length == 0: Text {
+                        text: "Cadastre suas contas bancárias primeiro (Cadastros › Contas bancárias).";
+                        color: Tema.apagado;
+                        wrap: word-wrap;
+                    }
+                    if Sd.linhas.length > 0: VerticalLayout {
+                        spacing: 0;
+                        Linha {
+                            padding-bottom: 6px;
+                            Cab { horizontal-stretch: 2; min-width: m-nome.preferred-width; text: "Banco / aplicação"; }
+                            Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 8; text: "Tipo"; }
+                            Cab { width: root.w-campo; text: "Saldo no dia 1"; }
+                            Cab { width: root.w-campo; text: "Saldo no último dia"; }
+                            Cab { width: root.w-valor; text: "Variação"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; text: "Movimento no app"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; text: "Rendimento / diferença"; horizontal-alignment: right; }
+                        }
+                        for s in Sd.linhas: Rectangle {
+                            Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                            VerticalLayout {
+                            if s.nivel == 2: Text {
+                                text: s.nome;
+                                color: Tema.texto;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                min-height: 32px;
+                            }
+                            if s.nivel != 2: Linha {
+                                padding-top: Tema.linha;
+                                padding-bottom: Tema.linha;
+                                Text {
+                                    horizontal-stretch: 2;
+                                    min-width: m-nome.preferred-width;
+                                    preferred-width: 0;
+                                    // cofrinho e investimento recuados embaixo do banco
+                                    text: (s.nivel == 1 ? "      " : "") + s.nome;
+                                    color: s.nivel == 1 ? Tema.apagado : Tema.texto;
+                                    font-weight: s.nivel == 0 ? 700 : 400;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                Text { horizontal-stretch: 1; min-width: Tema.tamanho * 8; preferred-width: 0; text: s.tipo; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                                Editavel {
+                                    width: root.w-campo;
+                                    text <=> s.inicio;
+                                    placeholder-text: s.dica;
+                                    accessible-label: "Saldo no dia 1 de " + s.nome;
+                                    pronto(t) => { Sd.mudar(s.id, "inicio", t); }
+                                }
+                                Editavel {
+                                    width: root.w-campo;
+                                    text <=> s.fim;
+                                    placeholder-text: "R$";
+                                    accessible-label: "Saldo no último dia de " + s.nome;
+                                    pronto(t) => { Sd.mudar(s.id, "fim", t); }
+                                }
+                                Dinheiro { width: root.w-valor; valor: s.variacao; vertical-alignment: center; }
+                                Dinheiro { width: root.w-valor; valor: s.mov; vertical-alignment: center; }
+                                Dinheiro {
+                                    width: root.w-valor;
+                                    valor: s.rend;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    color: s.sinal > 0 ? #16a34a : s.sinal < 0 ? Tema.negativo : Tema.texto;
+                                }
+                            }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
