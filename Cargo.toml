@@ -16,6 +16,7 @@ serde_with = { version = "3.25.0", default-features = false, features = ["macros
 chrono = { version = "0.4.46", features = ["serde"] }
 chrono-tz = "0.10.4"
 thiserror = "2.0.21"
+unicode-normalization = "0.1.26"
 rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl", "backup"] }
 rusqlite_migration = "2.9.0"
 argon2 = "0.6.0"

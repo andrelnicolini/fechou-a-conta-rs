@@ -35,9 +35,21 @@ pub enum ErroFormato {
 /// # Errors
 /// Se não for um objeto ou se alguma coleção tiver um campo com tipo errado.
 pub fn dados_de_legado(v: Value) -> Result<Dados, ErroFormato> {
+    de_legado_contando(v).map(|(d, _)| d)
+}
+
+/// Como `dados_de_legado`, contando os valores com mais de 2 casas que foram arredondados ao virar centavos.
+pub(crate) fn de_legado_contando(v: Value) -> Result<(Dados, usize), ErroFormato> {
     let Value::Object(mut m) = v else { return Err(ErroFormato::NaoEhObjeto) };
+    let arredondados = std::cell::Cell::new(0);
     converter_dinheiro(&mut m, |v| match v {
-        Value::Number(n) => n.as_f64().map(|r| Value::from(Centavos::de_reais(r).0)),
+        Value::Number(n) => n.as_f64().map(|r| {
+            let c = Centavos::de_reais(r);
+            if (c.reais() - r).abs() > 1e-9 {
+                arredondados.set(arredondados.get() + 1);
+            }
+            Value::from(c.0)
+        }),
         Value::String(s) => Centavos::ler(s).map(|c| Value::from(c.0)), // dado antigo com o valor em texto
         _ => None,
     });
@@ -61,7 +73,7 @@ pub fn dados_de_legado(v: Value) -> Result<Dados, ErroFormato> {
             saldos, eu
         );
     }
-    Ok(d)
+    Ok((d, arredondados.get()))
 }
 
 /// `Dados` → JSON das 17 coleções como o original grava (reais; número inteiro sem ".0").

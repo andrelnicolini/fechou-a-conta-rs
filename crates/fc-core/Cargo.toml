@@ -17,6 +17,7 @@ serde_with = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }

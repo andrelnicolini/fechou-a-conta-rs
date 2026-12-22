@@ -1770,6 +1770,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "thiserror 2.0.21",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1795,7 +1796,10 @@ name = "fc-legacy"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "directories",
  "fc-core",
+ "fc-store",
+ "secrecy",
  "serde",
  "serde_json",
  "tempfile",
