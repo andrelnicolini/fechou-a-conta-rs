@@ -1,6 +1,7 @@
 //! Leitores: OFX, CSV, boleto, NF-e, NFS-e, CT-e, cupom, NFC-e, QR, PDF, SEFAZ.
 
 pub mod boleto;
+pub mod comum;
 pub mod csv;
 pub mod cupom;
 pub mod itens;

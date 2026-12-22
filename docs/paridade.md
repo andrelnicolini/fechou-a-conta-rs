@@ -5,11 +5,13 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Onde | Original | Rust | Motivo |
 |---|---|---|---|
 | Exportação JSON (backup, sync) | grava `"campo": null` | não grava o campo | o app original trata `null` e ausente do mesmo jeito (`?.`, `||`, `??`); o teste de ida e volta compara sem os `null` |
+| `parseCupomTexto` (cupom sem coluna de código e sem cabeçalho "Descrição/Qtd") | o primeiro item engole loja, endereço e títulos; itens sem código se perdem | itens começam depois do último título/endereço; código do item é opcional | defeito achado pelo oráculo; saídas esperadas em `fixtures/corrigido/` (texto-cupom, texto-danfe) |
+| Expressões com `\b` e `\d` | ASCII (JS sem a flag `u`) | Unicode (`fancy-regex`) | só muda junto de letras acentuadas ou dígitos não latinos, que não aparecem nos rótulos procurados; os goldens batem |
 | `cfg.pin`, `cfg.pastaSync` e outros de `CFG_LOCAL` | junto das outras configurações | iguais, mas `pin` não migra | ver "Decisões" do plano: senhas e PIN antigos não migram |
 
 ## Defeitos do original encontrados pelo oráculo (corrigir no Rust e registrar acima)
 
-- `parseCupomTexto` sobre `texto-cupom.txt`: o primeiro item absorve as linhas de cabeçalho ("CAMPINAS SP Documento Auxiliar… ARROZ 5KG") e o segundo item (CARNE PATINHO, com quantidade decimal) se perde.
+- `parseCupomTexto` sobre `texto-cupom.txt`: o primeiro item absorve as linhas de cabeçalho ("CAMPINAS SP Documento Auxiliar… ARROZ 5KG") e o segundo item (CARNE PATINHO, com quantidade decimal) se perde. **Corrigido no passo 6** (tabela acima).
 
 ## O que a migração do app antigo não traz
 

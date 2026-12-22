@@ -12,7 +12,11 @@ workspace = true
 
 [dependencies]
 fc-core = { workspace = true }
+fancy-regex = { workspace = true }
 quick-xml = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_with = { workspace = true }
 scraper = { workspace = true }
 encoding_rs = { workspace = true }
 image = { workspace = true }
@@ -24,4 +28,5 @@ chrono = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+proptest = { workspace = true }
 httpmock = { workspace = true }
