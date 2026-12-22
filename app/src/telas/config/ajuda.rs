@@ -11,7 +11,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::gravar;
 use crate::{CfAjuda, Principal, servicos};
 
-const VERSAO: &str = env!("CARGO_PKG_VERSION");
+pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão (a primeira em Rust).
 const NOVIDADES: [&str; 4] = [
