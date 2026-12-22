@@ -1,6 +1,6 @@
 # Telas e funções transversais → passo dono
 
-22 telas (`data-view`), 9 diálogos e 3 painéis laterais do `reference/index.html`.
+23 telas (`data-view`; a lista original tinha 22 e esquecia "Aplicações e cofrinhos"), 9 diálogos e 3 painéis laterais do `reference/index.html`.
 
 | Tela / função | O que tem | Passo |
 |---|---|---|
@@ -13,6 +13,7 @@
 | `cartoes` | Cartões, faturas, compras parceladas, limite usado | 13b |
 | `bancos` | Contas bancárias, saldo calculado × real, rendimentos, encerrar | 13b |
 | `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b |
+| `aplic` | Aplicações e cofrinhos (`data-view="aplic cofrinhos"`): saldos, aportes e resgates | 13b |
 | `notas` | Notas fiscais: leitor único (XML, PDF, foto + OCR), conferência (`dlgLer`), painel lateral editável (`notaPainel`) | 13c |
 | `lojas` | Estabelecimentos ("onde gastei") | 13c |
 | `gastos` | Gastos por produto ("com o que gastei", `prodPainel`, `itemPainel`) | 13c |
@@ -39,6 +40,6 @@
 | Atalhos de teclado (`ATALHOS`, `atalhosOff`) | | 12a |
 | Sons, toasts, menosAnim, discreto (esconder valores) | | 12c |
 | Filtros lembrados (`restaurarFiltros`) | | 12a |
-| Tour guiado | | 12a |
+| Tour guiado | | 12c (não coube no 12a) |
 | PDF da tela atual (`imprimir`), PDF caprichado | | 11 |
 | Bandeja, abrir com o Windows, notificações, verificação de versão | | 14 |

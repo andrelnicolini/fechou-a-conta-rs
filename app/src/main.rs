@@ -1,8 +1,150 @@
-//! Fechou a Conta! — app nativo. Por enquanto, só a janela de prova do passo 0.
+//! Fechou a Conta! — app nativo (Slint). Monta a janela, liga navegação, atalhos, busca e serviços comuns, e
+//! entrega a janela para cada tela ligar os seus callbacks (`telas::ligar_todas`). Ver ADR 0006.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod estado;
+mod registro;
+mod servicos;
+mod sistema;
+mod telas;
+mod trabalho;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use fc_core::entidades::Dados;
+use slint::{ComponentHandle, ModelRc, VecModel};
+
+use estado::{AppEstado, Estado};
+use registro::{Acao, MENU};
 
 slint::include_modules!();
 
+fn menu() -> ModelRc<GrupoMenu> {
+    let grupos: Vec<GrupoMenu> = MENU
+        .iter()
+        .map(|(titulo, itens)| GrupoMenu {
+            titulo: (*titulo).into(),
+            itens: ModelRc::new(VecModel::from(
+                itens
+                    .iter()
+                    .map(|i| ItemMenu {
+                        tela: i.tela.into(),
+                        vis: i.vis.into(),
+                        icone: i.icone.into(),
+                        rotulo: i.rotulo.into(),
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+        })
+        .collect();
+    ModelRc::new(VecModel::from(grupos))
+}
+
+/// Copia o estado da navegação para a janela.
+fn mostrar(ui: &Principal, e: &AppEstado) {
+    ui.set_tela(e.tela.into());
+    ui.set_vis(e.vis.as_str().into());
+    ui.set_titulo(registro::tela(e.tela).map_or("", |t| t.titulo).into());
+    ui.set_mes_rotulo(e.rotulo_mes().into());
+    ui.global::<Tema>().set_discreto(e.discreto);
+}
+
+fn ligar_navegacao(ui: &Principal, estado: &Estado) {
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ui.on_ir_para(move |tela, vis| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        if e.ir_para(&tela, &vis) {
+            mostrar(&ui, &e);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ui.on_mudar_mes(move |delta| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        e.mudar_mes(delta);
+        mostrar(&ui, &e);
+    });
+    let fraca = ui.as_weak();
+    ui.on_buscar(move |texto| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let r: Vec<ResultadoBusca> = registro::buscar(&texto)
+            .into_iter()
+            .map(|i| ResultadoBusca {
+                tela: i.tela.into(),
+                vis: i.vis.into(),
+                icone: i.icone.into(),
+                rotulo: i.rotulo.into(),
+            })
+            .collect();
+        ui.set_resultados(ModelRc::new(VecModel::from(r)));
+    });
+}
+
+fn ligar_atalhos(ui: &Principal, estado: &Estado) {
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ui.on_tecla(move |tecla, ctrl, alt| {
+        let Some(ui) = fraca.upgrade() else { return false };
+        let desligados = est.borrow().atalhos_desligados();
+        let Some(acao) = registro::atalho(&tecla, ctrl, alt, &desligados) else { return false };
+        let mut e = est.borrow_mut();
+        match acao {
+            Acao::Buscar => {
+                ui.set_resultados(ModelRc::default());
+                ui.set_busca_visivel(true);
+            }
+            Acao::NovaConta => {
+                e.ir_para("contas", "cad");
+            }
+            Acao::NovaEntrada => {
+                e.ir_para("receb", "cad");
+            }
+            Acao::MesAnterior => e.mudar_mes(-1),
+            Acao::MesProximo => e.mudar_mes(1),
+            Acao::Discreto => {
+                e.discreto = !e.discreto;
+                servicos::avisar(
+                    &ui,
+                    if e.discreto {
+                        "👁️ Valores ocultos (Ctrl+D mostra de novo)"
+                    } else {
+                        "👁️ Valores à mostra"
+                    },
+                );
+            }
+            Acao::Cancelar => {
+                if !ui.get_busca_visivel() && !ui.get_confirmar_visivel() {
+                    return false;
+                }
+                ui.set_busca_visivel(false);
+                ui.set_confirmar_visivel(false);
+            }
+            // a busca dentro da tela chega com cada tela (passos 13)
+            Acao::BuscaDaTela => return false,
+        }
+        mostrar(&ui, &e);
+        true
+    });
+}
+
 fn main() -> Result<(), slint::PlatformError> {
-    Principal::new()?.run()
+    let abertura = sistema::abertura(std::env::args());
+    if !sistema::uma_instancia() {
+        return Ok(());
+    }
+    let ui = Principal::new()?;
+    // shortcut: perfil vazio até o passo 12b abrir o cofre (login, primeira execução, modo demo)
+    let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), chrono::Local::now().date_naive())));
+    ui.set_menu(menu());
+    mostrar(&ui, &estado.borrow());
+    servicos::ligar(&ui);
+    ligar_navegacao(&ui, &estado);
+    ligar_atalhos(&ui, &estado);
+    telas::ligar_todas(&ui, &estado);
+    sistema::iniciar_bandeja();
+    // shortcut: com --minimizado o passo 14 deixa a janela só na bandeja; até lá abre normalmente
+    let _ = abertura.minimizado;
+    servicos::avisar(&ui, "Bem-vindo ao Fechou a Conta! (versão nova em construção)");
+    ui.run()
 }

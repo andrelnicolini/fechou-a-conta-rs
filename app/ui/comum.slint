@@ -1,0 +1,122 @@
+// Peças comuns: tela vazia (até o passo dono preencher), aviso (toast), confirmação e busca rápida (Ctrl+K).
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+
+export struct ResultadoBusca {
+    tela: string,
+    vis: string,
+    icone: string,
+    rotulo: string,
+}
+
+export component TelaVazia inherits Rectangle {
+    in property <string> icone;
+    in property <string> titulo;
+    in property <string> vis;
+    in property <string> passo;
+    VerticalLayout {
+        padding: 32px;
+        spacing: 10px;
+        alignment: start;
+        Text { text: root.icone + "  " + root.titulo; font-size: 22px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+        Text {
+            text: "Esta tela chega no passo " + root.passo + " da reescrita." + (root.vis == "" ? "" : "  (vista: " + root.vis + ")");
+            color: Tema.apagado;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component Aviso inherits Rectangle {
+    in property <string> texto;
+    width: min(texto-aviso.preferred-width + 40px, 560px);
+    height: texto-aviso.preferred-height + 24px;
+    border-radius: 10px;
+    background: #1f2937;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #0004;
+    texto-aviso := Text {
+        x: 20px;
+        width: parent.width - 40px;
+        text: root.texto;
+        color: #ffffff;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+}
+
+// Fundo escurecido que fecha ao clicar fora.
+component Cortina inherits Rectangle {
+    callback fechar();
+    background: #0007;
+    TouchArea { clicked => { root.fechar(); } }
+    @children
+}
+
+export component Confirmar inherits Cortina {
+    in property <string> texto;
+    callback responder(bool);
+    fechar => { root.responder(false); }
+    Rectangle {
+        width: min(480px, parent.width - 48px);
+        height: caixa.preferred-height;
+        border-radius: Tema.raio;
+        background: Tema.superficie;
+        TouchArea { }  // cliques na caixa não fecham
+        caixa := VerticalLayout {
+            padding: 24px;
+            spacing: 18px;
+            Text { text: root.texto; color: Tema.texto; wrap: word-wrap; font-size: 15px; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                Button { text: "Cancelar"; clicked => { root.responder(false); } }
+                Button { text: "Confirmar"; primary: true; clicked => { root.responder(true); } }
+            }
+        }
+    }
+}
+
+export component Busca inherits Cortina {
+    in property <[ResultadoBusca]> resultados;
+    callback buscar(string);
+    callback escolher(string, string);
+    Rectangle {
+        y: 80px;
+        width: min(620px, parent.width - 48px);
+        height: caixa.preferred-height;
+        border-radius: Tema.raio;
+        background: Tema.superficie;
+        TouchArea { }
+        caixa := VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            campo := LineEdit {
+                placeholder-text: "Buscar em todo o app (telas, cadastros…)";
+                edited(t) => { root.buscar(t); }
+                accepted => {
+                    if root.resultados.length > 0 { root.escolher(root.resultados[0].tela, root.resultados[0].vis); }
+                }
+            }
+            if root.resultados.length == 0 && campo.text != "": Text { text: "Nada encontrado."; color: Tema.apagado; }
+            ScrollView {
+                height: min(root.resultados.length * 38px, 380px);
+                VerticalLayout {
+                    for r in root.resultados: Rectangle {
+                        height: 38px;
+                        border-radius: 8px;
+                        background: toque.has-hover ? Tema.fundo : transparent;
+                        toque := TouchArea { clicked => { root.escolher(r.tela, r.vis); } }
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            spacing: 10px;
+                            Text { text: r.icone; vertical-alignment: center; }
+                            Text { text: r.rotulo; color: Tema.texto; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    init => { campo.focus(); }
+}

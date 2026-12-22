@@ -23,6 +23,9 @@ fc-import = { workspace = true }
 fc-sync = { workspace = true }
 fc-report = { workspace = true }
 slint = { workspace = true }
+chrono = { workspace = true }
+serde_json = { workspace = true }
+unicode-normalization = { workspace = true }
 tray-icon = { workspace = true }
 auto-launch = { workspace = true }
 open = { workspace = true }

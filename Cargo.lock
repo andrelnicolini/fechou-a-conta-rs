@@ -2160,6 +2160,7 @@ name = "fechou-a-conta"
 version = "0.1.0"
 dependencies = [
  "auto-launch",
+ "chrono",
  "directories",
  "fc-core",
  "fc-import",
@@ -2169,9 +2170,11 @@ dependencies = [
  "fc-sync",
  "fc-vault",
  "open",
+ "serde_json",
  "slint",
  "slint-build",
  "tray-icon",
+ "unicode-normalization",
 ]
 
 [[package]]
