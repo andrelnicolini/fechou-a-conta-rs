@@ -1,4 +1,4 @@
-// Janela principal: menu lateral, barra com o título da tela e o mês, conteúdo da tela atual e as camadas
+// Janela principal: barra de cima com as abas, menu lateral da aba, título da tela, conteúdo da tela atual e as camadas
 // comuns (busca Ctrl+K, confirmação, aviso). A lógica fica no Rust (src/main.rs e src/telas/).
 // as 24 fontes de Configurações › Cores e fonte (licenças OFL ao lado de cada arquivo)
 import "../fonts/cinzel.ttf";
@@ -28,6 +28,7 @@ import "../fonts/work-sans.ttf";
 import { Button, Palette } from "std-widgets.slint";
 import { Tema, Aparencia, TemaPronto, Amostra } from "tema.slint";
 import { Menu, GrupoMenu, ItemMenu } from "menu.slint";
+import { Barra } from "barra.slint";
 import { Aviso, Confirmar, Busca, ResultadoBusca } from "comum.slint";
 import { Conteudo } from "telas.slint";
 import { Acesso, Cadeado, Ac, PerfilAntigo } from "telas/acesso.slint";
@@ -85,6 +86,12 @@ export component Principal inherits Window {
     background: Tema.fundo;
 
     in property <[GrupoMenu]> menu;
+    // aba atual (posição em `menu`)
+    in property <int> grupo;
+    in property <string> perfil-nome;
+    in property <string> perfil-emoji;
+    in property <image> perfil-foto;
+    in property <bool> perfil-tem-foto;
     in property <string> titulo;
     in property <string> mes-rotulo;
     in property <string> tela: "painel";
@@ -123,74 +130,73 @@ export component Principal inherits Window {
             }
             reject
         }
-        HorizontalLayout {
-            Menu {
+        VerticalLayout {
+            Barra {
                 grupos: root.menu;
+                grupo: root.grupo;
                 tela: root.tela;
-                vis: root.vis;
+                mes-rotulo: root.mes-rotulo;
+                perfil-nome: root.perfil-nome;
+                perfil-emoji: root.perfil-emoji;
+                perfil-foto: root.perfil-foto;
+                perfil-tem-foto: root.perfil-tem-foto;
+                largura: root.largura;
                 ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
+                mudar-mes(d) => { root.mudar-mes(d); teclado.focus(); }
+                ocultar => { root.tecla("d", true, false); teclado.focus(); }
+                buscar => { root.busca-visivel = true; }
             }
-            VerticalLayout {
-                barra := Rectangle {
-                    background: Tema.superficie;
-                    Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
-                    // medidas fora dos layouts (sem laço): o título só divide a barra quando não cabe ao lado dos botões
-                    medida := Text { visible: false; text: root.titulo; font-size: Tema.tamanho * 1.67; font-weight: 700; }
-                    property <bool> estreito: root.largura - 264px - 48px - 10px < medida.preferred-width + resto.preferred-width;
+            HorizontalLayout {
+                vertical-stretch: 1;
+                // sem lateral no Dashboard (aba 0) e em Sobre e Configurações (último grupo)
+                if root.grupo > 0 && root.grupo < root.menu.length - 1: Menu {
+                    grupo: root.menu[root.grupo];
+                    tela: root.tela;
+                    vis: root.vis;
+                    ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
+                }
+                VerticalLayout {
                     VerticalLayout {
                         padding-left: 28px;
-                        padding-right: 20px;
+                        padding-right: 28px;
                         padding-top: 12px;
-                        padding-bottom: 12px;
-                        spacing: 8px;
-                        if barra.estreito: Text {
+                        padding-bottom: -8px;
+                        Text {
                             text: root.titulo;
-                            font-size: Tema.tamanho * 1.67;
-                            font-weight: 700;
+                            font-size: Tema.tamanho * 1.6;
+                            font-weight: 800;
                             color: Tema.texto;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            Text {
-                                text: barra.estreito ? "" : root.titulo;
-                                font-size: Tema.tamanho * 1.67;
-                                font-weight: 700;
-                                color: Tema.texto;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                            }
-                            resto := HorizontalLayout {
-                                spacing: 10px;
-                                horizontal-stretch: 0;
-                                Button { text: "◀"; width: 40px; clicked => { root.mudar-mes(-1); teclado.focus(); } }
-                                Text { text: root.mes-rotulo; color: Tema.texto; font-weight: 600; vertical-alignment: center; min-width: self.preferred-width + 16px; horizontal-alignment: center; }
-                                Button { text: "▶"; width: 40px; clicked => { root.mudar-mes(1); teclado.focus(); } }
-                                Button { text: "🔎 Buscar"; clicked => { root.busca-visivel = true; } }
-                                if Ac.em-demo: Rectangle {
-                                    border-radius: 8px;
-                                    background: #fef3c7;
-                                    width: demo-txt.preferred-width + 20px;
-                                    demo-txt := Text { text: "🧪 Dados de exemplo"; color: #92400e; font-weight: 600; }
-                                }
-                                if Ac.tem-pin && !Ac.em-demo: Button { text: "🔒"; width: 40px; clicked => { Ac.bloquear(); } }
-                                Button { text: Ac.em-demo ? "Sair do exemplo" : "Sair"; clicked => { Ac.sair(); } }
-                            }
+                    }
+                    if Ac.boas-vindas && root.tela == "painel": VerticalLayout {
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        BoasVindas {
+                            ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
+                            demo => { Ac.demo(); }
                         }
                     }
+                    Conteudo { tela: root.tela; vis: root.vis; vertical-stretch: 1; }
                 }
-                if Ac.boas-vindas && root.tela == "painel": VerticalLayout {
-                    padding-left: 28px;
-                    padding-right: 28px;
-                    padding-top: 20px;
-                    BoasVindas {
-                        ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
-                        demo => { Ac.demo(); }
-                    }
-                }
-                Conteudo { tela: root.tela; vis: root.vis; vertical-stretch: 1; }
             }
         }
+    }
+
+    // lançar uma conta de qualquer tela
+    if root.tela != "contas" || root.vis != "cad": Rectangle {
+        width: 52px;
+        height: 52px;
+        x: root.width - self.width - 28px;
+        y: root.height - self.height - 28px;
+        border-radius: self.width / 2;
+        background: fab.has-hover ? Tema.destaque.darker(0.12) : Tema.destaque;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000055;
+        animate background { duration: Tema.menos-anim ? 0 : 120ms; }
+        fab := TouchArea { clicked => { root.ir-para("contas", "cad"); teclado.focus(); } mouse-cursor: pointer; }
+        Text { text: "+"; color: Tema.sobre-destaque; font-size: 30px; font-weight: 400; horizontal-alignment: center; vertical-alignment: center; }
     }
 
     if root.busca-visivel: Busca {

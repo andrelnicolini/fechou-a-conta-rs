@@ -50,6 +50,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ui.set_tela(e.tela.into());
     ui.set_vis(e.vis.as_str().into());
     ui.set_titulo(registro::tela(e.tela).map_or("", |t| t.titulo).into());
+    ui.set_grupo(i32::try_from(registro::grupo(e.tela, &e.vis)).unwrap_or(0));
+    let apelido = e.dados.cfg.extras.get("nome").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
+    let perfil = e.sessao.as_ref().map(acesso::Sessao::perfil);
+    ui.set_perfil_nome(apelido.or(perfil).unwrap_or(if e.demo { "Exemplo" } else { "" }).into());
+    let (emoji, foto) = telas::config::eu::avatar(&e.dados);
+    ui.set_perfil_emoji(emoji.into());
+    ui.set_perfil_tem_foto(foto.is_some());
+    ui.set_perfil_foto(foto.unwrap_or_default());
     ui.set_mes_rotulo(e.rotulo_mes().into());
     ui.global::<Tema>().set_discreto(e.discreto);
     ui.global::<Ac>().set_boas_vindas(e.boas_vindas());

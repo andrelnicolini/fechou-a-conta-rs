@@ -1,0 +1,152 @@
+// Barra fina de cima (o #barra do original, v1.37): logo, abas dos grupos do menu, mês, ocultar valores, perfil e
+// ícones de Buscar, Sobre e Configurações. Janela estreita: as abas descem para uma segunda linha.
+import { Tema } from "tema.slint";
+import { GrupoMenu } from "menu.slint";
+import { Ac } from "telas/acesso.slint";
+import { Avatar } from "telas/cfg-eu.slint";
+
+export component BotaoBarra inherits Rectangle {
+    in property <string> texto;
+    in property <bool> ativo;
+    in property <bool> forte;
+    in property <length> largura-min: 34px;
+    callback clicado();
+    min-width: max(root.largura-min, rotulo.preferred-width + 16px);
+    height: 34px;
+    border-radius: 6px;
+    background: root.ativo ? Tema.destaque.with-alpha(0.32) : toque.has-hover ? Tema.menu-texto.with-alpha(0.12) : transparent;
+    animate background { duration: Tema.menos-anim ? 0 : 120ms; }
+    toque := TouchArea { clicked => { root.clicado(); } mouse-cursor: pointer; }
+    if root.ativo: Rectangle { y: parent.height - 3px; height: 3px; border-radius: 2px; background: Tema.menu-texto; }
+    rotulo := Text {
+        text: root.texto;
+        color: Tema.menu-texto.with-alpha(root.ativo || toque.has-hover ? 1 : 0.86);
+        font-size: root.forte ? Tema.tamanho * 0.92 : Tema.tamanho * 1.1;
+        font-weight: root.forte ? 700 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Abas inherits HorizontalLayout {
+    in property <[GrupoMenu]> grupos;
+    in property <int> grupo;
+    callback ir-para(string, string);
+    spacing: 2px;
+    alignment: start;
+    for g[n] in root.grupos: HorizontalLayout {
+        spacing: 2px;
+        if g.titulo != "" && n == root.grupos.length - 2: Rectangle {
+            width: 14px;
+            Rectangle { width: 2px; height: 22px; border-radius: 1px; background: Tema.menu-texto.with-alpha(0.35); }
+        }
+        if g.titulo != "": BotaoBarra {
+            texto: g.titulo.to-uppercase();
+            forte: true;
+            ativo: n == root.grupo;
+            clicado => { root.ir-para(g.itens[0].tela, g.itens[0].vis); }
+        }
+    }
+}
+
+export component Barra inherits Rectangle {
+    in property <[GrupoMenu]> grupos;
+    in property <int> grupo;
+    in property <string> tela;
+    in property <string> mes-rotulo;
+    in property <string> perfil-nome;
+    in property <string> perfil-emoji;
+    in property <image> perfil-foto;
+    in property <bool> perfil-tem-foto;
+    in property <length> largura;
+    callback ir-para(string, string);
+    callback mudar-mes(int);
+    callback ocultar();
+    callback buscar();
+    // abas numa segunda linha quando não cabem ao lado do resto
+    property <bool> duas-linhas: root.largura < (Ac.em-demo ? 1290px : 1140px);
+    background: @linear-gradient(90deg, Tema.menu-fundo.mix(Tema.destaque, 0.38) 0%, Tema.menu-fundo 75%);
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 6px;
+            Image {
+                source: @image-url("imagens/icone.png");
+                width: 30px;
+                height: 30px;
+                y: 2px;
+                TouchArea { clicked => { root.ir-para("painel", ""); } mouse-cursor: pointer; }
+            }
+            if root.largura >= 1500px: Text {
+                text: "Fechou a Conta!";
+                color: Tema.menu-texto;
+                font-size: Tema.tamanho * 1.25;
+                font-weight: 800;
+                vertical-alignment: center;
+            }
+            if !root.duas-linhas: Abas {
+                grupos: root.grupos;
+                grupo: root.grupo;
+                ir-para(t, v) => { root.ir-para(t, v); }
+            }
+            Rectangle { horizontal-stretch: 1; min-width: 8px; }
+            HorizontalLayout {
+                spacing: 2px;
+                horizontal-stretch: 0;
+                BotaoBarra { texto: "◀"; clicado => { root.mudar-mes(-1); } }
+                Text {
+                    text: root.mes-rotulo;
+                    color: Tema.menu-texto;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                    min-width: self.preferred-width + 12px;
+                }
+                BotaoBarra { texto: "▶"; clicado => { root.mudar-mes(1); } }
+            }
+            HorizontalLayout {
+                spacing: 2px;
+                horizontal-stretch: 0;
+                BotaoBarra { texto: Tema.discreto ? "🙈" : "👁️"; clicado => { root.ocultar(); } }
+                if Ac.em-demo: Rectangle {
+                    border-radius: 6px;
+                    background: #fef3c7;
+                    width: demo-txt.preferred-width + 20px;
+                    demo-txt := Text { text: "🧪 Dados de exemplo"; color: #92400e; font-weight: 600; }
+                }
+                if Ac.tem-pin && !Ac.em-demo: BotaoBarra { texto: "🔒"; clicado => { Ac.bloquear(); } }
+                HorizontalLayout {
+                    spacing: 6px;
+                    padding-left: 6px;
+                    padding-right: 4px;
+                    Avatar {
+                        lado: 28px;
+                        y: 3px;
+                        emoji: root.perfil-emoji;
+                        foto: root.perfil-foto;
+                        tem-foto: root.perfil-tem-foto;
+                    }
+                    if root.largura >= 1200px && root.perfil-nome != "": Text {
+                        text: root.perfil-nome;
+                        color: Tema.menu-texto;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                BotaoBarra { texto: "🔎"; clicado => { root.buscar(); } }
+                BotaoBarra { texto: "ℹ️"; ativo: root.tela == "sobre"; clicado => { root.ir-para("sobre", ""); } }
+                BotaoBarra { texto: "⚙️"; ativo: root.tela == "config"; clicado => { root.ir-para("config", ""); } }
+                BotaoBarra { texto: Ac.em-demo ? "Sair do exemplo" : "Sair"; forte: true; clicado => { Ac.sair(); } }
+            }
+        }
+        if root.duas-linhas: Abas {
+            grupos: root.grupos;
+            grupo: root.grupo;
+            ir-para(t, v) => { root.ir-para(t, v); }
+        }
+    }
+}

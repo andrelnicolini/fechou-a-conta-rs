@@ -1,4 +1,4 @@
-// Tela "Configurações" (notebook): seções à esquerda, a escolhida à direita com título, descrição e
+// Tela "Configurações" (notebook): seções em abas no topo; embaixo a escolhida com título, descrição e
 // "↺ Voltar ao padrão desta seção". As opções simples vêm da tabela OPC do original (src/telas/config.rs).
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
@@ -95,12 +95,14 @@ component LinhaOpcao inherits VerticalLayout {
     Rectangle { height: 1px; background: Tema.borda; }
 }
 
-component ItemMenuCfg inherits Rectangle {
+component AbaCfg inherits Rectangle {
     in property <SecaoCf> s;
     property <bool> ativo: Cf.secao == s.k;
-    height: 33px;
-    border-radius: 8px;
+    height: 32px;
+    width: rotulo.preferred-width + 20px;
+    border-radius: 6px;
     background: root.ativo ? Tema.destaque.transparentize(80%) : toque.has-hover ? Tema.fundo : transparent;
+    animate background { duration: Tema.menos-anim ? 0 : 120ms; }
     accessible-role: tab;
     accessible-label: s.nome;
     accessible-item-selected: root.ativo;
@@ -109,16 +111,13 @@ component ItemMenuCfg inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { Cf.abrir(s.k); }
     }
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 8px;
-        Text {
-            text: s.nome;
-            color: Tema.texto;
-            font-weight: root.ativo ? 700 : 400;
-            vertical-alignment: center;
-            overflow: elide;
-        }
+    if root.ativo: Rectangle { y: parent.height - 2px; height: 2px; border-radius: 1px; background: Tema.destaque; }
+    rotulo := Text {
+        text: s.nome;
+        color: Tema.texto;
+        font-weight: root.ativo ? 700 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 }
 
@@ -127,32 +126,31 @@ export component TelaConfig inherits Rectangle {
     // outra seção começa do topo
     property <string> sec: Cf.secao;
     changed sec => { rolo.content-y = 0; }
-    HorizontalLayout {
+    VerticalLayout {
         padding: 20px;
-        spacing: 20px;
+        spacing: 16px;
+        // seções em abas no topo, agrupadas; quebram em mais linhas quando não cabem
         Painel {
-            width: 270px;
-            ScrollView {
-                VerticalLayout {
-                    padding: 10px;
+            FlexboxLayout {
+                padding: 8px;
+                spacing: 2px;
+                for s in Cf.secoes: HorizontalLayout {
                     spacing: 2px;
-                    alignment: start;
-                    for s in Cf.secoes: VerticalLayout {
-                        if s.grupo != "": Text {
-                            text: s.grupo;
-                            color: Tema.apagado;
-                            font-weight: 700;
-                            font-size: Tema.tamanho * 0.9;
-                            height: self.preferred-height + 10px;
-                            vertical-alignment: bottom;
-                        }
-                        ItemMenuCfg { s: s; }
+                    if s.grupo != "": Text {
+                        text: s.grupo.to-uppercase();
+                        color: Tema.apagado;
+                        font-weight: 700;
+                        font-size: Tema.tamanho * 0.8;
+                        vertical-alignment: center;
+                        width: self.preferred-width + 16px;
+                        horizontal-alignment: right;
                     }
+                    AbaCfg { s: s; }
                 }
             }
         }
         rolo := ScrollView {
-            horizontal-stretch: 1;
+            vertical-stretch: 1;
             VerticalLayout {
                 spacing: 16px;
                 alignment: start;

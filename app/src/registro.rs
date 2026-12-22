@@ -61,11 +61,12 @@ const fn i(tela: &'static str, vis: &'static str, icone: &'static str, rotulo: &
 }
 
 /// Grupos do menu, na ordem do HTML do original (no notebook `menuOrdem`, `menuOcultos` e `menuCurto` não valem).
-/// O primeiro grupo, sem título, é o Dashboard; Sobre e Configurações ficam no rodapé do menu.
+/// Cada grupo com título é uma aba da barra de cima; o menu lateral mostra só os itens da aba atual. O último
+/// grupo, sem título, é Sobre e Configurações (ícones na barra).
 pub const MENU: [(&str, &[Item]); 7] = [
-    ("", &[i("painel", "", "📊", "Dashboard")]),
+    ("Dashboard", &[i("painel", "", "📊", "Dashboard")]),
     (
-        "🔎 Consultas",
+        "Consultas",
         &[
             i("contas", "con", "🧾", "Contas a pagar"),
             i("receb", "con", "📥", "A receber"),
@@ -78,7 +79,7 @@ pub const MENU: [(&str, &[Item]); 7] = [
         ],
     ),
     (
-        "🔄 Movimento",
+        "Movimento",
         &[
             i("saldos", "", "📒", "Saldos do mês (1º e último dia)"),
             i("extrato", "", "🔗", "Conciliação bancária"),
@@ -86,7 +87,7 @@ pub const MENU: [(&str, &[Item]); 7] = [
         ],
     ),
     (
-        "📑 Relatórios",
+        "Relatórios",
         &[
             i("relatorio", "", "📑", "Relatório do mês"),
             i("anual", "", "📆", "Relatório anual"),
@@ -95,7 +96,7 @@ pub const MENU: [(&str, &[Item]); 7] = [
         ],
     ),
     (
-        "➕ Cadastros",
+        "Cadastros",
         &[
             i("contas", "cad", "🧾", "Contas a pagar"),
             i("receb", "cad", "📥", "A receber"),
@@ -111,7 +112,7 @@ pub const MENU: [(&str, &[Item]); 7] = [
         ],
     ),
     (
-        "🧾 Notas fiscais",
+        "Notas fiscais",
         &[
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
             i("notas", "cad", "📤", "Enviar documentos"),
@@ -122,6 +123,13 @@ pub const MENU: [(&str, &[Item]); 7] = [
     ),
     ("", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor"), i("config", "", "⚙️", "Configurações")]),
 ];
+
+/// Aba (grupo do `MENU`) de uma tela: o item com a mesma tela e vista, senão o primeiro com a mesma tela.
+#[must_use]
+pub fn grupo(tela: &str, vis: &str) -> usize {
+    let achar = |f: &dyn Fn(&Item) -> bool| MENU.iter().position(|(_, itens)| itens.iter().any(f));
+    achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or(0)
+}
 
 /// Telas que podem abrir o app (`telaInicial`, opções do original).
 pub const TELAS_INICIAIS: [&str; 6] = ["painel", "contas", "receb", "notas", "extrato", "saldos"];
@@ -211,6 +219,16 @@ mod testes {
             assert!(MENU.iter().any(|(_, itens)| itens.iter().any(|i| i.tela == t.id)), "{} fora do menu", t.id);
         }
         assert!(TELAS_INICIAIS.iter().all(|t| tela(t).is_some()));
+    }
+
+    #[test]
+    fn aba_da_tela_pela_vista() {
+        assert_eq!(grupo("painel", ""), 0);
+        assert_eq!(grupo("contas", "con"), 1);
+        assert_eq!(grupo("contas", "cad"), 4);
+        assert_eq!(grupo("contas", "outra"), 1);
+        assert_eq!(grupo("notas", "cad"), 5);
+        assert_eq!(grupo("config", ""), 6);
     }
 
     #[test]

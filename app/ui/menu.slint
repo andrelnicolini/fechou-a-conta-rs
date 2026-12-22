@@ -1,4 +1,4 @@
-// Menu lateral (o #menu do notebook no original): marca, grupos com título e itens; Sobre e Configurações no rodapé.
+// Menu lateral (o #menu do notebook no original, v1.37): os itens da aba escolhida na barra de cima.
 import { ScrollView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 
@@ -18,8 +18,8 @@ component BotaoMenu inherits Rectangle {
     in property <ItemMenu> item;
     in property <bool> ativo;
     callback clicado();
-    height: max(36px, rotulo.preferred-height + 14px);
-    border-radius: 10px;
+    height: max(34px, rotulo.preferred-height + 12px);
+    border-radius: 6px;
     background: ativo ? #ffffff29 : toque.has-hover ? #ffffff14 : transparent;
     toque := TouchArea { clicked => { root.clicado(); } mouse-cursor: pointer; }
     if ativo: Rectangle { x: 0; width: 3px; height: parent.height - 12px; border-radius: 2px; background: #ffffff; }
@@ -38,41 +38,36 @@ component BotaoMenu inherits Rectangle {
     }
 }
 
+// Menu lateral estreito: só os itens do grupo (aba) atual, com o nome da aba em cima.
 export component Menu inherits Rectangle {
-    in property <[GrupoMenu]> grupos;
+    in property <GrupoMenu> grupo;
     in property <string> tela;
     in property <string> vis;
     callback ir-para(string, string);
-    width: 264px;
-    background: @linear-gradient(170deg, Tema.menu-fundo.mix(Tema.destaque, 0.38) 0%, Tema.menu-fundo 70%);
-    VerticalLayout {
-        padding: 10px;
-        spacing: 6px;
-        HorizontalLayout {
+    width: 220px;
+    background: Tema.menu-fundo;
+    Rectangle { x: parent.width - 1px; width: 1px; background: Tema.menu-texto.with-alpha(0.12); }
+    ScrollView {
+        VerticalLayout {
             padding: 8px;
-            spacing: 10px;
-            height: 52px;
-            Image { source: @image-url("imagens/icone.png"); width: 32px; height: 32px; }
-            Text { text: "Fechou a Conta!"; color: Tema.menu-texto; font-size: 17px; font-weight: 800; vertical-alignment: center; }
-        }
-        ScrollView {
+            padding-top: 4px;
+            spacing: 2px;
+            alignment: start;
             VerticalLayout {
-                spacing: 2px;
-                for g in root.grupos: VerticalLayout {
-                    spacing: 2px;
-                    if g.titulo != "": Text {
-                        text: g.titulo;
-                        font-size: 11px;
-                        color: Tema.menu-texto.with-alpha(0.62);
-                        height: 30px;
-                        vertical-alignment: bottom;
-                    }
-                    for it in g.itens: BotaoMenu {
-                        item: it;
-                        ativo: it.tela == root.tela && it.vis == root.vis;
-                        clicado => { root.ir-para(it.tela, it.vis); }
-                    }
+                padding-left: 10px;
+                Text {
+                    text: root.grupo.titulo.to-uppercase();
+                    font-size: Tema.tamanho * 0.85;
+                    font-weight: 700;
+                    color: Tema.menu-texto.with-alpha(0.58);
+                    height: 30px;
+                    vertical-alignment: center;
                 }
+            }
+            for it in root.grupo.itens: BotaoMenu {
+                item: it;
+                ativo: it.tela == root.tela && it.vis == root.vis;
+                clicado => { root.ir-para(it.tela, it.vis); }
             }
         }
     }
