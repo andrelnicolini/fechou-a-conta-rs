@@ -14,3 +14,8 @@ workspace = true
 fc-core = { workspace = true }
 chrono = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+# só nos testes: converte os goldens do formato antigo
+fc-legacy = { workspace = true }
+serde_json = { workspace = true }
