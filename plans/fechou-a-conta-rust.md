@@ -487,5 +487,8 @@ Caminho crítico: 0 → 1 → 3 → 9a → 9b → 11 → 13e/13g → 15 → 16 (
 | 2026-12-21 | `reqwest` com `native-tls` (SChannel do Windows) em vez de `rustls` | `rustls` 0.13 usa `aws-lc-rs`, que pede CMake/NASM para compilar; o SChannel já vem no Windows |
 | 2026-12-21 | `rusqlite` 0.43 (não 0.44) | `rusqlite_migration` 2.9 exige 0.43 e só pode haver uma `libsqlite3-sys` |
 | 2026-12-21 | Estilo Slint fixo `fluent-light` | O padrão segue o tema escuro do Windows |
+| 2026-12-21 | Tabelas guardam a entidade inteira em `dados` (JSON nativo, dinheiro em centavos) e as colunas de filtro/soma (`venc`, `valor_centavos`, `cat_id`…) são **colunas geradas** pelo SQLite a partir dele; `ordem INTEGER PRIMARY KEY` com índice não único em `id` | Uma fonte só (as colunas nunca divergem do JSON), nenhum campo se perde, e um id repetido no backup antigo não impede a importação |
+| 2026-12-21 | Constantes do original (`CFG_PADRAO`, `CFG_LOCAL`, categorias e fontes iniciais) lidas de `fixtures/golden/constantes.json`, gravado pelo oráculo | Mesmos valores do original sem copiar à mão |
+| 2026-12-21 | Argon2id com parâmetros fixos (64 MiB, t=3) em vez de calibrados | Calibrar se o desbloqueio ficar lento em PCs fracos |
 
 Plano original: Carlos Guilherme Klein — https://gist.github.com/carlosguilhermeklein/34a57d470310017b2a457efe62d505d8
