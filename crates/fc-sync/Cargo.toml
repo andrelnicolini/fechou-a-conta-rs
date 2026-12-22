@@ -16,7 +16,9 @@ fc-vault = { workspace = true }
 fc-store = { workspace = true }
 fc-legacy = { workspace = true }
 zip = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
+secrecy = { workspace = true }
 chrono = { workspace = true }
 thiserror = { workspace = true }
 
