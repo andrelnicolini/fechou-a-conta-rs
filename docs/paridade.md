@@ -49,6 +49,9 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Perfis: apagar | "Apagar um perfil…" escolhe qualquer perfil da lista | "Apagar este perfil…" só no perfil aberto (entrou com a senha), com duas confirmações e um `.fcbak` antes (sem backup não apaga) | apagar o perfil de outra pessoa sem a senha dela não pode |
 | Perfis: criar | campo "Novo perfil" | "Criar outro perfil" leva à tela de criar (nome, senha e código de recuperação) | perfil novo precisa de senha |
 | Código de recuperação novo | não existe | Segurança › "Gerar um código novo" (o de antes deixa de valer) | perdeu o papel do código, gera outro |
+| Sincronização: carregar o arquivo do tablet | sem backup que falhe, carrega igual | sem backup não carrega (avisa) | trocar todos os dados sem cópia não pode |
+| Sincronização: ligar | escolhe a pasta | avisa antes que o arquivo fica sem cifra | o resto do app é cifrado |
+| "Apagar tudo" e sincronização | mantém pastaBackup, pastaSync e dispositivo | igual (e também o registro do último backup) | — |
 | Backup: falha do automático | tenta de novo no próximo intervalo | avisa uma vez e espera 1 hora para tentar de novo | sem aviso repetido a cada 20 s |
 | "Apagar todos os dados" | apaga e recarrega a tela de entrada | faz um backup antes (se falhar, pergunta de novo), apaga e continua no perfil, com a mesma senha e o mesmo PIN | o perfil e a senha não são "dados"; a cópia antes evita perda sem volta |
 | Configurações › Segurança: esqueci o PIN | apagar os dados do aparelho e restaurar um backup | digitar a senha no campo "PIN atual" para trocar ou tirar o PIN (o cadeado já oferece "entrar com a senha") | a senha é a chave dos dados; apagar tudo por causa do PIN não faz sentido aqui |

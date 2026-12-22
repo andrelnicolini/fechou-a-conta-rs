@@ -33,6 +33,22 @@ pub struct AppEstado {
     pub demo: bool,
     pub ultima_atividade: Instant,
     pub trava_pin: TravaPin,
+    /// Gravar o arquivo da sincronização 3 s depois da última mudança nos dados.
+    pub sync: fc_sync::pasta::Atraso,
+    /// Resumo dos dados (sem o `cfg`) na última gravação: mudou = `mudouDesdeSync`.
+    assinatura: u64,
+}
+
+/// Como o original (`salvar`): só mudança fora do `cfg` conta como "mudou desde a sincronização".
+fn assinatura(d: &Dados) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut v = serde_json::to_value(d).unwrap_or_default();
+    if let Value::Object(m) = &mut v {
+        m.remove("cfg");
+    }
+    let mut h = std::hash::DefaultHasher::new();
+    v.to_string().hash(&mut h);
+    h.finish()
 }
 
 impl AppEstado {
@@ -44,6 +60,8 @@ impl AppEstado {
         let discreto = dados.cfg.extras.get("discretoAoAbrir").and_then(Value::as_bool).unwrap_or(false);
         Self {
             mes: mes_de(&dados.cfg, hoje),
+            assinatura: assinatura(&dados),
+            sync: fc_sync::pasta::Atraso::default(),
             dados,
             hoje,
             tela,
@@ -65,6 +83,15 @@ impl AppEstado {
             // não impede abrir: no pior caso o arquivo sem dono fica para a próxima vez
             let _ = s.apagar_anexos_orfaos(&self.dados);
         }
+        // as faturas acertadas ao abrir não são "mudança" para a sincronização
+        self.assinatura = assinatura(&self.dados);
+    }
+
+    /// Acabou de receber ou enviar a sincronização: os dados de agora são os sincronizados.
+    pub fn sincronizado(&mut self) {
+        self.assinatura = assinatura(&self.dados);
+        self.dados.cfg.mudou_desde_sync = Some(false);
+        self.sync.cancelar();
     }
 
     /// Sai do perfil: a chave do banco sai da memória junto com a sessão.
@@ -77,10 +104,16 @@ impl AppEstado {
     /// # Errors
     /// Erro de SQL; o banco fica como estava.
     pub fn salvar(&mut self) -> Result<(), Erro> {
-        match &mut self.sessao {
-            Some(s) => s.salvar(&self.dados),
-            None => Ok(()),
+        let nova = assinatura(&self.dados);
+        if nova != self.assinatura {
+            self.dados.cfg.mudou_desde_sync = Some(true);
+            self.sync.mudou(Instant::now());
         }
+        if let Some(s) = &mut self.sessao {
+            s.salvar(&self.dados)?;
+        }
+        self.assinatura = nova;
+        Ok(())
     }
 
     pub fn mexeu(&mut self) {
@@ -170,6 +203,20 @@ mod testes {
 
     fn hoje() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 15).unwrap()
+    }
+
+    #[test]
+    fn so_mudanca_nos_dados_conta_para_a_sincronizacao() {
+        let mut e = AppEstado::novo(Dados::exemplo(), hoje());
+        e.dados.cfg.extras.insert("tema".into(), json!("roxo"));
+        e.salvar().unwrap();
+        assert_ne!(e.dados.cfg.mudou_desde_sync, Some(true), "mudar só a configuração não conta");
+        e.dados.contas.clear();
+        e.salvar().unwrap();
+        assert_eq!(e.dados.cfg.mudou_desde_sync, Some(true));
+        e.sincronizado();
+        e.salvar().unwrap();
+        assert_eq!(e.dados.cfg.mudou_desde_sync, Some(false));
     }
 
     #[test]

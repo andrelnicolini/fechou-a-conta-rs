@@ -54,9 +54,10 @@ import { Cf, Opcao, SecaoCf } from "telas/config.slint";
 import { CfSeg } from "telas/cfg-seguranca.slint";
 import { CfDados } from "telas/cfg-dados.slint";
 import { CfPerfil } from "telas/cfg-perfil.slint";
+import { CfSync, LinhaSync } from "telas/cfg-sync.slint";
 import { Resumo } from "comum.slint";
 
-export { Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, En, Cg, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, BlocoConta, ParcelaConta, Resumo }
+export { Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, En, Cg, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, BlocoConta, ParcelaConta, Resumo }
 
 export component Principal inherits Window {
     title: "Fechou a Conta!";
@@ -85,6 +86,8 @@ export component Principal inherits Window {
     callback aviso-acao();
 
     in property <string> confirmar-texto;
+    in property <string> confirmar-sim: "Confirmar";
+    in property <string> confirmar-nao: "Cancelar";
     in property <bool> confirmar-visivel;
     callback confirmar-resposta(bool);
 
@@ -186,6 +189,8 @@ export component Principal inherits Window {
     if Ac.fase == "acesso": Acesso { }
     if root.confirmar-visivel: Confirmar {
         texto: root.confirmar-texto;
+        sim: root.confirmar-sim;
+        nao: root.confirmar-nao;
         responder(sim) => { root.confirmar-resposta(sim); teclado.focus(); }
     }
     if root.aviso-visivel: Aviso {

@@ -5,6 +5,7 @@
 pub mod dados;
 mod perfil;
 mod seguranca;
+pub mod sync;
 
 use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
 use fc_core::dinheiro::Centavos;
@@ -26,7 +27,7 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 9] = [
+const FALTA: [(&str, &str); 8] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
     ("lancar", "banco padrão por categoria e lançamento rápido (favoritos)"),
     ("listas", "colunas visíveis"),
@@ -34,7 +35,6 @@ const FALTA: [(&str, &str); 9] = [
     ("categorias", "subcategorias, regras aprendidas e entradas fixas"),
     ("relatorios", "o que vai no PDF e exportar para Excel"),
     ("comportamento", "atalhos de teclado"),
-    ("sync", "PC e tablet com os mesmos dados e o histórico"),
     ("app", "ajuda, tour e novidades"),
 ];
 
@@ -251,6 +251,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     seguranca::mostrar(ui, e);
     dados::mostrar(ui, e);
     perfil::mostrar(ui, e);
+    sync::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -288,6 +289,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     seguranca::ligar(ui);
     dados::ligar(ui, estado);
     perfil::ligar(ui, estado);
+    sync::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {

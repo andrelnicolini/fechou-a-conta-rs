@@ -174,14 +174,19 @@ fn exportar_json(ui: &Principal, est: &Estado) {
     }
 }
 
-/// Volta o perfil a um perfil novo (categorias padrão), guardando só a pasta e o registro do backup.
+/// Volta o perfil a um perfil novo (categorias padrão). Como o original, ficam a pasta de backup, a da sincronização
+/// e o `dispositivo` (mais o registro do último backup).
 fn limpar(ui: &Principal, e: &mut AppEstado) {
-    let manter: Vec<(String, Value)> = ["pastaBackup", "ultimoBackup"]
+    let manter: Vec<(String, Value)> = ["pastaBackup", "ultimoBackup", "pastaSync"]
         .into_iter()
         .filter_map(|k| e.dados.cfg.extras.get(k).map(|v| (k.to_owned(), v.clone())))
         .collect();
+    let dispositivo = e.dados.cfg.dispositivo.take();
     e.dados = acesso::dados_novos();
     e.dados.cfg.extras.extend(manter);
+    if dispositivo.is_some() {
+        e.dados.cfg.dispositivo = dispositivo;
+    }
     e.mes = an::mes_de(&e.dados.cfg, e.hoje);
     gravar(ui, e);
     if let Some(s) = &e.sessao {

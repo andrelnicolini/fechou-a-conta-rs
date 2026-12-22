@@ -241,6 +241,8 @@ export component Cortina inherits Rectangle {
 
 export component Confirmar inherits Cortina {
     in property <string> texto;
+    in property <string> sim: "Confirmar";
+    in property <string> nao: "Cancelar";
     callback responder(bool);
     fechar => { root.responder(false); }
     Rectangle {
@@ -256,8 +258,8 @@ export component Confirmar inherits Cortina {
             HorizontalLayout {
                 alignment: end;
                 spacing: 10px;
-                Botao { texto: "Cancelar"; clicked => { root.responder(false); } }
-                Botao { texto: "Confirmar"; primario: true; clicked => { root.responder(true); } }
+                Botao { texto: root.nao; clicked => { root.responder(false); } }
+                Botao { texto: root.sim; primario: true; clicked => { root.responder(true); } }
             }
         }
     }

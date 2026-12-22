@@ -11,6 +11,7 @@ use crate::Principal;
 thread_local! {
     static TEMPO_AVISO: Timer = Timer::default();
     static AO_CONFIRMAR: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::new(None);
+    static AO_NEGAR: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::new(None);
     static AO_AGIR: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::new(None);
 }
 
@@ -44,8 +45,24 @@ fn mostrar_aviso(ui: &Principal, texto: &str, ms: u64) {
 /// Pergunta antes de uma ação; `sim` só roda se a pessoa confirmar.
 pub fn confirmar(ui: &Principal, texto: &str, sim: impl FnOnce() + 'static) {
     AO_CONFIRMAR.with(|c| *c.borrow_mut() = Some(Box::new(sim)));
+    AO_NEGAR.with(|c| c.borrow_mut().take());
+    ui.set_confirmar_sim("Confirmar".into());
+    ui.set_confirmar_nao("Cancelar".into());
     ui.set_confirmar_texto(texto.into());
     ui.set_confirmar_visivel(true);
+}
+
+/// Duas saídas que fazem algo (ex.: conflito da sincronização). Fechar com Esc conta como `nao`.
+pub fn escolher(
+    ui: &Principal,
+    texto: &str,
+    (rotulo_sim, sim): (&str, impl FnOnce() + 'static),
+    (rotulo_nao, nao): (&str, impl FnOnce() + 'static),
+) {
+    confirmar(ui, texto, sim);
+    AO_NEGAR.with(|c| *c.borrow_mut() = Some(Box::new(nao)));
+    ui.set_confirmar_sim(rotulo_sim.into());
+    ui.set_confirmar_nao(rotulo_nao.into());
 }
 
 /// Liga a resposta do diálogo de confirmação e o botão do aviso (chamado uma vez pelo `main.rs`).
@@ -66,8 +83,9 @@ pub fn ligar(ui: &Principal) {
         if let Some(ui) = fraca.upgrade() {
             ui.set_confirmar_visivel(false);
         }
-        let acao = AO_CONFIRMAR.with(|c| c.borrow_mut().take());
-        if let Some(acao) = acao.filter(|_| sim) {
+        // tira os dois antes de rodar: a ação pode abrir outra confirmação
+        let (a_sim, a_nao) = (AO_CONFIRMAR.with(|c| c.borrow_mut().take()), AO_NEGAR.with(|c| c.borrow_mut().take()));
+        if let Some(acao) = if sim { a_sim } else { a_nao } {
             acao();
         }
     });
