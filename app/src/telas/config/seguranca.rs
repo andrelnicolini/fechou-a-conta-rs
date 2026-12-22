@@ -1,5 +1,6 @@
 //! Configurações › Segurança: trocar a senha, criar, trocar ou tirar o PIN e "Bloquear agora" (os painéis
-//! `fTrocarSenha` e `fPin` do original). Quem esqueceu o PIN digita a senha no lugar do PIN atual.
+//! `fTrocarSenha` e `fPin` do original), e os jeitos de recuperar o acesso (pergunta secreta e Windows Hello).
+//! Quem esqueceu o PIN digita a senha no lugar do PIN atual.
 
 use std::time::Instant;
 
@@ -51,6 +52,75 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     );
     let minutos = e.dados.cfg.extras.get("bloqueio").and_then(Value::as_u64).unwrap_or(15);
     s.set_info_pin(texto_pin(tem, minutos).into());
+    let j = sessao.and_then(|x| x.jeitos_atuais().ok());
+    s.set_pergunta_texto(j.as_ref().and_then(|j| j.pergunta.clone()).unwrap_or_default().into());
+    s.set_hello_ligado(j.is_some_and(|j| j.hello));
+}
+
+fn salvar_pergunta(ui: &Principal) {
+    let s = ui.global::<CfSeg>();
+    let Some(pergunta) =
+        usize::try_from(s.get_pergunta_atual()).ok().and_then(|i| fc_vault::pergunta::PERGUNTAS.get(i))
+    else {
+        return servicos::avisar(ui, "⚠️ Escolha uma pergunta.");
+    };
+    let r = estado().borrow().sessao.as_ref().map(|x| x.definir_pergunta(pergunta, &s.get_resposta()));
+    match r {
+        Some(Ok(())) => {
+            s.set_resposta(SharedString::new());
+            mostrar(ui, &estado().borrow());
+            servicos::avisar(ui, "🔑 Pergunta secreta salva.");
+        }
+        Some(Err(e)) => servicos::avisar(ui, &format!("⚠️ {}", e.0)),
+        None => {}
+    }
+}
+
+fn ligar_hello(ui: &Principal) {
+    let Some(perfil) = estado().borrow().sessao.as_ref().map(|x| x.perfil().to_owned()) else { return };
+    let fraca = ui.as_weak();
+    ui.global::<CfSeg>().set_ocupado(true);
+    trabalho::em_segundo_plano(
+        move || crate::sistema::hello::assinar(&perfil, true),
+        move |r| {
+            let Some(ui) = fraca.upgrade() else { return };
+            ui.global::<CfSeg>().set_ocupado(false);
+            let r = r.and_then(|ass| {
+                estado().borrow().sessao.as_ref().map_or(Ok(()), |x| x.definir_hello(&ass).map_err(|e| e.0))
+            });
+            match r {
+                Ok(()) => {
+                    mostrar(&ui, &estado().borrow());
+                    servicos::avisar(
+                        &ui,
+                        "🔐 Windows Hello ligado: se esquecer a senha, entre com ele neste computador.",
+                    );
+                }
+                Err(e) => servicos::avisar(&ui, &format!("⚠️ {e}")),
+            }
+        },
+    );
+}
+
+fn tirar_hello(ui: &Principal) {
+    let fraca = ui.as_weak();
+    servicos::confirmar(
+        ui,
+        "Desligar o Windows Hello? Se esquecer a senha, só a pergunta secreta vai servir.",
+        move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            let r = estado().borrow().sessao.as_ref().map(|x| x.tirar_hello().map(|()| x.perfil().to_owned()));
+            match r {
+                Some(Ok(perfil)) => {
+                    crate::sistema::hello::apagar(&perfil);
+                    mostrar(&ui, &estado().borrow());
+                    servicos::avisar(&ui, "Windows Hello desligado neste perfil.");
+                }
+                Some(Err(e)) => servicos::avisar(&ui, &format!("⚠️ {}", e.0)),
+                None => {}
+            }
+        },
+    );
 }
 
 fn trocar_senha(ui: &Principal) {
@@ -172,27 +242,14 @@ fn tirar_pin(ui: &Principal) {
     conferir(ui, &atual, Acao::Tirar);
 }
 
-fn novo_codigo(ui: &Principal) {
-    let fraca = ui.as_weak();
-    servicos::confirmar(
-        ui,
-        "Gerar um código de recuperação novo? O código de agora deixa de valer para entrar neste perfil.",
-        move || {
-            let Some(ui) = fraca.upgrade() else { return };
-            let r = estado().borrow().sessao.as_ref().map(Sessao::novo_codigo);
-            match r {
-                Some(Ok(c)) => ui.global::<CfSeg>().set_codigo(c.para_mostrar().to_string().into()),
-                Some(Err(e)) => servicos::avisar(&ui, &format!("⚠️ {}", e.0)),
-                None => {}
-            }
-        },
-    );
-}
-
 pub fn ligar(ui: &Principal) {
     let s = ui.global::<CfSeg>();
     let fraca = ui.as_weak();
-    s.on_novo_codigo(move || fraca.upgrade().iter().for_each(novo_codigo));
+    s.on_salvar_pergunta(move || fraca.upgrade().iter().for_each(salvar_pergunta));
+    let fraca = ui.as_weak();
+    s.on_ligar_hello(move || fraca.upgrade().iter().for_each(ligar_hello));
+    let fraca = ui.as_weak();
+    s.on_tirar_hello(move || fraca.upgrade().iter().for_each(tirar_hello));
     let fraca = ui.as_weak();
     s.on_trocar_senha(move || fraca.upgrade().iter().for_each(trocar_senha));
     let fraca = ui.as_weak();

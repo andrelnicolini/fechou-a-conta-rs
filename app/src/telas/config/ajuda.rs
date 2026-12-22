@@ -16,8 +16,8 @@ pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 /// `NOVIDADES` desta versão (a primeira em Rust).
 const NOVIDADES: [&str; 4] = [
     "🦀 O Fechou a Conta! foi reescrito em Rust: agora é um programa só, sem navegador embutido por dentro.",
-    "🔐 Os dados ficam cifrados no computador e só abrem com a sua senha (ou com o código de recuperação).",
-    "💾 Os backups .fcbak também são cifrados e restauram com a senha ou com o código de recuperação.",
+    "🔐 Os dados ficam cifrados no computador e só abrem com a sua senha. Esqueceu? Responda à pergunta secreta ou use o Windows Hello.",
+    "💾 Os backups .fcbak também são cifrados e restauram com a senha (ou a pergunta secreta) do dia do backup.",
     "🔁 A sincronização com o tablet continua do mesmo jeito.",
 ];
 

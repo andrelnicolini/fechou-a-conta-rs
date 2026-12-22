@@ -3,7 +3,7 @@
 Reescrita do [Fechou a Conta!](https://github.com/andrelnicolini/fechou-a-conta) como app nativo para Windows, sem navegador embutido:
 
 - interface em **Slint** (sem HTML);
-- dados num **SQLite criptografado** (SQLCipher), um banco por perfil, com a chave protegida pela senha e por um código de recuperação;
+- dados num **SQLite criptografado** (SQLCipher), um banco por perfil, com a chave protegida pela senha (e recuperável pela pergunta secreta ou pelo Windows Hello);
 - valores em **centavos inteiros**;
 - importa os backups do app atual e continua sincronizando com o APK do tablet.
 

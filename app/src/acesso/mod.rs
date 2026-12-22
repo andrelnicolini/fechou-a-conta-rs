@@ -13,7 +13,7 @@ use fc_core::entidades::Dados;
 use fc_core::id::Id;
 use fc_legacy::importar::Relatorio;
 use fc_store::Base;
-use fc_vault::{CodigoRecuperacao, Cofre, Kdf};
+use fc_vault::{Cofre, Jeitos, Kdf};
 use rand::Rng;
 use secrecy::SecretString;
 
@@ -24,6 +24,9 @@ const META_PIN: &str = "pin";
 /// Original: 5 PINs errados em seguida travam por 30 s.
 const PIN_ERROS: u32 = 5;
 const PIN_ESPERA: Duration = Duration::from_secs(30);
+
+/// Pergunta secreta escolhida e a resposta digitada.
+pub type Resposta = (String, String);
 
 /// Erro já com o texto para mostrar ao usuário.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +46,8 @@ impl From<fc_vault::ErroCofre> for Erro {
             E::Espere { segundos } => format!("Muitas tentativas erradas. Espere {segundos} s e tente de novo."),
             E::JaExiste => "Já existe um perfil com esse nome.".into(),
             E::NaoExiste => "Esse perfil não existe neste computador.".into(),
+            E::SemEsseJeito => "Este perfil não tem esse jeito de recuperar o acesso.".into(),
+            E::RespostaCurta => format!("A resposta precisa de pelo menos {} letras.", fc_vault::pergunta::MINIMO),
             outro => format!("Não deu para abrir o perfil: {outro}."),
         })
     }
@@ -158,7 +163,7 @@ pub fn ler_manifesto(arquivo: &Path) -> Result<fc_sync::backup::Manifesto, Erro>
 
 /// Restaura um `.fcbak` na pasta do perfil escrito nele e devolve o nome do perfil. Se o perfil já existe, a pasta de
 /// agora não é apagada: vai para `.substituidos/<perfil>-<data>` (fora da lista de perfis). O perfil restaurado abre
-/// com a senha que tinha no dia do backup, ou com o código de recuperação.
+/// com a senha que tinha no dia do backup (ou com a pergunta secreta / código de recuperação daquele dia).
 ///
 /// # Errors
 /// Arquivo que não é backup, nome de perfil inválido, erro de disco (aí a pasta de antes volta para o lugar).
@@ -240,17 +245,18 @@ impl fmt::Debug for Sessao {
 }
 
 impl Sessao {
-    /// Cria a pasta, o cofre e o banco de um perfil novo com `dados`. O código de recuperação volta uma vez só.
+    /// Cria a pasta, o cofre (com a pergunta secreta) e o banco de um perfil novo com `dados`.
     ///
     /// # Errors
-    /// Nome inválido, perfil que já existe, erro de disco.
+    /// Nome inválido, perfil que já existe, resposta curta, erro de disco.
     pub fn criar(
         raiz: &Path,
         nome: &str,
         senha: &SecretString,
         dados: &Dados,
-    ) -> Result<(Self, CodigoRecuperacao), Erro> {
-        Self::criar_com(raiz, nome, senha, dados, Kdf::PADRAO)
+        pergunta: &Resposta,
+    ) -> Result<Self, Erro> {
+        Self::criar_com(raiz, nome, senha, dados, Kdf::PADRAO, pergunta)
     }
 
     pub(crate) fn criar_com(
@@ -259,17 +265,18 @@ impl Sessao {
         senha: &SecretString,
         dados: &Dados,
         kdf: Kdf,
-    ) -> Result<(Self, CodigoRecuperacao), Erro> {
+        (pergunta, resposta): &Resposta,
+    ) -> Result<Self, Erro> {
         let nome = nome_valido(nome)?;
         let pasta = raiz.join(nome);
         if pasta.exists() {
             return Err(Erro("Já existe um perfil com esse nome.".into()));
         }
         let r = (|| {
-            let (cofre, codigo) = Cofre::criar_com(&pasta, nome, senha, kdf)?;
+            let cofre = Cofre::criar_com(&pasta, nome, senha, kdf, pergunta, resposta)?;
             let mut base = Base::abrir(&pasta.join(BANCO), cofre.chave_banco())?;
             base.gravar_dados(dados)?;
-            Ok((Self { cofre, pasta: pasta.clone(), base }, codigo))
+            Ok(Self { cofre, pasta: pasta.clone(), base })
         })();
         if r.is_err() {
             // a pasta acabou de ser criada por esta chamada: sem limpar, o nome ficaria preso a um perfil pela metade
@@ -286,13 +293,42 @@ impl Sessao {
         Self::abrir(cofre, pasta)
     }
 
-    /// Esqueceu a senha: entra com o código de recuperação e grava a senha nova.
+    /// Jeitos de recuperar o acesso de um perfil (lidos sem a senha).
+    ///
+    /// # Errors
+    /// Nome inválido, perfil inexistente ou `chaves.json` estragado.
+    pub fn jeitos(raiz: &Path, nome: &str) -> Result<Jeitos, Erro> {
+        Ok(Cofre::jeitos(&raiz.join(nome_valido(nome)?), nome.trim())?)
+    }
+
+    /// Esqueceu a senha: entra com a resposta da pergunta secreta (ou, num perfil antigo que ainda não escolheu a
+    /// pergunta, com o código de recuperação) e grava a senha nova.
     ///
     /// # Errors
     /// Como `entrar`.
-    pub fn recuperar(raiz: &Path, nome: &str, codigo: &str, nova: &SecretString) -> Result<(Self, Dados), Erro> {
+    pub fn recuperar(raiz: &Path, nome: &str, resposta: &str, nova: &SecretString) -> Result<(Self, Dados), Erro> {
         let pasta = raiz.join(nome_valido(nome)?);
-        let cofre = Cofre::recuperar(&pasta, nome.trim(), codigo, nova)?;
+        let j = Cofre::jeitos(&pasta, nome.trim())?;
+        let cofre = if j.pergunta.is_none() && j.codigo_antigo {
+            Cofre::recuperar_codigo(&pasta, nome.trim(), resposta, nova)?
+        } else {
+            Cofre::recuperar_pergunta(&pasta, nome.trim(), resposta, nova)?
+        };
+        Self::abrir(cofre, pasta)
+    }
+
+    /// Esqueceu a senha: entra com a assinatura do Windows Hello e grava a senha nova.
+    ///
+    /// # Errors
+    /// Como `entrar`.
+    pub fn recuperar_hello(
+        raiz: &Path,
+        nome: &str,
+        assinatura: &[u8],
+        nova: &SecretString,
+    ) -> Result<(Self, Dados), Erro> {
+        let pasta = raiz.join(nome_valido(nome)?);
+        let cofre = Cofre::recuperar_hello(&pasta, nome.trim(), assinatura, nova)?;
         Self::abrir(cofre, pasta)
     }
 
@@ -349,9 +385,29 @@ impl Sessao {
     }
 
     /// # Errors
+    /// Se o `chaves.json` não puder ser lido.
+    pub fn jeitos_atuais(&self) -> Result<Jeitos, Erro> {
+        Ok(Cofre::jeitos(&self.pasta, self.cofre.perfil())?)
+    }
+
+    /// Escolhe ou troca a pergunta secreta (o código de recuperação antigo deixa de valer).
+    ///
+    /// # Errors
+    /// Resposta curta; se o `chaves.json` não puder ser gravado.
+    pub fn definir_pergunta(&self, pergunta: &str, resposta: &str) -> Result<(), Erro> {
+        Ok(self.cofre.definir_pergunta(&self.pasta, pergunta, resposta)?)
+    }
+
+    /// # Errors
     /// Se o `chaves.json` não puder ser gravado.
-    pub fn novo_codigo(&self) -> Result<CodigoRecuperacao, Erro> {
-        Ok(self.cofre.novo_codigo(&self.pasta)?)
+    pub fn definir_hello(&self, assinatura: &[u8]) -> Result<(), Erro> {
+        Ok(self.cofre.definir_hello(&self.pasta, assinatura)?)
+    }
+
+    /// # Errors
+    /// Se o `chaves.json` não puder ser gravado.
+    pub fn tirar_hello(&self) -> Result<(), Erro> {
+        Ok(self.cofre.tirar_hello(&self.pasta)?)
     }
 
     /// Backup `.fcbak` deste perfil em `destino`, com rodízio (`manter`, de 5 a 500). Devolve o arquivo criado.
@@ -516,6 +572,10 @@ mod testes {
         SecretString::from(s.to_owned())
     }
 
+    fn resposta() -> Resposta {
+        (fc_vault::pergunta::PERGUNTAS[0].into(), "Rex".into())
+    }
+
     #[test]
     fn nomes_de_perfil() {
         assert_eq!(nome_valido("  Casa  "), Ok("Casa"));
@@ -533,7 +593,7 @@ mod testes {
         let raiz = tempfile::tempdir().unwrap();
         let mut d = dados_novos();
         d.cfg.extras.insert("nome".into(), "Antes".into());
-        let (s, _) = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO).unwrap();
+        let s = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO, &resposta()).unwrap();
         let bk = raiz.path().join("bk");
         std::fs::create_dir_all(&bk).unwrap();
         let arq = s.backup(&bk, 30, chrono::Local::now()).unwrap();
@@ -564,9 +624,9 @@ mod testes {
         let mut d = dados_novos();
         assert!(!d.cats.is_empty(), "perfil novo já vem com as categorias padrão");
         d.cfg.extras.insert("nome".into(), "Ana".into());
-        let (mut s, codigo) = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO).unwrap();
+        let mut s = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO, &resposta()).unwrap();
         assert_eq!(perfis(raiz.path()), ["Casa"]);
-        assert!(Sessao::criar_com(raiz.path(), "Casa", &senha("outra123"), &d, Kdf::MINIMO).is_err());
+        assert!(Sessao::criar_com(raiz.path(), "Casa", &senha("outra123"), &d, Kdf::MINIMO, &resposta()).is_err());
 
         assert!(!s.tem_pin());
         assert!(s.definir_pin(Some("12a4")).is_err());
@@ -598,7 +658,7 @@ mod testes {
         );
         drop(s);
 
-        let (s, _) = Sessao::recuperar(raiz.path(), "Casa", &codigo.para_mostrar(), &senha("nova-senha")).unwrap();
+        let (s, _) = Sessao::recuperar(raiz.path(), "Casa", "rex", &senha("nova-senha")).unwrap();
         s.definir_pin(None).unwrap();
         assert!(!s.tem_pin());
         drop(s);

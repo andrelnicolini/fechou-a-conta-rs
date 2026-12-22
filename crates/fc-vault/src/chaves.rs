@@ -1,5 +1,7 @@
-//! `chaves.json`: a chave do banco cifrada duas vezes (pela senha e pelo código de recuperação).
-//! Argon2id deriva a chave de cada cópia; XChaCha20-Poly1305 cifra, com perfil, cópia e parâmetros como dado associado.
+//! `chaves.json`: a chave do banco cifrada uma vez por jeito de entrar (senha, resposta da pergunta secreta,
+//! assinatura do Windows Hello). Argon2id deriva a chave de cada cópia; XChaCha20-Poly1305 cifra, com perfil, cópia
+//! e parâmetros como dado associado. Arquivos da versão 1 trazem a cópia do código de recuperação, que só é lida
+//! até a pessoa escolher a pergunta secreta.
 
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::Engine;
@@ -13,7 +15,9 @@ use zeroize::Zeroizing;
 use crate::ErroCofre;
 
 pub(crate) const ARQUIVO: &str = "chaves.json";
-const VERSAO: u32 = 1;
+const VERSAO: u32 = 2;
+/// Rótulo do dado associado: fixo desde a versão 1, para as cópias antigas continuarem abrindo.
+const ROTULO: &str = "fechou-a-conta/chaves/v1";
 
 /// Parâmetros do Argon2id (memória em KiB).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,52 +51,66 @@ pub(crate) struct Copia {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Pergunta {
+    pub texto: String,
+    pub copia: Copia,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Envelope {
     pub versao: u32,
     pub perfil: String,
     pub kdf: Kdf,
     pub senha: Copia,
-    pub recuperacao: Copia,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pergunta: Option<Pergunta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hello: Option<Copia>,
+    /// Só em arquivos antigos (código de recuperação); some ao escolher a pergunta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recuperacao: Option<Copia>,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum Vaga {
     Senha,
+    Pergunta,
+    Hello,
     Recuperacao,
 }
 
 impl Envelope {
-    pub(crate) fn novo(
-        perfil: &str,
-        kdf: Kdf,
-        chave: &[u8; 32],
-        senha: &[u8],
-        codigo: &[u8],
-    ) -> Result<Self, ErroCofre> {
+    pub(crate) fn novo(perfil: &str, kdf: Kdf, chave: &[u8; 32], senha: &[u8]) -> Result<Self, ErroCofre> {
         let kdf = kdf.validar()?;
         Ok(Self {
             versao: VERSAO,
             perfil: perfil.to_owned(),
             kdf,
             senha: selar(perfil, kdf, Vaga::Senha, senha, chave)?,
-            recuperacao: selar(perfil, kdf, Vaga::Recuperacao, codigo, chave)?,
+            pergunta: None,
+            hello: None,
+            recuperacao: None,
         })
     }
 
     pub(crate) fn de_bytes(b: &[u8], perfil: &str) -> Result<Self, ErroCofre> {
-        let e: Self = serde_json::from_slice(b).map_err(|_| ErroCofre::Adulterado)?;
-        if e.versao != VERSAO || e.perfil != perfil {
+        let mut e: Self = serde_json::from_slice(b).map_err(|_| ErroCofre::Adulterado)?;
+        if !(1..=VERSAO).contains(&e.versao) || e.perfil != perfil {
             return Err(ErroCofre::Adulterado);
         }
         e.kdf.validar()?;
+        e.versao = VERSAO;
         Ok(e)
     }
 
     pub(crate) fn abrir(&self, vaga: Vaga, segredo: &[u8]) -> Result<Zeroizing<[u8; 32]>, ErroCofre> {
         let c = match vaga {
-            Vaga::Senha => &self.senha,
-            Vaga::Recuperacao => &self.recuperacao,
-        };
+            Vaga::Senha => Some(&self.senha),
+            Vaga::Pergunta => self.pergunta.as_ref().map(|p| &p.copia),
+            Vaga::Hello => self.hello.as_ref(),
+            Vaga::Recuperacao => self.recuperacao.as_ref(),
+        }
+        .ok_or(ErroCofre::SemEsseJeito)?;
         let sal: [u8; 16] = b64(&c.sal)?;
         let nonce: [u8; 24] = b64(&c.nonce)?;
         let cifra = B64.decode(&c.cifra).map_err(|_| ErroCofre::Adulterado)?;
@@ -114,8 +132,17 @@ impl Envelope {
         let nova = selar(&self.perfil, self.kdf, vaga, segredo, chave)?;
         match vaga {
             Vaga::Senha => self.senha = nova,
-            Vaga::Recuperacao => self.recuperacao = nova,
+            Vaga::Hello => self.hello = Some(nova),
+            // a pergunta tem texto: usar `definir_pergunta`; a recuperação antiga só é lida
+            Vaga::Pergunta | Vaga::Recuperacao => return Err(ErroCofre::Cifra),
         }
+        Ok(())
+    }
+
+    pub(crate) fn definir_pergunta(&mut self, texto: &str, resposta: &[u8], chave: &[u8; 32]) -> Result<(), ErroCofre> {
+        let copia = selar(&self.perfil, self.kdf, Vaga::Pergunta, resposta, chave)?;
+        self.pergunta = Some(Pergunta { texto: texto.to_owned(), copia });
+        self.recuperacao = None;
         Ok(())
     }
 }
@@ -133,6 +160,11 @@ fn selar(perfil: &str, kdf: Kdf, vaga: Vaga, segredo: &[u8], chave: &[u8; 32]) -
     Ok(Copia { sal: B64.encode(sal), nonce: B64.encode(nonce), cifra: B64.encode(cifra) })
 }
 
+#[cfg(test)]
+pub(crate) fn selar_para_teste(perfil: &str, kdf: Kdf, segredo: &[u8], chave: &[u8; 32]) -> Copia {
+    selar(perfil, kdf, Vaga::Recuperacao, segredo, chave).unwrap()
+}
+
 fn derivar(kdf: Kdf, segredo: &[u8], sal: &[u8; 16]) -> Result<Zeroizing<[u8; 32]>, ErroCofre> {
     let params = Params::new(kdf.m, kdf.t, kdf.p, Some(32)).map_err(|_| ErroCofre::ParametrosFracos)?;
     let mut k = Zeroizing::new([0u8; 32]);
@@ -145,9 +177,11 @@ fn derivar(kdf: Kdf, segredo: &[u8], sal: &[u8; 16]) -> Result<Zeroizing<[u8; 32
 fn aad(perfil: &str, kdf: Kdf, vaga: Vaga) -> Vec<u8> {
     let v = match vaga {
         Vaga::Senha => "senha",
+        Vaga::Pergunta => "pergunta",
+        Vaga::Hello => "hello",
         Vaga::Recuperacao => "recuperacao",
     };
-    format!("fechou-a-conta/chaves/v{VERSAO}|{perfil}|{v}|m={},t={},p={}", kdf.m, kdf.t, kdf.p).into_bytes()
+    format!("{ROTULO}|{perfil}|{v}|m={},t={},p={}", kdf.m, kdf.t, kdf.p).into_bytes()
 }
 
 fn b64<const N: usize>(s: &str) -> Result<[u8; N], ErroCofre> {

@@ -127,10 +127,12 @@ fn grava_tres_segundos_depois_da_ultima_mudanca() {
 }
 
 fn perfil_novo(pasta_perfil: &std::path::Path, senha: &str) -> (Base, Cofre, String) {
-    let (cofre, codigo) = Cofre::criar_com(pasta_perfil, "Casa", &SecretString::from(senha), Kdf::MINIMO).unwrap();
+    let pergunta = fc_vault::pergunta::PERGUNTAS[1];
+    let cofre =
+        Cofre::criar_com(pasta_perfil, "Casa", &SecretString::from(senha), Kdf::MINIMO, pergunta, "Ijuí").unwrap();
     let mut base = Base::abrir(&pasta_perfil.join("dados.db"), cofre.chave_banco()).unwrap();
     base.gravar_dados(&Dados::exemplo()).unwrap();
-    (base, cofre, codigo.para_mostrar().to_string())
+    (base, cofre, "ijui".into())
 }
 
 fn hora(h: u32, m: u32) -> DateTime<Local> {
@@ -138,11 +140,11 @@ fn hora(h: u32, m: u32) -> DateTime<Local> {
 }
 
 #[test]
-fn backup_restaura_com_senha_e_com_codigo() {
+fn backup_restaura_com_senha_e_com_a_pergunta() {
     let dir = tempfile::tempdir().unwrap();
     let perfil = dir.path().join("perfil");
     let destino = dir.path().join("backups");
-    let (base, cofre, codigo) = perfil_novo(&perfil, "senha antiga");
+    let (base, cofre, resposta) = perfil_novo(&perfil, "senha antiga");
     let arq = backup::fazer(&base, cofre.chave_banco(), &perfil, &destino, "Casa", hora(10, 0), 30).unwrap();
     assert_eq!(arq.extension().unwrap(), "fcbak");
     assert_eq!(backup::manifesto(&arq).unwrap().perfil, "Casa");
@@ -160,7 +162,7 @@ fn backup_restaura_com_senha_e_com_codigo() {
 
     let r2 = dir.path().join("restaurado2");
     backup::restaurar(&arq, &r2).unwrap();
-    let c2 = Cofre::recuperar(&r2, "Casa", &codigo, &SecretString::from("outra")).unwrap();
+    let c2 = Cofre::recuperar_pergunta(&r2, "Casa", &resposta, &SecretString::from("outra")).unwrap();
     assert_eq!(
         Base::abrir(&r2.join("dados.db"), c2.chave_banco()).unwrap().carregar_dados().unwrap(),
         Dados::exemplo()

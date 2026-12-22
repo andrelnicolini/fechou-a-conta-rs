@@ -2,7 +2,7 @@
 
 Respostas dadas no app, uma a uma. Serve de lista do que fazer; marcar `(feito)` ao terminar cada linha.
 
-## Recuperar o acesso (sem código de recuperação)
+## Recuperar o acesso (sem código de recuperação) (feito)
 
 - Dois jeitos: **Windows Hello** (PIN, digital ou rosto; só neste computador) e **pergunta secreta** (como no app antigo).
 - Windows Hello com chave guardada pelo Hello (KeyCredentialManager, chave no TPM): a assinatura de um desafio fixo abre a cópia da chave do banco. Sem Hello ligado no Windows, o app oferece só a pergunta. (O André vai ligar o PIN do Windows.)

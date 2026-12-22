@@ -2,6 +2,8 @@
 //! o renderizador. O `unsafe` do app fica só aqui (chamadas diretas da API do Windows), cada um com o seu porquê.
 #![allow(unsafe_code)]
 
+pub mod hello;
+
 use std::cell::RefCell;
 
 use slint::ComponentHandle;
@@ -44,30 +46,37 @@ mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         ASFW_ANY, AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId, SetForegroundWindow,
     };
-    use windows::core::{PCWSTR, w};
+    use windows::core::{HSTRING, PCWSTR, w};
 
-    const TRAVA: PCWSTR = w!("Local\\FechouAContaRs");
-    const CHAMADA: PCWSTR = w!("Local\\FechouAContaRs.Abrir");
+    /// Nomes da trava e do evento. Só em testes (build de depuração com `FC_DADOS`), outro nome: assim a cópia de
+    /// teste abre mesmo com o app instalado aberto.
+    fn nomes() -> (HSTRING, HSTRING) {
+        let teste = cfg!(debug_assertions) && std::env::var_os("FC_DADOS").is_some();
+        let base = if teste { "Local\\FechouAContaRs.Teste" } else { "Local\\FechouAContaRs" };
+        (HSTRING::from(base), HSTRING::from(format!("{base}.Abrir")))
+    }
 
     /// `None` se já há outra aberta (e ela foi chamada); senão, o evento que a próxima vai sinalizar.
     pub fn trava() -> Option<isize> {
+        let (trava, chamada) = nomes();
+        let (trava_p, chamada_p) = (PCWSTR(trava.as_ptr()), PCWSTR(chamada.as_ptr()));
         // SAFETY: nomes constantes terminados em zero; a trava fica aberta até o processo sair (de propósito)
         let ja_existe = unsafe {
-            let _ = CreateMutexW(None, true, TRAVA);
+            let _ = CreateMutexW(None, true, trava_p);
             GetLastError() == ERROR_ALREADY_EXISTS
         };
         if ja_existe {
             // SAFETY: idem; deixa a outra instância vir para a frente e sinaliza o evento dela
             unsafe {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
-                if let Ok(ev) = OpenEventW(EVENT_MODIFY_STATE, false, CHAMADA) {
+                if let Ok(ev) = OpenEventW(EVENT_MODIFY_STATE, false, chamada_p) {
                     let _ = SetEvent(ev);
                 }
             }
             return None;
         }
         // SAFETY: evento automático com nome constante; fica aberto até o processo sair
-        unsafe { CreateEventW(None, false, false, CHAMADA) }.ok().map(|h| h.0 as isize)
+        unsafe { CreateEventW(None, false, false, chamada_p) }.ok().map(|h| h.0 as isize)
     }
 
     /// Espera a próxima instância chamar (bloqueia a thread).

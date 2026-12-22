@@ -99,7 +99,7 @@ component Lado inherits Rectangle {
 export global Ac {
     // acesso | app | cadeado
     in-out property <string> fase: "acesso";
-    // inicio | entrar | criar | esqueci | codigo | importar | importar-senha
+    // inicio | entrar | criar | esqueci | migrar | relatorio | importar | importar-senha
     in-out property <string> vista: "entrar";
     in property <[string]> perfis;
     in-out property <int> perfil-atual;
@@ -107,8 +107,14 @@ export global Ac {
     // recado neutro (ex.: "backup restaurado, entre com a senha da época")
     in-out property <string> info;
     in property <bool> ocupado;
-    in property <string> codigo;
     in property <string> relatorio;
+    // pergunta secreta: lista fixa, a escolhida nos formulários e a do perfil em "Esqueci a senha"
+    in property <[string]> perguntas;
+    in-out property <int> pergunta-atual: 0;
+    in property <string> esqueci-pergunta;
+    in property <bool> esqueci-hello;
+    in property <bool> esqueci-codigo;
+    in property <bool> hello-disponivel;
     in-out property <[PerfilAntigo]> antigos;
     in property <bool> procurou;
     in property <string> pasta-antiga;
@@ -116,14 +122,21 @@ export global Ac {
     in property <string> importar-nome;
 
     callback entrar(string, string);
-    callback criar(string, string, string);
+    // nome, senha, repete, pergunta, resposta
+    callback criar(string, string, string, int, string);
+    // perfil, resposta (ou código antigo), senha nova, repete
     callback recuperar(string, string, string, string);
+    // perfil, senha nova, repete
+    callback recuperar-hello(string, string, string);
+    callback ver-jeitos(string);
+    // perfil antigo: pergunta e resposta antes de entrar
+    callback migrar(int, string);
     callback demo();
     callback restaurar();
     callback procurar-antigos();
     callback importar-escolhidos();
-    callback importar-criar(string, string, string);
-    callback codigo-ok();
+    callback importar-criar(string, string, string, int, string);
+    callback relatorio-ok();
 
     // cadeado
     in property <string> ola: "Sessão bloqueada";
@@ -208,13 +221,16 @@ export component Acesso inherits Rectangle {
                 Rotulo { text: "Senha (pelo menos 6 caracteres)"; }
                 senha-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
                 Rotulo { text: "Repita a senha"; }
-                repete-criar := LineEdit {
-                    input-type: password;
+                repete-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                Rotulo { text: "Pergunta secreta (para recuperar a senha)"; }
+                ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
+                Rotulo { text: "Resposta"; }
+                resposta-criar := LineEdit {
                     enabled: !Ac.ocupado;
-                    accepted => { Ac.criar(nome-criar.text, senha-criar.text, self.text); }
+                    accepted => { Ac.criar(nome-criar.text, senha-criar.text, repete-criar.text, Ac.pergunta-atual, self.text); }
                 }
                 Text {
-                    text: "Não há como abrir os dados sem a senha. Ao criar, você recebe um código de recuperação: guarde-o.";
+                    text: "Se esquecer a senha, você entra respondendo à pergunta" + (Ac.hello-disponivel ? " ou com o Windows Hello (PIN, digital ou rosto)." : ".") + " Maiúsculas e acentos da resposta não fazem diferença.";
                     color: Tema.apagado;
                     font-size: 12px;
                     wrap: word-wrap;
@@ -224,7 +240,7 @@ export component Acesso inherits Rectangle {
                     texto: Ac.ocupado ? "Criando…" : "Criar e entrar";
                     primario: true;
                     ativo: !Ac.ocupado;
-                    clicked => { Ac.criar(nome-criar.text, senha-criar.text, repete-criar.text); }
+                    clicked => { Ac.criar(nome-criar.text, senha-criar.text, repete-criar.text, Ac.pergunta-atual, resposta-criar.text); }
                 }
                 Link {
                     texto: Ac.perfis.length > 0 ? "← Já tenho perfil" : "← Voltar";
@@ -236,46 +252,74 @@ export component Acesso inherits Rectangle {
 
             if Ac.vista == "esqueci": VerticalLayout {
                 spacing: 10px;
-                Titulo { titulo: "Esqueci a senha"; sub: "Use o código de recuperação que você guardou ao criar o perfil."; }
+                Titulo {
+                    titulo: "Esqueci a senha";
+                    sub: Ac.esqueci-pergunta == "" && Ac.esqueci-codigo
+                        ? "Este perfil ainda é do código de recuperação: digite o código e crie uma senha nova."
+                        : "Crie uma senha nova e responda à pergunta secreta" + (Ac.esqueci-hello ? " ou use o Windows Hello." : ".");
+                }
                 Rotulo { text: "Perfil"; }
-                ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
-                Rotulo { text: "Código de recuperação"; }
-                codigo-esqueci := LineEdit { placeholder-text: "XXXX-XXXX-…"; enabled: !Ac.ocupado; }
+                ComboBox {
+                    model: Ac.perfis;
+                    current-index <=> Ac.perfil-atual;
+                    enabled: !Ac.ocupado;
+                    selected => { Ac.ver-jeitos(Ac.perfis[Ac.perfil-atual]); }
+                }
                 Rotulo { text: "Nova senha"; }
                 senha-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
                 Rotulo { text: "Repita a nova senha"; }
                 repete-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                Rotulo {
+                    text: Ac.esqueci-pergunta != "" ? Ac.esqueci-pergunta : Ac.esqueci-codigo ? "Código de recuperação" : "Resposta";
+                    wrap: word-wrap;
+                }
+                resposta-esqueci := LineEdit {
+                    placeholder-text: Ac.esqueci-pergunta != "" ? "" : "XXXX-XXXX-…";
+                    enabled: !Ac.ocupado;
+                    accepted => { Ac.recuperar(Ac.perfis[Ac.perfil-atual], self.text, senha-esqueci.text, repete-esqueci.text); }
+                }
                 if Ac.erro != "": Erro { text: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Conferindo…" : "Trocar a senha e entrar";
                     primario: true;
                     ativo: !Ac.ocupado;
-                    clicked => { Ac.recuperar(Ac.perfis[Ac.perfil-atual], codigo-esqueci.text, senha-esqueci.text, repete-esqueci.text); }
+                    clicked => { Ac.recuperar(Ac.perfis[Ac.perfil-atual], resposta-esqueci.text, senha-esqueci.text, repete-esqueci.text); }
+                }
+                if Ac.esqueci-hello: Botao {
+                    texto: "🔐 Usar o Windows Hello";
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.recuperar-hello(Ac.perfis[Ac.perfil-atual], senha-esqueci.text, repete-esqueci.text); }
                 }
                 Link { texto: "← Voltar para entrar"; ativo: !Ac.ocupado; clicado => { root.ir("entrar"); } }
+                init => { Ac.ver-jeitos(Ac.perfis[Ac.perfil-atual]); senha-esqueci.focus(); }
             }
 
-            if Ac.vista == "codigo": VerticalLayout {
-                spacing: 12px;
-                Titulo { titulo: "Guarde seu código de recuperação"; sub: "É a única forma de entrar se você esquecer a senha. Anote num papel ou num lugar seguro: ele não aparece de novo."; }
-                Rectangle {
-                    border-radius: 10px;
-                    background: #f0fdf4;
-                    border-color: Tema.destaque;
-                    border-width: 1px;
-                    height: codigo-texto.preferred-height + 28px;
-                    codigo-texto := Text {
-                        width: parent.width - 28px;
-                        text: Ac.codigo;
-                        font-family: "Consolas";
-                        font-size: 20px;
-                        font-weight: 700;
-                        // o fundo é sempre claro: o texto não segue o tema (no escuro ficava claro sobre claro)
-                        color: #14532d;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                    }
+            if Ac.vista == "migrar": VerticalLayout {
+                spacing: 10px;
+                Titulo {
+                    titulo: "Escolha a pergunta secreta";
+                    sub: "O código de recuperação foi aposentado. Agora, se esquecer a senha, você responde a esta pergunta" + (Ac.hello-disponivel ? " ou usa o Windows Hello." : ".") + " O código antigo deixa de valer.";
                 }
+                Rotulo { text: "Pergunta"; }
+                ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
+                Rotulo { text: "Resposta"; }
+                resposta-migrar := LineEdit {
+                    enabled: !Ac.ocupado;
+                    accepted => { Ac.migrar(Ac.pergunta-atual, self.text); }
+                }
+                if Ac.erro != "": Erro { text: Ac.erro; }
+                Botao {
+                    texto: Ac.ocupado ? "Salvando…" : "Salvar e entrar";
+                    primario: true;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.migrar(Ac.pergunta-atual, resposta-migrar.text); }
+                }
+                init => { resposta-migrar.focus(); }
+            }
+
+            if Ac.vista == "relatorio": VerticalLayout {
+                spacing: 12px;
+                Titulo { titulo: "Perfil criado"; sub: "Confira o que veio do app antigo."; }
                 if Ac.relatorio != "": VerticalLayout {
                     spacing: 6px;
                     Rotulo { text: "O que veio do app antigo"; }
@@ -288,8 +332,7 @@ export component Acesso inherits Rectangle {
                         }
                     }
                 }
-                anotei := Marcar { text: "Anotei o código num lugar seguro"; }
-                Botao { texto: "Continuar"; primario: true; ativo: anotei.checked; clicked => { Ac.codigo-ok(); } }
+                Botao { texto: "Continuar"; primario: true; clicked => { Ac.relatorio-ok(); } }
             }
 
             if Ac.vista == "importar": VerticalLayout {
@@ -344,17 +387,20 @@ export component Acesso inherits Rectangle {
                 Rotulo { text: "Senha nova (pelo menos 6 caracteres)"; }
                 senha-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
                 Rotulo { text: "Repita a senha"; }
-                repete-imp := LineEdit {
-                    input-type: password;
+                repete-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                Rotulo { text: "Pergunta secreta (para recuperar a senha)"; }
+                ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
+                Rotulo { text: "Resposta"; }
+                resposta-imp := LineEdit {
                     enabled: !Ac.ocupado;
-                    accepted => { Ac.importar-criar(nome-imp.text, senha-imp.text, self.text); }
+                    accepted => { Ac.importar-criar(nome-imp.text, senha-imp.text, repete-imp.text, Ac.pergunta-atual, self.text); }
                 }
                 if Ac.erro != "": Erro { text: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Criando…" : "Criar este perfil";
                     primario: true;
                     ativo: !Ac.ocupado;
-                    clicked => { Ac.importar-criar(nome-imp.text, senha-imp.text, repete-imp.text); }
+                    clicked => { Ac.importar-criar(nome-imp.text, senha-imp.text, repete-imp.text, Ac.pergunta-atual, resposta-imp.text); }
                 }
                 init => { senha-imp.focus(); }
             }

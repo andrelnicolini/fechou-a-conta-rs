@@ -17,7 +17,7 @@ use super::{
 use crate::estado::Estado;
 use crate::{Ac, PerfilAntigo, Principal, servicos, trabalho};
 
-/// Perfil criado esperando o "Anotei o código" para abrir.
+/// Perfil aberto esperando um passo antes de entrar (escolher a pergunta, ver o relatório da importação).
 type Pendente = (Sessao, Dados);
 
 #[derive(Default)]
@@ -42,6 +42,14 @@ pub fn estado() -> Estado {
 
 pub fn ligar(ui: &Principal, inicial: &Estado) {
     ESTADO.with(|e| *e.borrow_mut() = Some(inicial.clone()));
+    ui.global::<Ac>().set_perguntas(modelo(&fc_vault::pergunta::PERGUNTAS.map(String::from)));
+    // o Windows responde rápido, mas sem travar a abertura
+    let fraca = ui.as_weak();
+    trabalho::em_segundo_plano(crate::sistema::hello::disponivel, move |ok| {
+        if let Some(ui) = fraca.upgrade() {
+            ui.global::<Ac>().set_hello_disponivel(ok);
+        }
+    });
     voltar_ao_acesso(ui);
     ligar_entrada(ui);
     ligar_importacao(ui);
@@ -59,41 +67,27 @@ fn ligar_entrada(ui: &Principal) {
         em_segundo_plano(
             &ui,
             move || Sessao::entrar(&raiz(), &perfil, &senha),
-            |ui, (s, d)| entrou(ui, d, Some(s), false),
+            |ui, (s, d)| entrou_ou_migrar(ui, s, d),
         );
     });
 
     let fraca = ui.as_weak();
-    ac.on_criar(move |nome, senha, repete| {
+    ac.on_criar(move |nome, senha, repete, pergunta, resposta| {
         let Some(ui) = fraca.upgrade() else { return };
-        if let Err(e) = nome_valido(&nome).and_then(|_| senha_valida(&senha, &repete)) {
-            return ui.global::<Ac>().set_erro(e.0.into());
-        }
+        let r = nome_valido(&nome).and_then(|_| senha_valida(&senha, &repete)).and_then(|()| pergunta_valida(pergunta));
+        let pergunta = match r {
+            Ok(p) => p,
+            Err(e) => return ui.global::<Ac>().set_erro(e.0.into()),
+        };
         let (nome, senha) = (nome.to_string(), SecretString::from(senha.to_string()));
+        let resposta = (pergunta.to_owned(), resposta.to_string());
         em_segundo_plano(
             &ui,
             move || {
                 let d = dados_novos();
-                Sessao::criar(&raiz(), &nome, &senha, &d).map(|(s, c)| (s, d, c.para_mostrar().to_string()))
+                Sessao::criar(&raiz(), &nome, &senha, &d, &resposta).map(|s| (s, d))
             },
-            |ui, (s, d, codigo)| mostrar_codigo(ui, (s, d), &codigo, ""),
-        );
-    });
-
-    let fraca = ui.as_weak();
-    ac.on_recuperar(move |perfil, codigo, senha, repete| {
-        let Some(ui) = fraca.upgrade() else { return };
-        if let Err(e) = senha_valida(&senha, &repete) {
-            return ui.global::<Ac>().set_erro(e.0.into());
-        }
-        let (perfil, codigo, senha) = (perfil.to_string(), codigo.to_string(), SecretString::from(senha.to_string()));
-        em_segundo_plano(
-            &ui,
-            move || Sessao::recuperar(&raiz(), &perfil, &codigo, &senha),
-            |ui, (s, d)| {
-                entrou(ui, d, Some(s), false);
-                servicos::avisar(ui, "🔑 Senha trocada. O código de recuperação continua o mesmo.");
-            },
+            |ui, (s, d)| entrou(ui, d, Some(s), false),
         );
     });
 
@@ -111,6 +105,81 @@ fn ligar_entrada(ui: &Principal) {
         let hoje = estado().borrow().hoje;
         entrou(&ui, dados_demo(hoje), None, true);
         servicos::avisar(&ui, "🧪 Dados de exemplo: nada aqui é gravado.");
+    });
+    ligar_recuperacao(ui);
+}
+
+/// "Esqueci a senha" (pergunta, Windows Hello ou o código dos perfis antigos) e a troca do código pela pergunta.
+fn ligar_recuperacao(ui: &Principal) {
+    let ac = ui.global::<Ac>();
+    let fraca = ui.as_weak();
+    ac.on_recuperar(move |perfil, resposta, senha, repete| {
+        let Some(ui) = fraca.upgrade() else { return };
+        if let Err(e) = senha_valida(&senha, &repete) {
+            return ui.global::<Ac>().set_erro(e.0.into());
+        }
+        let (perfil, resposta, senha) =
+            (perfil.to_string(), resposta.to_string(), SecretString::from(senha.to_string()));
+        em_segundo_plano(
+            &ui,
+            move || Sessao::recuperar(&raiz(), &perfil, &resposta, &senha),
+            |ui, (s, d)| {
+                entrou_ou_migrar(ui, s, d);
+                servicos::avisar(ui, "🔑 Senha trocada.");
+            },
+        );
+    });
+
+    let fraca = ui.as_weak();
+    ac.on_recuperar_hello(move |perfil, senha, repete| {
+        let Some(ui) = fraca.upgrade() else { return };
+        if let Err(e) = senha_valida(&senha, &repete) {
+            return ui.global::<Ac>().set_erro(e.0.into());
+        }
+        let (perfil, senha) = (perfil.to_string(), SecretString::from(senha.to_string()));
+        em_segundo_plano(
+            &ui,
+            move || {
+                let ass = crate::sistema::hello::assinar(&perfil, false).map_err(Erro)?;
+                Sessao::recuperar_hello(&raiz(), &perfil, &ass, &senha)
+            },
+            |ui, (s, d)| {
+                entrou_ou_migrar(ui, s, d);
+                servicos::avisar(ui, "🔑 Senha trocada com o Windows Hello.");
+            },
+        );
+    });
+
+    let fraca = ui.as_weak();
+    ac.on_ver_jeitos(move |perfil| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let ac = ui.global::<Ac>();
+        let j = Sessao::jeitos(&raiz(), &perfil).ok();
+        ac.set_esqueci_pergunta(j.as_ref().and_then(|j| j.pergunta.clone()).unwrap_or_default().into());
+        ac.set_esqueci_hello(j.as_ref().is_some_and(|j| j.hello));
+        ac.set_esqueci_codigo(j.as_ref().is_some_and(|j| j.codigo_antigo));
+        ac.set_erro(SharedString::new());
+    });
+
+    let fraca = ui.as_weak();
+    ac.on_migrar(move |pergunta, resposta| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let ac = ui.global::<Ac>();
+        let p = match pergunta_valida(pergunta) {
+            Ok(p) => p,
+            Err(e) => return ac.set_erro(e.0.into()),
+        };
+        let r = PENDENTE.with(|x| x.borrow().as_ref().map(|(s, _)| s.definir_pergunta(p, &resposta)));
+        match r {
+            Some(Ok(())) => {
+                if let Some((s, d)) = PENDENTE.with(|x| x.borrow_mut().take()) {
+                    entrou(&ui, d, Some(s), false);
+                    servicos::avisar(&ui, "🔑 Pergunta secreta salva. O código de recuperação antigo não vale mais.");
+                }
+            }
+            Some(Err(e)) => ac.set_erro(e.0.into()),
+            None => {}
+        }
     });
 }
 
@@ -143,7 +212,7 @@ fn restaurar(ui: &Principal) {
     if estado().borrow().sessao.is_some() {
         txt.push_str(" O perfil aberto é fechado (com um backup antes).");
     }
-    txt.push_str(" Depois, entre com a senha que o perfil tinha nesse dia (ou com o código de recuperação).");
+    txt.push_str(" Depois, entre com a senha que o perfil tinha nesse dia (ou use “Esqueci a senha”).");
     let fraca = ui.as_weak();
     servicos::confirmar(ui, &txt, move || {
         let Some(ui) = fraca.upgrade() else { return };
@@ -170,7 +239,7 @@ fn restaurar(ui: &Principal) {
                 ac.set_vista("entrar".into());
                 ac.set_perfil_atual(i32::try_from(i).unwrap_or(0));
                 ac.set_info(
-                    format!("♻️ Backup de {quando} restaurado. Entre com a senha que “{nome}” tinha nesse dia (ou use “Esqueci a senha” com o código de recuperação).")
+                    format!("♻️ Backup de {quando} restaurado. Entre com a senha que “{nome}” tinha nesse dia (ou use “Esqueci a senha”).")
                         .into(),
                 );
             }
@@ -179,7 +248,7 @@ fn restaurar(ui: &Principal) {
     });
 }
 
-/// Trazer perfis do app antigo e o código de recuperação de cada perfil criado.
+/// Trazer perfis do app antigo (cada um com senha e pergunta secreta novas).
 fn ligar_importacao(ui: &Principal) {
     let ac = ui.global::<Ac>();
     let fraca = ui.as_weak();
@@ -229,33 +298,35 @@ fn ligar_importacao(ui: &Principal) {
     });
 
     let fraca = ui.as_weak();
-    ac.on_importar_criar(move |nome, senha, repete| {
+    ac.on_importar_criar(move |nome, senha, repete, pergunta, resposta| {
         let Some(ui) = fraca.upgrade() else { return };
-        if let Err(e) = nome_valido(&nome).and_then(|_| senha_valida(&senha, &repete)) {
-            return ui.global::<Ac>().set_erro(e.0.into());
-        }
+        let r = nome_valido(&nome).and_then(|_| senha_valida(&senha, &repete)).and_then(|()| pergunta_valida(pergunta));
+        let pergunta = match r {
+            Ok(p) => p,
+            Err(e) => return ui.global::<Ac>().set_erro(e.0.into()),
+        };
         let Some(antigo) = IMPORTACAO.with(|i| i.borrow().fila.first().cloned()) else { return };
         let (nome, senha) = (nome.to_string(), SecretString::from(senha.to_string()));
+        let resposta = (pergunta.to_owned(), resposta.to_string());
         em_segundo_plano(
             &ui,
             move || {
                 let (d, rel) = ler_antigo(&antigo.caminho)?;
-                Sessao::criar(&raiz(), &nome, &senha, &d)
-                    .map(|(s, c)| (s, d, c.para_mostrar().to_string(), rel.to_string()))
+                Sessao::criar(&raiz(), &nome, &senha, &d, &resposta).map(|s| (s, d, rel.to_string()))
             },
-            |ui, (s, d, codigo, rel)| {
+            |ui, (s, d, rel)| {
                 IMPORTACAO.with(|i| {
                     let mut i = i.borrow_mut();
                     i.fila.remove(0);
                     i.feitos += 1;
                 });
-                mostrar_codigo(ui, (s, d), &codigo, &rel);
+                mostrar_relatorio(ui, (s, d), &rel);
             },
         );
     });
 
     let fraca = ui.as_weak();
-    ac.on_codigo_ok(move || {
+    ac.on_relatorio_ok(move || {
         let Some(ui) = fraca.upgrade() else { return };
         let Some((s, d)) = PENDENTE.with(|p| p.borrow_mut().take()) else { return };
         if IMPORTACAO.with(|i| i.borrow().fila.is_empty()) {
@@ -365,13 +436,51 @@ fn em_segundo_plano<T: Send + 'static>(
     });
 }
 
-fn mostrar_codigo(ui: &Principal, pendente: Pendente, codigo: &str, relatorio: &str) {
+fn mostrar_relatorio(ui: &Principal, pendente: Pendente, relatorio: &str) {
     PENDENTE.with(|p| *p.borrow_mut() = Some(pendente));
     let ac = ui.global::<Ac>();
-    ac.set_codigo(codigo.into());
     ac.set_relatorio(relatorio.into());
     ac.set_perfis(modelo(&perfis(&raiz())));
-    ac.set_vista("codigo".into());
+    ac.set_vista("relatorio".into());
+}
+
+/// A pergunta escolhida na lista (−1: nenhuma).
+fn pergunta_valida(i: i32) -> Result<&'static str, Erro> {
+    usize::try_from(i)
+        .ok()
+        .and_then(|i| fc_vault::pergunta::PERGUNTAS.get(i).copied())
+        .ok_or_else(|| Erro("Escolha a pergunta secreta.".into()))
+}
+
+/// Perfil do código de recuperação: antes de entrar, escolhe a pergunta secreta.
+fn entrou_ou_migrar(ui: &Principal, s: Sessao, d: Dados) {
+    if s.jeitos_atuais().is_ok_and(|j| j.pergunta.is_none()) {
+        PENDENTE.with(|p| *p.borrow_mut() = Some((s, d)));
+        let ac = ui.global::<Ac>();
+        ac.set_erro(SharedString::new());
+        ac.set_pergunta_atual(0);
+        ac.set_vista("migrar".into());
+    } else {
+        entrou(ui, d, Some(s), false);
+    }
+}
+
+/// Uma vez por perfil, oferece ligar o Windows Hello (se o Windows tem e o perfil ainda não ligou).
+fn oferecer_hello(ui: &Principal, e: &mut crate::estado::AppEstado) {
+    if e.demo || !ui.global::<Ac>().get_hello_disponivel() || e.dados.cfg.extras.get("helloOferecido").is_some() {
+        return;
+    }
+    if e.sessao.as_ref().is_none_or(|s| s.jeitos_atuais().map_or(true, |j| j.hello)) {
+        return;
+    }
+    e.dados.cfg.extras.insert("helloOferecido".into(), true.into());
+    let _ = e.salvar();
+    let fraca = ui.as_weak();
+    servicos::avisar_com(ui, "🔐 Quer usar o Windows Hello se esquecer a senha?", "Ligar", move || {
+        if let Some(ui) = fraca.upgrade() {
+            ui.global::<crate::CfSeg>().invoke_ligar_hello();
+        }
+    });
 }
 
 fn proximo_importado(ui: &Principal) {
@@ -397,7 +506,6 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     ac.set_em_demo(demo);
     ac.set_perfil(e.sessao.as_ref().map_or("", Sessao::perfil).into());
     ac.set_tem_pin(e.sessao.as_ref().is_some_and(Sessao::tem_pin));
-    ac.set_codigo(SharedString::new());
     ac.set_relatorio(SharedString::new());
     ac.set_fase("app".into());
     crate::tema::atualizar(ui, &e.dados.cfg.extras);
@@ -411,6 +519,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::telas::config::relatorios::automatico(ui, &mut e);
     // e o aviso do dia, se já deu o horário
     crate::rotina::avisar(ui, &mut e);
+    // e, uma vez, o Windows Hello para recuperar a senha
+    oferecer_hello(ui, &mut e);
     drop(e);
     // se o tablet gravou algo mais novo na pasta da sincronização, oferece carregar
     crate::telas::config::sync::verificar(ui, &est);
@@ -430,7 +540,6 @@ fn bloquear(ui: &Principal) {
     let ac = ui.global::<Ac>();
     ac.set_ola(e.primeiro_nome().map_or_else(|| "Sessão bloqueada".into(), |n| format!("Olá, {n}")).into());
     ac.set_pin_erro(SharedString::new());
-    ui.global::<crate::CfSeg>().set_codigo(SharedString::new());
     ui.set_busca_visivel(false);
     ui.set_confirmar_visivel(false);
     ac.set_fase("cadeado".into());
@@ -444,7 +553,6 @@ pub(crate) fn voltar_ao_acesso(ui: &Principal) {
     ac.set_perfil_atual(0);
     ac.set_erro(SharedString::new());
     ac.set_info(SharedString::new());
-    ui.global::<crate::CfSeg>().set_codigo(SharedString::new());
     ac.set_em_demo(false);
     ac.set_tem_pin(false);
     ac.set_boas_vindas(false);

@@ -1,5 +1,5 @@
 //! Backup cifrado `.fcbak`: um ZIP com `manifesto.json`, a cópia do `chaves.json` e o `dados.db` (que já é
-//! cifrado). Abre com a senha da época do backup ou com o código de recuperação. Rodízio por perfil.
+//! cifrado). Abre com a senha da época do backup ou com a pergunta secreta (ou o código de recuperação) da época. Rodízio por perfil.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -190,7 +190,7 @@ pub fn manifesto(arquivo: &Path) -> Result<Manifesto, ErroBackup> {
 }
 
 /// Restaura o backup numa pasta de perfil vazia (`chaves.json` + `dados.db`). Depois disso o perfil abre com
-/// `Cofre::desbloquear` (senha da época) ou `Cofre::recuperar` (código de recuperação).
+/// `Cofre::desbloquear` (senha da época) ou `Cofre::recuperar_pergunta` / `recuperar_hello` / `recuperar_codigo`.
 ///
 /// # Errors
 /// `NaoVazia` se a pasta já tem um perfil; arquivo inválido; erro de arquivo.

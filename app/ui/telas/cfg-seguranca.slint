@@ -1,8 +1,8 @@
 // Configurações › Segurança: "Usuário e senha" e "PIN de acesso" (os painéis fTrocarSenha e fPin do original).
 // A lógica fica em src/telas/config/seguranca.rs; Sair e Bloquear agora são os mesmos da tela de acesso.
-import { LineEdit } from "std-widgets.slint";
+import { LineEdit, ComboBox } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar } from "../comum.slint";
+import { Botao } from "../comum.slint";
 import { Bloco, Dica, Rotulo } from "../aparencia.slint";
 import { Ac } from "acesso.slint";
 
@@ -21,9 +21,14 @@ export global CfSeg {
     callback trocar-senha();
     callback salvar-pin();
     callback tirar-pin();
-    // código de recuperação novo, mostrado uma vez até "Anotei"
-    in-out property <string> codigo;
-    callback novo-codigo();
+    // recuperar o acesso: pergunta de agora, a escolhida e a resposta nova; Windows Hello
+    in property <string> pergunta-texto;
+    in-out property <int> pergunta-atual: 0;
+    in-out property <string> resposta;
+    in property <bool> hello-ligado;
+    callback salvar-pergunta();
+    callback ligar-hello();
+    callback tirar-hello();
 }
 
 component Campo inherits VerticalLayout {
@@ -92,36 +97,35 @@ export component SecaoSeguranca inherits VerticalLayout {
         }
     }
     if CfSeg.com-sessao: Bloco {
-        titulo: "🔑 Código de recuperação";
-        Info { text: "Serve para entrar se você esquecer a senha. Perdeu o papel onde anotou? Gere um código novo: o de agora deixa de valer."; }
-        if CfSeg.codigo == "": HorizontalLayout {
-            alignment: start;
-            Botao { texto: "Gerar um código novo"; clicked => { CfSeg.novo-codigo(); } }
-        }
-        if CfSeg.codigo != "": Rectangle {
-            border-radius: 10px;
-            background: #f0fdf4;
-            border-color: Tema.destaque;
-            border-width: 1px;
-            height: cod.preferred-height + 28px;
-            cod := Text {
-                width: parent.width - 28px;
-                text: CfSeg.codigo;
-                font-family: "Consolas";
-                font-size: 20px;
-                font-weight: 700;
-                // fundo sempre claro: o texto não segue o tema
-                color: #14532d;
-                horizontal-alignment: center;
-                wrap: word-wrap;
+        titulo: "🔑 Recuperar o acesso";
+        Info { text: "Se esquecer a senha, a tela de entrada tem \"Esqueci a senha\": você cria uma senha nova respondendo à pergunta secreta ou com o Windows Hello."; }
+        Rotulo { text: "Pergunta secreta (agora: " + (CfSeg.pergunta-texto == "" ? "nenhuma" : CfSeg.pergunta-texto) + ")"; wrap: word-wrap; }
+        ComboBox { model: Ac.perguntas; current-index <=> CfSeg.pergunta-atual; }
+        HorizontalLayout {
+            spacing: 12px;
+            LineEdit {
+                placeholder-text: "Resposta nova";
+                text <=> CfSeg.resposta;
+                horizontal-stretch: 1;
+                accepted => { CfSeg.salvar-pergunta(); }
             }
+            Botao { texto: "Salvar pergunta"; clicked => { CfSeg.salvar-pergunta(); } }
         }
-        if CfSeg.codigo != "": HorizontalLayout {
+        HorizontalLayout {
             alignment: start;
             spacing: 12px;
-            anotei := Marcar { text: "Anotei o código num lugar seguro"; }
-            Botao { texto: "Pronto"; primario: true; ativo: anotei.checked; clicked => { CfSeg.codigo = ""; } }
+            Text {
+                text: !Ac.hello-disponivel
+                    ? "Windows Hello: não está ligado neste Windows. Ligue o PIN em Configurações do Windows › Contas › Opções de entrada e volte aqui."
+                    : CfSeg.hello-ligado ? "Windows Hello: ligado neste computador." : "Windows Hello: desligado.";
+                color: Tema.texto;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+            if Ac.hello-disponivel && !CfSeg.hello-ligado: Botao { texto: "🔐 Ligar o Windows Hello"; ativo: !CfSeg.ocupado; clicked => { CfSeg.ligar-hello(); } }
+            if CfSeg.hello-ligado: Botao { texto: "Desligar"; ativo: !CfSeg.ocupado; clicked => { CfSeg.tirar-hello(); } }
         }
-        Dica { text: "Os backups antigos continuam abrindo com o código que valia no dia em que foram feitos."; }
+        Dica { text: "Maiúsculas e acentos da resposta não fazem diferença. O Windows Hello só funciona neste computador; num backup restaurado em outro, use a pergunta. Os backups antigos continuam abrindo com a senha e a pergunta (ou o código) que valiam no dia em que foram feitos."; }
     }
 }

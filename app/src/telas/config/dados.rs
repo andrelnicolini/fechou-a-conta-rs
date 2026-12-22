@@ -288,7 +288,8 @@ mod tests {
         let raiz = tempfile::tempdir().unwrap();
         let d = acesso::dados_demo(chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
         let senha = secrecy::SecretString::from("segredo1".to_owned());
-        let (s, _) = Sessao::criar_com(raiz.path(), "Casa", &senha, &d, fc_vault::Kdf::MINIMO).unwrap();
+        let pergunta = (fc_vault::pergunta::PERGUNTAS[0].to_owned(), "Rex".to_owned());
+        let s = Sessao::criar_com(raiz.path(), "Casa", &senha, &d, fc_vault::Kdf::MINIMO, &pergunta).unwrap();
         let mut e = AppEstado::novo(d, chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
         e.sessao = Some(s);
         let destino = raiz.path().join("bk");

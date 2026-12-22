@@ -1,22 +1,27 @@
 //! Comportamento do cofre (passo 4 do plano).
 
 use base64::Engine;
-use fc_vault::{Cofre, ErroCofre, Kdf};
+use fc_vault::{Cofre, ErroCofre, Jeitos, Kdf};
 use secrecy::{ExposeSecret, SecretString};
 
 fn s(x: &str) -> SecretString {
     x.to_owned().into()
 }
 
-fn criar(pasta: &std::path::Path) -> (Cofre, String) {
-    let (c, codigo) = Cofre::criar_com(pasta, "p1", &s("senha certa"), Kdf::MINIMO).unwrap();
-    (c, codigo.para_mostrar().to_string())
+const PERGUNTA: &str = "Em que cidade sua mãe nasceu?";
+
+fn criar(pasta: &std::path::Path) -> Cofre {
+    Cofre::criar_com(pasta, "p1", &s("senha certa"), Kdf::MINIMO, PERGUNTA, "São Paulo").unwrap()
+}
+
+fn limpa_tentativas(pasta: &std::path::Path) {
+    let _ = std::fs::remove_file(pasta.join("tentativas.json"));
 }
 
 #[test]
 fn senha_certa_abre_errada_nao() {
     let dir = tempfile::tempdir().unwrap();
-    let (c, _) = criar(dir.path());
+    let c = criar(dir.path());
     let chave = *c.chave_banco().expose_secret();
     let aberto = Cofre::desbloquear(dir.path(), "p1", &s("senha certa")).unwrap();
     assert_eq!(*aberto.chave_banco().expose_secret(), chave);
@@ -39,7 +44,7 @@ fn senha_certa_abre_errada_nao() {
 #[test]
 fn trocar_senha_mantem_a_chave() {
     let dir = tempfile::tempdir().unwrap();
-    let (c, _) = criar(dir.path());
+    let c = criar(dir.path());
     c.trocar_senha(dir.path(), &s("nova")).unwrap();
     let aberto = Cofre::desbloquear(dir.path(), "p1", &s("nova")).unwrap();
     assert_eq!(aberto.chave_banco().expose_secret(), c.chave_banco().expose_secret());
@@ -47,27 +52,40 @@ fn trocar_senha_mantem_a_chave() {
 }
 
 #[test]
-fn recuperacao_grava_senha_nova() {
+fn pergunta_secreta_grava_senha_nova() {
     let dir = tempfile::tempdir().unwrap();
-    let (c, codigo) = criar(dir.path());
-    let digitado = codigo.to_lowercase().replace('-', " ");
-    let r = Cofre::recuperar(dir.path(), "p1", &digitado, &s("depois de esquecer")).unwrap();
+    let c = criar(dir.path());
+    assert_eq!(
+        Cofre::jeitos(dir.path(), "p1").unwrap(),
+        Jeitos { pergunta: Some(PERGUNTA.into()), hello: false, codigo_antigo: false }
+    );
+    let r = Cofre::recuperar_pergunta(dir.path(), "p1", "  sao   PAULO ", &s("depois de esquecer")).unwrap();
     assert_eq!(r.chave_banco().expose_secret(), c.chave_banco().expose_secret());
     assert!(Cofre::desbloquear(dir.path(), "p1", &s("depois de esquecer")).is_ok());
-    assert!(matches!(
-        Cofre::recuperar(dir.path(), "p1", "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA", &s("x")),
-        Err(ErroCofre::SenhaErrada)
-    ));
+    assert!(matches!(Cofre::recuperar_pergunta(dir.path(), "p1", "Rio", &s("x")), Err(ErroCofre::SenhaErrada)));
+    limpa_tentativas(dir.path());
+    // trocar a pergunta invalida a resposta antiga
+    r.definir_pergunta(dir.path(), "Qual foi o seu primeiro carro?", "Fusca").unwrap();
+    assert!(matches!(Cofre::recuperar_pergunta(dir.path(), "p1", "sao paulo", &s("x")), Err(ErroCofre::SenhaErrada)));
+    limpa_tentativas(dir.path());
+    assert!(Cofre::recuperar_pergunta(dir.path(), "p1", "fusca", &s("x")).is_ok());
+    assert!(matches!(r.definir_pergunta(dir.path(), PERGUNTA, " a "), Err(ErroCofre::RespostaCurta)));
 }
 
 #[test]
-fn novo_codigo_invalida_o_antigo() {
+fn windows_hello_liga_recupera_e_desliga() {
     let dir = tempfile::tempdir().unwrap();
-    let (c, antigo) = criar(dir.path());
-    let novo = c.novo_codigo(dir.path()).unwrap().para_mostrar().to_string();
-    assert!(matches!(Cofre::recuperar(dir.path(), "p1", &antigo, &s("x")), Err(ErroCofre::SenhaErrada)));
-    std::fs::remove_file(dir.path().join("tentativas.json")).unwrap();
-    assert!(Cofre::recuperar(dir.path(), "p1", &novo, &s("x")).is_ok());
+    let c = criar(dir.path());
+    let assinatura = [7u8; 256];
+    assert!(matches!(Cofre::recuperar_hello(dir.path(), "p1", &assinatura, &s("x")), Err(ErroCofre::SemEsseJeito)));
+    c.definir_hello(dir.path(), &assinatura).unwrap();
+    assert!(Cofre::jeitos(dir.path(), "p1").unwrap().hello);
+    assert!(matches!(Cofre::recuperar_hello(dir.path(), "p1", &[8u8; 256], &s("x")), Err(ErroCofre::SenhaErrada)));
+    limpa_tentativas(dir.path());
+    let r = Cofre::recuperar_hello(dir.path(), "p1", &assinatura, &s("nova")).unwrap();
+    assert_eq!(r.chave_banco().expose_secret(), c.chave_banco().expose_secret());
+    r.tirar_hello(dir.path()).unwrap();
+    assert!(!Cofre::jeitos(dir.path(), "p1").unwrap().hello);
 }
 
 #[test]
@@ -95,7 +113,7 @@ fn arquivo_adulterado_ou_fraco_e_recusado() {
     assert!(matches!(tenta(), Err(ErroCofre::Adulterado)));
 
     let mut v = original.clone();
-    v["senha"]["nonce"] = original["recuperacao"]["nonce"].clone();
+    v["senha"]["nonce"] = original["pergunta"]["copia"]["nonce"].clone();
     grava(&v);
     let _ = std::fs::remove_file(dir.path().join("tentativas.json"));
     assert!(tenta().is_err());
@@ -109,10 +127,13 @@ fn arquivo_adulterado_ou_fraco_e_recusado() {
 fn nunca_sobrescreve_nem_aceita_parametros_fracos() {
     let dir = tempfile::tempdir().unwrap();
     criar(dir.path());
-    assert!(matches!(Cofre::criar_com(dir.path(), "p1", &s("x"), Kdf::MINIMO), Err(ErroCofre::JaExiste)));
+    assert!(matches!(
+        Cofre::criar_com(dir.path(), "p1", &s("x"), Kdf::MINIMO, PERGUNTA, "abc"),
+        Err(ErroCofre::JaExiste)
+    ));
     let outro = tempfile::tempdir().unwrap();
     assert!(matches!(
-        Cofre::criar_com(outro.path(), "p1", &s("x"), Kdf { m: 1024, t: 1, p: 1 }),
+        Cofre::criar_com(outro.path(), "p1", &s("x"), Kdf { m: 1024, t: 1, p: 1 }, PERGUNTA, "abc"),
         Err(ErroCofre::ParametrosFracos)
     ));
     assert!(!outro.path().join("chaves.json").exists());
@@ -122,7 +143,7 @@ fn nunca_sobrescreve_nem_aceita_parametros_fracos() {
 #[test]
 fn chaves_json_nao_tem_a_chave_em_claro() {
     let dir = tempfile::tempdir().unwrap();
-    let (c, _) = criar(dir.path());
+    let c = criar(dir.path());
     let bytes = Cofre::exportar_envelope(dir.path()).unwrap();
     let chave = c.chave_banco().expose_secret();
     assert!(!bytes.windows(32).any(|w| w == chave));
