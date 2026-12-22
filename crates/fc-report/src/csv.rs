@@ -194,27 +194,24 @@ pub fn notas_e_itens(d: &Dados, de: NaiveDate, ate: NaiveDate) -> Option<String>
             ]
         };
         let itens = c.nota.as_ref().and_then(|n| n.itens.as_ref()).filter(|i| !i.is_empty());
-        match itens {
-            Some(itens) => {
-                for i in itens {
-                    // shortcut: o original escreve "undefined" para item sem quantidade; aqui fica vazio (docs/paridade.md)
-                    let qtd = i.qtd.map_or_else(String::new, |q| format!("{q}").replace('.', ","));
-                    let mut linha = base();
-                    linha.extend([
-                        txt(i.desc.clone()),
-                        txt(qtd),
-                        txt(i.un.clone().unwrap_or_default()),
-                        Cel::Num(i.valor),
-                        Cel::Num(c.valor),
-                    ]);
-                    l.push(linha);
-                }
-            }
-            None => {
+        if let Some(itens) = itens {
+            for i in itens {
+                // shortcut: o original escreve "undefined" para item sem quantidade; aqui fica vazio (docs/paridade.md)
+                let qtd = i.qtd.map_or_else(String::new, |q| format!("{q}").replace('.', ","));
                 let mut linha = base();
-                linha.extend([txt(""), txt(""), txt(""), txt(""), Cel::Num(c.valor)]);
+                linha.extend([
+                    txt(i.desc.clone()),
+                    txt(qtd),
+                    txt(i.un.clone().unwrap_or_default()),
+                    Cel::Num(i.valor),
+                    Cel::Num(c.valor),
+                ]);
                 l.push(linha);
             }
+        } else {
+            let mut linha = base();
+            linha.extend([txt(""), txt(""), txt(""), txt(""), Cel::Num(c.valor)]);
+            l.push(linha);
         }
     }
     (l.len() > 1).then(|| montar(d, &l))
