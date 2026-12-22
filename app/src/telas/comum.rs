@@ -41,6 +41,50 @@ pub fn nome_banco(d: &Dados, id: Option<&Id>) -> String {
     id.and_then(|id| d.bancos.iter().find(|b| b.id == *id)).map_or_else(|| "—".into(), |b| b.nome.clone())
 }
 
+/// `SELOS_BANCO`: quem é o banco pelo nome (já em minúsculas), a cor do selo, a cor da sigla e a sigla.
+type Selo = (fn(&str) -> bool, u32, u32, &'static str);
+const SELOS: [Selo; 16] = [
+    (|n| n.contains("nubank") || n.contains("nu pag"), 0x82_0ad1, 0xff_ffff, "nu"),
+    (|n| n.contains("itau") || n.contains("itaú"), 0xec_7000, 0xff_ffff, "itaú"),
+    (|n| n.contains("bradesco"), 0xcc_092f, 0xff_ffff, "brad"),
+    (|n| n.contains("santander"), 0xec_0000, 0xff_ffff, "sant"),
+    (|n| n.contains("caixa") || n.contains("cef"), 0x00_5ca9, 0xff_ffff, "caixa"),
+    (|n| n.contains("brasil") || palavras(n).any(|p| p == "bb"), 0xfc_f000, 0x00_38a8, "bb"),
+    (|n| palavras(n).any(|p| p.ends_with("inter")), 0xff_7a00, 0xff_ffff, "inter"),
+    (|n| n.contains("sicredi"), 0x3f_a110, 0xff_ffff, "sicr"),
+    (|n| n.contains("sicoob"), 0x00_a091, 0xff_ffff, "scb"),
+    (|n| n.contains("c6"), 0x24_2424, 0xff_ffff, "C6"),
+    (|n| n.contains("picpay"), 0x21_c25e, 0xff_ffff, "pic"),
+    (|n| n.contains("mercado pago") || n.contains("mercadopago"), 0x00_b1ea, 0xff_ffff, "mp"),
+    (|n| n.contains("btg"), 0x0d_2b5e, 0xff_ffff, "btg"),
+    (|n| n.contains("banrisul"), 0x00_64b0, 0xff_ffff, "bnr"),
+    (|n| n.contains("next"), 0x00_c853, 0xff_ffff, "next"),
+    (|n| n.contains("pagbank") || n.contains("pagseguro"), 0x1b_b99a, 0xff_ffff, "pag"),
+];
+
+fn palavras(n: &str) -> impl Iterator<Item = &str> {
+    n.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty())
+}
+
+/// `bolinhaBanco`: o selo do banco conhecido (fundo, letra, sigla) ou a bolinha com a inicial. Uma cor escolhida pela
+/// pessoa vale por cima da do banco, com a letra branca.
+pub fn selo(nome: &str, cor_escolhida: Option<&str>) -> (slint::Color, slint::Color, String) {
+    let n = nome.to_lowercase();
+    let escolhida = cor_escolhida.and_then(crate::tema::hex);
+    match SELOS.iter().find(|(e, ..)| e(&n)) {
+        Some((_, fundo, letra, sigla)) => (
+            cor(escolhida.unwrap_or(*fundo)),
+            cor(if escolhida.is_some() { 0xff_ffff } else { *letra }),
+            (*sigla).into(),
+        ),
+        None => (
+            cor(escolhida.unwrap_or(0x64_748b)),
+            cor(0xff_ffff),
+            nome.trim().chars().next().map_or_else(|| "?".into(), |c| c.to_uppercase().collect()),
+        ),
+    }
+}
+
 /// A palavra mais comprida desses textos: a coluna nunca fica mais estreita que ela (como numa tabela HTML), e o
 /// Slint não parte palavra no meio.
 pub fn maior_palavra<'a>(textos: impl IntoIterator<Item = &'a str>) -> SharedString {
@@ -91,6 +135,18 @@ pub fn com_id(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn selo_dos_bancos() {
+        use super::{cor, selo};
+        assert_eq!(selo("Nubank", None), (cor(0x82_0ad1), cor(0xff_ffff), "nu".into()));
+        assert_eq!(selo("Banco do Brasil", None).2, "bb");
+        assert_eq!(selo("BB", None).2, "bb");
+        assert_eq!(selo("Banco Inter", None).2, "inter");
+        assert_eq!(selo("Internacional", None).2, "I", "inter só como palavra");
+        assert_eq!(selo("Itaú", Some("#00b894")), (cor(0x00_b894), cor(0xff_ffff), "itaú".into()));
+        assert_eq!(selo("  minha cooperativa", None).2, "M");
+    }
+
     #[test]
     fn maior_palavra_de_varios_textos() {
         assert_eq!(super::maior_palavra(["Consultoria — projeto", "Nubank", ""]), "Consultoria");

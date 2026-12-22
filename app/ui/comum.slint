@@ -82,6 +82,28 @@ export component Marcar inherits Rectangle {
 // Cartão de resumo do topo das telas (`cards` do original): rótulo, valor grande e detalhe.
 export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro: bool }
 
+// selo do banco (`bolinhaBanco`): a sigla do banco conhecido num retângulo arredondado, ou a inicial numa bolinha
+export component Selo inherits Rectangle {
+    in property <color> fundo;
+    in property <color> letra;
+    in property <string> texto;
+    property <bool> sigla: root.texto.character-count > 1;
+    height: Tema.tamanho * 1.9;
+    width: max(self.height, rot.preferred-width + Tema.tamanho * 0.8);
+    border-radius: root.sigla ? Tema.tamanho * 0.55 : self.height / 2;
+    background: root.fundo;
+    border-width: 1px;
+    border-color: #00000014;
+    rot := Text {
+        text: root.texto;
+        color: root.letra;
+        font-size: Tema.tamanho * (root.sigla ? 0.78 : 0.9);
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
 // quebra em mais linhas quando não cabe (o painel ao lado aberto, janela estreita): o valor nunca se parte
 export component Cartoes inherits FlexboxLayout {
     in property <[Resumo]> itens;
