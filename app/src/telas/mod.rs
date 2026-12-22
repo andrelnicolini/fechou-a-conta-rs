@@ -61,6 +61,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "contas" => contas::mostrar(ui, e),
         "receb" => receb::mostrar(ui, e),
         "entradas" => entradas::mostrar(ui, e),
+        "categorias" => categorias::mostrar(ui, e),
         _ => {}
     }
 }

@@ -1,8 +1,178 @@
-// Tela "Categorias e orçamentos": vazia até o passo 13a, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Categorias e orçamentos" (#boxCats no notebook): um cartão por categoria com cor, ícone, nome,
+// orçamento por mês, quantas contas usam e o gasto do mês com a barra (amarela a partir de 80%, vermelha ao passar).
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Tema, Amostra } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Painel, Acao, Dica, Linha } from "contas.slint";
+import { Editavel } from "entradas.slint";
 
-export component TelaCategorias inherits TelaVazia {
-    icone: "🏷️";
-    titulo: "Categorias e orçamentos";
-    passo: "13a";
+// pct < 0: sem orçamento (sem barra). nivel: 0 normal, 1 alto (80%+), 2 estourou (100%+)
+export struct LinhaCat {
+    id: string,
+    nome: string,
+    icone: string,
+    cor: color,
+    hex: string,
+    limite: string,
+    qtd: string,
+    gasto: string,
+    pct: float,
+    nivel: int,
+}
+
+export global Cg {
+    in property <[LinhaCat]> linhas;
+    in property <[Amostra]> cores;
+    in-out property <string> nova;
+    in-out property <string> cor-aberta;
+    callback adicionar();
+    callback renomear(string, string);
+    callback icone(string, string);
+    callback limite(string, string);
+    callback cor(string, string);
+    callback excluir(string);
+}
+
+component Cartao inherits Rectangle {
+    in property <LinhaCat> c;
+    background: Tema.superficie;
+    border-radius: 18px;
+    border-width: 1px;
+    border-color: Tema.borda;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        Linha {
+            spacing: 8px;
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 15px;
+                background: root.c.cor;
+                border-width: Cg.cor-aberta == root.c.id ? 3px : 1px;
+                border-color: Cg.cor-aberta == root.c.id ? Tema.texto : Tema.borda;
+                accessible-role: button;
+                accessible-label: "Cor da categoria " + root.c.nome;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Cg.cor-aberta = Cg.cor-aberta == root.c.id ? "" : root.c.id; }
+                }
+            }
+            Editavel {
+                width: 52px;
+                text: root.c.icone;
+                horizontal-alignment: center;
+                accessible-label: "Ícone da categoria " + root.c.nome;
+                pronto(t) => { Cg.icone(root.c.id, t); }
+            }
+            Editavel {
+                horizontal-stretch: 1;
+                min-width: 0;
+                preferred-width: 0;
+                text: root.c.nome;
+                accessible-label: "Nome da categoria";
+                pronto(t) => { Cg.renomear(root.c.id, t); }
+            }
+            Acao { width: 40px; texto: "🗑️"; descricao: "Excluir categoria " + root.c.nome; clicked => { Cg.excluir(root.c.id); } }
+        }
+        if Cg.cor-aberta == root.c.id: FlexboxLayout {
+            spacing: 6px;
+            for a in Cg.cores: Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: a.cor;
+                border-width: a.hex == root.c.hex ? 3px : 1px;
+                border-color: a.hex == root.c.hex ? Tema.texto : Tema.borda;
+                accessible-role: button;
+                accessible-label: a.hex;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Cg.cor(root.c.id, a.hex); Cg.cor-aberta = ""; }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 3px;
+                Text { text: "Orçamento por mês"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+                Editavel {
+                    text: root.c.limite;
+                    placeholder-text: "sem limite";
+                    accessible-label: "Orçamento por mês de " + root.c.nome;
+                    pronto(t) => { Cg.limite(root.c.id, t); }
+                }
+            }
+            Text {
+                text: root.c.qtd;
+                color: Tema.apagado;
+                vertical-alignment: center;
+            }
+        }
+        Text { text: root.c.gasto; color: Tema.apagado; wrap: word-wrap; }
+        if root.c.pct >= 0: Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: Tema.borda;
+            clip: true;
+            accessible-role: progress-indicator;
+            accessible-label: "Orçamento de " + root.c.nome;
+            accessible-value: round(root.c.pct) + "%";
+            Rectangle {
+                x: 0;
+                width: parent.width * min(1, root.c.pct / 100);
+                border-radius: 4px;
+                background: root.c.nivel == 2 ? Tema.negativo : root.c.nivel == 1 ? #d97706 : Tema.destaque;
+            }
+        }
+    }
+}
+
+export component TelaCategorias inherits Rectangle {
+    in property <string> vis;
+    // colunas iguais de no mínimo 300px (o grid auto-fill do original), pela largura da tela: sem laço de layout
+    property <length> util: rolagem.visible-width - 2 * 28px - 2 * 20px - 2px;
+    property <int> colunas: max(1, floor((self.util + 12px) / 312px));
+    property <length> largura: floor((self.util - (self.colunas - 1) * 12px) / self.colunas / 1px) * 1px;
+    rolagem := ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text {
+                        text: "Minhas categorias — criar, renomear, mudar cor e ícone";
+                        color: Tema.texto;
+                        font-size: Tema.tamanho * 1.25;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    Linha {
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text <=> Cg.nova;
+                            placeholder-text: "Nova categoria";
+                            accessible-label: "Nome da nova categoria";
+                            accepted => { Cg.adicionar(); }
+                        }
+                        Botao { texto: "Adicionar categoria"; primario: true; clicked => { Cg.adicionar(); } }
+                    }
+                    if Cg.linhas.length == 0: Text { text: "Nenhuma categoria. Adicione acima."; color: Tema.apagado; wrap: word-wrap; }
+                    FlexboxLayout {
+                        spacing: 12px;
+                        for c in Cg.linhas: Cartao { c: c; width: root.largura; }
+                    }
+                    Dica {
+                        text: "No ícone, digite ou cole um emoji (no Windows: tecla Windows + ponto). Com orçamento, o dashboard mostra quanto já foi gasto e avisa ao passar de 80%. O app também aprende: a categoria que você escolhe para uma descrição é sugerida nas próximas (inclusive no extrato).";
+                    }
+                }
+            }
+        }
+    }
 }

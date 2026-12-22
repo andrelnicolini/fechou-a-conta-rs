@@ -11,7 +11,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::{Amostra, En, LinhaFonte, Principal, servicos};
 
 /// `CORES_CAT` do original: a cor de cada fonte nova, em rodízio.
-fn cores() -> Vec<&'static str> {
+pub fn cores() -> Vec<&'static str> {
     CONSTANTES["CORES_CAT"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).collect()
 }
 
