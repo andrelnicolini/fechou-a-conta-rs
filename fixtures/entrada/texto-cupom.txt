@@ -1,0 +1,12 @@
+SUPERMERCADO BOM PRECO LTDA
+CNPJ: 11.222.333/0001-81
+RUA DAS FLORES 100 CAMPINAS SP
+Documento Auxiliar da Nota Fiscal de Consumidor Eletronica
+ARROZ 5KG 2 UN X 27,90 55,80
+CARNE PATINHO 2,415 KG X 43,73 105,60
+Qtd. total de itens 2
+Valor total R$ 161,40
+Valor a pagar R$ 161,40
+Emissão: 05/12/2026 09:30:00
+Chave de acesso
+3526 1211 2223 3300 0181 6500 1000 0008 9110 0001 2346

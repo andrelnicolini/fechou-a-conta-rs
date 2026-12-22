@@ -1,0 +1,32 @@
+{
+  "linhas": [
+    {
+      "data": "2026-12-01",
+      "desc": "PAGTO ALUGUEL IMOBILIARIA",
+      "fitid": "A1",
+      "valor": -1850
+    },
+    {
+      "data": "2026-12-05",
+      "desc": "TED RECEBIDA EMPRESA EXEMPLO",
+      "fitid": "A2",
+      "valor": 9200
+    },
+    {
+      "data": "2026-12-05",
+      "desc": "BOLETO ESCOLA PEQUENO SABER",
+      "fitid": "A3",
+      "valor": -1380
+    },
+    {
+      "data": "2026-12-12",
+      "desc": "TARIFA PACOTE SERVICOS",
+      "fitid": "A5",
+      "valor": -42.9
+    }
+  ],
+  "saldo": {
+    "data": "2026-12-15",
+    "valor": 6850.1
+  }
+}

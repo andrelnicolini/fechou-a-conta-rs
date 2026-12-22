@@ -1,0 +1,11 @@
+{
+  "bancario": {
+    "valor": 450,
+    "venc": "2026-02-07"
+  },
+  "convenio": {
+    "valor": 187.45,
+    "venc": null
+  },
+  "invalido": null
+}

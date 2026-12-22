@@ -1,0 +1,47 @@
+[
+  {
+    "bancoId": "mxoplb40wrewh",
+    "catId": "mxoplb40c5xu4",
+    "desc": "Aluguel",
+    "fixaId": "mxoplb403dqy0",
+    "paga": false,
+    "valor": 1850,
+    "venc": "2027-01-10"
+  },
+  {
+    "bancoId": "mxoplb40wrewh",
+    "catId": "mxoplb40c5xu4",
+    "desc": "Condomínio",
+    "fixaId": "mxoplb407u99w",
+    "paga": false,
+    "valor": 620,
+    "venc": "2027-01-10"
+  },
+  {
+    "bancoId": "mxoplb40wrewh",
+    "catId": "mxoplb40ne9y9",
+    "desc": "Escola dos filhos",
+    "fixaId": "mxoplb40vuv4z",
+    "paga": false,
+    "valor": 1380,
+    "venc": "2027-01-05"
+  },
+  {
+    "bancoId": "mxoplb40wrewh",
+    "catId": "mxoplb40jcyjv",
+    "desc": "Plano de saúde",
+    "fixaId": "mxoplb40x87up",
+    "paga": false,
+    "valor": 1040,
+    "venc": "2027-01-20"
+  },
+  {
+    "bancoId": "mxoplb40wrewh",
+    "catId": "mxoplb4066102",
+    "desc": "Internet e celular",
+    "fixaId": "mxoplb40sbdj6",
+    "paga": false,
+    "valor": 189.9,
+    "venc": "2027-01-15"
+  }
+]

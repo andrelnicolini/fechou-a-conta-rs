@@ -1,0 +1,2225 @@
+{
+  "demo:contas-simples": [
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0fbyz9",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-02-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw03jx5j",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-03-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0ndoxx",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-04-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0swspw",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-05-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw01y1k0",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-06-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw02wrwe",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-07-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0uxx0r",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-08-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0fazfm",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-09-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0ihaki",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-10-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0emp0f",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-11-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw0up9kw",
+      "paga": true,
+      "valor": 1850,
+      "venc": "2026-12-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "fixaId": "mycvsgw03dqy0",
+      "id": "mycvsgw062a4r",
+      "paga": false,
+      "valor": 1850,
+      "venc": "2027-01-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0f084p",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-02-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0n512b",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-03-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0hqeuc",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-04-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0s7pyo",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-05-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw02ch4d",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-06-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0h9yx9",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-07-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0q7lw8",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-08-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0h3rle",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-09-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw057hvj",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-10-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0u7u4r",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-11-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0put9n",
+      "paga": true,
+      "valor": 620,
+      "venc": "2026-12-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "fixaId": "mycvsgw07u99w",
+      "id": "mycvsgw0q953f",
+      "paga": false,
+      "valor": 620,
+      "venc": "2027-01-10"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0xqmls",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-02-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0knoyt",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-03-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0rttug",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-04-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0fiurt",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-05-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0ghs00",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-06-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0raa7d",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-07-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0u5r9e",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-08-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0t8h1l",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-09-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw01sjdm",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-10-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw0iujnm",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-11-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw06v38k",
+      "paga": true,
+      "valor": 1380,
+      "venc": "2026-12-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "fixaId": "mycvsgw0vuv4z",
+      "id": "mycvsgw02ii8s",
+      "paga": false,
+      "valor": 1380,
+      "venc": "2027-01-05"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0j7x0y",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-02-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0uem4w",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-03-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw01cckx",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-04-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw044huv",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-05-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0qwp91",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-06-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw012cm4",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-07-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0ec2hl",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-08-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0ef4z8",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-09-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0ldepi",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-10-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0bmbbe",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-11-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0lggrp",
+      "paga": true,
+      "valor": 1040,
+      "venc": "2026-12-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "fixaId": "mycvsgw0x87up",
+      "id": "mycvsgw0l6arn",
+      "paga": false,
+      "valor": 1040,
+      "venc": "2027-01-20"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0hlp6e",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-02-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0mco9h",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-03-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw095il4",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-04-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0emi21",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-05-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0u9bdt",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-06-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0iyryt",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-07-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw075ixl",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-08-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw00989w",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-09-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0z8cfj",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-10-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw09vm93",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-11-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw013nn4",
+      "paga": true,
+      "valor": 189.9,
+      "venc": "2026-12-15"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "fixaId": "mycvsgw0sbdj6",
+      "id": "mycvsgw0xsh2l",
+      "paga": false,
+      "valor": 189.9,
+      "venc": "2027-01-15"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0b3fj9",
+      "paga": true,
+      "valor": 238,
+      "venc": "2026-02-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0ecie3",
+      "paga": true,
+      "valor": 196,
+      "venc": "2026-03-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw040ies",
+      "paga": true,
+      "valor": 251,
+      "venc": "2026-04-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0y8b3t",
+      "paga": true,
+      "valor": 228,
+      "venc": "2026-05-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0kkof8",
+      "paga": true,
+      "valor": 243,
+      "venc": "2026-06-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0qaz2q",
+      "paga": true,
+      "valor": 212,
+      "venc": "2026-07-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw06h1ed",
+      "paga": true,
+      "valor": 238,
+      "venc": "2026-08-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0i39fy",
+      "paga": true,
+      "valor": 196,
+      "venc": "2026-09-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0bvwqs",
+      "paga": true,
+      "valor": 251,
+      "venc": "2026-10-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0j5ys2",
+      "paga": true,
+      "valor": 228,
+      "venc": "2026-11-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0cmfkw",
+      "paga": true,
+      "valor": 243,
+      "venc": "2026-12-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0umaef",
+      "desc": "Conta de luz",
+      "id": "mycvsgw0pah2u",
+      "paga": false,
+      "valor": 212,
+      "venc": "2027-01-12"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw06cfth",
+      "paga": true,
+      "valor": 112,
+      "venc": "2026-02-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0geyh4",
+      "paga": true,
+      "valor": 104,
+      "venc": "2026-03-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw05odt3",
+      "paga": true,
+      "valor": 121,
+      "venc": "2026-04-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0eozv6",
+      "paga": true,
+      "valor": 95,
+      "venc": "2026-05-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0q0dp2",
+      "paga": true,
+      "valor": 109,
+      "venc": "2026-06-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0ysewn",
+      "paga": true,
+      "valor": 98,
+      "venc": "2026-07-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0y5q6d",
+      "paga": true,
+      "valor": 112,
+      "venc": "2026-08-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0b3ap2",
+      "paga": true,
+      "valor": 104,
+      "venc": "2026-09-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw084zqq",
+      "paga": true,
+      "valor": 121,
+      "venc": "2026-10-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw02syck",
+      "paga": true,
+      "valor": 95,
+      "venc": "2026-11-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0e4zo1",
+      "paga": true,
+      "valor": 109,
+      "venc": "2026-12-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw05gwsm",
+      "desc": "Conta de água",
+      "id": "mycvsgw0j2cd5",
+      "paga": false,
+      "valor": 98,
+      "venc": "2027-01-18"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0al0tj",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 815,
+      "venc": "2026-02-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0gw2au",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 688,
+      "venc": "2026-03-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0naa2p",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 903,
+      "venc": "2026-04-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0ho2fr",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 776,
+      "venc": "2026-05-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0aj4z4",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 834,
+      "venc": "2026-06-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw09zvl3",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 742,
+      "venc": "2026-07-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw03l4lj",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 815,
+      "venc": "2026-08-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw011sx0",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 688,
+      "venc": "2026-09-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0s9zcr",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 903,
+      "venc": "2026-10-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0epd00",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 776,
+      "venc": "2026-11-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw010hck",
+      "nota": {
+        "loja": "Supermercado Bom Preço"
+      },
+      "paga": true,
+      "valor": 834,
+      "venc": "2026-12-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Supermercado Bom Preço",
+      "id": "mycvsgw0sy1ep",
+      "nota": {
+        "cidade": "Campinas/SP",
+        "cnpj": "12345678000190",
+        "itens": [
+          {
+            "desc": "Arroz 5 kg",
+            "qtd": 2,
+            "valor": 55.8
+          },
+          {
+            "desc": "Feijão carioca 1 kg",
+            "qtd": 3,
+            "valor": 26.7
+          },
+          {
+            "desc": "Café 500 g",
+            "qtd": 2,
+            "valor": 39.8
+          },
+          {
+            "desc": "Carne (patinho) kg",
+            "qtd": 2.4,
+            "valor": 105.6
+          },
+          {
+            "desc": "Leite integral 1 L",
+            "qtd": 12,
+            "valor": 64.8
+          },
+          {
+            "desc": "Frutas e verduras",
+            "qtd": 1,
+            "valor": 87.4
+          }
+        ],
+        "loja": "Supermercado Bom Preço",
+        "modelo": "NFC-e"
+      },
+      "paga": false,
+      "valor": 742,
+      "venc": "2027-01-08"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0vxz34",
+      "paga": true,
+      "valor": 186,
+      "venc": "2026-02-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw00h68y",
+      "paga": true,
+      "valor": 240,
+      "venc": "2026-03-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0g0yvs",
+      "paga": true,
+      "valor": 225,
+      "venc": "2026-04-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0lh3qy",
+      "paga": true,
+      "valor": 198,
+      "venc": "2026-05-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw07spae",
+      "paga": true,
+      "valor": 231,
+      "venc": "2026-06-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0juc31",
+      "paga": true,
+      "valor": 210,
+      "venc": "2026-07-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0g48c1",
+      "paga": true,
+      "valor": 186,
+      "venc": "2026-08-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0d6jfo",
+      "paga": true,
+      "valor": 240,
+      "venc": "2026-09-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0aqc5n",
+      "paga": true,
+      "valor": 225,
+      "venc": "2026-10-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0urqmg",
+      "paga": true,
+      "valor": 198,
+      "venc": "2026-11-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0rh1ms",
+      "paga": true,
+      "valor": 231,
+      "venc": "2026-12-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0unyba",
+      "desc": "Feira e padaria",
+      "id": "mycvsgw0g76x6",
+      "paga": false,
+      "valor": 210,
+      "venc": "2027-01-22"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0x5cgj",
+      "paga": true,
+      "valor": 290,
+      "venc": "2026-02-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0wtz0v",
+      "paga": true,
+      "valor": 355,
+      "venc": "2026-03-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0nkl80",
+      "paga": true,
+      "valor": 310,
+      "venc": "2026-04-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw08kv27",
+      "paga": true,
+      "valor": 340,
+      "venc": "2026-05-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw07mww3",
+      "paga": true,
+      "valor": 365,
+      "venc": "2026-06-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0rijmi",
+      "paga": true,
+      "valor": 320,
+      "venc": "2026-07-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0ygf09",
+      "paga": true,
+      "valor": 290,
+      "venc": "2026-08-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw04johp",
+      "paga": true,
+      "valor": 355,
+      "venc": "2026-09-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0f4g50",
+      "paga": true,
+      "valor": 310,
+      "venc": "2026-10-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0z20kh",
+      "paga": true,
+      "valor": 340,
+      "venc": "2026-11-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw0215mf",
+      "paga": true,
+      "valor": 365,
+      "venc": "2026-12-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Posto Shell",
+      "id": "mycvsgw06cauv",
+      "paga": false,
+      "valor": 320,
+      "venc": "2027-01-14"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0c2vhv",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 142,
+      "venc": "2026-02-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw03hjws",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 64,
+      "venc": "2026-03-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0748el",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 118,
+      "venc": "2026-04-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0mwyfd",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 97,
+      "venc": "2026-05-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw064jgj",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 156,
+      "venc": "2026-06-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0l6sdb",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 86,
+      "venc": "2026-07-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0z7wut",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 142,
+      "venc": "2026-08-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0geshh",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 64,
+      "venc": "2026-09-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0vyy67",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 118,
+      "venc": "2026-10-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0d6wqf",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 97,
+      "venc": "2026-11-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw012v3z",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": true,
+      "valor": 156,
+      "venc": "2026-12-16"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Farmácia São João",
+      "id": "mycvsgw0js61g",
+      "nota": {
+        "loja": "Farmácia São João"
+      },
+      "paga": false,
+      "valor": 86,
+      "venc": "2027-01-16"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0v8rha",
+      "desc": "IPVA — 3ª parcela",
+      "id": "mycvsgw0rf0p8",
+      "paga": false,
+      "valor": 486.3,
+      "venc": "2026-12-30"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0eohcu",
+      "desc": "Seguro do carro",
+      "id": "mycvsgw02ok9e",
+      "obs": "Boleto chega por e-mail",
+      "paga": false,
+      "valor": 312.5,
+      "venc": "2027-01-03"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Dentista — Dra. Paula",
+      "id": "mycvsgw0cl6yl",
+      "paga": false,
+      "valor": 350,
+      "venc": "2027-01-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (dez/26)",
+      "fatura": "2026-12",
+      "id": "mycvsgw07qkr9",
+      "paga": false,
+      "valor": 444.9,
+      "venc": "2026-12-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (jan/27)",
+      "fatura": "2027-01",
+      "id": "mycvsgw0v0ztj",
+      "paga": false,
+      "valor": 1068.4,
+      "venc": "2027-01-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (fev/27)",
+      "fatura": "2027-02",
+      "id": "mycvsgw0oibra",
+      "paga": false,
+      "valor": 634,
+      "venc": "2027-02-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (mar/27)",
+      "fatura": "2027-03",
+      "id": "mycvsgw0twf7j",
+      "paga": false,
+      "valor": 634,
+      "venc": "2027-03-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (abr/27)",
+      "fatura": "2027-04",
+      "id": "mycvsgw0uofyw",
+      "paga": false,
+      "valor": 634,
+      "venc": "2027-04-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (mai/27)",
+      "fatura": "2027-05",
+      "id": "mycvsgw06sjdv",
+      "paga": false,
+      "valor": 389,
+      "venc": "2027-05-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (jun/27)",
+      "fatura": "2027-06",
+      "id": "mycvsgw0bzv2f",
+      "paga": false,
+      "valor": 389,
+      "venc": "2027-06-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (jul/27)",
+      "fatura": "2027-07",
+      "id": "mycvsgw0mmq7t",
+      "paga": false,
+      "valor": 389,
+      "venc": "2027-07-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (ago/27)",
+      "fatura": "2027-08",
+      "id": "mycvsgw0z1iq2",
+      "paga": false,
+      "valor": 389,
+      "venc": "2027-08-10"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0pw33z",
+      "desc": "💳 Fatura Nubank (set/27)",
+      "fatura": "2027-09",
+      "id": "mycvsgw0w0mqj",
+      "paga": false,
+      "valor": 389,
+      "venc": "2027-09-10"
+    }
+  ],
+  "demo:contas-simples:aplic": [
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "id": "mycvsgw0in6b5",
+      "meta": 30000,
+      "movs": [
+        {
+          "data": "2026-08-06",
+          "valor": 14500
+        },
+        {
+          "data": "2026-09-06",
+          "valor": 800
+        },
+        {
+          "data": "2026-10-06",
+          "valor": 800
+        },
+        {
+          "data": "2026-11-06",
+          "valor": 800
+        },
+        {
+          "data": "2026-12-06",
+          "valor": 800
+        }
+      ],
+      "nome": "Reserva de emergência",
+      "tipo": "CDB"
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "id": "mycvsgw05rh0w",
+      "meta": null,
+      "movs": [
+        {
+          "data": "2026-08-06",
+          "valor": 22000
+        },
+        {
+          "data": "2026-09-06",
+          "valor": 500
+        },
+        {
+          "data": "2026-10-06",
+          "valor": 500
+        },
+        {
+          "data": "2026-11-06",
+          "valor": 500
+        },
+        {
+          "data": "2026-12-06",
+          "valor": 500
+        }
+      ],
+      "nome": "Aposentadoria",
+      "tipo": "Tesouro Direto"
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "id": "mycvsgw0azi3t",
+      "meta": 8000,
+      "movs": [
+        {
+          "data": "2026-08-06",
+          "valor": 1500
+        },
+        {
+          "data": "2026-09-06",
+          "valor": 400
+        },
+        {
+          "data": "2026-10-06",
+          "valor": 400
+        },
+        {
+          "data": "2026-11-06",
+          "valor": 400
+        },
+        {
+          "data": "2026-12-06",
+          "valor": 400
+        }
+      ],
+      "nome": "Viagem de férias",
+      "tipo": "Caixinha"
+    }
+  ],
+  "demo:contas-simples:bancos": [
+    {
+      "agencia": "0123",
+      "conta": "45678-9",
+      "id": "mycvsgw0wrewh",
+      "nome": "Itaú",
+      "saldoExtrato": {
+        "data": "2027-01-01",
+        "valor": 6850
+      },
+      "saldoInicial": 3228.9,
+      "tipo": "Corrente"
+    },
+    {
+      "agencia": "0001",
+      "conta": "9876543-2",
+      "id": "mycvsgw0enmii",
+      "nome": "Nubank",
+      "saldoInicial": 15928,
+      "tipo": "Corrente"
+    }
+  ],
+  "demo:contas-simples:cartoes": [
+    {
+      "bancoId": "mycvsgw0enmii",
+      "fecha": 3,
+      "id": "mycvsgw02ljb9",
+      "limite": 9000,
+      "nome": "Nubank",
+      "vence": 10
+    }
+  ],
+  "demo:contas-simples:cats": [
+    {
+      "cor": "#257de0",
+      "icone": "🏠",
+      "id": "mycvsgw0c5xu4",
+      "nome": "Moradia"
+    },
+    {
+      "cor": "#f47230",
+      "icone": "💡",
+      "id": "mycvsgw0umaef",
+      "nome": "Energia"
+    },
+    {
+      "cor": "#00b894",
+      "icone": "💧",
+      "id": "mycvsgw05gwsm",
+      "nome": "Água"
+    },
+    {
+      "cor": "#f2a600",
+      "icone": "📶",
+      "id": "mycvsgw066102",
+      "nome": "Internet e telefone"
+    },
+    {
+      "cor": "#ee7fac",
+      "icone": "💳",
+      "id": "mycvsgw0pw33z",
+      "nome": "Cartão de crédito"
+    },
+    {
+      "cor": "#008a17",
+      "icone": "🍽️",
+      "id": "mycvsgw0unyba",
+      "limite": 1600,
+      "nome": "Alimentação"
+    },
+    {
+      "cor": "#6a4ce2",
+      "icone": "🚗",
+      "id": "mycvsgw0eohcu",
+      "limite": 700,
+      "nome": "Transporte"
+    },
+    {
+      "cor": "#ec4647",
+      "icone": "🩺",
+      "id": "mycvsgw0jcyjv",
+      "limite": 1800,
+      "nome": "Saúde"
+    },
+    {
+      "cor": "#0e7490",
+      "icone": "🎓",
+      "id": "mycvsgw0ne9y9",
+      "nome": "Educação"
+    },
+    {
+      "cor": "#a16207",
+      "icone": "🎉",
+      "id": "mycvsgw0zt82j",
+      "limite": 450,
+      "nome": "Lazer"
+    },
+    {
+      "cor": "#9333ea",
+      "icone": "🏛️",
+      "id": "mycvsgw0v8rha",
+      "nome": "Impostos"
+    },
+    {
+      "cor": "#64748b",
+      "icone": "📦",
+      "id": "mycvsgw0u3z7t",
+      "nome": "Outros"
+    }
+  ],
+  "demo:contas-simples:cfg": {
+    "agruparSub": true,
+    "alerta": 3,
+    "arredondar": false,
+    "atalhosOff": [],
+    "avBackup": true,
+    "avCartao": true,
+    "avConciliar": true,
+    "avNeg": true,
+    "avOrc": true,
+    "avSaldos": true,
+    "avSemBanco": false,
+    "avSemana": true,
+    "avVenc": true,
+    "avatar": "",
+    "avisoQuando": "alerta",
+    "backupDias": 15,
+    "backupHoras": 6,
+    "backupManter": 30,
+    "bancoCat": {},
+    "bancoPadrao": "",
+    "biV1": true,
+    "bloqueio": 15,
+    "cartaoMes": "fatura",
+    "cartaoPct": 80,
+    "catPadrao": "",
+    "centavos": true,
+    "checarAtualizacao": true,
+    "colsOcultas": [],
+    "conciliarDias": 15,
+    "confirmarExcluir": false,
+    "continuarCad": false,
+    "contraste": false,
+    "corIcone": "",
+    "corMenu": "#0d4159",
+    "coresV2": true,
+    "csvSep": ";",
+    "dataPadrao": "hoje",
+    "demoPronto": true,
+    "destaque": "#16a34a",
+    "diaInicio": 1,
+    "diaVenc": 0,
+    "dicas": true,
+    "discreto": false,
+    "discretoAoAbrir": false,
+    "dispositivo": "mycvsgw0b16zp",
+    "esconderCatsVazias": false,
+    "esconderPagas": false,
+    "favLanc": [],
+    "filtros": {},
+    "fmtData": "num",
+    "fonte": "Inter",
+    "fontesV2": true,
+    "horaAviso": "09:00",
+    "iniciarMin": false,
+    "janela": 10,
+    "lembrarFiltro": true,
+    "limiteNeg": 0,
+    "linha": 1.5,
+    "lojasV1": true,
+    "maiusculas": false,
+    "menosAnim": false,
+    "menuCurto": false,
+    "menuOcultos": [],
+    "menuOrdem": [
+      "painel",
+      "relatorio",
+      "anual",
+      "contas",
+      "receb",
+      "cartoes",
+      "extrato",
+      "bancos",
+      "aplic",
+      "pix",
+      "config",
+      "lojas",
+      "entradas",
+      "cofrinhos"
+    ],
+    "metaMes": 0,
+    "metaTipo": "valor",
+    "motivos": null,
+    "mudouDesdeSync": true,
+    "nome": "Família Exemplo",
+    "notificar": true,
+    "novidades": true,
+    "obrigBanco": false,
+    "obrigCat": false,
+    "ocultarAoSair": false,
+    "orcTotal": 0,
+    "ordemContas": "venc",
+    "ordemReceb": "data",
+    "orientacao": "auto",
+    "pagarAoConciliar": true,
+    "painelOcultos": [],
+    "painelOrdem": [
+      "alertas",
+      "bi",
+      "medidor",
+      "cards",
+      "fluxo",
+      "meses",
+      "categorias",
+      "plataformas",
+      "maiores",
+      "andamento",
+      "proximos",
+      "todas",
+      "orcamento",
+      "lojas"
+    ],
+    "pastaBackup": null,
+    "pastaSync": null,
+    "pdfOcultos": [],
+    "pdfTitulo": "",
+    "pin": null,
+    "porPagina": 0,
+    "relAuto": false,
+    "rendaLimite": 70,
+    "resumoSemana": "2026-12-28",
+    "saldoComAplic": false,
+    "semFundo": false,
+    "semanaDia": 1,
+    "semanaInicio": 1,
+    "silencioAte": "",
+    "silencioDe": "",
+    "sons": false,
+    "syncCfg": true,
+    "syncHist": [],
+    "syncLembrete": true,
+    "tamanho": 16,
+    "telaCheia": false,
+    "telaInicial": "painel",
+    "tema": "auto",
+    "ultimaSync": null,
+    "ultimoAviso": null,
+    "ultimoBackup": null,
+    "visualFinal": 1,
+    "visualV3": true,
+    "zoom": 100
+  },
+  "demo:contas-simples:compras": [
+    {
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0c5xu4",
+      "data": "2026-11-15",
+      "desc": "Geladeira frost free",
+      "id": "mycvsgw0xhoge",
+      "parcelas": 10,
+      "valor": 3890
+    },
+    {
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0zt82j",
+      "data": "2026-12-23",
+      "desc": "Restaurante — aniversário",
+      "id": "mycvsgw0f2yye",
+      "parcelas": 1,
+      "valor": 286.4
+    },
+    {
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0zt82j",
+      "data": "2026-12-02",
+      "desc": "Streaming (TV)",
+      "id": "mycvsgw0qqxm1",
+      "parcelas": 1,
+      "valor": 55.9
+    },
+    {
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0jcyjv",
+      "data": "2026-12-07",
+      "desc": "Óculos de grau",
+      "id": "mycvsgw0daxcs",
+      "parcelas": 4,
+      "valor": 980
+    },
+    {
+      "cartaoId": "mycvsgw02ljb9",
+      "catId": "mycvsgw0ne9y9",
+      "data": "2027-01-01",
+      "desc": "Livraria",
+      "id": "mycvsgw04brju",
+      "parcelas": 1,
+      "valor": 148
+    }
+  ],
+  "demo:contas-simples:eu": [],
+  "demo:contas-simples:extrato": [],
+  "demo:contas-simples:favs": [],
+  "demo:contas-simples:fixas": [
+    {
+      "ativo": true,
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Aluguel",
+      "dia": 10,
+      "geradoAte": "2027-01",
+      "id": "mycvsgw03dqy0",
+      "valor": 1850
+    },
+    {
+      "ativo": true,
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0c5xu4",
+      "desc": "Condomínio",
+      "dia": 10,
+      "geradoAte": "2027-01",
+      "id": "mycvsgw07u99w",
+      "valor": 620
+    },
+    {
+      "ativo": true,
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0ne9y9",
+      "desc": "Escola dos filhos",
+      "dia": 5,
+      "geradoAte": "2027-01",
+      "id": "mycvsgw0vuv4z",
+      "valor": 1380
+    },
+    {
+      "ativo": true,
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw0jcyjv",
+      "desc": "Plano de saúde",
+      "dia": 20,
+      "geradoAte": "2027-01",
+      "id": "mycvsgw0x87up",
+      "valor": 1040
+    },
+    {
+      "ativo": true,
+      "bancoId": "mycvsgw0wrewh",
+      "catId": "mycvsgw066102",
+      "desc": "Internet e celular",
+      "dia": 15,
+      "geradoAte": "2027-01",
+      "id": "mycvsgw0sbdj6",
+      "valor": 189.9
+    }
+  ],
+  "demo:contas-simples:lojas": [
+    {
+      "catId": "mycvsgw0unyba",
+      "cnpj": "",
+      "id": "mycvsgw0awxfi",
+      "nome": "Supermercado Bom Preço"
+    },
+    {
+      "catId": "mycvsgw0jcyjv",
+      "cnpj": "",
+      "id": "mycvsgw07h4ht",
+      "nome": "Farmácia São João"
+    }
+  ],
+  "demo:contas-simples:pix": [
+    {
+      "banco": "Itaú",
+      "chave": "familia.exemplo@email.com",
+      "dono": "minha",
+      "id": "mycvsgw06th3p",
+      "nome": "Minha chave (e-mail)",
+      "tipo": "E-mail"
+    },
+    {
+      "banco": "Nubank",
+      "chave": "(11) 98765-4321",
+      "dono": "minha",
+      "id": "mycvsgw0f8pni",
+      "nome": "Meu celular",
+      "tipo": "Telefone"
+    },
+    {
+      "banco": "Bradesco",
+      "chave": "12.345.678/0001-90",
+      "dono": "favorecido",
+      "id": "mycvsgw0dtnlo",
+      "nome": "Escola Pequeno Saber",
+      "tipo": "CNPJ"
+    },
+    {
+      "banco": "Caixa",
+      "chave": "(11) 91234-5678",
+      "dono": "favorecido",
+      "id": "mycvsgw0f9gs3",
+      "nome": "Diarista — Dona Cida",
+      "tipo": "Telefone"
+    }
+  ],
+  "demo:contas-simples:plats": [
+    {
+      "cor": "#ee4d2d",
+      "icone": "🛒",
+      "id": "mycvsgw0g0qta",
+      "nome": "Shopee"
+    },
+    {
+      "cor": "#e6b800",
+      "icone": "🤝",
+      "id": "mycvsgw0glkm7",
+      "nome": "Mercado Livre"
+    },
+    {
+      "cor": "#008a17",
+      "icone": "🌿",
+      "id": "mycvsgw018nct",
+      "nome": "Natura"
+    },
+    {
+      "cor": "#257de0",
+      "icone": "💼",
+      "id": "mycvsgw0iengm",
+      "lembrete": 5,
+      "nome": "Salário"
+    },
+    {
+      "cor": "#00b894",
+      "icone": "🏖️",
+      "id": "mycvsgw0b3ev9",
+      "nome": "Férias"
+    },
+    {
+      "cor": "#f2a600",
+      "icone": "🎁",
+      "id": "mycvsgw0n053k",
+      "nome": "13º salário"
+    },
+    {
+      "cor": "#64748b",
+      "icone": "📥",
+      "id": "mycvsgw0b1mee",
+      "nome": "Outra"
+    }
+  ],
+  "demo:contas-simples:receb": [
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-02-05",
+      "desc": "Salário",
+      "id": "mycvsgw0iygnm",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-03-05",
+      "desc": "Salário",
+      "id": "mycvsgw0o6nij",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2026-03-20",
+      "desc": "Consultoria — projeto",
+      "id": "mycvsgw0ksb51",
+      "origem": "Outra",
+      "recebido": true,
+      "valor": 1800
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-04-05",
+      "desc": "Salário",
+      "id": "mycvsgw0uqnl0",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-05-05",
+      "desc": "Salário",
+      "id": "mycvsgw0pnh9s",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2026-05-20",
+      "desc": "Consultoria — projeto",
+      "id": "mycvsgw0auft5",
+      "origem": "Outra",
+      "recebido": true,
+      "valor": 1800
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-06-05",
+      "desc": "Salário",
+      "id": "mycvsgw0q8g5e",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-07-05",
+      "desc": "Salário",
+      "id": "mycvsgw0fo52r",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2026-07-20",
+      "desc": "Consultoria — projeto",
+      "id": "mycvsgw0ngfod",
+      "origem": "Outra",
+      "recebido": true,
+      "valor": 1800
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-08-05",
+      "desc": "Salário",
+      "id": "mycvsgw0o3msq",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-09-05",
+      "desc": "Salário",
+      "id": "mycvsgw0sz2t4",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2026-09-20",
+      "desc": "Consultoria — projeto",
+      "id": "mycvsgw0iv269",
+      "origem": "Outra",
+      "recebido": true,
+      "valor": 1800
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-10-05",
+      "desc": "Salário",
+      "id": "mycvsgw0eketp",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-11-05",
+      "desc": "Salário",
+      "id": "mycvsgw0t0vof",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2026-11-20",
+      "desc": "Consultoria — projeto",
+      "id": "mycvsgw07a5r4",
+      "origem": "Outra",
+      "recebido": true,
+      "valor": 1800
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2026-12-05",
+      "desc": "Salário",
+      "id": "mycvsgw0uud07",
+      "origem": "Salário",
+      "recebido": true,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0wrewh",
+      "data": "2027-01-05",
+      "desc": "Salário",
+      "id": "mycvsgw00tzex",
+      "origem": "Salário",
+      "recebido": false,
+      "valor": 9200
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2027-01-20",
+      "desc": "Consultoria — projeto",
+      "id": "mycvsgw0a8xjr",
+      "origem": "Outra",
+      "recebido": false,
+      "valor": 1800
+    },
+    {
+      "bancoId": "mycvsgw0enmii",
+      "data": "2026-12-11",
+      "desc": "Venda de roupas usadas",
+      "id": "mycvsgw0gyxfv",
+      "origem": "Mercado Livre",
+      "recebido": true,
+      "valor": 240
+    }
+  ],
+  "demo:contas-simples:regras": [
+    {
+      "catId": "mycvsgw0unyba",
+      "chave": "supermercado bom preco"
+    },
+    {
+      "catId": "mycvsgw0eohcu",
+      "chave": "posto shell"
+    },
+    {
+      "catId": "mycvsgw0jcyjv",
+      "chave": "farmacia sao joao"
+    },
+    {
+      "catId": "mycvsgw0umaef",
+      "chave": "conta de luz"
+    }
+  ],
+  "demo:contas-simples:saldos": []
+}

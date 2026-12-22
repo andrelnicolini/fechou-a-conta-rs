@@ -1,0 +1,15 @@
+{
+  "cidade": "",
+  "cnpj": "44555666000181",
+  "data": "2026-12-06",
+  "itens": [
+    {
+      "desc": "PAO FRANCES KG",
+      "qtd": 0.52,
+      "un": "KG",
+      "valor": 9.27
+    }
+  ],
+  "loja": "PADARIA PAO QUENTE",
+  "total": 9.27
+}

@@ -1,0 +1,8 @@
+{
+  "name": "oraculo",
+  "private": true,
+  "type": "module",
+  "description": "Roda o app original (reference/index.html) num navegador automatizado e grava as respostas (goldens)",
+  "scripts": { "gerar": "node gerar.mjs" },
+  "devDependencies": { "playwright": "^1" }
+}

@@ -1,0 +1,18 @@
+{
+  "linhas": [
+    {
+      "data": "2026-12-01",
+      "desc": "Depósito",
+      "valor": 500
+    },
+    {
+      "data": "2026-12-02",
+      "desc": "Farmácia",
+      "valor": -86.4
+    }
+  ],
+  "saldo": {
+    "data": "2026-12-03",
+    "valor": 413.6
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "linhas": [
+    {
+      "data": "2026-12-03",
+      "desc": "Internet e celular",
+      "fitid": "N1",
+      "valor": -189.9
+    },
+    {
+      "data": "2026-12-08",
+      "desc": "Supermercado Bom Preco",
+      "fitid": "N2",
+      "valor": -742
+    },
+    {
+      "data": "2026-12-11",
+      "desc": "Pix recebido Joao",
+      "fitid": "N3",
+      "valor": 150
+    }
+  ],
+  "saldo": {
+    "data": "2026-12-15",
+    "valor": 2340
+  }
+}

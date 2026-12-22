@@ -1,0 +1,52 @@
+[
+  {
+    "desc": "PREFEITURA DO MUNICÍPIO DE SÃO PAULO",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "NOTA FISCAL ELETRÔNICA DE SERVIÇOS - NFS-e",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "Número da Nota 00001234",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "Data e Hora de Emissão 03/12/2026 10:00:00",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "Código de Verificação ABCD-1234",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "PRESTADOR DE SERVIÇOS",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "CPF/CNPJ: 77.888.999/0001-81",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "Nome/Razão Social: CONTABILIDADE EXEMPLO LTDA",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "TOMADOR DE SERVIÇOS",
+    "qtd": 1,
+    "valor": 0
+  },
+  {
+    "desc": "VALOR TOTAL DO SERVIÇO = R$ 350,00",
+    "qtd": 1,
+    "valor": 0
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (dez/26)",
+    "id": "mycvsgw07qkr9",
+    "paga": false,
+    "valor": 444.9,
+    "venc": "2026-12-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (jan/27)",
+    "id": "mycvsgw0v0ztj",
+    "paga": false,
+    "valor": 1068.4,
+    "venc": "2027-01-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (fev/27)",
+    "id": "mycvsgw0oibra",
+    "paga": false,
+    "valor": 634,
+    "venc": "2027-02-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (mar/27)",
+    "id": "mycvsgw0twf7j",
+    "paga": false,
+    "valor": 634,
+    "venc": "2027-03-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (abr/27)",
+    "id": "mycvsgw0uofyw",
+    "paga": false,
+    "valor": 634,
+    "venc": "2027-04-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (mai/27)",
+    "id": "mycvsgw06sjdv",
+    "paga": false,
+    "valor": 389,
+    "venc": "2027-05-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (jun/27)",
+    "id": "mycvsgw0bzv2f",
+    "paga": false,
+    "valor": 389,
+    "venc": "2027-06-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (jul/27)",
+    "id": "mycvsgw0mmq7t",
+    "paga": false,
+    "valor": 389,
+    "venc": "2027-07-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (ago/27)",
+    "id": "mycvsgw0z1iq2",
+    "paga": false,
+    "valor": 389,
+    "venc": "2027-08-10"
+  },
+  {
+    "cartaoId": "mycvsgw02ljb9",
+    "desc": "💳 Fatura Nubank (set/27)",
+    "id": "mycvsgw0w0mqj",
+    "paga": false,
+    "valor": 389,
+    "venc": "2027-09-10"
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "linhas": [
+    {
+      "data": "2026-12-01",
+      "desc": "Padaria do bairro",
+      "valor": -18.5
+    },
+    {
+      "data": "2026-12-02",
+      "desc": "Posto Shell",
+      "valor": -320
+    },
+    {
+      "data": "2026-12-03",
+      "desc": "Reembolso",
+      "valor": 45
+    }
+  ],
+  "saldo": null
+}

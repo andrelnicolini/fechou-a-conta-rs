@@ -1,0 +1,27 @@
+{
+  "cidade": "",
+  "cnpj": "11222333000181",
+  "data": "2026-12-05",
+  "itens": [
+    {
+      "desc": "ARROZ 5KG",
+      "qtd": 2,
+      "un": "UN",
+      "valor": 55.8
+    },
+    {
+      "desc": "CARNE PATINHO",
+      "qtd": 2.42,
+      "un": "KG",
+      "valor": 105.6
+    },
+    {
+      "desc": "LEITE 1L",
+      "qtd": 12,
+      "un": "UN",
+      "valor": 64.8
+    }
+  ],
+  "loja": "SUPERMERCADO BOM PRECO",
+  "total": 226.2
+}

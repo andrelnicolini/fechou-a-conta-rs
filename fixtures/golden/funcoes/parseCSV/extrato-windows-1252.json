@@ -1,0 +1,15 @@
+{
+  "linhas": [
+    {
+      "data": "2026-12-04",
+      "desc": "Água e esgoto SABESP",
+      "valor": -98
+    },
+    {
+      "data": "2026-12-05",
+      "desc": "Pão de Açúcar",
+      "valor": -210.35
+    }
+  ],
+  "saldo": null
+}

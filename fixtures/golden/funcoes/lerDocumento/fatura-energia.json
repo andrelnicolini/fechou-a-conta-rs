@@ -1,0 +1,14 @@
+{
+  "d": {
+    "cnpj": "11222333000181",
+    "data": "2026-12-20",
+    "itens": [],
+    "loja": "ENEL DISTRIBUICAO SAO PAULO",
+    "total": 187.45,
+    "venc": "2026-12-20"
+  },
+  "duvidas": [],
+  "erro": null,
+  "origem": "pdf",
+  "tipo": "Fatura"
+}

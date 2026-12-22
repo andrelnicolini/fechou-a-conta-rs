@@ -1,0 +1,14 @@
+[
+  {
+    "b": {
+      "agencia": "0001",
+      "conta": "9876543-2",
+      "id": "mycdkls0enmii",
+      "nome": "Nubank",
+      "saldoInicial": 16196,
+      "tipo": "Corrente"
+    },
+    "d": "2027-01-10",
+    "saldo": -157.3
+  }
+]

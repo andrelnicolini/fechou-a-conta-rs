@@ -1,0 +1,23 @@
+{
+  "linhas": [
+    {
+      "data": "2026-12-02",
+      "desc": "PIX ENVIADO MARIA",
+      "valor": -150
+    },
+    {
+      "data": "2026-12-03",
+      "desc": "SUPERMERCADO; FILIAL 2",
+      "valor": -1234.56
+    },
+    {
+      "data": "2026-12-05",
+      "desc": "SALARIO",
+      "valor": 9200
+    }
+  ],
+  "saldo": {
+    "data": "2026-12-05",
+    "valor": 8815.44
+  }
+}

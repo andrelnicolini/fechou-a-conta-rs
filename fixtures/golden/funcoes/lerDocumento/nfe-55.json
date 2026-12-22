@@ -1,0 +1,31 @@
+{
+  "d": {
+    "chave": "35261244555666000181550010000045671000012340",
+    "cidade": "Campinas/SP",
+    "cnpj": "44555666000181",
+    "data": "2026-12-05",
+    "itens": [
+      {
+        "desc": "CADEIRA",
+        "qtd": 2,
+        "un": "UN",
+        "valor": 300
+      },
+      {
+        "desc": "MESA",
+        "qtd": 1,
+        "un": "UN",
+        "valor": 500
+      }
+    ],
+    "loja": "Loja Exemplo",
+    "modelo": "NF-e",
+    "numero": "4567",
+    "total": 800,
+    "url": ""
+  },
+  "duvidas": [],
+  "erro": null,
+  "origem": "xml",
+  "tipo": "NF-e"
+}

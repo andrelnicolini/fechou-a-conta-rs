@@ -1,0 +1,18 @@
+{
+  "d": {
+    "chave": "ABCD1234",
+    "cidade": "",
+    "cnpj": "77888999000181",
+    "data": "2026-12-03",
+    "itens": [],
+    "loja": "CONTABILIDADE EXEMPLO LTDA",
+    "modelo": "NFS-e",
+    "numero": "",
+    "total": 350,
+    "url": ""
+  },
+  "duvidas": [],
+  "erro": null,
+  "origem": "xml",
+  "tipo": "NFS-e"
+}
