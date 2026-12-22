@@ -753,6 +753,8 @@ fn bloco_ui(d: &Dados, b: &Bloco, hoje: NaiveDate) -> BlocoConta {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
+    ct.set_ver_info(super::config::listas::visivel(d, "contas:info"));
+    ct.set_ver_prazo(super::config::listas::visivel(d, "contas:prazo"));
     let primeira = LISTAS.with(|l| !l.borrow().iniciado);
     // listas dos campos, mantendo o que estava escolhido
     let (cat_f, banco_f, fcat, fbanco, lcat, lbanco) = LISTAS.with(|l| {

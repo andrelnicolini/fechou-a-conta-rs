@@ -9,6 +9,11 @@ export struct LinhaReceb { id: string, fonte: string, fonte-cor: color, desc: st
 
 export global Rb {
     in property <[Resumo]> cards;
+    // Configurações › Listas e telas › Colunas visíveis
+    in property <bool> ver-desc: true;
+    in property <bool> ver-prev: true;
+    in property <bool> ver-banco: true;
+    in property <bool> ver-sit: true;
     // formulário
     in property <[string]> fontes;
     in-out property <int> fonte;
@@ -62,11 +67,11 @@ component Titulos inherits Linha {
     in property <Larguras> w;
     padding-bottom: 6px;
     Text { horizontal-stretch: 1.4; min-width: root.w.fonte; preferred-width: 0; text: "Fonte"; color: Tema.apagado; font-weight: 600; }
-    Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
-    Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Previsão"; color: Tema.apagado; font-weight: 600; }
-    Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+    if Rb.ver-desc: Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
+    if Rb.ver-prev: Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Previsão"; color: Tema.apagado; font-weight: 600; }
+    if Rb.ver-banco: Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
     Text { horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
-    Text { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
+    if Rb.ver-sit: Text { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
     if Rb.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 130px; }
 }
 
@@ -85,15 +90,15 @@ component LinhaUma inherits Rectangle {
             VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
         }
         // entrada já recebida fica apagada, como a linha .recebido do original
-        Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: root.l.desc; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: root.l.data; color: Tema.apagado; vertical-alignment: center; }
-        Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+        if Rb.ver-desc: Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: root.l.desc; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+        if Rb.ver-prev: Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: root.l.data; color: Tema.apagado; vertical-alignment: center; }
+        if Rb.ver-banco: Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
         VerticalLayout {
             horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0;
             alignment: center;
             valor := Dinheiro { valor: root.l.valor; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; }
         }
-        CorSit { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; sit: root.l.sit; text: root.l.sit-texto; }
+        if Rb.ver-sit: CorSit { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; sit: root.l.sit; text: root.l.sit-texto; }
         if Rb.painel-id == "": HorizontalLayout {
             horizontal-stretch: 0;
             min-width: 130px;

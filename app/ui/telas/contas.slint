@@ -49,6 +49,9 @@ export struct BlocoConta {
 
 export global Ct {
     in property <[Resumo]> cards;
+    // Configurações › Listas e telas › Colunas visíveis
+    in property <bool> ver-info: true;
+    in property <bool> ver-prazo: true;
     in property <[BlocoConta]> blocos;
     in property <string> vazio;
     in property <string> rodape;
@@ -244,7 +247,7 @@ component Bloco inherits Rectangle {
                     }
                     HorizontalLayout { alignment: start; Chip { texto: root.b.cat; cor: root.b.cat-cor; } }
                 }
-                VerticalLayout {
+                if Ct.ver-info: VerticalLayout {
                     horizontal-stretch: 3; min-width: 0; preferred-width: 0;
                     alignment: center;
                     spacing: 4px;
@@ -256,7 +259,7 @@ component Bloco inherits Rectangle {
                     }
                     Text { text: root.b.info; color: Tema.apagado; wrap: word-wrap; }
                 }
-                Prazo { horizontal-stretch: 1.7; min-width: 0; preferred-width: 0; text: root.b.prazo; urgente: root.b.urgente; paga: root.b.paga; }
+                if Ct.ver-prazo: Prazo { horizontal-stretch: 1.7; min-width: 0; preferred-width: 0; text: root.b.prazo; urgente: root.b.urgente; paga: root.b.paga; }
                 VerticalLayout {
                     horizontal-stretch: 1.3; min-width: valor-b.preferred-width; preferred-width: 0;
                     alignment: center;

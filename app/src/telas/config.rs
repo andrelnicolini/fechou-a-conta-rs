@@ -4,6 +4,7 @@
 
 pub mod dados;
 pub mod lancar;
+pub mod listas;
 mod perfil;
 mod seguranca;
 pub mod sync;
@@ -28,9 +29,8 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 7] = [
+const FALTA: [(&str, &str); 6] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
-    ("listas", "colunas visíveis"),
     ("bancos", "ordem dos bancos, bancos encerrados e cartões de crédito"),
     ("categorias", "subcategorias, regras aprendidas e entradas fixas"),
     ("relatorios", "o que vai no PDF e exportar para Excel"),
@@ -253,6 +253,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     perfil::mostrar(ui, e);
     sync::mostrar(ui, e);
     lancar::mostrar(ui, e);
+    listas::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -292,6 +293,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     perfil::ligar(ui, estado);
     sync::ligar(ui, estado);
     lancar::ligar(ui, estado);
+    listas::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {

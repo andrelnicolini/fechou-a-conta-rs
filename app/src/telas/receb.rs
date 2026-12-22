@@ -210,6 +210,11 @@ pub fn reiniciar() {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let rb = ui.global::<Rb>();
+    let ver = |k: &str| super::config::listas::visivel(d, k);
+    rb.set_ver_desc(ver("receb:2"));
+    rb.set_ver_prev(ver("receb:3"));
+    rb.set_ver_banco(ver("receb:4"));
+    rb.set_ver_sit(ver("receb:6"));
     let primeira = LISTAS.with(|l| !l.borrow().iniciado);
     let (fonte, banco) = LISTAS.with(|l| {
         let l = l.borrow();

@@ -1,0 +1,23 @@
+// Configurações › Listas e telas: "🧱 Colunas visíveis". A lógica fica em src/telas/config/listas.rs.
+import { Marcar } from "../comum.slint";
+import { Bloco, Dica } from "../aparencia.slint";
+
+export struct ColunaVis { rotulo: string, ver: bool }
+
+export global CfListas {
+    in property <[ColunaVis]> cols;
+    callback marcar(int, bool);
+}
+
+export component SecaoListas inherits VerticalLayout {
+    Bloco {
+        titulo: "🧱 Colunas visíveis";
+        Dica { text: "Desmarque as colunas que não quer ver nas listas de contas e de entradas."; }
+        for c[i] in CfListas.cols: Marcar {
+            min-height: 32px;
+            text: c.rotulo;
+            checked: c.ver;
+            toggled => { CfListas.marcar(i, self.checked); }
+        }
+    }
+}
