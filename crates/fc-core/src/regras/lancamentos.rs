@@ -1,1 +1,92 @@
-//! Regras de `lancamentos`: a preencher nos próximos passos do plano.
+//! Regras de lançamentos: situação de contas e entradas, contas fixas, comissões e banco padrão.
+
+use chrono::NaiveDate;
+use serde::Serialize;
+
+use crate::config::Config;
+use crate::data::{AnoMes, add_meses, dia_no_mes, dias};
+use crate::dinheiro::Centavos;
+use crate::entidades::{Banco, Conta, Dados, Recebimento};
+use crate::id::Id;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatusConta {
+    Paga,
+    Vencida,
+    Vence,
+    Aberta,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatusReceb {
+    Recebido,
+    Atrasado,
+    Previsto,
+}
+
+/// `statusConta`: vence em até `alerta` dias = "vence".
+#[must_use]
+pub fn status_conta(c: &Conta, hoje: NaiveDate, alerta: u32) -> StatusConta {
+    if c.paga {
+        return StatusConta::Paga;
+    }
+    match dias(hoje, c.venc) {
+        d if d < 0 => StatusConta::Vencida,
+        d if d <= i64::from(alerta) => StatusConta::Vence,
+        _ => StatusConta::Aberta,
+    }
+}
+
+#[must_use]
+pub fn status_receb(r: &Recebimento, hoje: NaiveDate) -> StatusReceb {
+    if r.recebido {
+        StatusReceb::Recebido
+    } else if r.data < hoje {
+        StatusReceb::Atrasado
+    } else {
+        StatusReceb::Previsto
+    }
+}
+
+/// `gerarFixas`: cria as contas das fixas ativas até o mês seguinte ao de `hoje`, avançando `gerado_ate`
+/// (um mês apagado de propósito não volta). No original só roda no celular desde a v1.36; quem chama decide.
+pub fn gerar_fixas(d: &mut Dados, hoje: NaiveDate, novo_id: &mut dyn FnMut() -> Id) -> usize {
+    let ate = AnoMes::de(add_meses(AnoMes::de(hoje).primeiro_dia(), 1));
+    let mut novas = Vec::new();
+    for f in d.fixas.iter_mut().filter(|f| f.ativo) {
+        while f.gerado_ate < ate {
+            f.gerado_ate = f.gerado_ate.somar(1);
+            let mut c = Conta::nova(novo_id(), f.desc.clone(), f.valor, dia_no_mes(f.gerado_ate, f.dia));
+            c.cat_id.clone_from(&f.cat_id);
+            c.banco_id.clone_from(&f.banco_id);
+            c.fixa_id = Some(f.id.clone());
+            novas.push(c);
+        }
+    }
+    let n = novas.len();
+    d.contas.extend(novas);
+    n
+}
+
+/// Comissão de uma venda: `round2(venda × pct / 100)`.
+#[must_use]
+pub fn valor_comissao(venda: Centavos, pct: f64) -> Centavos {
+    venda.pct(pct)
+}
+
+fn texto_cfg<'a>(cfg: &'a Config, chave: &str) -> Option<&'a serde_json::Value> {
+    cfg.extras.get(chave)
+}
+
+/// Banco que vem escolhido numa conta nova: o da categoria (`cfg.bancoCat`, se o banco ainda está ativo)
+/// ou o banco padrão (`cfg.bancoPadrao`).
+#[must_use]
+pub fn banco_padrao(cfg: &Config, bancos: &[Banco], cat_id: Option<&Id>) -> Option<Id> {
+    let ativo = |id: &str| bancos.iter().any(|b| b.id.as_str() == id && b.encerrado != Some(true));
+    let da_cat = cat_id
+        .and_then(|c| texto_cfg(cfg, "bancoCat")?.get(c.as_str())?.as_str())
+        .filter(|b| !b.is_empty() && ativo(b));
+    da_cat.or_else(|| texto_cfg(cfg, "bancoPadrao")?.as_str().filter(|b| !b.is_empty())).map(|b| Id(b.to_owned()))
+}

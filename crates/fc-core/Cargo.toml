@@ -21,3 +21,5 @@ unicode-normalization = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
+# só nos testes de integração (tests/): converte os goldens do formato antigo
+fc-legacy = { workspace = true }

@@ -42,6 +42,33 @@ pub struct Conta {
     pub extras: Extras,
 }
 
+impl Conta {
+    /// Conta em aberto só com o essencial; o resto vazio.
+    #[must_use]
+    pub fn nova(id: Id, desc: String, valor: Centavos, venc: NaiveDate) -> Self {
+        Self {
+            id,
+            desc,
+            valor,
+            venc,
+            paga: false,
+            cat_id: None,
+            banco_id: None,
+            obs: None,
+            fixa_id: None,
+            cartao_id: None,
+            fatura: None,
+            paga_em: None,
+            valor_original: None,
+            motivo_desc: None,
+            doc_fatura: None,
+            anexos: None,
+            nota: None,
+            extras: Extras::new(),
+        }
+    }
+}
+
 /// Arquivo guardado junto da conta (o conteúdo fica fora do JSON).
 #[skip_serializing_none]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

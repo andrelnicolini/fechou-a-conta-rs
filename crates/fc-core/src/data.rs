@@ -141,6 +141,34 @@ impl Relogio for RelogioFixo {
     }
 }
 
+pub const MESES: [&str; 12] = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+pub const MESES_LONGOS: [&str; 12] = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+];
+
+/// `dataBR`: "num" (21/12/2026, o padrão), "curta" (21/dez/2026) ou "longa" (21 de dezembro de 2026), como `cfg.fmtData`.
+#[must_use]
+pub fn data_br(d: NaiveDate, formato: &str) -> String {
+    use chrono::Datelike;
+    let m = d.month0() as usize;
+    match formato {
+        "curta" => format!("{:02}/{}/{}", d.day(), MESES[m], d.year()),
+        "longa" => format!("{} de {} de {}", d.day(), MESES_LONGOS[m], d.year()),
+        _ => d.format("%d/%m/%Y").to_string(),
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;

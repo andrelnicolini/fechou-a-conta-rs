@@ -1791,6 +1791,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "chrono-tz",
+ "fc-legacy",
  "proptest",
  "serde",
  "serde_json",

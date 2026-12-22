@@ -28,6 +28,49 @@ pub fn chave_desc(desc: &str) -> String {
         .collect()
 }
 
+fn tamanho_js(s: &str) -> usize {
+    s.chars().map(char::len_utf16).sum()
+}
+
+/// `aprender`: guarda (ou troca) a categoria da chave da descrição. Devolve se mudou.
+pub fn aprender(d: &mut crate::entidades::Dados, desc: &str, cat_id: &crate::id::Id) -> bool {
+    let k = chave_desc(desc);
+    if tamanho_js(&k) < 3 || cat_id.as_str().is_empty() {
+        return false;
+    }
+    match d.regras.iter_mut().find(|r| r.chave == k) {
+        Some(r) if r.cat_id == *cat_id => false,
+        Some(r) => {
+            r.cat_id = cat_id.clone();
+            true
+        }
+        None => {
+            d.regras.push(crate::entidades::RegraCategoria {
+                chave: k,
+                cat_id: cat_id.clone(),
+                extras: crate::entidades::Extras::new(),
+            });
+            true
+        }
+    }
+}
+
+/// `sugerirCat`: a regra cuja chave contém ou está contida na da descrição (e cuja categoria existe); a mais longa ganha.
+#[must_use]
+pub fn sugerir_cat(d: &crate::entidades::Dados, desc: &str) -> Option<crate::id::Id> {
+    let k = chave_desc(desc);
+    if tamanho_js(&k) < 3 {
+        return None;
+    }
+    let mut achadas: Vec<&crate::entidades::RegraCategoria> = d
+        .regras
+        .iter()
+        .filter(|r| d.cats.iter().any(|c| c.id == r.cat_id) && (k.contains(&r.chave) || r.chave.contains(&k)))
+        .collect();
+    achadas.sort_by_key(|r| std::cmp::Reverse(tamanho_js(&r.chave))); // estável, como o sort do JS
+    achadas.first().map(|r| r.cat_id.clone())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;

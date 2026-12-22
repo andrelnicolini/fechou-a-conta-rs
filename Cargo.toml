@@ -71,13 +71,14 @@ lto = true
 strip = true
 codegen-units = 1
 
-# Argon2 sem otimização leva vários segundos por derivação nos testes
+# imagem grande do teste de QR fica lenta sem otimização
 [profile.dev.package.image]
 opt-level = 3
 
 [profile.dev.package.rqrr]
 opt-level = 3
 
+# Argon2 sem otimização leva vários segundos por derivação nos testes
 [profile.dev.package.argon2]
 opt-level = 3
 
