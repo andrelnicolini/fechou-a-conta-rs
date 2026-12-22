@@ -20,6 +20,7 @@ export global Rb {
     in property <bool> editando;
     callback salvar();
     callback cancelar();
+    callback desc-pronta();
     // lista
     in property <[LinhaReceb]> linhas;
     in property <string> vazio;
@@ -149,7 +150,12 @@ export component TelaReceb inherits Rectangle {
                         Campo {
                             horizontal-stretch: 2;
                             rotulo: "Descrição";
-                            LineEdit { text <=> Rb.desc; placeholder-text: "Ex.: Salário de novembro"; }
+                            LineEdit {
+                                text <=> Rb.desc;
+                                placeholder-text: "Ex.: Salário de novembro";
+                                changed has-focus => { if !self.has-focus { Rb.desc-pronta(); } }
+                                accepted => { Rb.desc-pronta(); }
+                            }
                         }
                     }
                     Text { text: "Valor e data"; color: Tema.apagado; font-weight: 600; }

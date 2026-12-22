@@ -16,9 +16,10 @@ use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
 use super::comum::{self, com, com_id, cor_hex, gravar, indice, modelo, nome_banco, pegar};
-use super::contas::{InfoPainel, data_no_dia, ler_data, mais_um_tanto, por_pagina};
+use super::contas::{InfoPainel, data_no_dia, ler_data, mais_um_tanto, por_pagina, sem_sufixo};
 use crate::estado::{AppEstado, Estado};
 use crate::{LinhaPainel, LinhaReceb, Principal, Rb, Resumo, servicos};
+use fc_core::regras::categorizacao::sem_acento;
 
 /// `chipPlat`: ícone e nome da fonte, e a cor dela (fonte apagada: só o nome guardado).
 fn rotulo_fonte(d: &Dados, nome: Option<&str>) -> (String, slint::Color) {
@@ -120,6 +121,20 @@ pub fn salvar(
         extras: Extras::default(),
     });
     Ok(("✅ Entrada adicionada".into(), data))
+}
+
+/// A última entrada (sem comissões) com a mesma descrição: ao sair do campo, completa fonte, banco e valor.
+#[must_use]
+pub fn pelo_ultimo<'a>(d: &'a Dados, desc: &str) -> Option<&'a Recebimento> {
+    let base = |t: &str| sem_acento(sem_sufixo(t).trim());
+    let alvo = base(desc);
+    if alvo.is_empty() {
+        return None;
+    }
+    d.receb
+        .iter()
+        .filter(|r| r.comissao != Some(true) && base(r.desc.as_deref().unwrap_or("")) == alvo)
+        .max_by_key(|r| r.data)
 }
 
 /// `receber`: marca ou desmarca como recebida; devolve como ficou.
@@ -335,6 +350,28 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
     }
 }
 
+/// Saiu do campo Descrição: preenche pela última entrada igual (a fonte sempre; banco e valor se vazios).
+fn ao_sair_da_desc(ui: &Principal, e: &mut AppEstado) {
+    let rb = ui.global::<Rb>();
+    if LISTAS.with(|l| l.borrow().editando.is_some()) {
+        return;
+    }
+    let Some(ult) = pelo_ultimo(&e.dados, &rb.get_desc()) else { return };
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        if l.fontes.contains(&ult.origem) {
+            rb.set_fonte(indice(&l.fontes, &ult.origem));
+        }
+        if rb.get_banco() == 0 && ult.banco_id.as_ref().is_some_and(|b| l.bancos.contains(&Some(b.clone()))) {
+            rb.set_banco(indice(&l.bancos, &ult.banco_id));
+        }
+    });
+    if rb.get_valor().trim().is_empty() {
+        rb.set_valor(ult.valor.numero().into());
+    }
+    servicos::avisar(ui, "🕘 Preenchido pelo último lançamento igual");
+}
+
 fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     let Some(r) = e.dados.receb.iter().find(|r| r.id == id) else { return };
     let rb = ui.global::<Rb>();
@@ -379,6 +416,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let rb = ui.global::<Rb>();
     rb.on_salvar(com(ui, estado, ao_salvar));
     rb.on_cancelar(com(ui, estado, |ui, e| limpar_form(ui, e)));
+    rb.on_desc_pronta(com(ui, estado, ao_sair_da_desc));
     rb.on_editar(com_id(ui, estado, ao_editar));
     rb.on_duplicar(com_id(ui, estado, |ui, e, id| {
         if let Some(data) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
@@ -460,6 +498,8 @@ mod tests {
             salvar(&mut dados, &form("Emprego", "3.500,00", "05/12/2026"), None, || Id("1".into())).unwrap();
         assert_eq!((aviso.as_str(), data), ("✅ Entrada adicionada", d("2026-12-05")));
         assert_eq!(dados.receb[0].valor, Centavos(350_000));
+        assert_eq!(pelo_ultimo(&dados, " salario ").map(|r| r.id.as_str()), Some("1"), "sem acento nem espaços");
+        assert!(pelo_ultimo(&dados, "").is_none());
 
         let hoje = d("2026-12-10");
         let rm = receb_do_mes(&dados, fc_core::data::AnoMes::de(hoje));
