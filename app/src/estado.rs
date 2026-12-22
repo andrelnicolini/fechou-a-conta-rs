@@ -59,6 +59,8 @@ impl AppEstado {
     /// Troca tudo pelo perfil que acabou de abrir (ou pelo demo, com `sessao` = `None`).
     pub fn abrir(&mut self, dados: Dados, sessao: Option<Sessao>, demo: bool) {
         *self = Self { sessao, demo, ..Self::novo(dados, self.hoje) };
+        // como o original ao abrir: as faturas dos cartões acompanham as compras (grava na próxima mudança)
+        fc_core::regras::cartao::sincronizar_faturas(&mut self.dados, &mut crate::acesso::novo_id);
     }
 
     /// Sai do perfil: a chave do banco sai da memória junto com a sessão.

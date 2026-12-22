@@ -68,6 +68,12 @@ fn palavras(n: &str) -> impl Iterator<Item = &str> {
 
 /// `bolinhaBanco`: o selo do banco conhecido (fundo, letra, sigla) ou a bolinha com a inicial. Uma cor escolhida pela
 /// pessoa vale por cima da do banco, com a letra branca.
+/// A cor do selo do banco conhecido por esse nome (`SELOS_BANCO`).
+pub fn cor_conhecida(nome: &str) -> Option<u32> {
+    let n = nome.to_lowercase();
+    SELOS.iter().find(|(e, ..)| e(&n)).map(|s| s.1)
+}
+
 pub fn selo(nome: &str, cor_escolhida: Option<&str>) -> (slint::Color, slint::Color, String) {
     let n = nome.to_lowercase();
     let escolhida = cor_escolhida.and_then(crate::tema::hex);

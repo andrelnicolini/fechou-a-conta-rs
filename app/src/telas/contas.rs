@@ -648,7 +648,7 @@ pub fn reiniciar() {
 }
 
 /// Categorias em ordem de pai e filhas (`opcoesCats`).
-fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
+pub(super) fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
     let topo = d.cats.iter().filter(|c| c.pai_id.as_ref().is_none_or(|p| !d.cats.iter().any(|x| x.id == *p)));
     topo.flat_map(|c| {
         std::iter::once((c.id.clone(), c.nome.clone())).chain(
