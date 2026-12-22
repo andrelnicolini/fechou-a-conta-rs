@@ -282,6 +282,14 @@ pub fn salvar(
     }
     let valor = Centavos::ler(&f.valor).filter(|v| v.0 > 0).ok_or("Escreva um valor maior que zero.")?;
     let venc = ler_data(&f.venc).ok_or("Escreva o vencimento no formato dd/mm/aaaa.")?;
+    // Configurações › Lançamentos: "Categoria obrigatória" e "Banco obrigatório"
+    let obrig = |chave: &str| d.cfg.extras.get(chave).and_then(Value::as_bool) == Some(true);
+    if f.cat.is_none() && obrig("obrigCat") {
+        return Err("Escolha a categoria da conta.".into());
+    }
+    if f.banco.is_none() && obrig("obrigBanco") {
+        return Err("Escolha o banco da conta.".into());
+    }
     if let Some(cat) = &f.cat {
         aprender(d, &desc, cat);
     }
@@ -1457,6 +1465,24 @@ mod testes {
         let mut c = Conta::nova(Id(id.into()), desc.into(), Centavos(valor), d(venc));
         c.paga = paga;
         c
+    }
+
+    #[test]
+    fn categoria_e_banco_obrigatorios_pelas_configuracoes() {
+        let mut dados = Dados::default();
+        let f = Formulario {
+            desc: "Luz".into(),
+            valor: "100,00".into(),
+            venc: "10/12/2026".into(),
+            ..Formulario::default()
+        };
+        dados.cfg.extras.insert("obrigCat".into(), Value::Bool(true));
+        assert_eq!(salvar(&mut dados, &f, None, || Id("1".into())).unwrap_err(), "Escolha a categoria da conta.");
+        let com_cat = Formulario { cat: Some(Id("c".into())), ..f.clone() };
+        dados.cfg.extras.insert("obrigBanco".into(), Value::Bool(true));
+        assert_eq!(salvar(&mut dados, &com_cat, None, || Id("1".into())).unwrap_err(), "Escolha o banco da conta.");
+        dados.cfg.extras.clear();
+        assert!(salvar(&mut dados, &f, None, || Id("1".into())).is_ok(), "sem as opções, pode salvar sem os dois");
     }
 
     #[test]

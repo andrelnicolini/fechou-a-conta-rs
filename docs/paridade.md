@@ -28,6 +28,9 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | `lerCupom` em PDF | junta o texto do pdf.js com `textoPdf` (leitura crua das strings do PDF) | só o texto da extração por linha, mais os links das páginas | os goldens de PDF batem; `textoPdf` só servia para achar o link da SEFAZ, que agora vem das anotações do PDF |
 | Consulta à SEFAZ | segue redirecionamento para qualquer endereço | redirecionamento só para `.gov.br` (até 5) | segurança: a lista de permissão valia só para o primeiro endereço |
 | `lerCupom`: campos `lida` e `erro` | devolvidos junto dos dados | não devolvidos | a tela não usa `lida`; a falha da SEFAZ aparece como dúvida no total |
+| Cor de categoria e de fonte de entrada | seletor de cor do navegador (qualquer cor) | paleta com as 12 cores de `CORES_CAT` (as mesmas que o original dá às novas) | o Slint não tem seletor de cor; uma cor guardada fora da paleta continua valendo |
+| Campos de data dos formulários | seletor de data do navegador | texto `dd/mm/aaaa` (também aceita `aaaa-mm-dd`), com aviso se estiver errado | o seletor de data do Slint abre um calendário em janela à parte, mais lento para digitar; pode virar opção depois |
+| Lançamento rápido (favoritos) | Configurações › Lançamentos e botões no Dashboard | vem com essas telas (13e e 13f), não com Contas a pagar | as duas pontas moram nessas telas |
 | `cfg.pin`, `cfg.pastaSync` e outros de `CFG_LOCAL` | junto das outras configurações | iguais, mas `pin` não migra | ver "Decisões" do plano: senhas e PIN antigos não migram |
 
 ## Defeitos do original encontrados pelo oráculo (corrigir no Rust e registrar acima)

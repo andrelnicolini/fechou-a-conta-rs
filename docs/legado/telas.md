@@ -5,11 +5,11 @@
 | Tela / função | O que tem | Passo |
 |---|---|---|
 | `painel` | Dashboard: blocos configuráveis (`painelOrdem`, `painelOcultos`), abas Resumo/Detalhes, avisos, rosca "para onde vai cada R$ 100" | 13e |
-| `contas` | Contas a pagar: filtros, marcar paga (com desconto), várias de uma vez, painel lateral da conta | 13a |
-| `receb` | Contas a receber / entradas do mês | 13a |
-| `entradas` | Fontes de entrada (plats), lembrete por dia | 13a |
-| `categorias` | Categorias e subcategorias (`paiId`), cor, ícone, orçamento | 13a |
-| `comissoes` | Vendas e comissões (viram entradas) | 13a |
+| `contas` | Contas a pagar: filtros, marcar paga (com desconto), várias de uma vez, painel lateral da conta | 13a (feito) |
+| `receb` | Contas a receber / entradas do mês | 13a (feito) |
+| `entradas` | Fontes de entrada (plats), lembrete por dia | 13a (feito; o aviso "Lançar Salário de …" aparece no dashboard, 13e) |
+| `categorias` | Categorias e subcategorias (`paiId`), cor, ícone, orçamento | 13a (feito; como no original, a subcategoria só aparece nas listas de escolha com "↳", sem tela para criar) |
+| `comissoes` | Vendas e comissões (viram entradas) | 13a (feito) |
 | `cartoes` | Cartões, faturas, compras parceladas, limite usado | 13b |
 | `bancos` | Contas bancárias, saldo calculado × real, rendimentos, encerrar | 13b |
 | `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b |
@@ -34,9 +34,9 @@
 | `dlgCad` | Cadastro rápido (genérico) | 12a |
 | `dlgBusca` | Busca rápida Ctrl+K em todo o app | 12a |
 | `dlgValor` | Pedir valor (cupom sem total) | 13c |
-| `dlgPagar` | Pagar com desconto, chaves PIX do favorecido | 13a |
+| `dlgPagar` | Pagar com desconto, chaves PIX do favorecido | 13a (feito) |
 | `dlgLer` | Conferência de documentos lidos | 13c |
-| `dlgConta` | Editar conta / documento | 13a |
+| `dlgConta` | Editar conta / documento | 13a (feito) |
 | Atalhos de teclado (`ATALHOS`, `atalhosOff`) | | 12a |
 | Sons, toasts, menosAnim, discreto (esconder valores) | | toasts e discreto: 12a; menosAnim: 12c (`Tema.menos-anim`, as telas do 13 respeitam); sons: 14 |
 | Filtros lembrados (`restaurarFiltros`) | | 12a |
