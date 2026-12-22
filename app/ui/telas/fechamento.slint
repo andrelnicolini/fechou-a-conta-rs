@@ -1,8 +1,87 @@
-// Tela "Fechamento do mês": vazia até o passo 13g, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Fechamento do mês" (`renderFechamento`): os 6 passos, quantos estão em dia e marcar o mês como fechado.
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Painel } from "contas.slint";
 
-export component TelaFechamento inherits TelaVazia {
-    icone: "✅";
-    titulo: "Fechamento do mês";
-    passo: "13g";
+export struct BotaoFech { rot: string, acao: string, primario: bool }
+export struct PassoFech { feito: bool, tit: string, det: string, botoes: [BotaoFech] }
+
+export global Fc {
+    in property <string> titulo;
+    in property <int> ok;
+    in property <bool> fechado;
+    in property <[PassoFech]> passos;
+    callback acao(string);
+}
+
+export component TelaFechamento inherits Rectangle {
+    in property <string> vis;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 14px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: Fc.titulo; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.15; wrap: word-wrap; }
+                            Text { text: Fc.ok + " de " + Fc.passos.length + " passos em dia"; color: Tema.apagado; }
+                        }
+                        if Fc.fechado: Rectangle {
+                            width: tag.preferred-width + 20px;
+                            height: 30px;
+                            border-radius: 15px;
+                            background: #16a34a33;
+                            tag := Text { text: "✅ Mês fechado"; color: #16a34a; font-weight: 700; }
+                        }
+                    }
+                    Rectangle {
+                        height: 10px;
+                        border-radius: 5px;
+                        background: Tema.borda;
+                        Rectangle {
+                            x: 0;
+                            width: Fc.passos.length == 0 ? 0 : parent.width * Fc.ok / Fc.passos.length;
+                            border-radius: 5px;
+                            background: Tema.destaque;
+                        }
+                    }
+                }
+            }
+            for p[i] in Fc.passos: Painel {
+                border-color: p.feito ? #16a34a : Tema.borda;
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 17px;
+                        background: p.feito ? #16a34a : Tema.borda;
+                        Text { text: p.feito ? "✓" : i + 1; color: p.feito ? white : Tema.texto; font-weight: 700; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 0;
+                        alignment: center;
+                        spacing: 2px;
+                        Text { text: p.tit; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                        Text { text: p.det; color: Tema.apagado; wrap: word-wrap; }
+                    }
+                    FlexboxLayout {
+                        horizontal-stretch: 0;
+                        spacing: 8px;
+                        for b in p.botoes: Botao { texto: b.rot; primario: b.primario; clicked => { Fc.acao(b.acao); } }
+                    }
+                }
+            }
+        }
+    }
 }
