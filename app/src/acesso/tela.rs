@@ -419,12 +419,13 @@ fn bloquear(ui: &Principal) {
     let ac = ui.global::<Ac>();
     ac.set_ola(e.primeiro_nome().map_or_else(|| "Sessão bloqueada".into(), |n| format!("Olá, {n}")).into());
     ac.set_pin_erro(SharedString::new());
+    ui.global::<crate::CfSeg>().set_codigo(SharedString::new());
     ui.set_busca_visivel(false);
     ui.set_confirmar_visivel(false);
     ac.set_fase("cadeado".into());
 }
 
-fn voltar_ao_acesso(ui: &Principal) {
+pub(crate) fn voltar_ao_acesso(ui: &Principal) {
     let lista = perfis(&raiz());
     let ac = ui.global::<Ac>();
     ac.set_vista(if lista.is_empty() { "inicio" } else { "entrar" }.into());
@@ -432,6 +433,7 @@ fn voltar_ao_acesso(ui: &Principal) {
     ac.set_perfil_atual(0);
     ac.set_erro(SharedString::new());
     ac.set_info(SharedString::new());
+    ui.global::<crate::CfSeg>().set_codigo(SharedString::new());
     ac.set_em_demo(false);
     ac.set_tem_pin(false);
     ac.set_boas_vindas(false);

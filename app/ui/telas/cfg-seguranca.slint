@@ -2,7 +2,7 @@
 // A lógica fica em src/telas/config/seguranca.rs; Sair e Bloquear agora são os mesmos da tela de acesso.
 import { LineEdit } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Marcar } from "../comum.slint";
 import { Bloco, Dica, Rotulo } from "../aparencia.slint";
 import { Ac } from "acesso.slint";
 
@@ -21,6 +21,9 @@ export global CfSeg {
     callback trocar-senha();
     callback salvar-pin();
     callback tirar-pin();
+    // código de recuperação novo, mostrado uma vez até "Anotei"
+    in-out property <string> codigo;
+    callback novo-codigo();
 }
 
 component Campo inherits VerticalLayout {
@@ -87,5 +90,38 @@ export component SecaoSeguranca inherits VerticalLayout {
         Dica {
             text: "O PIN só trava a tela: os dados já ficam cifrados pela sua senha. Esqueceu o PIN? Digite a senha no campo do PIN atual para trocar ou remover.";
         }
+    }
+    if CfSeg.com-sessao: Bloco {
+        titulo: "🔑 Código de recuperação";
+        Info { text: "Serve para entrar se você esquecer a senha. Perdeu o papel onde anotou? Gere um código novo: o de agora deixa de valer."; }
+        if CfSeg.codigo == "": HorizontalLayout {
+            alignment: start;
+            Botao { texto: "Gerar um código novo"; clicked => { CfSeg.novo-codigo(); } }
+        }
+        if CfSeg.codigo != "": Rectangle {
+            border-radius: 10px;
+            background: #f0fdf4;
+            border-color: Tema.destaque;
+            border-width: 1px;
+            height: cod.preferred-height + 28px;
+            cod := Text {
+                width: parent.width - 28px;
+                text: CfSeg.codigo;
+                font-family: "Consolas";
+                font-size: 20px;
+                font-weight: 700;
+                // fundo sempre claro: o texto não segue o tema
+                color: #14532d;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        if CfSeg.codigo != "": HorizontalLayout {
+            alignment: start;
+            spacing: 12px;
+            anotei := Marcar { text: "Anotei o código num lugar seguro"; }
+            Botao { texto: "Pronto"; primario: true; ativo: anotei.checked; clicked => { CfSeg.codigo = ""; } }
+        }
+        Dica { text: "Os backups antigos continuam abrindo com o código que valia no dia em que foram feitos."; }
     }
 }

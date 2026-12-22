@@ -350,7 +350,6 @@ impl Sessao {
 
     /// # Errors
     /// Se o `chaves.json` não puder ser gravado.
-    #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]
     pub fn novo_codigo(&self) -> Result<CodigoRecuperacao, Erro> {
         Ok(self.cofre.novo_codigo(&self.pasta)?)
     }

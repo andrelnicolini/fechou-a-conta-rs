@@ -148,6 +148,7 @@ export component Acesso inherits Rectangle {
             if Ac.vista == "inicio": VerticalLayout {
                 spacing: 14px;
                 Titulo { titulo: "Bem-vindo ao Fechou a Conta!"; sub: "Como você quer começar?"; }
+                if Ac.info != "": Text { text: Ac.info; color: Tema.texto; wrap: word-wrap; }
                 Botao { texto: "✨ Criar meu perfil"; primario: true; ativo: !Ac.ocupado; clicked => { root.ir("criar"); } }
                 Botao { texto: "📦 Trazer meus dados do app antigo"; ativo: !Ac.ocupado; clicked => { root.ir("importar"); } }
                 Botao { texto: "👀 Ver com dados de exemplo"; ativo: !Ac.ocupado; clicked => { Ac.demo(); } }

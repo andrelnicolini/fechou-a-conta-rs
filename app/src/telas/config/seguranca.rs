@@ -172,8 +172,27 @@ fn tirar_pin(ui: &Principal) {
     conferir(ui, &atual, Acao::Tirar);
 }
 
+fn novo_codigo(ui: &Principal) {
+    let fraca = ui.as_weak();
+    servicos::confirmar(
+        ui,
+        "Gerar um código de recuperação novo? O código de agora deixa de valer para entrar neste perfil.",
+        move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            let r = estado().borrow().sessao.as_ref().map(Sessao::novo_codigo);
+            match r {
+                Some(Ok(c)) => ui.global::<CfSeg>().set_codigo(c.para_mostrar().to_string().into()),
+                Some(Err(e)) => servicos::avisar(&ui, &format!("⚠️ {}", e.0)),
+                None => {}
+            }
+        },
+    );
+}
+
 pub fn ligar(ui: &Principal) {
     let s = ui.global::<CfSeg>();
+    let fraca = ui.as_weak();
+    s.on_novo_codigo(move || fraca.upgrade().iter().for_each(novo_codigo));
     let fraca = ui.as_weak();
     s.on_trocar_senha(move || fraca.upgrade().iter().for_each(trocar_senha));
     let fraca = ui.as_weak();

@@ -3,6 +3,7 @@
 //! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
 pub mod dados;
+mod perfil;
 mod seguranca;
 
 use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
@@ -25,9 +26,8 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 10] = [
+const FALTA: [(&str, &str); 9] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
-    ("perfil", "perfis e levar as configurações para outro aparelho"),
     ("lancar", "banco padrão por categoria e lançamento rápido (favoritos)"),
     ("listas", "colunas visíveis"),
     ("bancos", "ordem dos bancos, bancos encerrados e cartões de crédito"),
@@ -250,6 +250,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     }
     seguranca::mostrar(ui, e);
     dados::mostrar(ui, e);
+    perfil::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -286,6 +287,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     cf.set_secoes(modelo(secoes));
     seguranca::ligar(ui);
     dados::ligar(ui, estado);
+    perfil::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {
