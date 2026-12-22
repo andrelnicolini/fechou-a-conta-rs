@@ -67,3 +67,10 @@ doc_markdown = "allow"
 lto = true
 strip = true
 codegen-units = 1
+
+# Argon2 sem otimização leva vários segundos por derivação nos testes
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
