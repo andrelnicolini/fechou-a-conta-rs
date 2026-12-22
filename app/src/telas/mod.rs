@@ -60,6 +60,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
     match e.tela {
         "contas" => contas::mostrar(ui, e),
         "receb" => receb::mostrar(ui, e),
+        "entradas" => entradas::mostrar(ui, e),
         _ => {}
     }
 }

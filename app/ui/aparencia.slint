@@ -31,7 +31,7 @@ component Bloco inherits Rectangle {
     }
 }
 
-component Amostras inherits HorizontalLayout {
+export component Amostras inherits HorizontalLayout {
     in property <[Amostra]> lista;
     in property <string> atual;
     callback escolhida(string);
