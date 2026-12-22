@@ -1,8 +1,51 @@
-// Tela "Projeção dos próximos 3 meses": vazia até o passo 13g, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Projeção dos próximos 3 meses" (`renderProjecao`). Os números vêm de fc_core::regras::relatorios::projecao.
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Cartoes, Resumo } from "../comum.slint";
+import { Dica } from "contas.slint";
+import { LinhaRl, Tabela, Secao } from "relatorio.slint";
 
-export component TelaProjecao inherits TelaVazia {
-    icone: "📈";
-    titulo: "Projeção dos próximos 3 meses";
-    passo: "13g";
+export global Pj {
+    in property <[Resumo]> cards;
+    in property <[LinhaRl]> meses;
+    in property <[LinhaRl]> maiores;
+}
+
+export component TelaProjecao inherits Rectangle {
+    in property <string> vis;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Cartoes { itens: Pj.cards; }
+            Secao {
+                titulo: "Mês a mês";
+                Text {
+                    text: "Pelas contas e parcelas já lançadas. Entradas: as já lançadas; nos meses sem nada lançado, a média dos últimos 3 meses (marcada com *).";
+                    color: Tema.apagado;
+                    wrap: word-wrap;
+                }
+                Tabela {
+                    cab: ["Mês", "Entradas", "Contas fixas", "Parcelas e cartão", "Outras contas", "Total de saídas", "Sobra / falta", "Saldo estimado no fim"];
+                    larg: [1.2, 1, 1, 1, 1, 1, 1, 1.1];
+                    num: [false, true, true, true, true, true, true, true];
+                    linhas: Pj.meses;
+                    vazio: "";
+                    col-valor: 6;
+                    col-sit: 7;
+                }
+            }
+            Secao {
+                titulo: "Maiores saídas previstas";
+                Tabela {
+                    cab: ["Mês", "Conta", "Tipo", "Valor"];
+                    larg: [1, 2.6, 1, 1];
+                    num: [false, false, false, true];
+                    linhas: Pj.maiores;
+                    vazio: "Nenhuma saída prevista ainda para os próximos meses.";
+                }
+            }
+        }
+    }
 }

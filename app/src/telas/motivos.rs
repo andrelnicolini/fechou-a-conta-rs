@@ -64,12 +64,9 @@ fn renomear(d: &mut Dados, i: usize, nome: &str) -> Result<bool, &'static str> {
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
-    let lista = motivos(d)
+    let lista = fc_core::regras::relatorios::motivos(d)
         .into_iter()
-        .map(|m| {
-            let n = d.contas.iter().filter(|c| c.motivo_desc.as_deref() == Some(m.as_str())).count();
-            LinhaMotivo { contas: i32::try_from(n).unwrap_or(i32::MAX), nome: m.into() }
-        })
+        .map(|(m, n)| LinhaMotivo { contas: i32::try_from(n).unwrap_or(i32::MAX), nome: m.into() })
         .collect();
     let mt = ui.global::<Mt>();
     mt.set_lista(modelo(lista));

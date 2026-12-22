@@ -77,6 +77,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "config" => config::mostrar(ui, e),
         "sobre" => sobre::mostrar(ui, e),
         "motivos" => motivos::mostrar(ui, e),
+        "projecao" => projecao::mostrar(ui, e),
         "saldos" => saldos::mostrar(ui, e),
         "extrato" => extrato::mostrar(ui, e),
         _ => {}

@@ -21,7 +21,7 @@ export global Rl {
 }
 
 // Colunas alinhadas: cada uma ocupa a sua parte (larg) da largura; os números ficam à direita.
-component Tabela inherits VerticalLayout {
+export component Tabela inherits VerticalLayout {
     in property <[string]> cab;
     in property <[float]> larg;
     in property <[bool]> num;
@@ -73,7 +73,7 @@ component Tabela inherits VerticalLayout {
     }
 }
 
-component Secao inherits Painel {
+export component Secao inherits Painel {
     in property <string> titulo;
     VerticalLayout {
         padding: 18px;
