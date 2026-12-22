@@ -1,8 +1,215 @@
-// Tela "Aplicações e cofrinhos": vazia até o passo 13b, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Aplicações" e "Cofrinhos" (renderAplic no notebook): cartões, o cadastro e um cartão por aplicação com o
+// anel da meta; "Aportar, resgatar e meta" abre o plano, o movimento, a meta com o prazo e os movimentos.
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro } from "../comum.slint";
+import { Painel, Acao, Linha, Dica } from "contas.slint";
+import { Editavel } from "entradas.slint";
 
-export component TelaAplic inherits TelaVazia {
-    icone: "📈";
-    titulo: "Aplicações e cofrinhos";
-    passo: "13b";
+export struct LinhaMov { texto: string, valor: string, neg: bool }
+
+// arco: comandos do Path do anel ("" sem meta); plano-nivel: 0 normal, 1 alcançada, 2 prazo vencido
+export struct LinhaAplic {
+    id: string,
+    nome: string,
+    sub: string,
+    saldo: string,
+    meta-txt: string,
+    alcancou: bool,
+    arco: string,
+    centro: string,
+    plano: string,
+    plano-nivel: int,
+    meta: string,
+    prazo: string,
+    movs: [LinhaMov],
+}
+
+export global Ap {
+    in property <[Resumo]> cards;
+    in property <bool> cofre;
+    in property <[string]> bancos;
+    in property <[LinhaAplic]> linhas;
+    in-out property <string> aberto;
+    // cadastro
+    in-out property <string> nome;
+    in-out property <int> tipo;
+    in-out property <int> banco;
+    in-out property <string> meta;
+    in-out property <string> prazo;
+    in-out property <string> inicial;
+    callback adicionar();
+    // id, valor, 1 aporte ou -1 resgate
+    callback mover(string, string, int);
+    // id, "meta" ou "prazo", texto
+    callback mudar(string, string, string);
+    callback excluir(string);
+    out property <[string]> tipos: ["CDB", "Tesouro Direto", "Poupança", "Fundo", "Outro"];
+}
+
+component Anel inherits Rectangle {
+    in property <string> arco;
+    in property <string> centro;
+    width: 64px;
+    height: 64px;
+    Path {
+        width: 64px;
+        height: 64px;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M 32 6 A 26 26 0 1 1 32 58 A 26 26 0 1 1 32 6";
+        stroke: Tema.borda;
+        stroke-width: 7px;
+    }
+    if root.arco != "": Path {
+        width: 64px;
+        height: 64px;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: root.arco;
+        stroke: Tema.destaque;
+        stroke-width: 7px;
+        stroke-line-cap: round;
+    }
+    Text { text: root.centro; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 0.9; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+component Cofre inherits Rectangle {
+    in property <LinhaAplic> a;
+    property <bool> aberto: Ap.aberto == root.a.id;
+    background: Tema.superficie;
+    border-radius: 18px;
+    border-width: root.a.alcancou ? 2px : 1px;
+    border-color: root.a.alcancou ? Tema.destaque : Tema.borda;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Anel { arco: root.a.arco; centro: root.a.centro; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text { text: root.a.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                Text { text: root.a.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: start;
+                Acao { width: 40px; texto: "🗑️"; descricao: "Excluir " + root.a.nome; clicked => { Ap.excluir(root.a.id); } }
+            }
+        }
+        Dinheiro { valor: root.a.saldo; horizontal-alignment: left; font-size: Tema.tamanho * 1.6; font-weight: 700; }
+        Text { text: root.a.meta-txt; color: Tema.apagado; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: start;
+            Acao {
+                texto: (root.aberto ? "▼ " : "▶ ") + "Aportar, resgatar e meta";
+                descricao: "Aportar, resgatar e meta de " + root.a.nome;
+                clicked => { Ap.aberto = root.aberto ? "" : root.a.id; }
+            }
+        }
+        if root.aberto: VerticalLayout {
+            spacing: 10px;
+            if root.a.plano != "": Text {
+                text: root.a.plano;
+                wrap: word-wrap;
+                color: root.a.plano-nivel == 2 ? Tema.negativo : root.a.plano-nivel == 1 ? Tema.destaque : Tema.texto;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                valor := LineEdit {
+                    horizontal-stretch: 1;
+                    min-width: Tema.tamanho * 6;
+                    placeholder-text: "Valor (R$)";
+                    accessible-label: "Valor do movimento";
+                }
+                Acao { texto: "➕ Aportar"; descricao: "Aportar em " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, 1); valor.text = ""; } }
+                Acao { texto: "➖ Resgatar"; descricao: "Resgatar de " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, -1); valor.text = ""; } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    spacing: 3px;
+                    Text { text: "Meta"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
+                    Editavel {
+                        min-width: 0;
+                        preferred-width: 0;
+                        text: root.a.meta;
+                        placeholder-text: "sem meta";
+                        accessible-label: "Meta de " + root.a.nome;
+                        pronto(t) => { Ap.mudar(root.a.id, "meta", t); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    spacing: 3px;
+                    Text { text: "até (mm/aaaa)"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
+                    Editavel {
+                        min-width: 0;
+                        preferred-width: 0;
+                        text: root.a.prazo;
+                        placeholder-text: "sem prazo";
+                        accessible-label: "Prazo da meta de " + root.a.nome;
+                        pronto(t) => { Ap.mudar(root.a.id, "prazo", t); }
+                    }
+                }
+            }
+            Text { text: "Movimentos (" + root.a.movs.length + ")"; color: Tema.apagado; font-weight: 600; }
+            for m in root.a.movs: HorizontalLayout {
+                alignment: start;
+                spacing: 6px;
+                Text { text: m.texto; color: Tema.apagado; }
+                Dinheiro { valor: m.valor; horizontal-alignment: left; color: m.neg ? Tema.negativo : Tema.destaque; }
+            }
+        }
+    }
+}
+
+export component TelaAplic inherits Rectangle {
+    in property <string> vis;
+    // colunas iguais de no mínimo 280px pela largura da tela (como em Categorias): sem laço de layout
+    property <length> util: rolagem.visible-width - 2 * 28px - 2px;
+    property <int> colunas: max(1, floor((self.util + 12px) / 292px));
+    property <length> largura: floor((self.util - (self.colunas - 1) * 12px) / self.colunas / 1px) * 1px;
+    rolagem := ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            if Ap.cards.length > 0: Cartoes { itens: Ap.cards; }
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: Ap.cofre ? "Novo cofrinho" : "Nova aplicação"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+                    Linha {
+                        Campo { horizontal-stretch: 2; rotulo: "Nome"; LineEdit { text <=> Ap.nome; placeholder-text: "Ex.: Reserva de emergência"; } }
+                        if !Ap.cofre: Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
+                        Campo { horizontal-stretch: 2; rotulo: "Conta de origem"; ComboBox { model: Ap.bancos; current-index <=> Ap.banco; } }
+                    }
+                    Linha {
+                        Campo { rotulo: "Meta (R$, opcional)"; LineEdit { text <=> Ap.meta; placeholder-text: "0,00"; } }
+                        Campo { rotulo: "Alcançar a meta até (opcional)"; LineEdit { text <=> Ap.prazo; placeholder-text: "mm/aaaa"; } }
+                        Campo { rotulo: "Valor inicial (R$)"; LineEdit { text <=> Ap.inicial; placeholder-text: "0,00"; } }
+                        VerticalLayout {
+                            alignment: end;
+                            Botao { texto: "Adicionar"; primario: true; clicked => { Ap.adicionar(); } }
+                        }
+                    }
+                }
+            }
+            if Ap.linhas.length == 0: Text {
+                text: Ap.cofre ? "Nenhum cofrinho cadastrado." : "Nenhuma aplicação cadastrada.";
+                color: Tema.apagado;
+            }
+            FlexboxLayout {
+                spacing: 12px;
+                for a in Ap.linhas: Cofre { a: a; width: root.largura; }
+            }
+        }
+    }
 }

@@ -177,7 +177,8 @@ pub struct Aplicacao {
     pub tipo: Option<String>,
     pub banco_id: Option<Id>,
     pub meta: Option<Centavos>,
-    pub prazo: Option<NaiveDate>,
+    /// `<input type="month">` do original: "AAAA-MM".
+    pub prazo: Option<AnoMes>,
     #[serde(default)]
     pub movs: Vec<Movimento>,
     #[serde(flatten)]

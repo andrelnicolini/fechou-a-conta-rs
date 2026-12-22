@@ -11,9 +11,9 @@
 | `categorias` | Categorias e subcategorias (`paiId`), cor, ícone, orçamento | 13a (feito; como no original, a subcategoria só aparece nas listas de escolha com "↳", sem tela para criar) |
 | `comissoes` | Vendas e comissões (viram entradas) | 13a (feito) |
 | `cartoes` | Cartões, faturas, compras parceladas, limite usado | 13b |
-| `bancos` | Contas bancárias, saldo calculado × real, rendimentos, encerrar | 13b |
-| `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b |
-| `aplic` | Aplicações e cofrinhos (`data-view="aplic cofrinhos"`): saldos, aportes e resgates | 13b |
+| `bancos` | Contas bancárias, saldo calculado × real, rendimentos (encerrar fica em Configurações › Bancos, 13f) | 13b (feito) |
+| `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b (feito) |
+| `aplic` | Aplicações e cofrinhos (`data-view="aplic cofrinhos"`): saldos, aportes e resgates | 13b (feito, menos cartões) |
 | `notas` | Notas fiscais: leitor único (XML, PDF, foto + OCR), conferência (`dlgLer`), painel lateral editável (`notaPainel`) | 13c |
 | `lojas` | Estabelecimentos ("onde gastei") | 13c |
 | `gastos` | Gastos por produto ("com o que gastei", `prodPainel`, `itemPainel`) | 13c |

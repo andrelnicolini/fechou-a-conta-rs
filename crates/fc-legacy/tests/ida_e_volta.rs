@@ -92,3 +92,11 @@ fn campo_desconhecido_nao_se_perde() {
     assert_eq!(volta["contas"][0]["novo"]["x"], 1);
     assert_eq!(volta["contas"][0]["valor"], 10.5);
 }
+
+#[test]
+fn prazo_da_meta_e_um_mes() {
+    let v = serde_json::json!({ "aplic": [{ "id": "a", "nome": "Viagem", "tipo": "Caixinha", "meta": 8000, "prazo": "2027-06", "movs": [] }] });
+    let d = dados_de_legado(v).unwrap();
+    assert_eq!(d.aplic[0].prazo.map(|m| m.to_string()).as_deref(), Some("2027-06"));
+    assert_eq!(dados_para_legado(&d)["aplic"][0]["prazo"], "2027-06");
+}

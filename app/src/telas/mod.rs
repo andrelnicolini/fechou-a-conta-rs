@@ -65,6 +65,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "comissoes" => comissoes::mostrar(ui, e),
         "bancos" => bancos::mostrar(ui, e),
         "pix" => pix::mostrar(ui, e),
+        "aplic" => aplic::mostrar(ui, e),
         _ => {}
     }
 }
