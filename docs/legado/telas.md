@@ -1,0 +1,44 @@
+# Telas e funções transversais → passo dono
+
+22 telas (`data-view`), 9 diálogos e 3 painéis laterais do `reference/index.html`.
+
+| Tela / função | O que tem | Passo |
+|---|---|---|
+| `painel` | Dashboard: blocos configuráveis (`painelOrdem`, `painelOcultos`), abas Resumo/Detalhes, avisos, rosca "para onde vai cada R$ 100" | 13e |
+| `contas` | Contas a pagar: filtros, marcar paga (com desconto), várias de uma vez, painel lateral da conta | 13a |
+| `receb` | Contas a receber / entradas do mês | 13a |
+| `entradas` | Fontes de entrada (plats), lembrete por dia | 13a |
+| `categorias` | Categorias e subcategorias (`paiId`), cor, ícone, orçamento | 13a |
+| `comissoes` | Vendas e comissões (viram entradas) | 13a |
+| `cartoes` | Cartões, faturas, compras parceladas, limite usado | 13b |
+| `bancos` | Contas bancárias, saldo calculado × real, rendimentos, encerrar | 13b |
+| `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b |
+| `notas` | Notas fiscais: leitor único (XML, PDF, foto + OCR), conferência (`dlgLer`), painel lateral editável (`notaPainel`) | 13c |
+| `lojas` | Estabelecimentos ("onde gastei") | 13c |
+| `gastos` | Gastos por produto ("com o que gastei", `prodPainel`, `itemPainel`) | 13c |
+| `extrato` | Importar OFX/CSV, conciliação, saldo banco × app | 13d |
+| `saldos` | Saldos do fim do mês por banco e aplicação | 13d |
+| `relatorio` | Relatório do mês, PDF, CSV | 13e |
+| `anual` | Relatório anual e PDF | 13g |
+| `comparar` | Comparar meses | 13g |
+| `projecao` | Projeção dos próximos meses | 13g |
+| `fechamento` | Fechamento do mês | 13g |
+| `motivos` | Motivos de desconto | 13g |
+| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f (aparência: 12c; usuários: 12b) |
+| `sobre` | Sobre, ajuda e novidades | 13f |
+| Tela de acesso (`#acesso`), PIN (`#cadeado`), primeira execução, modo demo | login PBKDF2, pergunta secreta, bloqueio por inatividade | 12b |
+| `dlgSemana` | Resumo da semana | 14 |
+| `dlgBlocos` | Organizar o dashboard | 13e |
+| `dlgNovidades` | Novidades da versão | 13f |
+| `dlgCad` | Cadastro rápido (genérico) | 12a |
+| `dlgBusca` | Busca rápida Ctrl+K em todo o app | 12a |
+| `dlgValor` | Pedir valor (cupom sem total) | 13c |
+| `dlgPagar` | Pagar com desconto, chaves PIX do favorecido | 13a |
+| `dlgLer` | Conferência de documentos lidos | 13c |
+| `dlgConta` | Editar conta / documento | 13a |
+| Atalhos de teclado (`ATALHOS`, `atalhosOff`) | | 12a |
+| Sons, toasts, menosAnim, discreto (esconder valores) | | 12c |
+| Filtros lembrados (`restaurarFiltros`) | | 12a |
+| Tour guiado | | 12a |
+| PDF da tela atual (`imprimir`), PDF caprichado | | 11 |
+| Bandeja, abrir com o Windows, notificações, verificação de versão | | 14 |

@@ -81,9 +81,10 @@ rmSync(GOLD, { recursive: true, force: true });
   // parcelas do cartão: 2.000 pares (valor, n) sorteados com semente fixa
   const parc = await page.evaluate(() => {
     let a = 42; const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const cartao = { id: "c", nome: "Teste", fecha: 3, vence: 10 };
-    return Array.from({ length: 2000 }, () => { const valor = Math.round(1 + rnd() * 4999999) / 100, n = 1 + Math.floor(rnd() * 24);
-      return { valor, n, parcelas: parcelas({ id: "x", cartaoId: "c", desc: "x", valor, data: "2026-12-05", parcelas: n }, cartao) }; });
+    db.cartoes.push({ id: "oraculo", nome: "Teste", fecha: 3, vence: 10 }); // parcelas() acha o cartão em db.cartoes
+    const r = Array.from({ length: 2000 }, () => { const valor = Math.round(1 + rnd() * 4999999) / 100, n = 1 + Math.floor(rnd() * 24);
+      return { valor, n, parcelas: parcelas({ id: "x", cartaoId: "oraculo", desc: "x", valor, data: "2026-12-05", parcelas: n }).map(({ compra, ...p }) => p) }; });
+    db.cartoes.pop(); return r;
   });
   grava("regras/parcelas.json", parc);
   if (erros.length) grava("erros-funcoes.json", erros);
@@ -107,7 +108,7 @@ for (const [data, iso] of Object.entries(DATAS)) {
       statusConta: Object.fromEntries(db.contas.map(c => [c.id, statusConta(c)])),
       statusReceb: Object.fromEntries(db.receb.map(r => [r.id, statusReceb(r)])),
       faturas: db.contas.filter(c => c.cartaoId || c.fatura).map(c => ({ id: c.id, desc: c.desc, valor: c.valor, venc: c.venc, paga: c.paga, cartaoId: c.cartaoId ?? null })),
-      parcelasDemo: Object.fromEntries(db.compras.map(cp => [cp.id, parcelas(cp, db.cartoes.find(k => k.id === cp.cartaoId))])),
+      parcelasDemo: Object.fromEntries(db.compras.map(cp => [cp.id, parcelas(cp).map(({ compra, ...p }) => p)])),
       candidatos: Object.fromEntries(db.extrato.filter(l => !l.conc).map(l => [l.id, candidatos(l).map(x => ({ tipo: x.tipo, id: x.item.id, rot: x.rot }))])),
       extratoConciliado: Object.fromEntries(db.extrato.map(l => [l.id, l.conc ? { tipo: l.conc.tipo, id: l.conc.id } : null])),
       saldoBanco: Object.fromEntries(db.bancos.map(b => [b.id, saldoBanco(b)])),

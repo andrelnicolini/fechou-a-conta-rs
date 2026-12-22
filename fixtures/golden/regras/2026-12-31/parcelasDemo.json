@@ -1,15 +1,6 @@
 {
   "mycdkls04brju": [
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0ne9y9",
-        "data": "2026-12-28",
-        "desc": "Livraria",
-        "id": "mycdkls04brju",
-        "parcelas": 1,
-        "valor": 148
-      },
       "n": 1,
       "valor": 148,
       "ym": "2027-01"
@@ -17,57 +8,21 @@
   ],
   "mycdkls0daxcs": [
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0jcyjv",
-        "data": "2026-11-07",
-        "desc": "Óculos de grau",
-        "id": "mycdkls0daxcs",
-        "parcelas": 4,
-        "valor": 980
-      },
       "n": 1,
       "valor": 245,
       "ym": "2026-12"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0jcyjv",
-        "data": "2026-11-07",
-        "desc": "Óculos de grau",
-        "id": "mycdkls0daxcs",
-        "parcelas": 4,
-        "valor": 980
-      },
       "n": 2,
       "valor": 245,
       "ym": "2027-01"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0jcyjv",
-        "data": "2026-11-07",
-        "desc": "Óculos de grau",
-        "id": "mycdkls0daxcs",
-        "parcelas": 4,
-        "valor": 980
-      },
       "n": 3,
       "valor": 245,
       "ym": "2027-02"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0jcyjv",
-        "data": "2026-11-07",
-        "desc": "Óculos de grau",
-        "id": "mycdkls0daxcs",
-        "parcelas": 4,
-        "valor": 980
-      },
       "n": 4,
       "valor": 245,
       "ym": "2027-03"
@@ -75,15 +30,6 @@
   ],
   "mycdkls0f2yye": [
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0zt82j",
-        "data": "2026-11-23",
-        "desc": "Restaurante — aniversário",
-        "id": "mycdkls0f2yye",
-        "parcelas": 1,
-        "valor": 286.4
-      },
       "n": 1,
       "valor": 286.4,
       "ym": "2026-12"
@@ -91,15 +37,6 @@
   ],
   "mycdkls0qqxm1": [
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0zt82j",
-        "data": "2026-11-02",
-        "desc": "Streaming (TV)",
-        "id": "mycdkls0qqxm1",
-        "parcelas": 1,
-        "valor": 55.9
-      },
       "n": 1,
       "valor": 55.9,
       "ym": "2026-11"
@@ -107,141 +44,51 @@
   ],
   "mycdkls0xhoge": [
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 1,
       "valor": 389,
       "ym": "2026-11"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 2,
       "valor": 389,
       "ym": "2026-12"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 3,
       "valor": 389,
       "ym": "2027-01"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 4,
       "valor": 389,
       "ym": "2027-02"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 5,
       "valor": 389,
       "ym": "2027-03"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 6,
       "valor": 389,
       "ym": "2027-04"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 7,
       "valor": 389,
       "ym": "2027-05"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 8,
       "valor": 389,
       "ym": "2027-06"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 9,
       "valor": 389,
       "ym": "2027-07"
     },
     {
-      "compra": {
-        "cartaoId": "mycdkls02ljb9",
-        "catId": "mycdkls0c5xu4",
-        "data": "2026-10-15",
-        "desc": "Geladeira frost free",
-        "id": "mycdkls0xhoge",
-        "parcelas": 10,
-        "valor": 3890
-      },
       "n": 10,
       "valor": 389,
       "ym": "2027-08"
