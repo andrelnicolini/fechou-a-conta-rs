@@ -17,6 +17,7 @@ import { SecaoCategorias } from "cfg-categorias.slint";
 import { SecaoRelatorios } from "cfg-relatorios.slint";
 import { SecaoAtalhos } from "cfg-atalhos.slint";
 import { SecaoAjuda } from "cfg-ajuda.slint";
+import { SecaoEu } from "cfg-eu.slint";
 
 // grupo != "": a seção abre um grupo do menu ("Meu perfil", "Visual"…)
 export struct SecaoCf { k: string, nome: string, grupo: string }
@@ -204,6 +205,7 @@ export component TelaConfig inherits Rectangle {
                 if Cf.secao == "relatorios": SecaoRelatorios { }
                 if Cf.secao == "comportamento": SecaoAtalhos { }
                 if Cf.secao == "app": SecaoAjuda { }
+                if Cf.secao == "eu": SecaoEu { }
                 if Cf.falta != "": Text {
                     text: "Ainda vem para esta seção (próximas partes do passo 13f): " + Cf.falta + ".";
                     color: Tema.apagado;

@@ -4,6 +4,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Cortina, Marcar, Resumo, Segmento, Dinheiro } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
+import { Avatar } from "cfg-eu.slint";
 
 // acao: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
 export struct AvisoPn { icone: string, texto: string, botao: string, acao: string }
@@ -42,6 +43,9 @@ export struct VerPn { alertas: bool, bi: bool, cards: bool, fluxo: bool, proximo
 
 export global Pn {
     in property <string> ola;
+    in property <string> avatar-emoji;
+    in property <image> avatar-foto;
+    in property <bool> tem-foto;
     in property <string> hoje;
     in-out property <int> aba;
     in-out property <bool> avisos-abertos;
@@ -554,6 +558,10 @@ export component TelaPainel inherits Rectangle {
                 HorizontalLayout {
                     padding: 16px;
                     spacing: 16px;
+                    if Pn.tem-foto || Pn.avatar-emoji != "": VerticalLayout {
+                        alignment: center;
+                        Avatar { emoji: Pn.avatar-emoji; foto: Pn.avatar-foto; tem-foto: Pn.tem-foto; }
+                    }
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;

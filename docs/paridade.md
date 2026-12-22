@@ -51,6 +51,8 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Código de recuperação novo | não existe | Segurança › "Gerar um código novo" (o de antes deixa de valer) | perdeu o papel do código, gera outro |
 | Config › Bancos: cor | seletor de cor livre | a paleta de 12 cores de Cadastros › Bancos | o Slint não tem seletor de cor livre; a paleta é a mesma do cadastro |
 | Config › Cartões: limite inválido | vira "sem limite" calado | avisa e não muda | é dinheiro: melhor avisar |
+| Meu perfil: CPF, CEP e telefone | a máscara entra enquanto digita | a máscara entra ao salvar (CPF 529.982.247-25) | o Slint não deixa mexer no texto durante a digitação sem perder o cursor |
+| Meu perfil: data de nascimento | calendário do navegador | campo dd/mm/aaaa; aceita também 8 dígitos (22121980) | o Slint não tem seletor de data |
 | Tour guiado | destaca cada parte da tela, 9 passos | um quadro por passo (7), sem destacar; Enter não avança | o Slint não tem como apontar para outro componente; passos sem equivalente (abas do menu, gráficos clicáveis) saíram |
 | Novidades | lista de todas as versões do app antigo | só as da versão em Rust | as antigas falam de telas do Electron |
 | Atalhos de teclado | tabela Ligado / Teclas / O que faz | uma caixa por atalho, "Teclas — o que faz" | mesma informação, menos colunas |

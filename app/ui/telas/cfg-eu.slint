@@ -1,0 +1,137 @@
+// Configurações › Meu perfil: foto ou avatar e dados pessoais. A lógica fica em src/telas/config/eu.rs.
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Bloco, Dica } from "../aparencia.slint";
+
+export global CfEu {
+    in property <[string]> emojis;
+    in property <string> avatar-emoji;
+    in property <image> avatar-foto;
+    in property <bool> tem-foto;
+    in property <[string]> estados;
+    in-out property <bool> pj;
+    in-out property <string> nome-completo;
+    in-out property <string> apelido;
+    in-out property <string> doc;
+    in-out property <string> rg;
+    in-out property <string> nasc;
+    in-out property <string> profissao;
+    in-out property <int> estado;
+    in-out property <string> renda;
+    callback emoji(string);
+    callback escolher-foto();
+    callback sem-foto();
+    callback campo(string, string);
+    callback estado-civil(int);
+    callback tipo(bool);
+}
+
+// salva ao apertar Enter ou ao sair do campo, como o "change" do original
+component CampoEu inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> chave;
+    in property <string> dica;
+    in-out property <string> valor;
+    spacing: 4px;
+    horizontal-stretch: 1;
+    Text { text: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    LineEdit {
+        text <=> root.valor;
+        placeholder-text: root.dica;
+        accepted => { CfEu.campo(root.chave, self.text); }
+        changed has-focus => { if !self.has-focus { CfEu.campo(root.chave, self.text); } }
+    }
+}
+
+export component Avatar inherits Rectangle {
+    in property <string> emoji;
+    in property <image> foto;
+    in property <bool> tem-foto;
+    in property <length> lado: 44px;
+    width: root.lado;
+    height: root.lado;
+    border-radius: root.lado / 2;
+    clip: true;
+    background: Tema.borda;
+    if root.tem-foto: Image { width: root.lado; height: root.lado; source: root.foto; image-fit: cover; }
+    if !root.tem-foto: Text {
+        text: root.emoji == "" ? "👤" : root.emoji;
+        font-size: root.lado * 0.55;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component SecaoEu inherits VerticalLayout {
+    spacing: 16px;
+    Bloco {
+        titulo: "🖼️ Foto ou avatar";
+        Dica { text: "Aparece ao lado da saudação no Dashboard."; }
+        HorizontalLayout {
+            spacing: 16px;
+            Avatar { lado: 72px; emoji: CfEu.avatar-emoji; foto: CfEu.avatar-foto; tem-foto: CfEu.tem-foto; }
+            VerticalLayout {
+                spacing: 8px;
+                alignment: center;
+                horizontal-stretch: 1;
+                // quebra a linha quando não cabe (12 emojis passam da largura da página)
+                FlexboxLayout {
+                    spacing: 4px;
+                    for x in CfEu.emojis: Botao { texto: x; clicked => { CfEu.emoji(x); } }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    Botao { texto: "📷 Escolher foto…"; clicked => { CfEu.escolher-foto(); } }
+                    Botao { texto: "Sem foto"; clicked => { CfEu.sem-foto(); } }
+                }
+            }
+        }
+    }
+    Bloco {
+        titulo: "🪪 Dados pessoais";
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text { text: "Tipo"; color: Tema.texto; font-weight: 600; }
+                ComboBox {
+                    model: ["Pessoa física (CPF)", "Empresa (CNPJ)"];
+                    current-index: CfEu.pj ? 1 : 0;
+                    selected => { CfEu.tipo(self.current-index == 1); }
+                }
+            }
+            CampoEu { rotulo: CfEu.pj ? "Razão social" : "Nome completo"; chave: "nomeCompleto"; valor <=> CfEu.nome-completo; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            CampoEu { rotulo: CfEu.pj ? "Nome fantasia (aparece na saudação)" : "Apelido (aparece na saudação)"; chave: "apelido"; dica: "Ex.: André"; valor <=> CfEu.apelido; }
+            CampoEu { rotulo: CfEu.pj ? "CNPJ" : "CPF"; chave: "doc"; valor <=> CfEu.doc; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            CampoEu { rotulo: CfEu.pj ? "Inscrição estadual" : "RG"; chave: "rg"; valor <=> CfEu.rg; }
+            CampoEu { rotulo: CfEu.pj ? "Data de abertura" : "Data de nascimento"; chave: "nasc"; dica: "dd/mm/aaaa"; valor <=> CfEu.nasc; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            CampoEu { rotulo: CfEu.pj ? "Ramo de atividade" : "Profissão / onde trabalha"; chave: "profissao"; valor <=> CfEu.profissao; }
+            CampoEu { rotulo: CfEu.pj ? "Faturamento mensal (R$)" : "Renda mensal (R$)"; chave: "renda"; dica: "0,00"; valor <=> CfEu.renda; }
+        }
+        if !CfEu.pj: HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text { text: "Estado civil"; color: Tema.texto; font-weight: 600; }
+                ComboBox { model: CfEu.estados; current-index: CfEu.estado; selected => { CfEu.estado-civil(self.current-index); } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Dica { text: CfEu.pj
+            ? "Salva sozinho ao sair de cada campo. O faturamento entra na “renda comprometida” dos meses sem entradas lançadas; a razão social e o CNPJ saem na capa do relatório em PDF."
+            : "Salva sozinho ao sair de cada campo. A renda entra na “renda comprometida” dos meses sem entradas lançadas; o nome completo e o CPF saem na capa do relatório em PDF."; }
+    }
+}

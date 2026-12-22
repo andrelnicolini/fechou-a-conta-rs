@@ -700,6 +700,10 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let agora = chrono::Local::now();
     let windows = std::env::var("USERNAME").unwrap_or_default();
     pn.set_ola(saudacao(d, hoje, agora.hour(), &windows).into());
+    let (emoji, foto) = crate::telas::config::eu::avatar(d);
+    pn.set_avatar_emoji(emoji.into());
+    pn.set_tem_foto(foto.is_some());
+    pn.set_avatar_foto(foto.unwrap_or_default());
     pn.set_hoje(hoje_txt(hoje).into());
     let favs = super::config::lancar::favoritos(d);
     pn.set_favs(modelo(favs.iter().map(|f| SharedString::from(format!("⚡ {}", f.desc))).collect()));
