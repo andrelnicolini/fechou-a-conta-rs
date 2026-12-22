@@ -4,3 +4,4 @@ pub mod cartao;
 pub mod categorizacao;
 pub mod conciliacao;
 pub mod lancamentos;
+pub mod relatorios;

@@ -181,7 +181,7 @@ pub struct Grupo {
 }
 
 /// `agrupar`: do maior previsto para o menor (empate: na ordem em que apareceram).
-fn agrupar<T>(
+pub(crate) fn agrupar<T>(
     lista: &[&T],
     chave: impl Fn(&T) -> String,
     valor: impl Fn(&T) -> Centavos,
