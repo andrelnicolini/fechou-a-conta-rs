@@ -61,6 +61,8 @@ export component Principal inherits Window {
 
     in property <string> aviso;
     in property <bool> aviso-visivel;
+    in property <string> aviso-rotulo;
+    callback aviso-acao();
 
     in property <string> confirmar-texto;
     in property <bool> confirmar-visivel;
@@ -166,6 +168,8 @@ export component Principal inherits Window {
     }
     if root.aviso-visivel: Aviso {
         texto: root.aviso;
+        rotulo: root.aviso-rotulo;
+        agir => { root.aviso-acao(); }
         x: (root.width - self.width) / 2;
         y: root.height - self.height - 28px;
     }

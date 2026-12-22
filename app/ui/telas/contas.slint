@@ -2,9 +2,9 @@
 // A lógica fica em src/telas/contas.rs; aqui só o desenho e os campos.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina, Segmento } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina, Segmento, Marcar } from "../comum.slint";
 
-export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, economia: string, paga: bool }
+export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, economia: string, paga: bool, marcada: bool }
 
 export struct ItemPrevia { desc: string, venc: string, valor: string }
 
@@ -22,6 +22,7 @@ export struct LinhaProxima {
     urgente: bool,
     valor: string,
     editavel: bool,
+    marcada: bool,
 }
 
 export struct BlocoConta {
@@ -40,6 +41,7 @@ export struct BlocoConta {
     prox-id: string,
     editavel: bool,
     aberto: bool,
+    marcada: bool,
     parcelas: [ParcelaConta],
 }
 
@@ -96,6 +98,15 @@ export global Ct {
     callback desc-pronta();
     callback cat-mudou();
     callback boleto-mudou();
+    // marcar várias (só notebook, como o original): "N marcada(s) · R$" ou vazio
+    callback marcar(string, bool);
+    in property <string> massa;
+    in property <[string]> cats-massa;
+    callback massa-pagar();
+    callback massa-cat(int);
+    callback massa-duplicar();
+    callback massa-excluir();
+    callback massa-limpar();
     // ações
     callback pagar(string);
     callback editar(string);
@@ -189,6 +200,12 @@ component Bloco inherits Rectangle {
                     alignment: center;
                     HorizontalLayout {
                         spacing: 6px;
+                        if root.b.unica: Marcar {
+                            width: 20px;
+                            checked: root.b.marcada;
+                            descricao: "Marcar " + root.b.nome;
+                            toggled => { Ct.marcar(root.b.id, self.checked); }
+                        }
                         if !root.b.unica: Path {
                             width: 10px;
                             height: 10px;
@@ -247,6 +264,12 @@ component Bloco inherits Rectangle {
                 Linha {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
+                    Marcar {
+                        width: 20px;
+                        checked: p.marcada;
+                        descricao: "Marcar " + p.rotulo;
+                        toggled => { Ct.marcar(p.id, self.checked); }
+                    }
                     Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: p.rotulo; color: p.paga ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                     Text { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; text: p.venc; color: Tema.apagado; vertical-alignment: center; }
                     VerticalLayout {
@@ -389,6 +412,7 @@ component Proximas inherits VerticalLayout {
     spacing: 0;
     Linha {
         padding-bottom: 6px;
+        Rectangle { width: 20px; }
         Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Conta"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
@@ -411,6 +435,12 @@ component Proximas inherits VerticalLayout {
             if l.titulo == "": Linha {
                 padding-top: Tema.linha;
                 padding-bottom: Tema.linha;
+                Marcar {
+                    width: 20px;
+                    checked: l.marcada;
+                    descricao: "Marcar " + l.desc;
+                    toggled => { Ct.marcar(l.id, self.checked); }
+                }
                 Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: l.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                 HorizontalLayout { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; alignment: start; Chip { y: (parent.height - self.height) / 2; texto: l.cat; cor: l.cat-cor; } }
                 Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
@@ -447,6 +477,8 @@ export component TelaContas inherits Rectangle {
     rolagem := ScrollView {
         VerticalLayout {
             padding: 28px;
+            // a barra de várias flutua embaixo: sobra espaço para ela não cobrir a última linha
+            padding-bottom: Ct.massa != "" ? 96px : 28px;
             spacing: 16px;
             alignment: start;
 
@@ -508,6 +540,38 @@ export component TelaContas inherits Rectangle {
                     if Ct.rodape != "" && Ct.vista == 0: Dica { text: Ct.rodape; }
                 }
             }
+        }
+    }
+
+    if Ct.massa != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 18px;
+        width: min(barra.preferred-width, parent.width - 32px);
+        height: barra.preferred-height;
+        border-radius: 12px;
+        background: Tema.superficie;
+        border-width: 1px;
+        border-color: Tema.borda;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #0006;
+        barra := HorizontalLayout {
+            padding: 10px;
+            spacing: 8px;
+            Text { text: Ct.massa; color: Tema.texto; font-weight: 700; vertical-alignment: center; }
+            Botao { texto: "✅ Pagar"; primario: true; clicked => { Ct.massa-pagar(); } }
+            ComboBox {
+                min-width: 200px;
+                model: Ct.cats-massa;
+                current-index: 0;
+                // o item 0 é só o rótulo "Mudar categoria…"
+                selected => {
+                    if self.current-index > 0 { Ct.massa-cat(self.current-index); }
+                    self.current-index = 0;
+                }
+            }
+            Botao { texto: "📋 Copiar para o próximo mês"; clicked => { Ct.massa-duplicar(); } }
+            Botao { texto: "🗑️ Excluir"; clicked => { Ct.massa-excluir(); } }
+            Botao { texto: "Desmarcar"; clicked => { Ct.massa-limpar(); } }
         }
     }
 

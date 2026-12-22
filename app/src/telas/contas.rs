@@ -2,8 +2,7 @@
 //! `duplicarConta`, `excluirConta` do original). A parte de cima é pura (testada sem janela); `ligar` e `mostrar`
 //! copiam para o global `Ct` do Slint.
 //!
-//! shortcut: ainda sem marcar várias, o painel lateral da conta e o "Mostrar mais" (`cfg.porPagina`); vêm na parte 3
-//! do passo 13a.
+//! shortcut: ainda sem o painel lateral da conta e o "Mostrar mais" (`cfg.porPagina`); vêm na parte 4 do passo 13a.
 
 use std::cell::RefCell;
 
@@ -402,6 +401,32 @@ pub fn texto_economia(c: &Conta, pago: Option<Centavos>) -> String {
     }
 }
 
+/// "Pagar" da barra de várias: marca as em aberto como pagas (sem desconto); devolve quantas e a soma.
+pub fn pagar_varias(d: &mut Dados, ids: &[Id]) -> (usize, Centavos) {
+    let mut n = 0;
+    let mut soma = 0;
+    for c in d.contas.iter_mut().filter(|c| !c.paga && ids.contains(&c.id)) {
+        c.paga = true;
+        n += 1;
+        soma += c.valor.0;
+    }
+    (n, Centavos(soma))
+}
+
+/// "Excluir" da barra de várias (sem perguntar: o aviso tem "Desfazer").
+pub fn excluir_varias(d: &mut Dados, ids: &[Id]) -> usize {
+    let antes = d.contas.len();
+    for id in ids {
+        excluir(d, id);
+    }
+    antes - d.contas.len()
+}
+
+/// "Mudar categoria…" da barra de várias.
+pub fn mudar_cat_varias(d: &mut Dados, ids: &[Id], cat: &Id) -> usize {
+    d.contas.iter_mut().filter(|c| ids.contains(&c.id)).map(|c| c.cat_id = Some(cat.clone())).count()
+}
+
 /// Uma parcela da prévia do cadastro em lote.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parcela {
@@ -541,6 +566,9 @@ struct Listas {
     previa: Vec<(String, String, String)>,
     previa_cat: Option<Id>,
     previa_banco: Option<Id>,
+    /// Contas marcadas para a barra de ações em várias.
+    sel: Vec<Id>,
+    cats_massa: Vec<Id>,
 }
 
 thread_local! {
@@ -616,6 +644,10 @@ fn filtros(ui: &Principal) -> Filtros {
     })
 }
 
+fn marcada(c: &Conta) -> bool {
+    LISTAS.with(|l| l.borrow().sel.contains(&c.id))
+}
+
 fn parcela_ui(c: &Conta) -> ParcelaConta {
     let eco = economia(c);
     ParcelaConta {
@@ -625,6 +657,7 @@ fn parcela_ui(c: &Conta) -> ParcelaConta {
         valor: c.valor.to_string().into(),
         economia: if eco.0 > 0 { format!("economizou {eco}").into() } else { SharedString::new() },
         paga: c.paga,
+        marcada: marcada(c),
     }
 }
 
@@ -676,6 +709,7 @@ fn bloco_ui(d: &Dados, b: &Bloco, hoje: NaiveDate) -> BlocoConta {
         },
         editavel: r.cartao_id.is_none(),
         aberto: false,
+        marcada: marcada(r),
         parcelas: modelo(b.contas.iter().map(|c| parcela_ui(c)).collect()),
     }
 }
@@ -718,6 +752,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         )
     };
     ct.set_cats_form(nomes(&["— sem categoria —"], &cats));
+    ct.set_cats_massa(nomes(&["🏷️ Mudar categoria…"], &cats));
     ct.set_bancos_form(nomes(&["— nenhuma —"], &bancos));
     ct.set_cats_filtro(nomes(&["Todas as categorias", "Sem categoria"], &cats));
     ct.set_bancos_filtro(nomes(&["Todos os bancos", "Sem banco"], &bancos));
@@ -733,6 +768,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         l.bancos_form = bancos_form;
         l.cats_filtro = cats_filtro;
         l.bancos_filtro = bancos_filtro;
+        l.cats_massa = cats.iter().map(|(id, _)| id.clone()).collect();
         l.iniciado = true;
     });
     if primeira {
@@ -789,6 +825,7 @@ fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
                 urgente,
                 valor: c.valor.to_string().into(),
                 editavel: c.cartao_id.is_none(),
+                marcada: marcada(c),
                 ..LinhaProxima::default()
             });
         }
@@ -808,10 +845,21 @@ fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
     ct.set_rodape(SharedString::new());
 }
 
+fn mostrar_massa(ui: &Principal, d: &Dados) {
+    let texto = LISTAS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.sel.retain(|id| d.contas.iter().any(|c| c.id == *id));
+        let soma: i64 = d.contas.iter().filter(|c| l.sel.contains(&c.id)).map(|c| c.valor.0).sum();
+        if l.sel.is_empty() { String::new() } else { format!("{} marcada(s) · {}", l.sel.len(), Centavos(soma)) }
+    });
+    ui.global::<Ct>().set_massa(texto.into());
+}
+
 fn mostrar_lista(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
     let f = filtros(ui);
+    mostrar_massa(ui, d);
     if vista_lista(d) {
         mostrar_proximas(ui, e, &f);
         return;
@@ -1137,6 +1185,77 @@ fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
     });
 }
 
+/// Roda uma ação da barra de várias com "Desfazer" no aviso (volta as contas e o extrato como estavam).
+fn em_massa(ui: &Principal, estado: &Estado, acao: impl FnOnce(&mut Dados, &[Id]) -> Option<String>) {
+    let ids = LISTAS.with(|l| l.borrow().sel.clone());
+    let mut e = estado.borrow_mut();
+    let copia = (e.dados.contas.clone(), e.dados.extrato.clone());
+    let Some(aviso) = acao(&mut e.dados, &ids) else { return };
+    LISTAS.with(|l| l.borrow_mut().sel.clear());
+    gravar(ui, &mut e);
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    servicos::avisar_com(ui, &aviso, "Desfazer", move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        (e.dados.contas, e.dados.extrato) = copia;
+        gravar(&ui, &mut e);
+        servicos::avisar(&ui, "↩️ Desfeito");
+    });
+}
+
+fn ligar_massa(ui: &Principal, estado: &Estado) {
+    let ct = ui.global::<Ct>();
+    let fraca = ui.as_weak();
+    let est = estado.clone();
+    ct.on_marcar(move |id, sim| {
+        let Some(ui) = fraca.upgrade() else { return };
+        LISTAS.with(|l| {
+            let mut l = l.borrow_mut();
+            let id = Id(id.to_string());
+            l.sel.retain(|x| *x != id);
+            if sim {
+                l.sel.push(id);
+            }
+        });
+        mostrar_lista(&ui, &est.borrow());
+    });
+    let com_massa = |acao: fn(&mut Dados, &[Id]) -> Option<String>| {
+        let (fraca, est) = (ui.as_weak(), estado.clone());
+        move || {
+            if let Some(ui) = fraca.upgrade() {
+                em_massa(&ui, &est, acao);
+            }
+        }
+    };
+    ct.on_massa_pagar(com_massa(|d, ids| {
+        let (n, soma) = pagar_varias(d, ids);
+        Some(format!("✅ {n} conta(s) paga(s) · {soma}"))
+    }));
+    ct.on_massa_excluir(com_massa(|d, ids| Some(format!("🗑️ {} conta(s) excluída(s)", excluir_varias(d, ids)))));
+    ct.on_massa_duplicar(com_massa(|d, ids| {
+        let n = ids.iter().filter_map(|id| duplicar(d, id, crate::acesso::novo_id())).count();
+        Some(format!("📋 {n} conta(s) copiada(s) para o mês seguinte"))
+    }));
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ct.on_massa_cat(move |i| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let Some(cat) =
+            LISTAS.with(|l| usize::try_from(i - 1).ok().and_then(|i| l.borrow().cats_massa.get(i).cloned()))
+        else {
+            return;
+        };
+        em_massa(&ui, &est, |d, ids| {
+            Some(format!("🏷️ Categoria mudada em {} conta(s)", mudar_cat_varias(d, ids, &cat)))
+        });
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ct.on_massa_limpar(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        LISTAS.with(|l| l.borrow_mut().sel.clear());
+        mostrar_lista(&ui, &est.borrow());
+    });
+}
+
 /// Liga os callbacks do global `Ct`.
 #[allow(clippy::too_many_lines, reason = "um callback por ação da tela, em sequência")]
 pub fn ligar(ui: &Principal, estado: &Estado) {
@@ -1205,6 +1324,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             gravar(&ui, &mut e);
         }
     });
+    ligar_massa(ui, estado);
     ct.on_gerar_previa(com(ao_gerar_previa));
     ct.on_criar_lote(com(ao_criar_lote));
     ct.on_cancelar_lote(com(|ui, _| {
@@ -1422,5 +1542,23 @@ mod testes {
             ],
             "o filtro de situação não vale nesta vista"
         );
+    }
+
+    #[test]
+    fn acoes_em_varias() {
+        let mut dados = Dados {
+            contas: vec![
+                conta("1", "Luz", 10_000, "2026-12-10", false),
+                conta("2", "Água", 5_000, "2026-12-11", true),
+                conta("3", "Gás", 2_500, "2026-12-12", false),
+            ],
+            ..Dados::default()
+        };
+        let ids = [Id("1".into()), Id("2".into())];
+        assert_eq!(pagar_varias(&mut dados, &ids), (1, Centavos(10_000)), "a já paga não conta");
+        assert_eq!(mudar_cat_varias(&mut dados, &ids, &Id("c".into())), 2);
+        assert_eq!(excluir_varias(&mut dados, &ids), 2);
+        assert_eq!(dados.contas.len(), 1);
+        assert!(dados.contas[0].cat_id.is_none());
     }
 }

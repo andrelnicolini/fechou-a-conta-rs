@@ -35,10 +35,12 @@ export component Botao inherits Rectangle {
 export component Marcar inherits Rectangle {
     in-out property <bool> checked;
     in property <string> text;
+    // para leitor de tela quando a caixa não tem texto ao lado
+    in property <string> descricao;
     callback toggled();
     accessible-role: checkbox;
     accessible-checked: root.checked;
-    accessible-label: root.text;
+    accessible-label: root.text != "" ? root.text : root.descricao;
     accessible-action-default => { root.alternar(); }
     function alternar() {
         root.checked = !root.checked;
@@ -171,19 +173,36 @@ export component TelaVazia inherits Rectangle {
 
 export component Aviso inherits Rectangle {
     in property <string> texto;
-    width: min(texto-aviso.preferred-width + 40px, 560px);
-    height: texto-aviso.preferred-height + 24px;
+    // botão opcional do aviso (ex.: "Desfazer")
+    in property <string> rotulo;
+    callback agir();
+    width: min(linha.preferred-width, 640px);
+    height: linha.preferred-height;
     border-radius: 10px;
     background: #1f2937;
     drop-shadow-blur: 12px;
     drop-shadow-color: #0004;
-    texto-aviso := Text {
-        x: 20px;
-        width: parent.width - 40px;
-        text: root.texto;
-        color: #ffffff;
-        wrap: word-wrap;
-        vertical-alignment: center;
+    linha := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: root.rotulo != "" ? 8px : 20px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+        Text {
+            text: root.texto;
+            color: #ffffff;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+        if root.rotulo != "": Rectangle {
+            min-width: acao.preferred-width + 20px;
+            border-radius: 6px;
+            background: toque.has-hover ? #ffffff22 : transparent;
+            accessible-role: button;
+            accessible-label: root.rotulo;
+            acao := Text { text: root.rotulo; color: #86efac; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
+            toque := TouchArea { mouse-cursor: pointer; clicked => { root.agir(); } }
+        }
     }
 }
 
