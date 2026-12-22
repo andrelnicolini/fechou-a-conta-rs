@@ -100,6 +100,33 @@ export component Cartoes inherits HorizontalLayout {
     }
 }
 
+// Abas lado a lado (o `.segmento` do original): a escolhida fica na cor de destaque.
+export component Segmento inherits HorizontalLayout {
+    in property <[string]> opcoes;
+    in property <int> atual;
+    callback escolher(int);
+    alignment: start;
+    spacing: 4px;
+    for o[i] in root.opcoes: Rectangle {
+        min-width: rot.preferred-width + 24px;
+        min-height: 34px;
+        border-radius: 8px;
+        background: i == root.atual ? Tema.destaque : toque.has-hover ? Tema.fundo : transparent;
+        border-width: i == root.atual ? 0 : 1px;
+        border-color: Tema.borda;
+        accessible-role: tab;
+        accessible-label: o;
+        rot := Text {
+            text: o;
+            color: i == root.atual ? Tema.sobre-destaque : Tema.texto;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        toque := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
+    }
+}
+
 // Rótulo em cima do campo, como os <label> dos formulários do original.
 export component Campo inherits VerticalLayout {
     in property <string> rotulo;

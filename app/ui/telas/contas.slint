@@ -2,9 +2,27 @@
 // A lógica fica em src/telas/contas.rs; aqui só o desenho e os campos.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina, Segmento } from "../comum.slint";
 
 export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, economia: string, paga: bool }
+
+export struct ItemPrevia { desc: string, venc: string, valor: string }
+
+// Uma linha de "Todas as próximas": cabeçalho de semana (titulo != "") ou conta.
+export struct LinhaProxima {
+    titulo: string,
+    vencidas: bool,
+    id: string,
+    desc: string,
+    cat: string,
+    cat-cor: color,
+    banco: string,
+    venc: string,
+    prazo: string,
+    urgente: bool,
+    valor: string,
+    editavel: bool,
+}
 
 export struct BlocoConta {
     id: string,
@@ -30,6 +48,30 @@ export global Ct {
     in property <[BlocoConta]> blocos;
     in property <string> vazio;
     in property <string> rodape;
+    // abas: 0 = uma conta, 1 = lote; vista 0 = agrupadas, 1 = todas as próximas
+    in-out property <int> modo;
+    in property <int> vista;
+    callback mudar-vista(int);
+    in property <[LinhaProxima]> proximas;
+    in property <string> total-proximas;
+    in property <string> total-proximas-valor;
+    // cadastro em lote
+    in-out property <string> l-desc;
+    in-out property <int> l-cat;
+    in-out property <string> l-valor;
+    in-out property <string> l-venc;
+    in-out property <int> l-rep;
+    in-out property <string> l-ini: "1";
+    in-out property <string> l-qtd: "12";
+    in-out property <int> l-banco;
+    in property <[ItemPrevia]> previa;
+    in property <string> previa-total;
+    callback gerar-previa();
+    callback previa-mudou(int, string, string);
+    callback tirar-previa(int);
+    callback criar-lote();
+    callback cancelar-lote();
+    callback l-desc-pronta();
     // filtros
     in property <[string]> cats-filtro;
     in property <[string]> bancos-filtro;
@@ -88,6 +130,7 @@ component Dica inherits Text {
 component Acao inherits Rectangle {
     in property <string> texto;
     in property <string> descricao;
+    in property <length> letra: Tema.tamanho;
     callback clicked();
     min-width: rot.preferred-width + 16px;
     min-height: 32px;
@@ -95,7 +138,7 @@ component Acao inherits Rectangle {
     background: toque.pressed ? Tema.borda : toque.has-hover ? Tema.fundo : transparent;
     accessible-role: button;
     accessible-label: root.descricao != "" ? root.descricao : root.texto;
-    rot := Text { text: root.texto; color: Tema.texto; horizontal-alignment: center; vertical-alignment: center; }
+    rot := Text { text: root.texto; color: Tema.texto; font-size: root.letra; horizontal-alignment: center; vertical-alignment: center; }
     toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
@@ -141,7 +184,7 @@ component Bloco inherits Rectangle {
                 padding: 10px;
                 padding-left: 14px;
                 VerticalLayout {
-                    horizontal-stretch: 3;
+                    horizontal-stretch: 2.6; min-width: 0; preferred-width: 0;
                     spacing: 4px;
                     alignment: center;
                     HorizontalLayout {
@@ -161,7 +204,7 @@ component Bloco inherits Rectangle {
                     HorizontalLayout { alignment: start; Chip { texto: root.b.cat; cor: root.b.cat-cor; } }
                 }
                 VerticalLayout {
-                    horizontal-stretch: 2.5;
+                    horizontal-stretch: 3; min-width: 0; preferred-width: 0;
                     alignment: center;
                     spacing: 4px;
                     if !root.b.unica: Rectangle {
@@ -172,9 +215,9 @@ component Bloco inherits Rectangle {
                     }
                     Text { text: root.b.info; color: Tema.apagado; wrap: word-wrap; }
                 }
-                Prazo { horizontal-stretch: 1.6; text: root.b.prazo; urgente: root.b.urgente; paga: root.b.paga; }
+                Prazo { horizontal-stretch: 1.7; min-width: 0; preferred-width: 0; text: root.b.prazo; urgente: root.b.urgente; paga: root.b.paga; }
                 VerticalLayout {
-                    horizontal-stretch: 1.4;
+                    horizontal-stretch: 1.3; min-width: 0; preferred-width: 0;
                     alignment: center;
                     Dinheiro { valor: root.b.valor; font-weight: 700; }
                     if root.b.detalhe != "": Text { text: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
@@ -204,10 +247,10 @@ component Bloco inherits Rectangle {
                 Linha {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
-                    Text { horizontal-stretch: 2; text: p.rotulo; color: p.paga ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-                    Text { horizontal-stretch: 1.5; text: p.venc; color: Tema.apagado; vertical-alignment: center; }
+                    Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: p.rotulo; color: p.paga ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                    Text { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; text: p.venc; color: Tema.apagado; vertical-alignment: center; }
                     VerticalLayout {
-                        horizontal-stretch: 1.5;
+                        horizontal-stretch: 1.5; min-width: 0; preferred-width: 0;
                         alignment: center;
                         Dinheiro { valor: p.valor; color: p.paga ? Tema.apagado : Tema.texto; }
                         if p.economia != "": Text { text: Tema.discreto ? "" : p.economia; color: #16a34a; horizontal-alignment: right; wrap: word-wrap; }
@@ -227,11 +270,179 @@ component Bloco inherits Rectangle {
     }
 }
 
+component UmaConta inherits VerticalLayout {
+    spacing: 12px;
+    Linha {
+        Campo {
+            horizontal-stretch: 2;
+            rotulo: "Descrição";
+            LineEdit {
+                text <=> Ct.desc;
+                placeholder-text: "Ex.: Aluguel";
+                changed has-focus => { if !self.has-focus { Ct.desc-pronta(); } }
+                accepted => { Ct.desc-pronta(); }
+            }
+        }
+        Campo {
+            rotulo: "Categoria";
+            ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
+        }
+    }
+    Linha {
+        Campo { rotulo: "Valor (R$)"; LineEdit { text <=> Ct.valor; placeholder-text: "0,00"; } }
+        Campo { rotulo: "Vencimento"; LineEdit { text <=> Ct.venc; placeholder-text: "dd/mm/aaaa"; } }
+        Campo { rotulo: "Pagar pela conta"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.banco; } }
+    }
+    Campo {
+        rotulo: "Linha digitável do boleto (opcional)";
+        LineEdit {
+            text <=> Ct.boleto;
+            placeholder-text: "Cole aqui a linha do boleto: o valor e o vencimento são preenchidos sozinhos";
+            edited => { Ct.boleto-mudou(); }
+        }
+    }
+    Campo { rotulo: "Observação (opcional)"; LineEdit { text <=> Ct.obs; placeholder-text: "Ex.: pago com PIX, código…"; } }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 10px;
+        Botao { texto: Ct.editando != "" ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Ct.salvar(); } }
+        if Ct.editando != "": Botao { texto: "Cancelar"; clicked => { Ct.cancelar(); } }
+    }
+}
+
+component Lote inherits VerticalLayout {
+    spacing: 12px;
+    Linha {
+        Campo {
+            horizontal-stretch: 2;
+            rotulo: "Descrição";
+            LineEdit {
+                text <=> Ct.l-desc;
+                placeholder-text: "Ex.: Geladeira";
+                changed has-focus => { if !self.has-focus { Ct.l-desc-pronta(); } }
+            }
+        }
+        Campo { rotulo: "Categoria"; ComboBox { model: Ct.cats-form; current-index <=> Ct.l-cat; } }
+    }
+    Linha {
+        Campo { rotulo: "Valor de cada parcela (R$)"; LineEdit { text <=> Ct.l-valor; placeholder-text: "0,00"; } }
+        Campo { rotulo: "Vencimento da parcela inicial"; LineEdit { text <=> Ct.l-venc; placeholder-text: "dd/mm/aaaa"; } }
+        Campo { rotulo: "Repetição"; ComboBox { model: ["Mensal", "Quinzenal", "Semanal"]; current-index <=> Ct.l-rep; } }
+    }
+    Linha {
+        Campo { rotulo: "Começar na parcela"; LineEdit { text <=> Ct.l-ini; input-type: number; } }
+        Campo { rotulo: "Total de parcelas"; LineEdit { text <=> Ct.l-qtd; input-type: number; } }
+        Campo { rotulo: "Pagar pela conta"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.l-banco; } }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Botao { texto: "Gerar prévia"; primario: true; clicked => { Ct.gerar-previa(); } }
+    }
+    if Ct.previa.length > 0: VerticalLayout {
+        spacing: 6px;
+        Text { text: "Confira e ajuste datas e valores antes de criar. Use × para tirar uma parcela."; color: Tema.apagado; wrap: word-wrap; }
+        Linha {
+            Text { width: 32px; text: "#"; color: Tema.apagado; font-weight: 600; }
+            Text { horizontal-stretch: 3; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
+            Text { horizontal-stretch: 1.3; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
+            Text { horizontal-stretch: 1.3; text: "Valor (R$)"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+            Rectangle { width: 40px; }
+        }
+        for p[i] in Ct.previa: Linha {
+            Text { width: 32px; text: i + 1; color: Tema.apagado; vertical-alignment: center; }
+            LineEdit {
+                horizontal-stretch: 3;
+                text: p.desc;
+                accessible-label: "Descrição da parcela " + (i + 1);
+                edited(t) => { Ct.previa-mudou(i, "desc", t); }
+            }
+            LineEdit {
+                horizontal-stretch: 1.3;
+                text: p.venc;
+                accessible-label: "Vencimento da parcela " + (i + 1);
+                edited(t) => { Ct.previa-mudou(i, "venc", t); }
+            }
+            LineEdit {
+                horizontal-stretch: 1.3;
+                text: p.valor;
+                horizontal-alignment: right;
+                accessible-label: "Valor da parcela " + (i + 1);
+                edited(t) => { Ct.previa-mudou(i, "valor", t); }
+            }
+            Acao { width: 40px; texto: "×"; letra: Tema.tamanho * 1.5; descricao: "Tirar parcela " + (i + 1); clicked => { Ct.tirar-previa(i); } }
+        }
+        Linha {
+            Text { text: "Total"; color: Tema.texto; font-weight: 700; }
+            Dinheiro { valor: Ct.previa-total; font-weight: 700; }
+            Rectangle { width: 40px; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Botao { texto: "Criar " + Ct.previa.length + " conta(s)"; primario: true; clicked => { Ct.criar-lote(); } }
+            Botao { texto: "Cancelar"; clicked => { Ct.cancelar-lote(); } }
+        }
+    }
+}
+
+component Proximas inherits VerticalLayout {
+    spacing: 0;
+    Linha {
+        padding-bottom: 6px;
+        Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Conta"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.0; min-width: 0; preferred-width: 0; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: "Prazo"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+        Rectangle { horizontal-stretch: 0; min-width: 230px; }
+    }
+    for l in Ct.proximas: Rectangle {
+        background: l.titulo != "" ? (l.vencidas ? Tema.negativo.with-alpha(0.10) : Tema.fundo) : transparent;
+        border-radius: l.titulo != "" ? 6px : 0;
+        Rectangle { y: parent.height - 1px; height: 1px; background: l.titulo != "" ? transparent : Tema.borda; }
+        VerticalLayout {
+            if l.titulo != "": Linha {
+                padding: 8px;
+                Text { horizontal-stretch: 1; text: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
+                Dinheiro { valor: l.valor; font-weight: 700; }
+                Rectangle { horizontal-stretch: 0; min-width: 222px; }
+            }
+            if l.titulo == "": Linha {
+                padding-top: Tema.linha;
+                padding-bottom: Tema.linha;
+                Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: l.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                HorizontalLayout { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; alignment: start; Chip { y: (parent.height - self.height) / 2; texto: l.cat; cor: l.cat-cor; } }
+                Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                Text { horizontal-stretch: 1.0; min-width: 0; preferred-width: 0; text: l.venc; color: Tema.apagado; vertical-alignment: center; }
+                Prazo { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: l.prazo; urgente: l.urgente; paga: false; }
+                Dinheiro { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; valor: l.valor; vertical-alignment: center; }
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    min-width: 230px;
+                    alignment: end;
+                    spacing: 2px;
+                    Acao { texto: "✅ Pagar"; descricao: "Pagar " + l.desc; clicked => { Ct.pagar(l.id); } }
+                    if l.editavel: Acao { texto: "✏️"; descricao: "Editar " + l.desc; clicked => { Ct.editar(l.id); } }
+                    if l.editavel: Acao { texto: "📋"; descricao: "Copiar " + l.desc + " para o próximo mês"; clicked => { Ct.duplicar(l.id); } }
+                    Acao { texto: "🗑️"; descricao: "Excluir " + l.desc; clicked => { Ct.excluir(l.id); } }
+                }
+            }
+        }
+    }
+    if Ct.proximas.length > 0: Linha {
+        padding-top: 10px;
+        Text { horizontal-stretch: 1; text: Ct.total-proximas; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+        Dinheiro { valor: Ct.total-proximas-valor; font-weight: 700; }
+        Rectangle { horizontal-stretch: 0; min-width: 222px; }
+    }
+}
+
 export component TelaContas inherits Rectangle {
     in property <string> vis;
     // ao editar, sobe até o formulário (como o original)
     property <string> editando: Ct.editando;
-    changed editando => { if self.editando != "" { rolagem.viewport-y = 0; } }
+    changed editando => { if self.editando != "" { rolagem.content-y = 0; } }
 
     rolagem := ScrollView {
         VerticalLayout {
@@ -245,49 +456,20 @@ export component TelaContas inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
-                    Text {
-                        text: Ct.editando != "" ? Ct.editando : "➕ Uma conta";
+                    if Ct.editando != "": Text {
+                        text: Ct.editando;
                         color: Tema.texto;
                         font-size: Tema.tamanho * 1.25;
                         font-weight: 700;
                         wrap: word-wrap;
                     }
-                    Linha {
-                        Campo {
-                            horizontal-stretch: 2;
-                            rotulo: "Descrição";
-                            LineEdit {
-                                text <=> Ct.desc;
-                                placeholder-text: "Ex.: Aluguel";
-                                changed has-focus => { if !self.has-focus { Ct.desc-pronta(); } }
-                                accepted => { Ct.desc-pronta(); }
-                            }
-                        }
-                        Campo {
-                            rotulo: "Categoria";
-                            ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
-                        }
+                    if Ct.editando == "": Segmento {
+                        opcoes: ["➕ Uma conta", "📚 Cadastro em lote (parcelas)"];
+                        atual: Ct.modo;
+                        escolher(i) => { Ct.modo = i; }
                     }
-                    Linha {
-                        Campo { rotulo: "Valor (R$)"; LineEdit { text <=> Ct.valor; placeholder-text: "0,00"; } }
-                        Campo { rotulo: "Vencimento"; LineEdit { text <=> Ct.venc; placeholder-text: "dd/mm/aaaa"; } }
-                        Campo { rotulo: "Pagar pela conta"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.banco; } }
-                    }
-                    Campo {
-                        rotulo: "Linha digitável do boleto (opcional)";
-                        LineEdit {
-                            text <=> Ct.boleto;
-                            placeholder-text: "Cole aqui a linha do boleto: o valor e o vencimento são preenchidos sozinhos";
-                            edited => { Ct.boleto-mudou(); }
-                        }
-                    }
-                    Campo { rotulo: "Observação (opcional)"; LineEdit { text <=> Ct.obs; placeholder-text: "Ex.: pago com PIX, código…"; } }
-                    HorizontalLayout {
-                        alignment: start;
-                        spacing: 10px;
-                        Botao { texto: Ct.editando != "" ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Ct.salvar(); } }
-                        if Ct.editando != "": Botao { texto: "Cancelar"; clicked => { Ct.cancelar(); } }
-                    }
+                    if Ct.modo == 1 && Ct.editando == "": Lote { }
+                    if Ct.modo == 0 || Ct.editando != "": UmaConta { }
                 }
             }
 
@@ -295,6 +477,11 @@ export component TelaContas inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 10px;
+                    Segmento {
+                        opcoes: ["📚 Agrupadas", "📋 Todas as próximas"];
+                        atual: Ct.vista;
+                        escolher(i) => { Ct.mudar-vista(i); }
+                    }
                     Linha {
                         LineEdit {
                             horizontal-stretch: 2;
@@ -304,20 +491,21 @@ export component TelaContas inherits Rectangle {
                         }
                         ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
                         ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
-                        ComboBox {
+                        if Ct.vista == 0: ComboBox {
                             horizontal-stretch: 1;
                             model: ["Todas as situações", "Em aberto", "Vencidas", "Pagas"];
                             current-index <=> Ct.f-status;
                             selected => { Ct.filtrar(); }
                         }
                     }
-                    Dica { text: "Todas as contas, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as parcelas."; }
+                    if Ct.vista == 0: Dica { text: "Todas as contas, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as parcelas."; }
+                    if Ct.vista == 1: Proximas { }
                     for b[i] in Ct.blocos: Bloco {
                         b: b;
                         alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
                     }
                     if Ct.vazio != "": Text { text: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
-                    if Ct.rodape != "": Dica { text: Ct.rodape; }
+                    if Ct.rodape != "" && Ct.vista == 0: Dica { text: Ct.rodape; }
                 }
             }
         }

@@ -2,13 +2,13 @@
 //! `duplicarConta`, `excluirConta` do original). A parte de cima é pura (testada sem janela); `ligar` e `mostrar`
 //! copiam para o global `Ct` do Slint.
 //!
-//! shortcut: ainda sem "Cadastro em lote", "Todas as próximas", marcar várias e o painel lateral da conta; vêm na
-//! parte 2 do passo 13a.
+//! shortcut: ainda sem marcar várias, o painel lateral da conta e o "Mostrar mais" (`cfg.porPagina`); vêm na parte 3
+//! do passo 13a.
 
 use std::cell::RefCell;
 
-use chrono::NaiveDate;
-use fc_core::data::{AnoMes, MESES, add_meses, data_br, dias};
+use chrono::{Datelike, NaiveDate};
+use fc_core::data::{AnoMes, MESES, add_dias, add_meses, data_br, dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::id::Id;
@@ -20,7 +20,7 @@ use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::estado::{AppEstado, Estado};
-use crate::{BlocoConta, Ct, ParcelaConta, Principal, Resumo, servicos};
+use crate::{BlocoConta, Ct, ItemPrevia, LinhaProxima, ParcelaConta, Principal, Resumo, servicos};
 
 /// Filtro de categoria ou banco: todos, "sem" ou um id.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -402,6 +402,129 @@ pub fn texto_economia(c: &Conta, pago: Option<Centavos>) -> String {
     }
 }
 
+/// Uma parcela da prévia do cadastro em lote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parcela {
+    pub desc: String,
+    pub venc: NaiveDate,
+    pub valor: Centavos,
+}
+
+/// `fLote` (Gerar prévia): parcelas `ini..=total`, mensais, quinzenais (`rep` 1) ou semanais (`rep` 2).
+///
+/// # Errors
+/// Texto para mostrar quando falta algum campo ou a parcela inicial passa do total.
+pub fn previa_lote(
+    desc: &str,
+    valor: &str,
+    venc: &str,
+    rep: i32,
+    ini: &str,
+    qtd: &str,
+) -> Result<Vec<Parcela>, String> {
+    let nome = desc.trim();
+    if nome.is_empty() {
+        return Err("Escreva a descrição da conta.".into());
+    }
+    let valor = Centavos::ler(valor).filter(|v| v.0 > 0).ok_or("Escreva um valor maior que zero.")?;
+    let venc = ler_data(venc).ok_or("Escreva o vencimento no formato dd/mm/aaaa.")?;
+    let total: u32 = qtd.trim().parse::<u32>().unwrap_or(1).clamp(1, 480);
+    let ini: u32 = ini.trim().parse::<u32>().unwrap_or(1).max(1);
+    if ini > total {
+        return Err(format!("A parcela inicial ({ini}) não pode ser maior que o total ({total})."));
+    }
+    // 05/24: fica alinhado e na ordem certa
+    let largura = total.to_string().len().max(2);
+    Ok((0..=total - ini)
+        .map(|i| {
+            let data = match rep {
+                1 => add_dias(venc, 15 * i64::from(i)),
+                2 => add_dias(venc, 7 * i64::from(i)),
+                _ => add_meses(venc, i32::try_from(i).unwrap_or(0)),
+            };
+            Parcela { desc: format!("{nome} ({:0largura$}/{total:0largura$})", ini + i), venc: data, valor }
+        })
+        .collect())
+}
+
+/// `btCriarLote`: confere as linhas da prévia (como foram editadas) e cria as contas; devolve quantas e a 1ª data.
+///
+/// # Errors
+/// "Confira a parcela N…" na primeira linha sem descrição, data ou valor.
+pub fn criar_lote(
+    d: &mut Dados,
+    linhas: &[(String, String, String)],
+    cat: Option<&Id>,
+    banco: Option<&Id>,
+    mut novo_id: impl FnMut() -> Id,
+) -> Result<(usize, NaiveDate), String> {
+    let mut novas = Vec::with_capacity(linhas.len());
+    for (i, (desc, venc, valor)) in linhas.iter().enumerate() {
+        let ok =
+            (!desc.trim().is_empty()).then_some(()).and(ler_data(venc)).zip(Centavos::ler(valor).filter(|v| v.0 > 0));
+        let Some((venc, valor)) = ok else {
+            return Err(format!("Confira a parcela {}: descrição, data e valor são obrigatórios.", i + 1));
+        };
+        let mut c = Conta::nova(novo_id(), desc.trim().to_owned(), valor, venc);
+        c.cat_id = cat.cloned();
+        c.banco_id = banco.cloned();
+        novas.push(c);
+    }
+    let primeira = novas.first().map(|c| c.venc).ok_or("A prévia está vazia.")?;
+    let n = novas.len();
+    d.contas.extend(novas);
+    Ok((n, primeira))
+}
+
+/// Um grupo de "Todas as próximas": vencidas, esta semana ou uma semana adiante.
+#[derive(Debug)]
+pub struct Semana<'a> {
+    pub titulo: String,
+    pub vencidas: bool,
+    pub contas: Vec<&'a Conta>,
+}
+
+/// `listaProximas`: contas em aberto (sem o filtro de situação), vencidas no topo, depois por semana.
+#[must_use]
+pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Semana<'a>> {
+    let sem_situacao = Filtros { situacao: Situacao::Todas, ..f.clone() };
+    let busca = sem_acento(f.busca.trim());
+    let mut l: Vec<&Conta> = d
+        .contas
+        .iter()
+        .filter(|c| !c.paga && passa(d, &sem_situacao, c, hoje))
+        .filter(|c| {
+            let loja = c.nota.as_ref().and_then(|n| n.loja.as_deref()).unwrap_or("");
+            busca.is_empty() || sem_acento(&format!("{} {loja}", c.desc)).contains(&busca)
+        })
+        .collect();
+    l.sort_by(|a, b| a.venc.cmp(&b.venc).then_with(|| a.desc.to_lowercase().cmp(&b.desc.to_lowercase())));
+    let ini = d.cfg.extras.get("semanaInicio").and_then(Value::as_i64).unwrap_or(1);
+    let semana = |v: NaiveDate| -> Option<NaiveDate> {
+        (v >= hoje).then(|| add_dias(v, -(i64::from(v.weekday().num_days_from_sunday()) - ini).rem_euclid(7)))
+    };
+    let mut grupos: Vec<(Option<NaiveDate>, Vec<&Conta>)> = Vec::new();
+    for c in l {
+        let k = semana(c.venc);
+        match grupos.last_mut() {
+            Some((ultima, lista)) if *ultima == k => lista.push(c),
+            _ => grupos.push((k, vec![c])),
+        }
+    }
+    let br = |x: NaiveDate| data_br(x, "%d/%m/%Y");
+    grupos
+        .into_iter()
+        .map(|(k, contas)| {
+            let titulo = match k {
+                None => "⚠️ Vencidas".to_owned(),
+                Some(k) if k <= hoje => format!("Esta semana (até {})", br(add_dias(k, 6))),
+                Some(k) => format!("Semana de {} a {}", br(k), br(add_dias(k, 6))),
+            };
+            Semana { titulo: format!("{titulo} · {} conta(s)", contas.len()), vencidas: k.is_none(), contas }
+        })
+        .collect()
+}
+
 // ---------- janela ----------
 
 #[derive(Default)]
@@ -413,6 +536,11 @@ struct Listas {
     bancos_filtro: Vec<Escolha>,
     editando: Option<Id>,
     pagando: Option<Id>,
+    /// Linhas da prévia do lote como estão escritas (descrição, vencimento, valor), com a categoria e o banco do
+    /// momento em que foi gerada (como o original).
+    previa: Vec<(String, String, String)>,
+    previa_cat: Option<Id>,
+    previa_banco: Option<Id>,
 }
 
 thread_local! {
@@ -558,13 +686,15 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let ct = ui.global::<Ct>();
     let primeira = LISTAS.with(|l| !l.borrow().iniciado);
     // listas dos campos, mantendo o que estava escolhido
-    let (cat_f, banco_f, fcat, fbanco) = LISTAS.with(|l| {
+    let (cat_f, banco_f, fcat, fbanco, lcat, lbanco) = LISTAS.with(|l| {
         let l = l.borrow();
         (
             pegar(&l.cats_form, ct.get_cat()),
             pegar(&l.bancos_form, ct.get_banco()),
             pegar(&l.cats_filtro, ct.get_f_cat()),
             pegar(&l.bancos_filtro, ct.get_f_banco()),
+            pegar(&l.cats_form, ct.get_l_cat()),
+            pegar(&l.bancos_form, ct.get_l_banco()),
         )
     });
     let cats = cats_em_ordem(d);
@@ -595,6 +725,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ct.set_banco(indice(&bancos_form, &banco_f));
     ct.set_f_cat(indice(&cats_filtro, &fcat));
     ct.set_f_banco(indice(&bancos_filtro, &fbanco));
+    ct.set_l_cat(indice(&cats_form, &lcat));
+    ct.set_l_banco(indice(&bancos_form, &lbanco));
     LISTAS.with(|l| {
         let mut l = l.borrow_mut();
         l.cats_form = cats_form;
@@ -605,7 +737,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     });
     if primeira {
         limpar_form(ui, e);
+        limpar_lote(ui, e);
     }
+    ct.set_vista(i32::from(vista_lista(d)));
     ct.set_motivos(modelo(
         std::iter::once("Motivos prontos…".to_owned()).chain(motivos(d)).map(SharedString::from).collect(),
     ));
@@ -623,10 +757,66 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     mostrar_lista(ui, e);
 }
 
+fn vista_lista(d: &Dados) -> bool {
+    d.cfg.extras.get("vistaContas").and_then(Value::as_str) == Some("lista")
+}
+
+fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
+    let d = &e.dados;
+    let ct = ui.global::<Ct>();
+    let semanas = proximas(d, f, e.hoje);
+    let mut linhas = Vec::new();
+    let (mut n, mut total) = (0, 0);
+    for s in &semanas {
+        let soma: i64 = s.contas.iter().map(|c| c.valor.0).sum();
+        linhas.push(LinhaProxima {
+            titulo: s.titulo.as_str().into(),
+            vencidas: s.vencidas,
+            valor: Centavos(soma).to_string().into(),
+            ..LinhaProxima::default()
+        });
+        for c in &s.contas {
+            let (cat, cat_cor) = rotulo_cat(d, c.cat_id.as_ref());
+            let (prazo_txt, urgente) = prazo(c, e.hoje);
+            linhas.push(LinhaProxima {
+                id: c.id.as_str().into(),
+                desc: c.desc.as_str().into(),
+                cat: cat.into(),
+                cat_cor,
+                banco: nome_banco(d, c.banco_id.as_ref()).into(),
+                venc: data_br(c.venc, "%d/%m/%Y").into(),
+                prazo: prazo_txt.into(),
+                urgente,
+                valor: c.valor.to_string().into(),
+                editavel: c.cartao_id.is_none(),
+                ..LinhaProxima::default()
+            });
+        }
+        n += s.contas.len();
+        total += soma;
+    }
+    ct.set_proximas(modelo(linhas));
+    ct.set_total_proximas(format!("Total em aberto · {n} conta(s)").into());
+    ct.set_total_proximas_valor(Centavos(total).to_string().into());
+    ct.set_blocos(modelo(Vec::new()));
+    let vazio = match (semanas.is_empty(), d.contas.iter().any(|c| !c.paga)) {
+        (false, _) => "",
+        (true, true) => "Nenhuma conta em aberto com esses filtros.",
+        (true, false) => "Nenhuma conta em aberto.",
+    };
+    ct.set_vazio(vazio.into());
+    ct.set_rodape(SharedString::new());
+}
+
 fn mostrar_lista(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
     let f = filtros(ui);
+    if vista_lista(d) {
+        mostrar_proximas(ui, e, &f);
+        return;
+    }
+    ct.set_proximas(modelo(Vec::new()));
     // blocos abertos continuam abertos depois de pagar ou filtrar (pelo id de qualquer parcela)
     let abertos: Vec<SharedString> = ct
         .get_blocos()
@@ -678,6 +868,81 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     ct.set_obs(SharedString::new());
     ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes), "%d/%m/%Y").into());
     ct.set_editando(SharedString::new());
+}
+
+fn limpar_lote(ui: &Principal, e: &AppEstado) {
+    let d = &e.dados;
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        let cat_padrao =
+            d.cfg.extras.get("catPadrao").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| Id(s.to_owned()));
+        ct.set_l_cat(indice(&l.cats_form, &cat_padrao));
+        ct.set_l_banco(indice(&l.bancos_form, &banco_padrao(&d.cfg, &d.bancos, None)));
+    });
+    ct.set_l_desc(SharedString::new());
+    ct.set_l_valor(SharedString::new());
+    ct.set_l_venc(data_br(data_padrao(d, e.hoje, e.mes), "%d/%m/%Y").into());
+    ct.set_l_rep(0);
+    ct.set_l_ini("1".into());
+    ct.set_l_qtd("12".into());
+}
+
+fn mostrar_previa(ui: &Principal) {
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        ct.set_previa(modelo(
+            l.previa
+                .iter()
+                .map(|(desc, venc, valor)| ItemPrevia { desc: desc.into(), venc: venc.into(), valor: valor.into() })
+                .collect(),
+        ));
+        let total: i64 = l.previa.iter().filter_map(|(_, _, v)| Centavos::ler(v)).map(|v| v.0).sum();
+        ct.set_previa_total(Centavos(total).to_string().into());
+    });
+}
+
+fn ao_gerar_previa(ui: &Principal, _e: &mut AppEstado) {
+    let ct = ui.global::<Ct>();
+    match previa_lote(
+        &ct.get_l_desc(),
+        &ct.get_l_valor(),
+        &ct.get_l_venc(),
+        ct.get_l_rep(),
+        &ct.get_l_ini(),
+        &ct.get_l_qtd(),
+    ) {
+        Ok(parcelas) => {
+            LISTAS.with(|l| {
+                let mut l = l.borrow_mut();
+                l.previa =
+                    parcelas.into_iter().map(|p| (p.desc, data_br(p.venc, "%d/%m/%Y"), p.valor.numero())).collect();
+                l.previa_cat = pegar(&l.cats_form, ct.get_l_cat());
+                l.previa_banco = pegar(&l.bancos_form, ct.get_l_banco());
+            });
+            mostrar_previa(ui);
+        }
+        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+    }
+}
+
+fn ao_criar_lote(ui: &Principal, e: &mut AppEstado) {
+    let (linhas, cat, banco) = LISTAS.with(|l| {
+        let l = l.borrow();
+        (l.previa.clone(), l.previa_cat.clone(), l.previa_banco.clone())
+    });
+    match criar_lote(&mut e.dados, &linhas, cat.as_ref(), banco.as_ref(), crate::acesso::novo_id) {
+        Ok((n, venc)) => {
+            servicos::avisar(ui, &format!("✅ {n} conta(s) criada(s)"));
+            e.mes = mes_de(&e.dados.cfg, venc);
+            LISTAS.with(|l| l.borrow_mut().previa.clear());
+            mostrar_previa(ui);
+            limpar_lote(ui, e);
+            gravar(ui, e);
+        }
+        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+    }
 }
 
 fn formulario(ui: &Principal) -> Formulario {
@@ -873,6 +1138,7 @@ fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
 }
 
 /// Liga os callbacks do global `Ct`.
+#[allow(clippy::too_many_lines, reason = "um callback por ação da tela, em sequência")]
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let ct = ui.global::<Ct>();
     let com = |f: fn(&Principal, &mut AppEstado)| {
@@ -891,6 +1157,15 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             }
         }
     };
+    let com_indice = |f: fn(&Principal, usize)| {
+        let fraca = ui.as_weak();
+        move |i: i32| {
+            if let (Some(ui), Ok(i)) = (fraca.upgrade(), usize::try_from(i)) {
+                f(&ui, i);
+            }
+        }
+    };
+    let (fraca_vista, est_vista) = (ui.as_weak(), estado.clone());
     ct.on_filtrar(com(|ui, e| mostrar_lista(ui, e)));
     ct.on_cancelar(com(|ui, e| limpar_form(ui, e)));
     ct.on_salvar(com(ao_salvar));
@@ -923,6 +1198,56 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         ui.global::<Ct>().set_pagar_visivel(false);
     }));
     ct.on_pagar_ok(com(ao_confirmar_pagamento));
+    ct.on_mudar_vista(move |i| {
+        if let Some(ui) = fraca_vista.upgrade() {
+            let mut e = est_vista.borrow_mut();
+            e.dados.cfg.extras.insert("vistaContas".into(), Value::from(if i == 1 { "lista" } else { "grupos" }));
+            gravar(&ui, &mut e);
+        }
+    });
+    ct.on_gerar_previa(com(ao_gerar_previa));
+    ct.on_criar_lote(com(ao_criar_lote));
+    ct.on_cancelar_lote(com(|ui, _| {
+        LISTAS.with(|l| l.borrow_mut().previa.clear());
+        mostrar_previa(ui);
+    }));
+    ct.on_tirar_previa(com_indice(|ui, i| {
+        LISTAS.with(|l| {
+            let mut l = l.borrow_mut();
+            if i < l.previa.len() {
+                l.previa.remove(i);
+            }
+        });
+        mostrar_previa(ui);
+    }));
+    let fraca = ui.as_weak();
+    ct.on_previa_mudou(move |i, campo, texto| {
+        let Some(ui) = fraca.upgrade() else { return };
+        // só guarda o texto: redesenhar a lista a cada tecla tiraria o cursor do campo
+        LISTAS.with(|l| {
+            let mut l = l.borrow_mut();
+            if let Some(linha) = usize::try_from(i).ok().and_then(|i| l.previa.get_mut(i)) {
+                match campo.as_str() {
+                    "desc" => linha.0 = texto.into(),
+                    "venc" => linha.1 = texto.into(),
+                    _ => linha.2 = texto.into(),
+                }
+            }
+            let total: i64 = l.previa.iter().filter_map(|(_, _, v)| Centavos::ler(v)).map(|v| v.0).sum();
+            ui.global::<Ct>().set_previa_total(Centavos(total).to_string().into());
+        });
+    });
+    ct.on_l_desc_pronta(com(|ui, e| {
+        let ct = ui.global::<Ct>();
+        if ct.get_l_cat() != 0 {
+            return;
+        }
+        if let Some(s) = sugerir_cat(&e.dados, &ct.get_l_desc()) {
+            LISTAS.with(|l| ct.set_l_cat(indice(&l.borrow().cats_form, &Some(s.clone()))));
+            let nome = e.dados.cats.iter().find(|c| c.id == s).map_or_else(String::new, |c| c.nome.clone());
+            servicos::avisar(ui, &format!("🏷️ Categoria sugerida: {nome}"));
+        }
+    }));
 }
 
 #[cfg(test)]
@@ -1035,5 +1360,67 @@ mod testes {
         assert_eq!(k[1].2, "2 conta(s)");
         assert_eq!(k[3].1, "1", "Luz vencida");
         assert_eq!(k[4].1, "R$\u{a0}100,00");
+    }
+
+    #[test]
+    fn lote_previa_e_criacao() {
+        let p = previa_lote("Geladeira", "150,00", "10/01/2027", 0, "5", "24").unwrap();
+        assert_eq!(p.len(), 20, "da 5ª à 24ª");
+        assert_eq!(p[0], Parcela { desc: "Geladeira (05/24)".into(), venc: d("2027-01-10"), valor: Centavos(15_000) });
+        assert_eq!(p[19].desc, "Geladeira (24/24)");
+        assert_eq!(p[1].venc, d("2027-02-10"));
+        assert_eq!(previa_lote("TV", "10", "31/01/2027", 1, "1", "3").unwrap()[2].venc, d("2027-03-02"), "quinzenal");
+        assert_eq!(previa_lote("TV", "10", "31/01/2027", 2, "1", "3").unwrap()[1].venc, d("2027-02-07"), "semanal");
+        assert_eq!(previa_lote("TV", "10", "31/01/2027", 0, "1", "120").unwrap()[0].desc, "TV (001/120)");
+        assert!(
+            previa_lote("TV", "10", "31/01/2027", 0, "5", "3")
+                .unwrap_err()
+                .contains("(5) não pode ser maior que o total (3)")
+        );
+        let mut dados = Dados::default();
+        let mut n = 0;
+        let mut id = || {
+            n += 1;
+            Id(n.to_string())
+        };
+        let linhas = vec![
+            ("A (1/2)".to_owned(), "10/01/2027".to_owned(), "50,00".to_owned()),
+            ("A (2/2)".into(), "10/02/2027".into(), String::new()),
+        ];
+        assert_eq!(
+            criar_lote(&mut dados, &linhas, None, None, &mut id).unwrap_err(),
+            "Confira a parcela 2: descrição, data e valor são obrigatórios."
+        );
+        assert!(dados.contas.is_empty(), "nada é criado se uma linha está errada");
+        let linhas = vec![linhas[0].clone(), ("A (2/2)".into(), "10/02/2027".into(), "55,00".into())];
+        let cat = Id("c".into());
+        assert_eq!(criar_lote(&mut dados, &linhas, Some(&cat), None, &mut id).unwrap(), (2, d("2027-01-10")));
+        assert_eq!((dados.contas[1].valor, dados.contas[1].cat_id.as_ref()), (Centavos(5_500), Some(&cat)));
+    }
+
+    #[test]
+    fn proximas_por_semana() {
+        // 2026-12-15 é terça; a semana começa na segunda (padrão)
+        let dados = Dados {
+            contas: vec![
+                conta("1", "Luz", 100, "2026-12-10", false),
+                conta("2", "Água", 100, "2026-12-15", false),
+                conta("3", "Gás", 100, "2026-12-20", false),
+                conta("4", "Net", 100, "2026-12-21", false),
+                conta("5", "Paga", 100, "2026-12-16", true),
+            ],
+            ..Dados::default()
+        };
+        let s = proximas(&dados, &Filtros { situacao: Situacao::Paga, ..Filtros::default() }, d("2026-12-15"));
+        let t: Vec<(&str, usize)> = s.iter().map(|x| (x.titulo.as_str(), x.contas.len())).collect();
+        assert_eq!(
+            t,
+            [
+                ("⚠️ Vencidas · 1 conta(s)", 1),
+                ("Esta semana (até 20/12/2026) · 2 conta(s)", 2),
+                ("Semana de 21/12/2026 a 27/12/2026 · 1 conta(s)", 1)
+            ],
+            "o filtro de situação não vale nesta vista"
+        );
     }
 }
