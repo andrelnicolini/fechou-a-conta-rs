@@ -104,6 +104,8 @@ export global Ac {
     in property <[string]> perfis;
     in-out property <int> perfil-atual;
     in-out property <string> erro;
+    // recado neutro (ex.: "backup restaurado, entre com a senha da época")
+    in-out property <string> info;
     in property <bool> ocupado;
     in property <string> codigo;
     in property <string> relatorio;
@@ -117,6 +119,7 @@ export global Ac {
     callback criar(string, string, string);
     callback recuperar(string, string, string, string);
     callback demo();
+    callback restaurar();
     callback procurar-antigos();
     callback importar-escolhidos();
     callback importar-criar(string, string, string);
@@ -137,7 +140,7 @@ export global Ac {
 }
 
 export component Acesso inherits Rectangle {
-    function ir(v: string) { Ac.erro = ""; Ac.vista = v; }
+    function ir(v: string) { Ac.erro = ""; Ac.info = ""; Ac.vista = v; }
 
     HorizontalLayout {
         Marca { width: clamp(root.width * 0.42, 320px, 560px); }
@@ -148,6 +151,8 @@ export component Acesso inherits Rectangle {
                 Botao { texto: "✨ Criar meu perfil"; primario: true; ativo: !Ac.ocupado; clicked => { root.ir("criar"); } }
                 Botao { texto: "📦 Trazer meus dados do app antigo"; ativo: !Ac.ocupado; clicked => { root.ir("importar"); } }
                 Botao { texto: "👀 Ver com dados de exemplo"; ativo: !Ac.ocupado; clicked => { Ac.demo(); } }
+                Botao { texto: "♻️ Restaurar um backup (.fcbak)"; ativo: !Ac.ocupado; clicked => { Ac.restaurar(); } }
+                if Ac.erro != "": Erro { text: Ac.erro; }
                 Text {
                     text: "Os dados de exemplo ficam só na memória: nada é gravado e nada se mistura com os seus dados.";
                     color: Tema.apagado;
@@ -159,6 +164,7 @@ export component Acesso inherits Rectangle {
             if Ac.vista == "entrar": VerticalLayout {
                 spacing: 10px;
                 Titulo { titulo: "Bem-vindo de volta"; sub: "Entre para ver suas contas."; }
+                if Ac.info != "": Text { text: Ac.info; color: Tema.texto; wrap: word-wrap; }
                 Rotulo { text: "Perfil"; }
                 ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
                 Rotulo { text: "Senha"; }
@@ -185,6 +191,10 @@ export component Acesso inherits Rectangle {
                     Link { texto: "Trazer do app antigo"; ativo: !Ac.ocupado; clicado => { root.ir("importar"); } }
                     Rectangle { }
                     Link { texto: "Ver com dados de exemplo"; ativo: !Ac.ocupado; clicado => { Ac.demo(); } }
+                }
+                HorizontalLayout {
+                    Link { texto: "Restaurar um backup"; ativo: !Ac.ocupado; clicado => { Ac.restaurar(); } }
+                    Rectangle { }
                 }
                 init => { senha-entrar.focus(); }
             }

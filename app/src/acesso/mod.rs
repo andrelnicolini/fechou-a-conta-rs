@@ -147,6 +147,45 @@ pub fn senha_confere(raiz: &Path, perfil: &str, senha: &SecretString) -> Result<
     Ok(())
 }
 
+/// O que está escrito num `.fcbak` (perfil e data), para conferir antes de restaurar.
+///
+/// # Errors
+/// Se o arquivo não é um backup do Fechou a Conta.
+pub fn ler_manifesto(arquivo: &Path) -> Result<fc_sync::backup::Manifesto, Erro> {
+    fc_sync::backup::manifesto(arquivo)
+        .map_err(|e| Erro(format!("Esse arquivo não é um backup do Fechou a Conta ({e}).")))
+}
+
+/// Restaura um `.fcbak` na pasta do perfil escrito nele e devolve o nome do perfil. Se o perfil já existe, a pasta de
+/// agora não é apagada: vai para `.substituidos/<perfil>-<data>` (fora da lista de perfis). O perfil restaurado abre
+/// com a senha que tinha no dia do backup, ou com o código de recuperação.
+///
+/// # Errors
+/// Arquivo que não é backup, nome de perfil inválido, erro de disco (aí a pasta de antes volta para o lugar).
+pub fn restaurar_backup(raiz: &Path, arquivo: &Path) -> Result<String, Erro> {
+    let m = ler_manifesto(arquivo)?;
+    let nome = nome_valido(&m.perfil)?.to_owned();
+    let pasta = raiz.join(&nome);
+    let erro = |e: &dyn fmt::Display| Erro(format!("Não deu para restaurar o backup: {e}."));
+    let guardada = if pasta.exists() {
+        let quando = chrono::Local::now().format("%Y-%m-%d_%H%M%S");
+        let destino = raiz.join(".substituidos").join(format!("{nome}-{quando}"));
+        std::fs::create_dir_all(raiz.join(".substituidos")).map_err(|e| erro(&e))?;
+        std::fs::rename(&pasta, &destino).map_err(|e| erro(&e))?;
+        Some(destino)
+    } else {
+        None
+    };
+    if let Err(e) = fc_sync::backup::restaurar(arquivo, &pasta) {
+        let _ = std::fs::remove_dir_all(&pasta);
+        if let Some(g) = guardada {
+            let _ = std::fs::rename(&g, &pasta);
+        }
+        return Err(erro(&e));
+    }
+    Ok(nome)
+}
+
 /// Perfis criados neste computador, em ordem alfabética.
 #[must_use]
 pub fn perfis(raiz: &Path) -> Vec<String> {
@@ -488,6 +527,36 @@ mod testes {
         assert!(senha_valida("12345", "12345").is_err());
         assert!(senha_valida("123456", "123457").is_err());
         assert!(senha_valida("123456", "123456").is_ok());
+    }
+
+    #[test]
+    fn restaurar_guarda_a_pasta_de_antes_e_abre_com_a_senha_da_epoca() {
+        let raiz = tempfile::tempdir().unwrap();
+        let mut d = dados_novos();
+        d.cfg.extras.insert("nome".into(), "Antes".into());
+        let (s, _) = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO).unwrap();
+        let bk = raiz.path().join("bk");
+        std::fs::create_dir_all(&bk).unwrap();
+        let arq = s.backup(&bk, 30, chrono::Local::now()).unwrap();
+        assert_eq!(ler_manifesto(&arq).unwrap().perfil, "Casa");
+        let mut s = s;
+        d.cfg.extras.insert("nome".into(), "Depois".into());
+        s.salvar(&d).unwrap();
+        drop(s);
+        trocar_senha(raiz.path(), "Casa", &senha("segredo1"), &senha("segredo2")).unwrap();
+
+        assert_eq!(restaurar_backup(raiz.path(), &arq).unwrap(), "Casa");
+        assert_eq!(perfis(raiz.path()), ["Casa"], "a pasta guardada não aparece como perfil");
+        assert_eq!(std::fs::read_dir(raiz.path().join(".substituidos")).unwrap().count(), 1);
+        let (s, volta) = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap();
+        assert_eq!(volta.cfg.extras.get("nome").and_then(|v| v.as_str()), Some("Antes"));
+        drop(s);
+        assert!(Sessao::entrar(raiz.path(), "Casa", &senha("segredo2")).is_err(), "a senha é a da época do backup");
+
+        let lixo = raiz.path().join("nao-e-backup.fcbak");
+        std::fs::write(&lixo, b"oi").unwrap();
+        assert!(restaurar_backup(raiz.path(), &lixo).is_err());
+        assert_eq!(perfis(raiz.path()), ["Casa"], "um arquivo ruim não mexe em nada");
     }
 
     #[test]

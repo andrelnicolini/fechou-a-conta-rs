@@ -11,8 +11,8 @@ use secrecy::SecretString;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use super::{
-    Antigo, Erro, ResultadoPin, Sessao, backups_antigos, dados_demo, dados_novos, ler_antigo, nome_valido, perfis,
-    raiz, senha_valida,
+    Antigo, Erro, ResultadoPin, Sessao, backups_antigos, dados_demo, dados_novos, ler_antigo, ler_manifesto,
+    nome_valido, pasta_backups_padrao, perfis, raiz, restaurar_backup, senha_valida,
 };
 use crate::estado::Estado;
 use crate::{Ac, PerfilAntigo, Principal, servicos, trabalho};
@@ -98,12 +98,84 @@ fn ligar_entrada(ui: &Principal) {
     });
 
     let fraca = ui.as_weak();
+    ac.on_restaurar(move || {
+        if let Some(ui) = fraca.upgrade() {
+            restaurar(&ui);
+        }
+    });
+
+    let fraca = ui.as_weak();
     ac.on_demo(move || {
         let Some(ui) = fraca.upgrade() else { return };
         // sai do perfil atual (já gravado a cada mudança) e abre os dados de exemplo só em memória
         let hoje = estado().borrow().hoje;
         entrou(&ui, dados_demo(hoje), None, true);
         servicos::avisar(&ui, "🧪 Dados de exemplo: nada aqui é gravado.");
+    });
+}
+
+/// "Restaurar um backup" (tela de entrada e Configurações › Backup e dados): escolhe o `.fcbak`, confirma, fecha o
+/// perfil aberto (com um backup antes), restaura e volta para a entrada com o perfil escolhido.
+fn restaurar(ui: &Principal) {
+    // só em testes (build de depuração): FC_RESTAURAR é o arquivo, sem abrir o diálogo
+    let teste = cfg!(debug_assertions).then(|| std::env::var("FC_RESTAURAR").ok()).flatten();
+    let Some(arq) = teste.map(PathBuf::from).or_else(|| {
+        rfd::FileDialog::new()
+            .set_title("Restaurar um backup")
+            .add_filter("Backup do Fechou a Conta", &["fcbak"])
+            .set_directory(pasta_backups_padrao())
+            .pick_file()
+    }) else {
+        return;
+    };
+    let m = match ler_manifesto(&arq) {
+        Ok(m) => m,
+        Err(e) => return servicos::avisar(ui, &format!("⚠️ {}", e.0)),
+    };
+    let quando = chrono::DateTime::parse_from_rfc3339(&m.criado_em).map_or_else(
+        |_| m.criado_em.clone(),
+        |d| d.with_timezone(&chrono::Local).format("%d/%m/%Y às %H:%M").to_string(),
+    );
+    let mut txt = format!("Restaurar o backup do perfil “{}” feito em {quando}?", m.perfil);
+    if raiz().join(m.perfil.trim()).exists() {
+        txt.push_str(" Os dados de agora desse perfil não são apagados: ficam guardados numa pasta à parte.");
+    }
+    if estado().borrow().sessao.is_some() {
+        txt.push_str(" O perfil aberto é fechado (com um backup antes).");
+    }
+    txt.push_str(" Depois, entre com a senha que o perfil tinha nesse dia (ou com o código de recuperação).");
+    let fraca = ui.as_weak();
+    servicos::confirmar(ui, &txt, move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let est = estado();
+        let aberto = est.borrow().sessao.is_some() || ui.global::<Ac>().get_fase() == "app";
+        if aberto {
+            let mut e = est.borrow_mut();
+            if e.sessao.is_some() {
+                // a pasta de antes também fica guardada: um backup que falhe aqui não perde nada
+                let _ = crate::telas::config::dados::fazer(&mut e);
+            }
+            if let Err(erro) = e.salvar() {
+                return servicos::avisar(&ui, &format!("⚠️ {}", erro.0));
+            }
+            e.fechar();
+        }
+        let r = restaurar_backup(&raiz(), &arq);
+        voltar_ao_acesso(&ui);
+        let ac = ui.global::<Ac>();
+        match r {
+            Ok(nome) => {
+                let lista = perfis(&raiz());
+                let i = lista.iter().position(|p| *p == nome).unwrap_or(0);
+                ac.set_vista("entrar".into());
+                ac.set_perfil_atual(i32::try_from(i).unwrap_or(0));
+                ac.set_info(
+                    format!("♻️ Backup de {quando} restaurado. Entre com a senha que “{nome}” tinha nesse dia (ou use “Esqueci a senha” com o código de recuperação).")
+                        .into(),
+                );
+            }
+            Err(erro) => ac.set_erro(erro.0.into()),
+        }
     });
 }
 
@@ -359,6 +431,7 @@ fn voltar_ao_acesso(ui: &Principal) {
     ac.set_perfis(modelo(&lista));
     ac.set_perfil_atual(0);
     ac.set_erro(SharedString::new());
+    ac.set_info(SharedString::new());
     ac.set_em_demo(false);
     ac.set_tem_pin(false);
     ac.set_boas_vindas(false);

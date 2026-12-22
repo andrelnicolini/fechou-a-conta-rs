@@ -181,6 +181,8 @@ export component Principal inherits Window {
         escolher(t, v) => { root.busca-visivel = false; root.ir-para(t, v); teclado.focus(); }
         fechar => { root.busca-visivel = false; teclado.focus(); }
     }
+    if Ac.fase == "cadeado": Cadeado { }
+    if Ac.fase == "acesso": Acesso { }
     if root.confirmar-visivel: Confirmar {
         texto: root.confirmar-texto;
         responder(sim) => { root.confirmar-resposta(sim); teclado.focus(); }
@@ -192,7 +194,5 @@ export component Principal inherits Window {
         x: (root.width - self.width) / 2;
         y: root.height - self.height - 28px;
     }
-    if Ac.fase == "cadeado": Cadeado { }
-    if Ac.fase == "acesso": Acesso { }
     init => { teclado.focus(); }
 }

@@ -44,7 +44,7 @@ fn agora_iso() -> String {
 /// `backupAuto` do original: faz o backup e anota em `cfg.ultimoBackup` (que alimenta o lembrete de backup).
 // shortcut: roda na thread da interface; com centenas de MB de comprovantes pode travar alguns segundos. Se isso
 // aparecer, abrir uma conexão própria numa thread à parte.
-fn fazer(e: &mut AppEstado) -> Result<PathBuf, Erro> {
+pub(crate) fn fazer(e: &mut AppEstado) -> Result<PathBuf, Erro> {
     let destino = pasta(e);
     let manter = usize::try_from(num(e, "backupManter", 30)).unwrap_or(30);
     let Some(s) = e.sessao.as_ref() else { return Err(Erro("No modo demonstração não há backup.".into())) };

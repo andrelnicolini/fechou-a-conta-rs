@@ -25,7 +25,7 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 11] = [
+const FALTA: [(&str, &str); 10] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
     ("perfil", "perfis e levar as configurações para outro aparelho"),
     ("lancar", "banco padrão por categoria e lançamento rápido (favoritos)"),
@@ -35,7 +35,6 @@ const FALTA: [(&str, &str); 11] = [
     ("relatorios", "o que vai no PDF e exportar para Excel"),
     ("comportamento", "atalhos de teclado"),
     ("sync", "PC e tablet com os mesmos dados e o histórico"),
-    ("dados", "restaurar um backup"),
     ("app", "ajuda, tour e novidades"),
 ];
 
