@@ -36,7 +36,7 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 1] = [("app", "procurar versão nova e abrir o app quando o computador ligar")];
+const FALTA: [(&str, &str); 1] = [("app", "procurar versão nova")];
 
 /// Uma linha de `OPC`: `[seção, chave, tipo, rótulo, dica, padrão, extra, só]`.
 struct Opc {
@@ -202,6 +202,10 @@ fn opcao(d: &Dados, m: &Map<String, Value>, o: &Opc) -> Opcao {
 fn aplicar(e: &mut AppEstado, k: &str) {
     match k {
         "diaInicio" => e.mes = an::mes_de(&e.dados.cfg, e.hoje),
+        // troca entre abrir normal e minimizado, se já abre com o Windows
+        "iniciarMin" if crate::sistema::com_windows() => {
+            let _ = crate::sistema::abrir_com_windows(true, ajuda::iniciar_min(e));
+        }
         "lembrarFiltro" if !e.dados.cfg.extras.get("lembrarFiltro").and_then(Value::as_bool).unwrap_or(false) => {
             e.dados.cfg.extras.insert("filtros".into(), Value::Object(Map::new()));
         }

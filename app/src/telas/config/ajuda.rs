@@ -117,11 +117,29 @@ pub fn ao_entrar(ui: &Principal, estado: &Estado) {
 }
 
 pub fn mostrar(ui: &Principal, _e: &AppEstado) {
-    ui.global::<CfAjuda>().set_versao(format!("Versão {VERSAO}").into());
+    let c = ui.global::<CfAjuda>();
+    c.set_versao(format!("Versão {VERSAO}").into());
+    c.set_com_windows(crate::sistema::com_windows());
+}
+
+/// `iniciarMin` ligada?
+pub fn iniciar_min(e: &AppEstado) -> bool {
+    e.dados.cfg.extras.get("iniciarMin").and_then(Value::as_bool).unwrap_or(false)
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let c = ui.global::<CfAjuda>();
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_mudar_com_windows(move |ligar| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let r = crate::sistema::abrir_com_windows(ligar, iniciar_min(&est.borrow()));
+        ui.global::<CfAjuda>().set_com_windows(crate::sistema::com_windows());
+        match r {
+            Ok(()) if ligar => servicos::avisar(&ui, "🚀 O app vai abrir quando o computador ligar"),
+            Ok(()) => servicos::avisar(&ui, "O app não abre mais sozinho"),
+            Err(erro) => servicos::avisar(&ui, &format!("⚠️ O Windows não deixou: {erro}")),
+        }
+    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_tour(move || {
         if let Some(ui) = fraca.upgrade() {

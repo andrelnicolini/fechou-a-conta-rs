@@ -1,16 +1,28 @@
 // Configurações › App e ajuda: "🧭 Ajuda". A lógica fica em src/telas/config/ajuda.rs.
 import { Tema } from "../tema.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Marcar } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
 export global CfAjuda {
     in property <string> versao;
+    in-out property <bool> com-windows;
+    callback mudar-com-windows(bool);
     callback tour();
     callback novidades();
     callback reiniciar();
 }
 
 export component SecaoAjuda inherits VerticalLayout {
+    spacing: 14px;
+    Bloco {
+        titulo: "🚀 Abrir com o Windows";
+        Marcar {
+            text: "Abrir o app quando o computador ligar";
+            checked: CfAjuda.com-windows;
+            toggled => { CfAjuda.mudar-com-windows(self.checked); }
+        }
+        Dica { text: "Com “Abrir minimizado com o Windows” ligado, o app fica só no ícone perto do relógio: clique nele para abrir."; }
+    }
     Bloco {
         titulo: "🧭 Ajuda";
         Text { text: CfAjuda.versao; color: Tema.apagado; }

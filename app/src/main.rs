@@ -143,6 +143,7 @@ fn main() -> Result<(), slint::PlatformError> {
     if !sistema::uma_instancia() {
         return Ok(());
     }
+    sistema::preparar_desenho()?;
     let ui = Principal::new()?;
     // vazio até a tela de acesso abrir um perfil ou o demo
     let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), chrono::Local::now().date_naive())));
@@ -154,8 +155,15 @@ fn main() -> Result<(), slint::PlatformError> {
     telas::ligar_todas(&ui, &estado);
     tema::ligar(&ui, &estado);
     acesso::tela::ligar(&ui, &estado);
-    sistema::iniciar_bandeja();
-    // shortcut: com --minimizado o passo 14 deixa a janela só na bandeja; até lá abre normalmente
-    let _ = abertura.minimizado;
-    ui.run()
+    sistema::atender_chamadas(ui.as_weak());
+    // aberto pelo Windows: só o ícone perto do relógio (se ele falhar, abre a janela para não sumir de vez)
+    if !abertura.minimizado || sistema::iniciar_bandeja(&ui.as_weak()).is_err() {
+        sistema::mostrar_janela(&ui);
+    }
+    // fechar a janela fecha o app, como no original
+    ui.window().on_close_requested(|| {
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
+    slint::run_event_loop_until_quit()
 }
