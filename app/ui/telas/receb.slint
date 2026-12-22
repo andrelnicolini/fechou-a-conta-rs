@@ -1,8 +1,209 @@
-// Tela "A receber": vazia até o passo 13a, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "A receber" (renderReceb): cartões do mês, formulário de entrada e a lista com o painel ao lado.
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro } from "../comum.slint";
+import { Painel, Acao, Chip, Linha, LinhaPainel, PainelLado } from "contas.slint";
 
-export component TelaReceb inherits TelaVazia {
-    icone: "📥";
-    titulo: "A receber";
-    passo: "13a";
+// sit: 0 previsto, 1 recebido, 2 atrasado
+export struct LinhaReceb { id: string, fonte: string, fonte-cor: color, desc: string, data: string, banco: string, valor: string, sit: int, sit-texto: string }
+
+export global Rb {
+    in property <[Resumo]> cards;
+    // formulário
+    in property <[string]> fontes;
+    in-out property <int> fonte;
+    in-out property <string> desc;
+    in-out property <string> valor;
+    in-out property <string> data;
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    in property <bool> editando;
+    callback salvar();
+    callback cancelar();
+    // lista
+    in property <[LinhaReceb]> linhas;
+    in property <string> vazio;
+    in property <string> mais;
+    // a palavra mais comprida de cada coluna (a coluna nunca fica mais estreita que ela)
+    in property <string> largo-fonte;
+    in property <string> largo-desc;
+    in property <string> largo-banco;
+    in property <string> largo-valor;
+    callback receber(string);
+    callback mostrar-mais();
+    // painel ao lado
+    in property <string> painel-id;
+    in property <string> painel-titulo;
+    in property <string> painel-valor;
+    in property <string> painel-sit-texto;
+    in property <int> painel-sit;
+    in property <bool> painel-editavel;
+    in property <[LinhaPainel]> painel-linhas;
+    callback abrir(string);
+    callback fechar-painel();
+    callback editar(string);
+    callback duplicar(string);
+    callback excluir(string);
+}
+
+component CorSit inherits Text {
+    in property <int> sit;
+    color: root.sit == 1 ? #16a34a : root.sit == 2 ? Tema.negativo : Tema.texto;
+    font-weight: root.sit == 0 ? 400 : 600;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+// larguras mínimas das colunas, as mesmas no cabeçalho e em todas as linhas
+export struct Larguras { fonte: length, desc: length, banco: length, valor: length }
+
+component Titulos inherits Linha {
+    in property <Larguras> w;
+    padding-bottom: 6px;
+    Text { horizontal-stretch: 1.4; min-width: root.w.fonte; preferred-width: 0; text: "Fonte"; color: Tema.apagado; font-weight: 600; }
+    Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
+    Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Previsão"; color: Tema.apagado; font-weight: 600; }
+    Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+    Text { horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+    Text { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
+    if Rb.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 130px; }
+}
+
+component LinhaUma inherits Rectangle {
+    in property <LinhaReceb> l;
+    in property <Larguras> w;
+    background: Rb.painel-id == root.l.id ? Tema.destaque.with-alpha(0.10) : toque.has-hover ? Tema.destaque.with-alpha(0.05) : transparent;
+    toque := TouchArea { mouse-cursor: pointer; clicked => { Rb.abrir(root.l.id); } }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+    Linha {
+        padding-top: Tema.linha;
+        padding-bottom: Tema.linha;
+        HorizontalLayout {
+            horizontal-stretch: 1.4; min-width: root.w.fonte; preferred-width: 0;
+            alignment: start;
+            VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
+        }
+        // entrada já recebida fica apagada, como a linha .recebido do original
+        Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: root.l.desc; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: root.l.data; color: Tema.apagado; vertical-alignment: center; }
+        Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+        VerticalLayout {
+            horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0;
+            alignment: center;
+            valor := Dinheiro { valor: root.l.valor; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; }
+        }
+        CorSit { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; sit: root.l.sit; text: root.l.sit-texto; }
+        if Rb.painel-id == "": HorizontalLayout {
+            horizontal-stretch: 0;
+            min-width: 130px;
+            alignment: end;
+            Acao {
+                texto: root.l.sit == 1 ? "↩️ Desfazer" : "✅ Recebi";
+                descricao: (root.l.sit == 1 ? "Desfazer recebimento de " : "Marcar recebida ") + root.l.desc;
+                clicked => { Rb.receber(root.l.id); }
+            }
+        }
+    }
+}
+
+export component TelaReceb inherits Rectangle {
+    in property <string> vis;
+    // ao editar, sobe até o formulário (como o original)
+    property <bool> editando: Rb.editando;
+    changed editando => { if self.editando { rolagem.content-y = 0; } }
+
+    property <length> largura-painel: min(380px, root.width * 0.4);
+    m-fonte := Text { visible: false; text: Rb.largo-fonte; font-size: Tema.tamanho * 0.9; }
+    m-desc := Text { visible: false; text: Rb.largo-desc; }
+    m-banco := Text { visible: false; text: Rb.largo-banco; }
+    m-valor := Text { visible: false; text: Rb.largo-valor; }
+    property <Larguras> w: {
+        fonte: m-fonte.preferred-width + 14px,
+        desc: m-desc.preferred-width,
+        banco: max(m-banco.preferred-width, Tema.tamanho * 3),
+        valor: m-valor.preferred-width,
+    };
+    rolagem := ScrollView {
+        width: Rb.painel-id != "" ? root.width - root.largura-painel : root.width;
+        x: 0;
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+
+            Cartoes { itens: Rb.cards; }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text {
+                        text: Rb.editando ? "✏️ Editar entrada" : "Nova entrada a receber";
+                        color: Tema.texto;
+                        font-size: Tema.tamanho * 1.25;
+                        font-weight: 700;
+                    }
+                    Text { text: "De onde vem"; color: Tema.apagado; font-weight: 600; }
+                    Linha {
+                        Campo { rotulo: "Fonte"; ComboBox { model: Rb.fontes; current-index <=> Rb.fonte; } }
+                        Campo {
+                            horizontal-stretch: 2;
+                            rotulo: "Descrição";
+                            LineEdit { text <=> Rb.desc; placeholder-text: "Ex.: Salário de novembro"; }
+                        }
+                    }
+                    Text { text: "Valor e data"; color: Tema.apagado; font-weight: 600; }
+                    Linha {
+                        Campo { rotulo: "Valor (R$)"; LineEdit { text <=> Rb.valor; placeholder-text: "0,00"; } }
+                        Campo { rotulo: "Previsão de recebimento"; LineEdit { text <=> Rb.data; placeholder-text: "dd/mm/aaaa"; } }
+                        Campo { rotulo: "Recebe na conta"; ComboBox { model: Rb.bancos; current-index <=> Rb.banco; } }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Botao { texto: Rb.editando ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Rb.salvar(); } }
+                        if Rb.editando: Botao { texto: "Cancelar"; clicked => { Rb.cancelar(); } }
+                    }
+                }
+            }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 0;
+                    Titulos { w: root.w; }
+                    for l in Rb.linhas: LinhaUma { l: l; w: root.w; }
+                    if Rb.vazio != "": Text {
+                        text: Rb.vazio;
+                        color: Tema.apagado;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    if Rb.mais != "": VerticalLayout {
+                        padding-top: 10px;
+                        Botao { texto: Rb.mais; clicked => { Rb.mostrar-mais(); } }
+                    }
+                }
+            }
+        }
+    }
+
+    if Rb.painel-id != "": PainelLado {
+        x: root.width - self.width;
+        width: root.largura-painel;
+        height: root.height;
+        tipo: "Entrada";
+        titulo: Rb.painel-titulo;
+        valor: Rb.painel-valor;
+        sit: Rb.painel-sit-texto;
+        sit-cor: Rb.painel-sit == 1 ? #16a34a : Rb.painel-sit == 2 ? Tema.negativo : Tema.texto;
+        linhas: Rb.painel-linhas;
+        principal-texto: Rb.painel-sit == 1 ? "↩️ Desfazer" : "✅ Recebi";
+        editavel: Rb.painel-editavel;
+        principal => { Rb.receber(Rb.painel-id); }
+        editar => { Rb.editar(Rb.painel-id); }
+        duplicar => { Rb.duplicar(Rb.painel-id); }
+        excluir => { Rb.excluir(Rb.painel-id); }
+        fechar => { Rb.fechar-painel(); }
+    }
 }

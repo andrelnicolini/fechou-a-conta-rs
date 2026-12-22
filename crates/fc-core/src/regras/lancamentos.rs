@@ -49,6 +49,26 @@ pub enum StatusReceb {
     Previsto,
 }
 
+impl StatusReceb {
+    #[must_use]
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Recebido => "Recebido",
+            Self::Previsto => "Previsto",
+            Self::Atrasado => "Atrasado",
+        }
+    }
+
+    #[must_use]
+    pub fn icone(self) -> &'static str {
+        match self {
+            Self::Recebido => "✅",
+            Self::Previsto => "📅",
+            Self::Atrasado => "⚠️",
+        }
+    }
+}
+
 /// `statusConta`: vence em até `alerta` dias = "vence".
 #[must_use]
 pub fn status_conta(c: &Conta, hoje: NaiveDate, alerta: u32) -> StatusConta {

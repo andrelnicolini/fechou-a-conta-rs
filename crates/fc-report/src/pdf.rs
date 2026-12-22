@@ -14,7 +14,6 @@ use fc_core::regras::analises::{
     serie_meses,
 };
 use fc_core::regras::conciliacao::saldo_banco;
-use fc_core::regras::lancamentos::{StatusConta, StatusReceb};
 use fc_core::regras::relatorios::{self, Situacao, lancamentos_mes};
 use serde_json::{Value, json};
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -166,13 +165,8 @@ pub const PARTES_PDF: [(&str, &str); 6] = [
 
 fn rotulo(s: Situacao) -> &'static str {
     match s {
-        Situacao::Conta(StatusConta::Paga) => "Paga",
-        Situacao::Conta(StatusConta::Aberta) => "Em aberto",
-        Situacao::Conta(StatusConta::Vence) => "Vence logo",
-        Situacao::Conta(StatusConta::Vencida) => "Vencida",
-        Situacao::Receb(StatusReceb::Recebido) => "Recebido",
-        Situacao::Receb(StatusReceb::Previsto) => "Previsto",
-        Situacao::Receb(StatusReceb::Atrasado) => "Atrasado",
+        Situacao::Conta(s) => s.rotulo(),
+        Situacao::Receb(s) => s.rotulo(),
     }
 }
 

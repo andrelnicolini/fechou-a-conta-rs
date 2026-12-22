@@ -16,8 +16,9 @@ use fc_core::regras::categorizacao::{aprender, sem_acento, sugerir_cat};
 use fc_core::regras::lancamentos::{StatusConta, banco_padrao, status_conta};
 use fc_core::regras::relatorios::{MOTIVOS_PADRAO, tem_sufixo_parcela};
 use serde_json::Value;
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
+use super::comum::{self, gravar, indice, modelo, nome_banco, pegar, rotulo_cat};
 use crate::estado::{AppEstado, Estado};
 use crate::{BlocoConta, Ct, ItemPrevia, LinhaPainel, LinhaProxima, ParcelaConta, Principal, Resumo, servicos};
 
@@ -329,11 +330,7 @@ pub fn duplicar(d: &mut Dados, id: &Id, novo_id: Id) -> Option<NaiveDate> {
 /// `excluirConta` (depois da confirmação): tira a conta e solta a linha do extrato ligada a ela.
 pub fn excluir(d: &mut Dados, id: &Id) {
     d.contas.retain(|c| c.id != *id);
-    for l in &mut d.extrato {
-        if l.conc.as_ref().is_some_and(|c| c.id == *id) {
-            l.conc = None;
-        }
-    }
+    comum::soltar_extrato(d, id);
 }
 
 /// O último lançamento com a mesma descrição (preenche banco, valor e categoria, como no original).
@@ -350,8 +347,6 @@ pub fn pelo_ultimo<'a>(d: &'a Dados, desc: &str) -> Option<&'a Conta> {
 /// `dataPadrao(cfg.diaVenc)`: o dia escolhido nas Configurações no mês de hoje (ou no mês aberto).
 #[must_use]
 pub fn data_padrao(d: &Dados, hoje: NaiveDate, mes: AnoMes) -> NaiveDate {
-    let base =
-        if d.cfg.extras.get("dataPadrao").and_then(Value::as_str) == Some("mes") { mes } else { AnoMes::de(hoje) };
     let dia = d
         .cfg
         .extras
@@ -359,6 +354,14 @@ pub fn data_padrao(d: &Dados, hoje: NaiveDate, mes: AnoMes) -> NaiveDate {
         .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()))
         .and_then(|v| u32::try_from(v).ok())
         .filter(|v| *v > 0);
+    data_no_dia(d, hoje, mes, dia)
+}
+
+/// `dataPadrao(dia)`: o dia no mês de hoje (ou no mês aberto, com `cfg.dataPadrao = "mes"`); sem dia, hoje ou o dia 1.
+#[must_use]
+pub fn data_no_dia(d: &Dados, hoje: NaiveDate, mes: AnoMes, dia: Option<u32>) -> NaiveDate {
+    let base =
+        if d.cfg.extras.get("dataPadrao").and_then(Value::as_str) == Some("mes") { mes } else { AnoMes::de(hoje) };
     let hoje_dia: u32 = hoje.format("%d").to_string().parse().unwrap_or(1);
     fc_core::data::dia_no_mes(base, dia.unwrap_or(if base == AnoMes::de(hoje) { hoje_dia } else { 1 }))
 }
@@ -636,34 +639,6 @@ pub fn reiniciar() {
     LISTAS.with(|l| *l.borrow_mut() = Listas::default());
 }
 
-fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
-    ModelRc::new(VecModel::from(v))
-}
-
-fn indice<T: PartialEq>(lista: &[T], x: &T) -> i32 {
-    lista.iter().position(|y| y == x).and_then(|i| i32::try_from(i).ok()).unwrap_or(0)
-}
-
-fn pegar<T: Clone + Default>(lista: &[T], i: i32) -> T {
-    usize::try_from(i).ok().and_then(|i| lista.get(i)).cloned().unwrap_or_default()
-}
-
-fn cor(c: u32) -> slint::Color {
-    let [_, r, g, b] = c.to_be_bytes();
-    slint::Color::from_rgb_u8(r, g, b)
-}
-
-/// `chipCat`: ícone e nome, e a cor da categoria.
-fn rotulo_cat(d: &Dados, id: Option<&Id>) -> (String, slint::Color) {
-    id.and_then(|id| d.cats.iter().find(|c| c.id == *id)).map_or_else(
-        || ("Sem categoria".into(), cor(0x64_748b)),
-        |c| {
-            let rgb = c.cor.as_deref().and_then(crate::tema::hex).unwrap_or(0x64_748b);
-            (format!("{} {}", c.icone.as_deref().unwrap_or(""), c.nome).trim().to_owned(), cor(rgb))
-        },
-    )
-}
-
 /// Categorias em ordem de pai e filhas (`opcoesCats`).
 fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
     let topo = d.cats.iter().filter(|c| c.pai_id.as_ref().is_none_or(|p| !d.cats.iter().any(|x| x.id == *p)));
@@ -676,10 +651,6 @@ fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
         )
     })
     .collect()
-}
-
-fn nome_banco(d: &Dados, id: Option<&Id>) -> String {
-    id.and_then(|id| d.bancos.iter().find(|b| b.id == *id)).map_or_else(|| "—".into(), |b| b.nome.clone())
 }
 
 fn filtros(ui: &Principal) -> Filtros {
@@ -1118,14 +1089,6 @@ fn formulario(ui: &Principal) -> Formulario {
     })
 }
 
-fn gravar(ui: &Principal, e: &mut AppEstado) {
-    e.mexeu();
-    if let Err(erro) = e.salvar() {
-        servicos::avisar(ui, &erro.0);
-    }
-    crate::mostrar(ui, e);
-}
-
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
     let f = formulario(ui);
     let editando = LISTAS.with(|l| l.borrow().editando.clone());
@@ -1370,22 +1333,8 @@ fn ligar_massa(ui: &Principal, estado: &Estado) {
 #[allow(clippy::too_many_lines, reason = "um callback por ação da tela, em sequência")]
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let ct = ui.global::<Ct>();
-    let com = |f: fn(&Principal, &mut AppEstado)| {
-        let (fraca, est) = (ui.as_weak(), estado.clone());
-        move || {
-            if let Some(ui) = fraca.upgrade() {
-                f(&ui, &mut est.borrow_mut());
-            }
-        }
-    };
-    let com_id = |f: fn(&Principal, &mut AppEstado, Id)| {
-        let (fraca, est) = (ui.as_weak(), estado.clone());
-        move |id: SharedString| {
-            if let Some(ui) = fraca.upgrade() {
-                f(&ui, &mut est.borrow_mut(), Id(id.to_string()));
-            }
-        }
-    };
+    let com = |f: fn(&Principal, &mut AppEstado)| comum::com(ui, estado, f);
+    let com_id = |f: fn(&Principal, &mut AppEstado, Id)| comum::com_id(ui, estado, f);
     let com_indice = |f: fn(&Principal, usize)| {
         let fraca = ui.as_weak();
         move |i: i32| {

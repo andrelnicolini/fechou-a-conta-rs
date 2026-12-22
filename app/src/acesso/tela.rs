@@ -326,6 +326,7 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     ac.set_fase("app".into());
     crate::tema::atualizar(ui, &e.dados.cfg.extras);
     crate::telas::contas::reiniciar();
+    crate::telas::receb::reiniciar();
     crate::mostrar(ui, &e);
     ui.invoke_focar();
 }

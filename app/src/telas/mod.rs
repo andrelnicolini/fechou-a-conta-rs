@@ -10,6 +10,7 @@ pub mod cartoes;
 pub mod categorias;
 pub mod comissoes;
 pub mod comparar;
+mod comum;
 pub mod config;
 pub mod contas;
 pub mod entradas;
@@ -56,7 +57,9 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
 
 /// Redesenha a tela aberta com o estado atual; chamado pelo `main::mostrar` a cada mudança.
 pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
-    if e.tela == "contas" {
-        contas::mostrar(ui, e);
+    match e.tela {
+        "contas" => contas::mostrar(ui, e),
+        "receb" => receb::mostrar(ui, e),
+        _ => {}
     }
 }

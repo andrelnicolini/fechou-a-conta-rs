@@ -6,7 +6,7 @@ use fc_core::data::{AnoMes, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::regras::analises::nome_cat;
-use fc_core::regras::lancamentos::{StatusReceb, status_conta};
+use fc_core::regras::lancamentos::status_conta;
 use fc_core::regras::relatorios::{Situacao, lancamentos_mes};
 
 /// Uma célula: número (vira "1234,56") ou texto.
@@ -40,14 +40,6 @@ fn montar(d: &Dados, linhas: &[Vec<Cel>]) -> String {
     };
     let corpo: Vec<String> = linhas.iter().map(|l| l.iter().map(cel).collect::<Vec<_>>().join(separador(d))).collect();
     format!("\u{feff}{}", corpo.join("\r\n"))
-}
-
-fn rotulo_receb(s: StatusReceb) -> &'static str {
-    match s {
-        StatusReceb::Recebido => "Recebido",
-        StatusReceb::Previsto => "Previsto",
-        StatusReceb::Atrasado => "Atrasado",
-    }
 }
 
 fn nome_banco(d: &Dados, id: Option<&fc_core::id::Id>) -> String {
@@ -217,7 +209,7 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> String {
     for x in lancamentos_mes(d, m, hoje) {
         let sit = match x.sit {
             Situacao::Conta(s) => s.rotulo(),
-            Situacao::Receb(s) => rotulo_receb(s),
+            Situacao::Receb(s) => s.rotulo(),
         };
         let campos = [data_br(x.data, "num"), x.tipo.into(), x.desc, x.grupo, x.banco, dinheiro(x.valor), sit.into()];
         linhas.push(campos.iter().map(|s| cel(s)).collect::<Vec<_>>().join(separador(d)));

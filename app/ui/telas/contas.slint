@@ -142,21 +142,21 @@ export global Ct {
     callback pagar-cancelar();
 }
 
-component Painel inherits Rectangle {
+export component Painel inherits Rectangle {
     background: Tema.superficie;
     border-radius: Tema.raio;
     border-width: 1px;
     border-color: Tema.borda;
 }
 
-component Dica inherits Text {
+export component Dica inherits Text {
     visible: Tema.dicas;
     height: Tema.dicas ? self.preferred-height : 0;
     color: Tema.apagado;
     wrap: word-wrap;
 }
 
-component Acao inherits Rectangle {
+export component Acao inherits Rectangle {
     in property <string> texto;
     in property <string> descricao;
     in property <length> letra: Tema.tamanho;
@@ -171,7 +171,7 @@ component Acao inherits Rectangle {
     toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-component Chip inherits Rectangle {
+export component Chip inherits Rectangle {
     in property <string> texto;
     in property <color> cor;
     visible: root.texto != "";
@@ -187,7 +187,7 @@ component Chip inherits Rectangle {
     }
 }
 
-component Prazo inherits Text {
+export component Prazo inherits Text {
     in property <bool> urgente;
     in property <bool> paga;
     color: root.paga ? #16a34a : root.urgente ? Tema.negativo : Tema.apagado;
@@ -196,7 +196,7 @@ component Prazo inherits Text {
     wrap: word-wrap;
 }
 
-component Linha inherits HorizontalLayout {
+export component Linha inherits HorizontalLayout {
     spacing: 12px;
 }
 
@@ -522,17 +522,34 @@ component Filtros inherits HorizontalLayout {
     }
 }
 
-component PainelConta inherits Rectangle {
+// painel à direita com um lançamento (abrirItemPainel); contas a pagar e a receber usam o mesmo
+export component PainelLado inherits Rectangle {
+    in property <string> tipo;
+    in property <string> titulo;
+    in property <string> valor;
+    in property <string> sit;
+    in property <color> sit-cor: Tema.texto;
+    in property <string> prazo;
+    in property <bool> urgente;
+    in property <[LinhaPainel]> linhas;
+    in property <string> principal-texto;
+    in property <bool> editavel: true;
+    in property <bool> duplicavel: true;
+    callback principal();
+    callback editar();
+    callback duplicar();
+    callback excluir();
+    callback fechar();
     background: Tema.superficie;
     border-width: 1px;
     border-color: Tema.borda;
     drop-shadow-blur: 18px;
     drop-shadow-color: #0005;
     TouchArea { }
-    teclas := FocusScope {
+    FocusScope {
         init => { self.focus(); }
         key-pressed(e) => {
-            if e.text == Key.Escape { Ct.fechar-painel(); return accept; }
+            if e.text == Key.Escape { root.fechar(); return accept; }
             reject
         }
     }
@@ -544,17 +561,17 @@ component PainelConta inherits Rectangle {
             spacing: 8px;
             VerticalLayout {
                 spacing: 2px;
-                Text { text: Ct.painel-tipo; color: Tema.apagado; }
-                Text { text: Ct.painel-titulo; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; wrap: word-wrap; }
+                Text { text: root.tipo; color: Tema.apagado; }
+                Text { text: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; wrap: word-wrap; }
             }
-            Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Ct.fechar-painel(); } }
+            Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { root.fechar(); } }
         }
-        Dinheiro { valor: Ct.painel-valor; horizontal-alignment: left; font-size: Tema.tamanho * 2; font-weight: 700; }
+        Dinheiro { valor: root.valor; horizontal-alignment: left; font-size: Tema.tamanho * 2; font-weight: 700; }
         HorizontalLayout {
             spacing: 10px;
             alignment: start;
-            Text { text: Ct.painel-sit; color: Ct.painel-paga ? #16a34a : Ct.painel-urgente ? Tema.negativo : Tema.texto; font-weight: 600; }
-            Prazo { text: Ct.painel-paga ? "" : Ct.painel-prazo; urgente: Ct.painel-urgente; paga: false; }
+            Text { text: root.sit; color: root.sit-cor; font-weight: 600; }
+            Prazo { text: root.prazo; urgente: root.urgente; paga: false; }
         }
         Rectangle {
             border-radius: 8px;
@@ -562,24 +579,20 @@ component PainelConta inherits Rectangle {
             VerticalLayout {
                 padding: 12px;
                 spacing: 8px;
-                for l in Ct.painel-linhas: HorizontalLayout {
+                for l in root.linhas: HorizontalLayout {
                     spacing: 12px;
                     Text { horizontal-stretch: 1; min-width: 0; preferred-width: 0; text: l.rotulo; color: Tema.apagado; wrap: word-wrap; }
                     Text { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; text: l.valor; color: Tema.texto; font-weight: 600; horizontal-alignment: right; wrap: word-wrap; }
                 }
             }
         }
-        Botao {
-            texto: Ct.painel-paga ? "↩️ Desfazer pagamento" : "✅ Pagar";
-            primario: true;
-            clicked => { Ct.pagar(Ct.painel-id); }
-        }
+        Botao { texto: root.principal-texto; primario: true; clicked => { root.principal(); } }
         HorizontalLayout {
             spacing: 8px;
-            if Ct.painel-editavel: Botao { horizontal-stretch: 1; texto: "✏️ Editar"; clicked => { Ct.editar(Ct.painel-id); } }
-            if Ct.painel-editavel: Botao { horizontal-stretch: 1; texto: "📋 Copiar p/ próximo mês"; clicked => { Ct.duplicar(Ct.painel-id); } }
+            if root.editavel: Botao { horizontal-stretch: 1; texto: "✏️ Editar"; clicked => { root.editar(); } }
+            if root.duplicavel: Botao { horizontal-stretch: 1; texto: "📋 Copiar p/ próximo mês"; clicked => { root.duplicar(); } }
         }
-        Botao { texto: "🗑️ Excluir"; clicked => { Ct.excluir(Ct.painel-id); } }
+        Botao { texto: "🗑️ Excluir"; clicked => { root.excluir(); } }
     }
 }
 
@@ -657,7 +670,23 @@ export component TelaContas inherits Rectangle {
         }
     }
 
-    if Ct.painel-id != "": PainelConta {
+    if Ct.painel-id != "": PainelLado {
+        tipo: Ct.painel-tipo;
+        titulo: Ct.painel-titulo;
+        valor: Ct.painel-valor;
+        sit: Ct.painel-sit;
+        sit-cor: Ct.painel-paga ? #16a34a : Ct.painel-urgente ? Tema.negativo : Tema.texto;
+        prazo: Ct.painel-paga ? "" : Ct.painel-prazo;
+        urgente: Ct.painel-urgente;
+        linhas: Ct.painel-linhas;
+        principal-texto: Ct.painel-paga ? "↩️ Desfazer pagamento" : "✅ Pagar";
+        editavel: Ct.painel-editavel;
+        duplicavel: Ct.painel-editavel;
+        principal => { Ct.pagar(Ct.painel-id); }
+        editar => { Ct.editar(Ct.painel-id); }
+        duplicar => { Ct.duplicar(Ct.painel-id); }
+        excluir => { Ct.excluir(Ct.painel-id); }
+        fechar => { Ct.fechar-painel(); }
         x: root.width - self.width;
         width: root.largura-painel;
         height: root.height;
