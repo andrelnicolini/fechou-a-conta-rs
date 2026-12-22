@@ -416,6 +416,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::telas::config::sync::verificar(ui, &est);
     // e as novidades, na primeira vez numa versão nova
     crate::telas::config::ajuda::ao_entrar(ui, &est);
+    // e se há versão nova (uma vez por dia)
+    crate::telas::config::ajuda::checar_versao(ui, &est.borrow(), false);
     ui.invoke_focar();
 }
 

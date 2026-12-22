@@ -17,7 +17,7 @@ pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 const NOVIDADES: [&str; 4] = [
     "🦀 O Fechou a Conta! foi reescrito em Rust: agora é um programa só, sem navegador embutido por dentro.",
     "🔐 Os dados ficam cifrados no computador e só abrem com a sua senha (ou com o código de recuperação).",
-    "💾 Os backups .mcbak também são cifrados e restauram com a senha ou com o código de recuperação.",
+    "💾 Os backups .fcbak também são cifrados e restauram com a senha ou com o código de recuperação.",
     "🔁 A sincronização com o tablet continua do mesmo jeito.",
 ];
 
@@ -118,8 +118,60 @@ pub fn ao_entrar(ui: &Principal, estado: &Estado) {
 
 pub fn mostrar(ui: &Principal, _e: &AppEstado) {
     let c = ui.global::<CfAjuda>();
-    c.set_versao(format!("Versão {VERSAO}").into());
+    c.set_versao(texto_versao().into());
     c.set_com_windows(crate::sistema::com_windows());
+}
+
+thread_local! {
+    /// A versão nova achada no GitHub (para "Versão instalada: X · nova: Y").
+    static NOVA: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+fn texto_versao() -> String {
+    NOVA.with(|n| match &*n.borrow() {
+        Some(v) => format!("Versão instalada: {VERSAO} · nova: {v}"),
+        None => format!("Versão instalada: {VERSAO}"),
+    })
+}
+
+/// `checarAtualizacao`: uma vez por dia ao entrar (com "Avisar quando houver versão nova" ligado) ou pelo botão.
+pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
+    let hoje = e.hoje.format("%Y-%m-%d").to_string();
+    let ligado = e.dados.cfg.extras.get("checarAtualizacao").and_then(Value::as_bool).unwrap_or(true);
+    let visto = e.dados.cfg.extras.get("atualizacaoVista").and_then(Value::as_str) == Some(hoje.as_str());
+    if !manual && (e.demo || !ligado || visto) {
+        return;
+    }
+    let fraca = ui.as_weak();
+    crate::trabalho::em_segundo_plano(fc_import::versao::ultima, move |r| {
+        let Some(ui) = fraca.upgrade() else { return };
+        if r.is_ok() {
+            let est = crate::acesso::tela::estado();
+            let mut e = est.borrow_mut();
+            if e.sessao.is_some() {
+                e.dados.cfg.extras.insert("atualizacaoVista".into(), hoje.into());
+                let _ = e.salvar();
+            }
+        }
+        match r {
+            Ok(Some(p)) if fc_import::versao::maior(&p.versao, VERSAO) => {
+                NOVA.with(|n| *n.borrow_mut() = Some(p.versao.clone()));
+                let pagina = p.pagina;
+                servicos::avisar_com(
+                    &ui,
+                    &format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao),
+                    "Ver",
+                    move || {
+                        let _ = open::that_detached(&pagina);
+                    },
+                );
+            }
+            Ok(_) if manual => servicos::avisar(&ui, &format!("✅ Você já tem a versão mais nova ({VERSAO})")),
+            Err(_) if manual => servicos::avisar(&ui, "Não consegui consultar o GitHub agora. Confira a internet."),
+            _ => {}
+        }
+        ui.global::<CfAjuda>().set_versao(texto_versao().into());
+    });
 }
 
 /// `iniciarMin` ligada?
@@ -129,6 +181,12 @@ pub fn iniciar_min(e: &AppEstado) -> bool {
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let c = ui.global::<CfAjuda>();
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_procurar_versao(move || {
+        if let Some(ui) = fraca.upgrade() {
+            checar_versao(&ui, &est.borrow(), true);
+        }
+    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_mudar_com_windows(move |ligar| {
         let Some(ui) = fraca.upgrade() else { return };

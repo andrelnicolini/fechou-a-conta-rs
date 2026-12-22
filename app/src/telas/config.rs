@@ -35,9 +35,6 @@ const GRUPOS: [(&str, &[&str]); 4] = [
     ("Sistema", &["sync", "dados", "app"]),
 ];
 
-/// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 1] = [("app", "procurar versão nova")];
-
 /// Uma linha de `OPC`: `[seção, chave, tipo, rótulo, dica, padrão, extra, só]`.
 struct Opc {
     sec: &'static str,
@@ -240,7 +237,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cf.set_secao(sec.into());
     cf.set_titulo(texto_de("SECOES_CFG", sec).into());
     cf.set_desc(texto_de("DESC_CFG", sec).into());
-    cf.set_falta(FALTA.iter().find(|f| f.0 == sec).map_or("", |f| f.1).into());
     let m = mapa(&d.cfg);
     // "Conforto e leitura" usa o painel do 12c (aparencia.slint), que já aplica as opções na hora
     let lista = if sec == "conforto" {

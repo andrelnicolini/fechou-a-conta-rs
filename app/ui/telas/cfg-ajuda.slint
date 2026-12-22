@@ -7,6 +7,7 @@ export global CfAjuda {
     in property <string> versao;
     in-out property <bool> com-windows;
     callback mudar-com-windows(bool);
+    callback procurar-versao();
     callback tour();
     callback novidades();
     callback reiniciar();
@@ -25,7 +26,12 @@ export component SecaoAjuda inherits VerticalLayout {
     }
     Bloco {
         titulo: "🧭 Ajuda";
-        Text { text: CfAjuda.versao; color: Tema.apagado; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 12px;
+            Botao { texto: "🔍 Procurar versão nova agora"; clicked => { CfAjuda.procurar-versao(); } }
+            Text { text: CfAjuda.versao; color: Tema.apagado; vertical-alignment: center; }
+        }
         HorizontalLayout {
             alignment: start;
             spacing: 10px;

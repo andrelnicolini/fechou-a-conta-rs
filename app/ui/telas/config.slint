@@ -40,7 +40,6 @@ export global Cf {
     in property <string> titulo;
     in property <string> desc;
     // quadros desta seção que ainda não foram portados
-    in property <string> falta;
     in property <[Opcao]> opcoes;
     callback abrir(string);
     callback mudar(string, string);
@@ -206,11 +205,6 @@ export component TelaConfig inherits Rectangle {
                 if Cf.secao == "comportamento": SecaoAtalhos { }
                 if Cf.secao == "app": SecaoAjuda { }
                 if Cf.secao == "eu": SecaoEu { }
-                if Cf.falta != "": Text {
-                    text: "Ainda vem para esta seção (próximas partes do passo 13f): " + Cf.falta + ".";
-                    color: Tema.apagado;
-                    wrap: word-wrap;
-                }
             }
         }
     }

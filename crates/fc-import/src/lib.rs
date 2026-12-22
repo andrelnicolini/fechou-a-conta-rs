@@ -15,3 +15,4 @@ pub mod pdf;
 pub mod qr;
 pub mod sefaz;
 pub mod texto;
+pub mod versao;
