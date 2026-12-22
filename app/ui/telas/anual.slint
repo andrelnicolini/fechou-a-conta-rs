@@ -1,8 +1,91 @@
-// Tela "Relatório anual": vazia até o passo 13g, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Relatório anual" (`renderAnual`): cartões, gráfico, mês a mês, categorias × meses, fontes e lojas.
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo } from "../comum.slint";
+import { Painel } from "contas.slint";
+import { LinhaRl, Tabela, Secao } from "relatorio.slint";
+import { GraficoMeses, Coluna, Marca } from "painel.slint";
 
-export component TelaAnual inherits TelaVazia {
-    icone: "📆";
-    titulo: "Relatório anual";
-    passo: "13g";
+export global An {
+    in property <string> ano;
+    in property <[Resumo]> cards;
+    in property <[Coluna]> colunas;
+    in property <[Marca]> eixo;
+    in property <[LinhaRl]> meses;
+    in property <[LinhaRl]> cats;
+    in property <[LinhaRl]> fontes;
+    in property <[LinhaRl]> lojas;
+    callback passo(int);
+    callback pdf();
+}
+
+export component TelaAnual inherits Rectangle {
+    in property <string> vis;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Botao { texto: "◀"; clicked => { An.passo(-1); } }
+                Text { text: An.ano; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
+                Botao { texto: "▶"; clicked => { An.passo(1); } }
+                Rectangle { width: 8px; }
+                Botao { texto: "📄 Salvar em PDF"; primario: true; clicked => { An.pdf(); } }
+            }
+            Cartoes { itens: An.cards; }
+            GraficoMeses { titulo: "Entradas × saídas mês a mês"; colunas: An.colunas; eixo: An.eixo; }
+            Secao {
+                titulo: "Mês a mês";
+                Tabela {
+                    cab: ["Mês", "Entradas", "Saídas", "Resultado", "Acumulado"];
+                    larg: [1.6, 1, 1, 1, 1];
+                    num: [false, true, true, true, true];
+                    linhas: An.meses;
+                    vazio: "";
+                    col-valor: 3;
+                    col-sit: 4;
+                }
+            }
+            Secao {
+                titulo: "Saídas por categoria (R$)";
+                Tabela {
+                    cab: ["Categoria", "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez", "Total"];
+                    larg: [1.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.2];
+                    num: [false, true, true, true, true, true, true, true, true, true, true, true, true, true];
+                    linhas: An.cats;
+                    vazio: "Nenhuma saída neste ano.";
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                Secao {
+                    horizontal-stretch: 1;
+                    min-width: 360px;
+                    titulo: "Entradas por fonte";
+                    Tabela {
+                        cab: ["Fonte", "Previsto", "Recebido"];
+                        larg: [2, 1, 1];
+                        num: [false, true, true];
+                        linhas: An.fontes;
+                        vazio: "Nenhuma entrada neste ano.";
+                    }
+                }
+                Secao {
+                    horizontal-stretch: 1;
+                    min-width: 360px;
+                    titulo: "Lojas onde mais gastei";
+                    Tabela {
+                        cab: ["Loja", "Compras", "Total"];
+                        larg: [2, 1, 1];
+                        num: [false, true, true];
+                        linhas: An.lojas;
+                        vazio: "Sem lojas registradas neste ano.";
+                    }
+                }
+            }
+        }
+    }
 }

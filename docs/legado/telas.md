@@ -20,7 +20,7 @@
 | `extrato` | Importar OFX/CSV, conciliação, saldo banco × app (sem arrastar o arquivo: o botão abre o diálogo do Windows) | 13d (feito) |
 | `saldos` | Saldos do fim do mês por banco e aplicação (o "Novo cofrinho" rápido desta tela só existe no celular; no notebook fica em Aplicações) | 13d (feito) |
 | `relatorio` | Relatório do mês, PDF, CSV | 13e (feito) |
-| `anual` | Relatório anual e PDF | 13g |
+| `anual` | Relatório anual e PDF | 13g (feita): ◀ ano ▶, cartões, gráfico de colunas dos 12 meses, mês a mês com melhor e pior mês, categorias × meses, fontes, lojas e o PDF do fc-report |
 | `comparar` | Comparar meses | 13g (feita): mês A e B com ◀ ▶, "Mês anterior × atual", "Mesmo mês do ano passado", cartões e as tabelas por categoria e por loja com diferença e variação |
 | `projecao` | Projeção dos próximos meses | 13g (feita): cartões (saldo de hoje, sobra de cada mês e o aviso do pior mês), mês a mês e as 10 maiores saídas |
 | `fechamento` | Fechamento do mês | 13g |

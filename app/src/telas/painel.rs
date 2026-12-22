@@ -593,17 +593,26 @@ fn proximos(d: &Dados, hoje: NaiveDate) -> (Vec<Prox>, usize) {
 }
 
 fn colunas(d: &Dados, m: AnoMes) -> (Vec<Coluna>, Vec<Marca>) {
-    let sr = an::serie_meses(d, m, 6);
-    let max = teto_bonito(sr.iter().flat_map(|x| [x.entradas.reais(), x.saidas.reais()]).fold(0.0, f64::max));
+    let sr: Vec<_> = an::serie_meses(d, m, 6).iter().map(|x| (x.mes, x.entradas, x.saidas)).collect();
+    grafico_meses(&sr, m, |x| format!("{}/{:02}", MESES[x.mes as usize - 1], x.ano % 100))
+}
+
+/// Colunas de entradas × saídas e as marcas do eixo (Dashboard e Relatório anual); `atual` fica em negrito.
+pub fn grafico_meses(
+    sr: &[(AnoMes, Centavos, Centavos)],
+    atual: AnoMes,
+    rotulo: impl Fn(AnoMes) -> String,
+) -> (Vec<Coluna>, Vec<Marca>) {
+    let max = teto_bonito(sr.iter().flat_map(|x| [x.1.reais(), x.2.reais()]).fold(0.0, f64::max));
     #[allow(clippy::cast_possible_truncation, reason = "frações para a tela")]
     let cols = sr
         .iter()
-        .map(|x| Coluna {
-            rot: format!("{}/{:02}", MESES[x.mes.mes as usize - 1], x.mes.ano % 100).into(),
-            e: (x.entradas.reais() / max) as f32,
-            s: (x.saidas.reais() / max) as f32,
-            atual: x.mes == m,
-            tip: format!("Entradas: {} · Saídas: {}", x.entradas, x.saidas).into(),
+        .map(|&(mes, e, s)| Coluna {
+            rot: rotulo(mes).into(),
+            e: (e.reais() / max) as f32,
+            s: (s.reais() / max) as f32,
+            atual: mes == atual,
+            tip: format!("Entradas: {e} · Saídas: {s}").into(),
         })
         .collect();
     let eixo = (0..=4u8)

@@ -58,6 +58,10 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Projeção: cartões | a sobra aparece verde ou vermelha no cartão | o cartão mostra o valor sem cor (a tabela logo abaixo pinta a sobra e o saldo negativo) | os cartões são o componente comum das telas de relatório |
 | Comparar: escolher os meses | campo de mês do navegador | ◀ ▶ ao lado de cada mês e os dois atalhos | o Slint não tem seletor de mês |
 | Comparar: diferença zero | sem cor | verde | a tabela comum pinta a coluna de valor de verde ou vermelho |
+| Anual: gráfico | colunas e a linha do acumulado | só as colunas (o acumulado está na tabela logo abaixo) | o gráfico é o mesmo do Dashboard |
+| Anual: mês a mês | fundo mais forte quanto maior o resultado (mapa de calor) | resultado em verde ou vermelho, sem o fundo | simplificação; a etiqueta de melhor e pior mês continua |
+| Anual: categorias × meses | valores com "R$" | valores sem "R$" (o título diz "(R$)") | 13 colunas de dinheiro não cabem com o "R$" sem quebrar linha |
+| Anual: PDF | imprime a tela | PDF próprio do fc-report (o mesmo conteúdo, montado para papel) | não há "imprimir a tela" no Slint |
 | Tour guiado | destaca cada parte da tela, 9 passos | um quadro por passo (7), sem destacar; Enter não avança | o Slint não tem como apontar para outro componente; passos sem equivalente (abas do menu, gráficos clicáveis) saíram |
 | Novidades | lista de todas as versões do app antigo | só as da versão em Rust | as antigas falam de telas do Electron |
 | Atalhos de teclado | tabela Ligado / Teclas / O que faz | uma caixa por atalho, "Teclas — o que faz" | mesma informação, menos colunas |

@@ -358,7 +358,10 @@ component BlocoRosca inherits Quadro {
     Rosca { }
 }
 
-component GraficoMeses inherits Quadro {
+// também no Relatório anual, com os 12 meses do ano
+export component GraficoMeses inherits Quadro {
+    in property <[Coluna]> colunas: Pn.meses;
+    in property <[Marca]> eixo: Pn.meses-eixo;
     titulo: "Entradas x saídas — últimos 6 meses";
     HorizontalLayout {
         spacing: 16px;
@@ -370,7 +373,7 @@ component GraficoMeses inherits Quadro {
         spacing: 6px;
         Rectangle {
             width: 52px;
-            for m in Pn.meses-eixo: Text {
+            for m in root.eixo: Text {
                 y: m.pos * (parent.height - 22px) - self.preferred-height / 2;
                 width: parent.width;
                 text: m.texto;
@@ -383,13 +386,13 @@ component GraficoMeses inherits Quadro {
             height: 212px;
             horizontal-stretch: 1;
             property <length> base: 190px;
-            for m in Pn.meses-eixo: Rectangle {
+            for m in root.eixo: Rectangle {
                 y: m.pos * grade.base;
                 height: 1px;
                 background: m.pos >= 1 ? Tema.apagado : Tema.borda;
             }
             HorizontalLayout {
-                for c in Pn.meses: VerticalLayout {
+                for c in root.colunas: VerticalLayout {
                     horizontal-stretch: 1;
                     accessible-role: text;
                     accessible-label: c.rot + ": " + c.tip;
