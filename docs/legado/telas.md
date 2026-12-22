@@ -4,7 +4,7 @@
 
 | Tela / função | O que tem | Passo |
 |---|---|---|
-| `painel` | Dashboard: blocos configuráveis (`painelOrdem`, `painelOcultos`), abas Resumo/Detalhes, avisos, rosca "para onde vai cada R$ 100" | 13e (Dashboard feito; organizador de blocos e Relatório do mês: partes 2 e 3) |
+| `painel` | Dashboard: blocos configuráveis (`painelOrdem`, `painelOcultos`), abas Resumo/Detalhes, avisos, rosca "para onde vai cada R$ 100" | 13e (Dashboard e "🧩 Blocos" feitos; Relatório do mês: parte 3) |
 | `contas` | Contas a pagar: filtros, marcar paga (com desconto), várias de uma vez, painel lateral da conta | 13a (feito) |
 | `receb` | Contas a receber / entradas do mês | 13a (feito) |
 | `entradas` | Fontes de entrada (plats), lembrete por dia | 13a (feito; o aviso "Lançar Salário de …" aparece no dashboard, 13e) |

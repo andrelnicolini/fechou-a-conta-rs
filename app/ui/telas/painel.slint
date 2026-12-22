@@ -2,7 +2,7 @@
 // gráficos. Os quadros escondidos em Configurações › Dashboard não aparecem (Pn.ver e Pn.detalhes).
 import { ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Segmento, Dinheiro } from "../comum.slint";
+import { Botao, Cartoes, Cortina, Marcar, Resumo, Segmento, Dinheiro } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
 
 // acao: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
@@ -36,6 +36,8 @@ export struct Coluna { rot: string, e: float, s: float, atual: bool, tip: string
 export struct Prox { data: string, texto: string, valor: string, neg: bool, sit: string, tom: int }
 // tom: 2 estourou, 1 acima de 80%, 0 normal
 export struct Orc { nome: string, txt: string, frac: float, tom: int }
+// uma linha do "Organizar o Dashboard"
+export struct ItemBloco { k: string, nome: string, ver: bool }
 export struct VerPn { alertas: bool, bi: bool, cards: bool, fluxo: bool, proximos: bool, medidor: bool, meses: bool }
 
 export global Pn {
@@ -71,8 +73,13 @@ export global Pn {
     in property <[Barra]> maiores;
     in property <[Barra]> lojas;
     in property <[Orc]> orcs;
+    in-out property <bool> blocos-aberto;
+    in property <[ItemBloco]> blocos;
     callback ir(string, string);
     callback acao(string);
+    callback bloco-ver(string, bool);
+    callback bloco-mover(string, int);
+    callback blocos-padrao();
 }
 
 component Titulo inherits Text {
@@ -472,6 +479,58 @@ component BlocoDetalhe inherits Quadro {
     }
 }
 
+// dlgBlocos: o mesmo quadro de Configurações › Dashboard
+component OrganizarBlocos inherits Cortina {
+    fechar => { Pn.blocos-aberto = false; }
+    Rectangle {
+        width: min(560px, parent.width - 48px);
+        height: caixa.preferred-height;
+        border-radius: Tema.raio;
+        background: Tema.superficie;
+        TouchArea { }  // cliques na caixa não fecham
+        caixa := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                Titulo { horizontal-stretch: 1; text: "🧩 Organizar o Dashboard"; vertical-alignment: center; }
+                Botao { texto: "×"; accessible-role: button; accessible-label: "Fechar"; clicked => { Pn.blocos-aberto = false; } }
+            }
+            Text {
+                text: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só.";
+                color: Tema.apagado;
+                wrap: word-wrap;
+            }
+            ScrollView {
+                // cabe na janela: o que sobra rola
+                height: min(Pn.blocos.length * 44px, root.height - 280px);
+                VerticalLayout {
+                alignment: start;
+                for b[i] in Pn.blocos: HorizontalLayout {
+                height: 44px;
+                padding-top: 3px;
+                padding-bottom: 3px;
+                padding-right: 12px;
+                spacing: 8px;
+                Marcar {
+                    horizontal-stretch: 1;
+                    text: b.nome;
+                    checked: b.ver;
+                    toggled => { Pn.bloco-ver(b.k, self.checked); }
+                }
+                Botao { texto: "▲"; ativo: i > 0; accessible-role: button; accessible-label: "Subir " + b.nome; clicked => { Pn.bloco-mover(b.k, -1); } }
+                Botao { texto: "▼"; ativo: i < Pn.blocos.length - 1; accessible-role: button; accessible-label: "Descer " + b.nome; clicked => { Pn.bloco-mover(b.k, 1); } }
+                }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                Botao { texto: "Restaurar dashboard padrão"; clicked => { Pn.blocos-padrao(); } }
+            }
+        }
+    }
+}
+
 export component TelaPainel inherits Rectangle {
     in property <string> vis;
     ScrollView {
@@ -501,6 +560,7 @@ export component TelaPainel inherits Rectangle {
                             Botao { texto: "➕ Nova conta"; primario: true; clicked => { Pn.ir("contas", "cad"); } }
                             Botao { texto: "💰 Nova entrada"; clicked => { Pn.ir("receb", "cad"); } }
                             Botao { texto: "📑 Relatório"; clicked => { Pn.ir("relatorio", ""); } }
+                            Botao { texto: "🧩 Blocos"; clicked => { Pn.blocos-aberto = true; } }
                         }
                     }
                 }
@@ -530,4 +590,5 @@ export component TelaPainel inherits Rectangle {
             }
         }
     }
+    if Pn.blocos-aberto: OrganizarBlocos { }
 }

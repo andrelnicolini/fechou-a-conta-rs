@@ -14,9 +14,11 @@ use fc_core::regras::lancamentos::{StatusConta, StatusReceb, status_conta, statu
 use serde_json::Value;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{cor, cor_hex, modelo};
+use super::comum::{cor, cor_hex, gravar, modelo};
 use crate::estado::{AppEstado, Estado};
-use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Ponto, Principal, Prox, Rb, Resumo, Tile, VerPn};
+use crate::{
+    AvisoPn, Barra, Coluna, Fatia, ItemBloco, Marca, Orc, Pn, Ponto, Principal, Prox, Rb, Resumo, Tile, VerPn,
+};
 
 /// `BLOCOS`: chave e nome de cada quadro, na ordem padrão.
 pub const BLOCOS: [(&str, &str); 14] = [
@@ -70,6 +72,39 @@ pub fn ordem(d: &Dados) -> Vec<&'static str> {
 #[must_use]
 pub fn visivel(d: &Dados, k: &str) -> bool {
     !SO_CELULAR.contains(&k) && !lista(d, "painelOcultos").iter().any(|x| x == k)
+}
+
+fn guardar(d: &mut Dados, chave: &str, v: impl IntoIterator<Item = impl Into<String>>) {
+    d.cfg.extras.insert(chave.into(), Value::Array(v.into_iter().map(|k| Value::String(k.into())).collect()));
+}
+
+/// ▲ ▼ do "Organizar o Dashboard": troca com o vizinho, pulando os quadros que só existem no celular.
+pub fn mover_bloco(d: &mut Dados, k: &str, passo: i32) -> bool {
+    let mut seq = ordem(d);
+    let Some(i) = seq.iter().position(|x| *x == k) else { return false };
+    let mut j = i.checked_add_signed(passo as isize);
+    while let Some(x) = j.filter(|x| seq.get(*x).is_some_and(|b| SO_CELULAR.contains(b))) {
+        j = x.checked_add_signed(passo as isize);
+    }
+    let Some(j) = j.filter(|j| *j < seq.len()) else { return false };
+    seq.swap(i, j);
+    guardar(d, "painelOrdem", seq);
+    true
+}
+
+/// Caixa de marcar do "Organizar o Dashboard".
+pub fn ver_bloco(d: &mut Dados, k: &str, ver: bool) {
+    let mut ocultos: Vec<String> = lista(d, "painelOcultos").into_iter().filter(|x| x != k).collect();
+    if !ver {
+        ocultos.push(k.into());
+    }
+    guardar(d, "painelOcultos", ocultos);
+}
+
+/// "Restaurar dashboard padrão".
+pub fn blocos_padrao(d: &mut Dados) {
+    guardar(d, "painelOrdem", BLOCOS.iter().map(|b| b.0));
+    guardar(d, "painelOcultos", Vec::<String>::new());
 }
 
 /// "Bom dia, Ana! ☀️" (ou "Feliz aniversário…" no dia do aniversário de pessoa física).
@@ -635,6 +670,17 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     });
     let ordem = ordem(d);
     pn.set_bi_primeiro(ordem.iter().position(|k| *k == "bi") < ordem.iter().position(|k| *k == "cards"));
+    pn.set_blocos(modelo(
+        ordem
+            .iter()
+            .filter(|k| !SO_CELULAR.contains(k))
+            .map(|k| ItemBloco {
+                k: (*k).into(),
+                nome: BLOCOS.iter().find(|b| b.0 == *k).map_or("", |b| b.1).into(),
+                ver: visivel(d, k),
+            })
+            .collect(),
+    ));
     pn.set_detalhes(modelo(
         ordem.iter().filter(|k| !RESUMO.contains(k) && ver(k)).map(|k| SharedString::from(*k)).collect(),
     ));
@@ -751,6 +797,31 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             acao(&ui, &est, &a);
         }
     });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pn.on_bloco_ver(move |k, ver| {
+        if let Some(ui) = fraca.upgrade() {
+            let mut e = est.borrow_mut();
+            ver_bloco(&mut e.dados, &k, ver);
+            gravar(&ui, &mut e);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pn.on_bloco_mover(move |k, passo| {
+        if let Some(ui) = fraca.upgrade() {
+            let mut e = est.borrow_mut();
+            if mover_bloco(&mut e.dados, &k, passo) {
+                gravar(&ui, &mut e);
+            }
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pn.on_blocos_padrao(move || {
+        if let Some(ui) = fraca.upgrade() {
+            blocos_padrao(&mut est.borrow_mut().dados);
+            gravar(&ui, &mut est.borrow_mut());
+            crate::servicos::avisar(&ui, "🧩 Dashboard padrão restaurado");
+        }
+    });
 }
 
 #[cfg(test)]
@@ -785,6 +856,25 @@ mod tests {
         assert_eq!(&o[..2], ["cards", "alertas"]);
         assert_eq!(o.len(), BLOCOS.len());
         assert!(!visivel(&d, "lojas") && !visivel(&d, "todas") && visivel(&d, "bi"));
+    }
+
+    #[test]
+    fn organizar_blocos() {
+        let mut d = Dados::default();
+        // "andamento" (só celular) fica entre "maiores" e "proximos": o ▼ de "maiores" pula ele
+        assert!(mover_bloco(&mut d, "maiores", 1));
+        let o = ordem(&d);
+        assert_eq!(&o[8..11], &["proximos", "andamento", "maiores"]);
+        assert!(!mover_bloco(&mut d, "alertas", -1), "o primeiro não sobe");
+        assert!(!mover_bloco(&mut d, "lojas", 1), "o último não desce");
+        ver_bloco(&mut d, "bi", false);
+        ver_bloco(&mut d, "bi", false);
+        assert!(!visivel(&d, "bi"));
+        assert_eq!(lista(&d, "painelOcultos"), ["bi"]);
+        ver_bloco(&mut d, "bi", true);
+        assert!(visivel(&d, "bi"));
+        blocos_padrao(&mut d);
+        assert_eq!(ordem(&d), BLOCOS.map(|b| b.0));
     }
 
     #[test]
