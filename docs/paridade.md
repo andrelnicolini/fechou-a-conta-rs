@@ -51,6 +51,7 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Código de recuperação novo | não existe | Segurança › "Gerar um código novo" (o de antes deixa de valer) | perdeu o papel do código, gera outro |
 | Config › Bancos: cor | seletor de cor livre | a paleta de 12 cores de Cadastros › Bancos | o Slint não tem seletor de cor livre; a paleta é a mesma do cadastro |
 | Config › Cartões: limite inválido | vira "sem limite" calado | avisa e não muda | é dinheiro: melhor avisar |
+| Subcategoria nas listas de categoria | "↳ Nome" | "› Nome" | o ↳ aparecia como um quadrado |
 | ⚡ Favorito: valor digitado errado | vira "sem valor" calado | avisa "Valor inválido" | é dinheiro: melhor avisar |
 | ⚡ Favoritos no Dashboard | na mesma linha dos botões | numa linha própria logo abaixo | na linha dos botões o texto ficava cortado |
 | Sincronização: carregar o arquivo do tablet | sem backup que falhe, carrega igual | sem backup não carrega (avisa) | trocar todos os dados sem cópia não pode |

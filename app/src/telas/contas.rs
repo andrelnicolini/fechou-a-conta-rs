@@ -655,7 +655,7 @@ pub(super) fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
             d.cats
                 .iter()
                 .filter(|f| f.pai_id.as_ref() == Some(&c.id))
-                .map(|f| (f.id.clone(), format!("\u{a0}\u{a0}\u{a0}↳ {}", f.nome))),
+                .map(|f| (f.id.clone(), format!("\u{a0}\u{a0}\u{a0}› {}", f.nome))),
         )
     })
     .collect()
