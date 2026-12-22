@@ -1,7 +1,5 @@
-//! Tela "A receber" (`renderReceb`): cartões do mês, formulário de entrada e lista com o painel ao lado.
-//!
-//! shortcut: "✏️ Editar" de uma comissão abriria a tela Comissões, que ainda não existe; até lá o painel esconde o
-//! botão nas comissões (vem com a tela Comissões, no fim do passo 13a).
+//! Tela "A receber" (`renderReceb`): cartões do mês, formulário de entrada e lista com o painel ao lado. O "✏️ Editar"
+//! de uma comissão abre a tela Comissões com ela no formulário (`editarReceb` do original).
 
 use std::cell::RefCell;
 
@@ -22,7 +20,7 @@ use crate::{LinhaPainel, LinhaReceb, Principal, Rb, Resumo, servicos};
 use fc_core::regras::categorizacao::sem_acento;
 
 /// `chipPlat`: ícone e nome da fonte, e a cor dela (fonte apagada: só o nome guardado).
-fn rotulo_fonte(d: &Dados, nome: Option<&str>) -> (String, slint::Color) {
+pub(super) fn rotulo_fonte(d: &Dados, nome: Option<&str>) -> (String, slint::Color) {
     let nome = nome.unwrap_or("");
     d.plats.iter().find(|p| p.nome == nome).map_or_else(
         || (nome.to_owned(), cor_hex(None)),
@@ -177,7 +175,7 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
         titulo: r.desc.clone().filter(|t| !t.is_empty()).or_else(|| r.origem.clone()).unwrap_or_default(),
         situacao: format!("{} {}", st.icone(), st.rotulo()),
         linhas: linhas.into_iter().filter_map(|(rot, v)| v.map(|v| (rot.to_owned(), v))).collect(),
-        editavel: r.comissao != Some(true),
+        editavel: true,
     })
 }
 
@@ -387,7 +385,7 @@ fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     rb.set_editando(true);
 }
 
-fn ao_receber(ui: &Principal, estado: &Estado, id: Id) {
+pub(super) fn ao_receber(ui: &Principal, estado: &Estado, id: Id) {
     let mut e = estado.borrow_mut();
     let Some(recebeu) = alternar(&mut e.dados, &id) else { return };
     let texto = if recebeu { "✅ Entrada recebida" } else { "↩️ Recebimento desfeito" };
@@ -401,7 +399,7 @@ fn ao_receber(ui: &Principal, estado: &Estado, id: Id) {
     gravar(ui, &mut e);
 }
 
-fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
+pub(super) fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     servicos::confirmar(ui, "Excluir esta entrada?", move || {
         let Some(ui) = fraca.upgrade() else { return };
@@ -417,7 +415,16 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     rb.on_salvar(com(ui, estado, ao_salvar));
     rb.on_cancelar(com(ui, estado, |ui, e| limpar_form(ui, e)));
     rb.on_desc_pronta(com(ui, estado, ao_sair_da_desc));
-    rb.on_editar(com_id(ui, estado, ao_editar));
+    rb.on_editar(com_id(ui, estado, |ui, e, id| {
+        if e.dados.receb.iter().any(|r| r.id == id && r.comissao == Some(true)) {
+            ui.global::<Rb>().set_painel_id(SharedString::new());
+            e.ir_para("comissoes", "con");
+            crate::mostrar(ui, e);
+            super::comissoes::editar(ui, e, id);
+        } else {
+            ao_editar(ui, e, id);
+        }
+    }));
     rb.on_duplicar(com_id(ui, estado, |ui, e, id| {
         if let Some(data) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
             servicos::avisar(ui, &format!("📋 Entrada copiada para {}", data_br(data, "%d/%m/%Y")));

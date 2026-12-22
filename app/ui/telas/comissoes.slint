@@ -1,8 +1,240 @@
-// Tela "Comissões": vazia até o passo 13a, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Comissões" (renderComissoes): cartões, formulário que calcula a comissão, filtros e a lista com os totais.
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento } from "../comum.slint";
+import { Painel, Acao, Chip, Linha, Dica } from "contas.slint";
 
-export component TelaComissoes inherits TelaVazia {
-    icone: "🤝";
-    titulo: "Comissões";
-    passo: "13a";
+// sit: 0 a receber, 1 recebido, 2 a receber (atrasada)
+export struct LinhaCom {
+    id: string,
+    data: string,
+    fonte: string,
+    fonte-cor: color,
+    produto: string,
+    venda: string,
+    pct: string,
+    valor: string,
+    banco: string,
+    sit: int,
+    sit-texto: string,
+}
+
+export global Cm {
+    in property <[Resumo]> cards;
+    // formulário
+    in property <[string]> fontes;
+    in-out property <int> fonte;
+    in-out property <string> produto;
+    in-out property <string> venda;
+    in-out property <string> pct;
+    in-out property <string> valor;
+    in-out property <string> data;
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    // 0 a receber, 1 recebido
+    in-out property <int> sit;
+    in property <bool> editando;
+    callback salvar();
+    callback cancelar();
+    // o campo que a pessoa mexeu: "venda", "pct" ou "valor"
+    callback calcular(string);
+    // filtros
+    in-out property <string> busca;
+    in property <[string]> f-fontes;
+    in-out property <int> f-fonte;
+    in-out property <string> de;
+    in-out property <string> ate;
+    in-out property <int> f-sit;
+    callback filtrar();
+    // lista
+    in property <[LinhaCom]> linhas;
+    in property <string> vazio;
+    in property <string> total-venda;
+    in property <string> total-valor;
+    in property <string> largo-fonte;
+    in property <string> largo-produto;
+    in property <string> largo-banco;
+    in property <string> largo-valor;
+    callback receber(string);
+    callback editar(string);
+    callback excluir(string);
+}
+
+export struct LargCom { fonte: length, produto: length, banco: length, valor: length }
+
+component Cabecalho inherits Text {
+    color: Tema.apagado;
+    font-weight: 600;
+    preferred-width: 0;
+    wrap: word-wrap;
+}
+
+component Titulos inherits Linha {
+    in property <LargCom> w;
+    padding-bottom: 6px;
+    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6; text: "Data"; }
+    Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; text: "Plataforma"; }
+    Cabecalho { horizontal-stretch: 2; min-width: root.w.produto; text: "Produto"; }
+    Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; text: "Venda"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; text: "%"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; text: "Comissão"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 1; min-width: root.w.banco; text: "Banco"; }
+    Cabecalho { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; text: "Situação"; }
+    Rectangle { horizontal-stretch: 0; min-width: 236px; }
+}
+
+component LinhaUma inherits Rectangle {
+    in property <LinhaCom> l;
+    in property <LargCom> w;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+    Linha {
+        padding-top: Tema.linha;
+        padding-bottom: Tema.linha;
+        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: root.l.data; color: Tema.apagado; vertical-alignment: center; }
+        HorizontalLayout {
+            horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0;
+            alignment: start;
+            VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
+        }
+        Text { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; text: root.l.produto; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+        VerticalLayout {
+            horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0;
+            alignment: center;
+            Dinheiro { valor: root.l.venda; color: Tema.apagado; }
+        }
+        Text { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; text: root.l.pct; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; }
+        VerticalLayout {
+            horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0;
+            alignment: center;
+            Dinheiro { valor: root.l.valor; font-weight: 700; }
+        }
+        Text { horizontal-stretch: 1; min-width: root.w.banco; preferred-width: 0; text: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+        Text {
+            horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0;
+            text: root.l.sit-texto;
+            color: root.l.sit == 1 ? #16a34a : root.l.sit == 2 ? Tema.negativo : Tema.texto;
+            font-weight: root.l.sit == 0 ? 400 : 600;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            min-width: 236px;
+            alignment: end;
+            spacing: 2px;
+            Acao {
+                texto: root.l.sit == 1 ? "⏳ Marcar a receber" : "✅ Marcar recebido";
+                descricao: (root.l.sit == 1 ? "Marcar a receber: " : "Marcar recebida: ") + root.l.produto;
+                clicked => { Cm.receber(root.l.id); }
+            }
+            Acao { texto: "✏️"; descricao: "Editar comissão " + root.l.produto; clicked => { Cm.editar(root.l.id); } }
+            Acao { texto: "🗑️"; descricao: "Excluir comissão " + root.l.produto; clicked => { Cm.excluir(root.l.id); } }
+        }
+    }
+}
+
+export component TelaComissoes inherits Rectangle {
+    in property <string> vis;
+    // ao editar, sobe até o formulário (como o original)
+    property <bool> editando: Cm.editando;
+    changed editando => { if self.editando { rolagem.content-y = 0; } }
+
+    m-fonte := Text { visible: false; text: Cm.largo-fonte; font-size: Tema.tamanho * 0.9; }
+    m-produto := Text { visible: false; text: Cm.largo-produto; }
+    m-banco := Text { visible: false; text: Cm.largo-banco; }
+    m-valor := Text { visible: false; text: Cm.largo-valor; font-weight: 700; }
+    property <LargCom> w: {
+        fonte: m-fonte.preferred-width + 14px,
+        produto: m-produto.preferred-width,
+        banco: max(m-banco.preferred-width, Tema.tamanho * 3),
+        valor: m-valor.preferred-width,
+    };
+    rolagem := ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+
+            Cartoes { itens: Cm.cards; }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text {
+                        text: Cm.editando ? "✏️ Editar comissão" : "Nova comissão";
+                        color: Tema.texto;
+                        font-size: Tema.tamanho * 1.25;
+                        font-weight: 700;
+                    }
+                    Linha {
+                        Campo { rotulo: "Plataforma"; ComboBox { model: Cm.fontes; current-index <=> Cm.fonte; } }
+                        Campo { horizontal-stretch: 2; rotulo: "Produto"; LineEdit { text <=> Cm.produto; placeholder-text: "Ex.: Perfume Essencial"; } }
+                    }
+                    Linha {
+                        Campo { rotulo: "Valor da venda (R$)"; LineEdit { text <=> Cm.venda; placeholder-text: "0,00"; edited => { Cm.calcular("venda"); } } }
+                        Campo { rotulo: "% de comissão"; LineEdit { text <=> Cm.pct; placeholder-text: "Ex.: 30"; edited => { Cm.calcular("pct"); } } }
+                        Campo { rotulo: "Comissão (R$)"; LineEdit { text <=> Cm.valor; placeholder-text: "0,00"; edited => { Cm.calcular("valor"); } } }
+                    }
+                    Linha {
+                        Campo { rotulo: "Data (recebimento)"; LineEdit { text <=> Cm.data; placeholder-text: "dd/mm/aaaa"; } }
+                        Campo { rotulo: "Recebe na conta"; ComboBox { model: Cm.bancos; current-index <=> Cm.banco; } }
+                        Campo {
+                            rotulo: "Situação";
+                            Segmento {
+                                opcoes: ["⏳ A receber", "✅ Recebido"];
+                                atual: Cm.sit;
+                                escolher(i) => { Cm.sit = i; }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Botao { texto: Cm.editando ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Cm.salvar(); } }
+                        if Cm.editando: Botao { texto: "Cancelar"; clicked => { Cm.cancelar(); } }
+                    }
+                    Dica {
+                        text: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). Cada comissão também entra em “A receber” e nos relatórios.";
+                    }
+                }
+            }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 0;
+                    Linha {
+                        padding-bottom: 14px;
+                        Campo { horizontal-stretch: 2; rotulo: "Buscar produto"; LineEdit { text <=> Cm.busca; placeholder-text: "🔎 Produto"; edited => { Cm.filtrar(); } } }
+                        Campo { rotulo: "Plataforma"; ComboBox { model: Cm.f-fontes; current-index <=> Cm.f-fonte; selected => { Cm.filtrar(); } } }
+                        Campo { rotulo: "De"; LineEdit { text <=> Cm.de; placeholder-text: "dd/mm/aaaa"; edited => { Cm.filtrar(); } } }
+                        Campo { rotulo: "Até"; LineEdit { text <=> Cm.ate; placeholder-text: "dd/mm/aaaa"; edited => { Cm.filtrar(); } } }
+                        Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Recebidas", "A receber"]; current-index <=> Cm.f-sit; selected => { Cm.filtrar(); } } }
+                    }
+                    Titulos { w: root.w; }
+                    for l in Cm.linhas: LinhaUma { l: l; w: root.w; }
+                    if Cm.vazio != "": Text {
+                        text: Cm.vazio;
+                        color: Tema.apagado;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    // rodapé com as somas das colunas de dinheiro (o data-soma do original)
+                    if Cm.vazio == "": Linha {
+                        padding-top: 8px;
+                        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Total"; color: Tema.texto; font-weight: 700; }
+                        Rectangle { horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0; }
+                        Rectangle { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; }
+                        Dinheiro { horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-venda; font-weight: 700; }
+                        Rectangle { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; }
+                        Dinheiro { horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-valor; font-weight: 700; }
+                        Rectangle { horizontal-stretch: 1; min-width: root.w.banco; preferred-width: 0; }
+                        Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0; }
+                        Rectangle { horizontal-stretch: 0; min-width: 236px; }
+                    }
+                }
+            }
+        }
+    }
 }

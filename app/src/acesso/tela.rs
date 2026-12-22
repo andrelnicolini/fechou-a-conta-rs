@@ -327,6 +327,7 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::tema::atualizar(ui, &e.dados.cfg.extras);
     crate::telas::contas::reiniciar();
     crate::telas::receb::reiniciar();
+    crate::telas::comissoes::reiniciar();
     crate::mostrar(ui, &e);
     ui.invoke_focar();
 }
