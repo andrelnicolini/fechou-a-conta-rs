@@ -15,7 +15,7 @@
 | `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b (feito) |
 | `aplic` | Aplicações e cofrinhos (`data-view="aplic cofrinhos"`): saldos, aportes e resgates | 13b (feito) |
 | `notas` | Notas fiscais: leitor único (XML, PDF, foto + OCR), conferência (`dlgLer`), painel lateral editável (`notaPainel`) | 13c |
-| `lojas` | Estabelecimentos ("onde gastei") | 13c |
+| `lojas` | Estabelecimentos ("onde gastei") | 13c (feito) |
 | `gastos` | Gastos por produto ("com o que gastei", `prodPainel`, `itemPainel`) | 13c |
 | `extrato` | Importar OFX/CSV, conciliação, saldo banco × app | 13d |
 | `saldos` | Saldos do fim do mês por banco e aplicação | 13d |
