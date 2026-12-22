@@ -38,6 +38,10 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Tipo na tela Aplicações | lista com "Caixinha" | sem "Caixinha" (caixinha é o que a tela Cofrinhos cadastra) | no notebook o original troca "Caixinha" por "CDB" nessa tela de qualquer jeito |
 | Lançamento rápido (favoritos) | Configurações › Lançamentos e botões no Dashboard | vem com essas telas (13e e 13f), não com Contas a pagar | as duas pontas moram nessas telas |
 | `cfg.pin`, `cfg.pastaSync` e outros de `CFG_LOCAL` | junto das outras configurações | iguais, mas `pin` não migra | ver "Decisões" do plano: senhas e PIN antigos não migram |
+| Dashboard: clicar numa barra, fatia ou mês | abre a tela já filtrada (`cat:`, `plat:`, `loja:`, `mes:`) | só mostra; os avisos de orçamento abrem Contas a pagar sem filtro | os filtros vindos de fora das telas ainda não existem; ficam para a revisão final (16) |
+| Dashboard: dicas ao passar o mouse nos gráficos | balão com o valor do dia ou do mês | sem balão; o valor do fim do mês aparece embaixo do fluxo e os números das barras e da rosca ficam escritos ao lado | o Slint não tem balão pronto; nenhum número fica só no balão |
+| Dashboard: arrumação | blocos em grade que se ajusta à largura; "Perfil: X ·" antes da data | ordem fixa (avisos, indicadores, números, fluxo + próximos, rosca + 6 meses); sem o prefixo do perfil | a ordem e os ocultos de `painelOrdem`/`painelOcultos` ainda valem; o organizador de blocos vem no 13e (parte 2) |
+| Dashboard: botões dos favoritos (lançamento rápido) | na barra do Dashboard | ainda não | vêm junto com Configurações › Lançamentos (13f) |
 
 ## Defeitos do original encontrados pelo oráculo (corrigir no Rust e registrar acima)
 
