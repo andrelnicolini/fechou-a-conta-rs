@@ -2,7 +2,8 @@
 //! `duplicarConta`, `excluirConta` do original). A parte de cima é pura (testada sem janela); `ligar` e `mostrar`
 //! copiam para o global `Ct` do Slint.
 //!
-//! shortcut: ainda sem o painel lateral da conta e o "Mostrar mais" (`cfg.porPagina`); vêm na parte 4 do passo 13a.
+//! shortcut: ainda sem o "Mostrar mais" (`cfg.porPagina`) e sem "📎 Comprovantes e nota" no painel ao lado (vem com
+//! os documentos, no passo 13c).
 
 use std::cell::RefCell;
 
@@ -19,7 +20,7 @@ use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::estado::{AppEstado, Estado};
-use crate::{BlocoConta, Ct, ItemPrevia, LinhaProxima, ParcelaConta, Principal, Resumo, servicos};
+use crate::{BlocoConta, Ct, ItemPrevia, LinhaPainel, LinhaProxima, ParcelaConta, Principal, Resumo, servicos};
 
 /// Filtro de categoria ou banco: todos, "sem" ou um id.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -425,6 +426,42 @@ pub fn excluir_varias(d: &mut Dados, ids: &[Id]) -> usize {
 /// "Mudar categoria…" da barra de várias.
 pub fn mudar_cat_varias(d: &mut Dados, ids: &[Id], cat: &Id) -> usize {
     d.contas.iter_mut().filter(|c| ids.contains(&c.id)).map(|c| c.cat_id = Some(cat.clone())).count()
+}
+
+/// O que o painel ao lado mostra de uma conta (`abrirItemPainel`).
+#[derive(Debug, PartialEq, Eq)]
+pub struct InfoPainel {
+    pub tipo: String,
+    pub titulo: String,
+    pub situacao: String,
+    pub linhas: Vec<(String, String)>,
+    pub editavel: bool,
+}
+
+/// `abrirItemPainel` para uma conta a pagar; `None` se ela não existe mais.
+#[must_use]
+pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
+    let c = d.contas.iter().find(|c| c.id == *id)?;
+    let cartao = c.cartao_id.as_ref().and_then(|k| d.cartoes.iter().find(|x| x.id == *k));
+    let st = status_conta(c, hoje, d.cfg.alerta);
+    let loja = c.nota.as_ref().and_then(|n| n.loja.as_deref()).filter(|l| !l.is_empty() && *l != c.desc);
+    let eco = economia(c);
+    let linhas = [
+        ("Vencimento", Some(data_br(c.venc, "%d/%m/%Y"))),
+        ("Categoria", Some(rotulo_cat(d, c.cat_id.as_ref()).0)),
+        ("Pagar pela conta", c.banco_id.as_ref().map(|b| nome_banco(d, Some(b)))),
+        ("Estabelecimento", loja.map(fc_core::regras::analises::nome_prod)),
+        ("Desconto", (eco.0 > 0).then(|| format!("{eco} · {}", c.motivo_desc.as_deref().unwrap_or("")))),
+        ("Comprovantes e nota", c.anexos.as_ref().filter(|a| !a.is_empty()).map(|a| format!("📎 {}", a.len()))),
+        ("Observação", c.obs.clone().filter(|o| !o.is_empty())),
+    ];
+    Some(InfoPainel {
+        tipo: if cartao.is_some() { "Fatura do cartão" } else { "Conta a pagar" }.into(),
+        titulo: cartao.map_or_else(|| c.desc.clone(), |k| format!("Fatura {}", k.nome)),
+        situacao: format!("{} {}", st.icone(), st.rotulo()),
+        linhas: linhas.into_iter().filter_map(|(r, v)| v.map(|v| (r.to_owned(), v))).collect(),
+        editavel: c.cartao_id.is_none(),
+    })
 }
 
 /// Uma parcela da prévia do cadastro em lote.
@@ -845,6 +882,33 @@ fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
     ct.set_rodape(SharedString::new());
 }
 
+/// Redesenha o painel ao lado com a conta aberta (ou fecha, se ela sumiu).
+fn mostrar_painel(ui: &Principal, e: &AppEstado) {
+    let ct = ui.global::<Ct>();
+    let id = ct.get_painel_id();
+    if id.is_empty() {
+        return;
+    }
+    let id = Id(id.to_string());
+    let Some(info) = info_painel(&e.dados, &id, e.hoje) else {
+        ct.set_painel_id(SharedString::new());
+        return;
+    };
+    let c = e.dados.contas.iter().find(|c| c.id == id).expect("info_painel achou a conta");
+    let (prazo_txt, urgente) = prazo(c, e.hoje);
+    ct.set_painel_tipo(info.tipo.into());
+    ct.set_painel_titulo(info.titulo.into());
+    ct.set_painel_valor(c.valor.to_string().into());
+    ct.set_painel_sit(info.situacao.into());
+    ct.set_painel_prazo(prazo_txt.into());
+    ct.set_painel_urgente(urgente);
+    ct.set_painel_paga(c.paga);
+    ct.set_painel_editavel(info.editavel);
+    ct.set_painel_linhas(modelo(
+        info.linhas.into_iter().map(|(r, v)| LinhaPainel { rotulo: r.into(), valor: v.into() }).collect(),
+    ));
+}
+
 fn mostrar_massa(ui: &Principal, d: &Dados) {
     let texto = LISTAS.with(|l| {
         let mut l = l.borrow_mut();
@@ -860,6 +924,7 @@ fn mostrar_lista(ui: &Principal, e: &AppEstado) {
     let ct = ui.global::<Ct>();
     let f = filtros(ui);
     mostrar_massa(ui, d);
+    mostrar_painel(ui, e);
     if vista_lista(d) {
         mostrar_proximas(ui, e, &f);
         return;
@@ -1325,6 +1390,11 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         }
     });
     ligar_massa(ui, estado);
+    ct.on_abrir(com_id(|ui, e, id| {
+        ui.global::<Ct>().set_painel_id(id.as_str().into());
+        mostrar_painel(ui, e);
+    }));
+    ct.on_fechar_painel(com(|ui, _| ui.global::<Ct>().set_painel_id(SharedString::new())));
     ct.on_gerar_previa(com(ao_gerar_previa));
     ct.on_criar_lote(com(ao_criar_lote));
     ct.on_cancelar_lote(com(|ui, _| {
@@ -1560,5 +1630,19 @@ mod testes {
         assert_eq!(excluir_varias(&mut dados, &ids), 2);
         assert_eq!(dados.contas.len(), 1);
         assert!(dados.contas[0].cat_id.is_none());
+    }
+
+    #[test]
+    fn painel_da_conta() {
+        let mut c = conta("1", "Escola", 100_000, "2026-12-20", false);
+        c.obs = Some("Boleto no e-mail".into());
+        pagar(&mut c, Centavos(95_000), "Pagamento antecipado");
+        let dados = Dados { contas: vec![c], ..Dados::default() };
+        let p = info_painel(&dados, &Id("1".into()), d("2026-12-15")).unwrap();
+        assert_eq!((p.tipo.as_str(), p.titulo.as_str(), p.situacao.as_str()), ("Conta a pagar", "Escola", "✅ Paga"));
+        let rotulos: Vec<&str> = p.linhas.iter().map(|(r, _)| r.as_str()).collect();
+        assert_eq!(rotulos, ["Vencimento", "Categoria", "Desconto", "Observação"], "sem banco, loja nem anexos");
+        assert_eq!(p.linhas[2].1, "R$\u{a0}50,00 · Pagamento antecipado");
+        assert!(info_painel(&dados, &Id("x".into()), d("2026-12-15")).is_none());
     }
 }

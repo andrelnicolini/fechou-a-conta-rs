@@ -8,6 +8,8 @@ export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: st
 
 export struct ItemPrevia { desc: string, venc: string, valor: string }
 
+export struct LinhaPainel { rotulo: string, valor: string }
+
 // Uma linha de "Todas as próximas": cabeçalho de semana (titulo != "") ou conta.
 export struct LinhaProxima {
     titulo: string,
@@ -98,6 +100,19 @@ export global Ct {
     callback desc-pronta();
     callback cat-mudou();
     callback boleto-mudou();
+    // painel ao lado (clique numa conta)
+    in property <string> painel-id;
+    in property <string> painel-tipo;
+    in property <string> painel-titulo;
+    in property <string> painel-valor;
+    in property <string> painel-sit;
+    in property <string> painel-prazo;
+    in property <bool> painel-urgente;
+    in property <bool> painel-paga;
+    in property <bool> painel-editavel;
+    in property <[LinhaPainel]> painel-linhas;
+    callback abrir(string);
+    callback fechar-painel();
     // marcar várias (só notebook, como o original): "N marcada(s) · R$" ou vazio
     callback marcar(string, bool);
     in property <string> massa;
@@ -183,13 +198,14 @@ component Bloco inherits Rectangle {
     border-width: 1px;
     border-color: Tema.borda;
     border-radius: 10px;
-    background: Tema.superficie;
+    background: root.b.unica && Ct.painel-id == root.b.id ? Tema.destaque.with-alpha(0.10) : Tema.superficie;
     VerticalLayout {
         Rectangle {
             TouchArea {
-                enabled: !root.b.unica;
-                mouse-cursor: root.b.unica ? default : pointer;
-                clicked => { root.alternar(); }
+                mouse-cursor: pointer;
+                clicked => {
+                    if root.b.unica { Ct.abrir(root.b.id); } else { root.alternar(); }
+                }
             }
             Linha {
                 padding: 10px;
@@ -234,12 +250,12 @@ component Bloco inherits Rectangle {
                 }
                 Prazo { horizontal-stretch: 1.7; min-width: 0; preferred-width: 0; text: root.b.prazo; urgente: root.b.urgente; paga: root.b.paga; }
                 VerticalLayout {
-                    horizontal-stretch: 1.3; min-width: 0; preferred-width: 0;
+                    horizontal-stretch: 1.3; min-width: valor-b.preferred-width; preferred-width: 0;
                     alignment: center;
-                    Dinheiro { valor: root.b.valor; font-weight: 700; }
+                    valor-b := Dinheiro { valor: root.b.valor; font-weight: 700; }
                     if root.b.detalhe != "": Text { text: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
                 }
-                HorizontalLayout {
+                if Ct.painel-id == "": HorizontalLayout {
                     horizontal-stretch: 0;
                     min-width: 230px;
                     alignment: end;
@@ -260,6 +276,8 @@ component Bloco inherits Rectangle {
             padding-right: 14px;
             padding-bottom: 8px;
             for p in root.b.parcelas: Rectangle {
+                background: Ct.painel-id == p.id ? Tema.destaque.with-alpha(0.10) : linha-toque.has-hover ? Tema.destaque.with-alpha(0.05) : transparent;
+                linha-toque := TouchArea { mouse-cursor: pointer; clicked => { Ct.abrir(p.id); } }
                 Rectangle { y: 0; height: 1px; background: Tema.borda; }
                 Linha {
                     padding-top: Tema.linha;
@@ -273,12 +291,12 @@ component Bloco inherits Rectangle {
                     Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: p.rotulo; color: p.paga ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                     Text { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; text: p.venc; color: Tema.apagado; vertical-alignment: center; }
                     VerticalLayout {
-                        horizontal-stretch: 1.5; min-width: 0; preferred-width: 0;
+                        horizontal-stretch: 1.5; min-width: valor-p.preferred-width; preferred-width: 0;
                         alignment: center;
-                        Dinheiro { valor: p.valor; color: p.paga ? Tema.apagado : Tema.texto; }
+                        valor-p := Dinheiro { valor: p.valor; color: p.paga ? Tema.apagado : Tema.texto; }
                         if p.economia != "": Text { text: Tema.discreto ? "" : p.economia; color: #16a34a; horizontal-alignment: right; wrap: word-wrap; }
                     }
-                    HorizontalLayout {
+                    if Ct.painel-id == "": HorizontalLayout {
                         horizontal-stretch: 0;
                         min-width: 230px;
                         alignment: end;
@@ -419,10 +437,12 @@ component Proximas inherits VerticalLayout {
         Text { horizontal-stretch: 1.0; min-width: 0; preferred-width: 0; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: "Prazo"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
-        Rectangle { horizontal-stretch: 0; min-width: 230px; }
+        if Ct.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 230px; }
     }
     for l in Ct.proximas: Rectangle {
-        background: l.titulo != "" ? (l.vencidas ? Tema.negativo.with-alpha(0.10) : Tema.fundo) : transparent;
+        background: l.titulo != "" ? (l.vencidas ? Tema.negativo.with-alpha(0.10) : Tema.fundo)
+            : Ct.painel-id == l.id ? Tema.destaque.with-alpha(0.10) : linha-toque.has-hover ? Tema.destaque.with-alpha(0.05) : transparent;
+        linha-toque := TouchArea { enabled: l.titulo == ""; mouse-cursor: pointer; clicked => { Ct.abrir(l.id); } }
         border-radius: l.titulo != "" ? 6px : 0;
         Rectangle { y: parent.height - 1px; height: 1px; background: l.titulo != "" ? transparent : Tema.borda; }
         VerticalLayout {
@@ -430,7 +450,7 @@ component Proximas inherits VerticalLayout {
                 padding: 8px;
                 Text { horizontal-stretch: 1; text: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
                 Dinheiro { valor: l.valor; font-weight: 700; }
-                Rectangle { horizontal-stretch: 0; min-width: 222px; }
+                if Ct.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 222px; }
             }
             if l.titulo == "": Linha {
                 padding-top: Tema.linha;
@@ -446,8 +466,12 @@ component Proximas inherits VerticalLayout {
                 Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
                 Text { horizontal-stretch: 1.0; min-width: 0; preferred-width: 0; text: l.venc; color: Tema.apagado; vertical-alignment: center; }
                 Prazo { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: l.prazo; urgente: l.urgente; paga: false; }
-                Dinheiro { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; valor: l.valor; vertical-alignment: center; }
-                HorizontalLayout {
+                VerticalLayout {
+                    horizontal-stretch: 1.05; min-width: valor-l.preferred-width; preferred-width: 0;
+                    alignment: center;
+                    valor-l := Dinheiro { valor: l.valor; }
+                }
+                if Ct.painel-id == "": HorizontalLayout {
                     horizontal-stretch: 0;
                     min-width: 230px;
                     alignment: end;
@@ -464,7 +488,86 @@ component Proximas inherits VerticalLayout {
         padding-top: 10px;
         Text { horizontal-stretch: 1; text: Ct.total-proximas; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
         Dinheiro { valor: Ct.total-proximas-valor; font-weight: 700; }
-        Rectangle { horizontal-stretch: 0; min-width: 222px; }
+        if Ct.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 222px; }
+    }
+}
+
+component CampoBusca inherits LineEdit {
+    text <=> Ct.busca;
+    placeholder-text: "🔎 Buscar conta…";
+    edited => { Ct.filtrar(); }
+}
+
+component Filtros inherits HorizontalLayout {
+    spacing: 12px;
+    ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
+    ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
+    if Ct.vista == 0: ComboBox {
+        horizontal-stretch: 1;
+        model: ["Todas as situações", "Em aberto", "Vencidas", "Pagas"];
+        current-index <=> Ct.f-status;
+        selected => { Ct.filtrar(); }
+    }
+}
+
+component PainelConta inherits Rectangle {
+    background: Tema.superficie;
+    border-width: 1px;
+    border-color: Tema.borda;
+    drop-shadow-blur: 18px;
+    drop-shadow-color: #0005;
+    TouchArea { }
+    teclas := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape { Ct.fechar-painel(); return accept; }
+            reject
+        }
+    }
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                spacing: 2px;
+                Text { text: Ct.painel-tipo; color: Tema.apagado; }
+                Text { text: Ct.painel-titulo; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; wrap: word-wrap; }
+            }
+            Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Ct.fechar-painel(); } }
+        }
+        Dinheiro { valor: Ct.painel-valor; horizontal-alignment: left; font-size: Tema.tamanho * 2; font-weight: 700; }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text { text: Ct.painel-sit; color: Ct.painel-paga ? #16a34a : Ct.painel-urgente ? Tema.negativo : Tema.texto; font-weight: 600; }
+            Prazo { text: Ct.painel-paga ? "" : Ct.painel-prazo; urgente: Ct.painel-urgente; paga: false; }
+        }
+        Rectangle {
+            border-radius: 8px;
+            background: Tema.fundo;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                for l in Ct.painel-linhas: HorizontalLayout {
+                    spacing: 12px;
+                    Text { horizontal-stretch: 1; min-width: 0; preferred-width: 0; text: l.rotulo; color: Tema.apagado; wrap: word-wrap; }
+                    Text { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; text: l.valor; color: Tema.texto; font-weight: 600; horizontal-alignment: right; wrap: word-wrap; }
+                }
+            }
+        }
+        Botao {
+            texto: Ct.painel-paga ? "↩️ Desfazer pagamento" : "✅ Pagar";
+            primario: true;
+            clicked => { Ct.pagar(Ct.painel-id); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            if Ct.painel-editavel: Botao { horizontal-stretch: 1; texto: "✏️ Editar"; clicked => { Ct.editar(Ct.painel-id); } }
+            if Ct.painel-editavel: Botao { horizontal-stretch: 1; texto: "📋 Copiar p/ próximo mês"; clicked => { Ct.duplicar(Ct.painel-id); } }
+        }
+        Botao { texto: "🗑️ Excluir"; clicked => { Ct.excluir(Ct.painel-id); } }
     }
 }
 
@@ -474,7 +577,11 @@ export component TelaContas inherits Rectangle {
     property <string> editando: Ct.editando;
     changed editando => { if self.editando != "" { rolagem.content-y = 0; } }
 
+    // o painel ao lado empurra a lista (o recuoPaineis do original)
+    property <length> largura-painel: min(380px, root.width * 0.4);
     rolagem := ScrollView {
+        width: Ct.painel-id != "" ? root.width - root.largura-painel : root.width;
+        x: 0;
         VerticalLayout {
             padding: 28px;
             // a barra de várias flutua embaixo: sobra espaço para ela não cobrir a última linha
@@ -514,21 +621,15 @@ export component TelaContas inherits Rectangle {
                         atual: Ct.vista;
                         escolher(i) => { Ct.mudar-vista(i); }
                     }
-                    Linha {
-                        LineEdit {
-                            horizontal-stretch: 2;
-                            text <=> Ct.busca;
-                            placeholder-text: "🔎 Buscar conta…";
-                            edited => { Ct.filtrar(); }
-                        }
-                        ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
-                        ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
-                        if Ct.vista == 0: ComboBox {
-                            horizontal-stretch: 1;
-                            model: ["Todas as situações", "Em aberto", "Vencidas", "Pagas"];
-                            current-index <=> Ct.f-status;
-                            selected => { Ct.filtrar(); }
-                        }
+                    // com o painel ao lado aberto não cabe tudo numa linha: a busca sobe para uma linha própria
+                    if Ct.painel-id == "": Linha {
+                        CampoBusca { horizontal-stretch: 2; }
+                        Filtros { horizontal-stretch: 3; }
+                    }
+                    if Ct.painel-id != "": VerticalLayout {
+                        spacing: 10px;
+                        CampoBusca { }
+                        Filtros { }
                     }
                     if Ct.vista == 0: Dica { text: "Todas as contas, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as parcelas."; }
                     if Ct.vista == 1: Proximas { }
@@ -541,6 +642,12 @@ export component TelaContas inherits Rectangle {
                 }
             }
         }
+    }
+
+    if Ct.painel-id != "": PainelConta {
+        x: root.width - self.width;
+        width: root.largura-painel;
+        height: root.height;
     }
 
     if Ct.massa != "": Rectangle {

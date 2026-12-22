@@ -18,6 +18,29 @@ pub enum StatusConta {
     Aberta,
 }
 
+impl StatusConta {
+    /// `ICO_SIT` + `ROTULO` do original, como aparece na etiqueta de situação.
+    #[must_use]
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Self::Paga => "Paga",
+            Self::Aberta => "Em aberto",
+            Self::Vence => "Vence logo",
+            Self::Vencida => "Vencida",
+        }
+    }
+
+    #[must_use]
+    pub fn icone(self) -> &'static str {
+        match self {
+            Self::Paga => "✅",
+            Self::Aberta => "📅",
+            Self::Vence => "⏳",
+            Self::Vencida => "⚠️",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StatusReceb {

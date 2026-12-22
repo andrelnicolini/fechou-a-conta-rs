@@ -6,7 +6,7 @@ use fc_core::data::{AnoMes, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::regras::analises::nome_cat;
-use fc_core::regras::lancamentos::{StatusConta, StatusReceb, status_conta};
+use fc_core::regras::lancamentos::{StatusReceb, status_conta};
 use fc_core::regras::relatorios::{Situacao, lancamentos_mes};
 
 /// Uma célula: número (vira "1234,56") ou texto.
@@ -40,16 +40,6 @@ fn montar(d: &Dados, linhas: &[Vec<Cel>]) -> String {
     };
     let corpo: Vec<String> = linhas.iter().map(|l| l.iter().map(cel).collect::<Vec<_>>().join(separador(d))).collect();
     format!("\u{feff}{}", corpo.join("\r\n"))
-}
-
-/// `ROTULO` do original.
-fn rotulo_conta(s: StatusConta) -> &'static str {
-    match s {
-        StatusConta::Paga => "Paga",
-        StatusConta::Aberta => "Em aberto",
-        StatusConta::Vence => "Vence logo",
-        StatusConta::Vencida => "Vencida",
-    }
 }
 
 fn rotulo_receb(s: StatusReceb) -> &'static str {
@@ -130,7 +120,7 @@ pub fn lancamentos(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) ->
             txt(nome_cat(d, c.cat_id.as_ref())),
             txt(nome_banco(d, c.banco_id.as_ref())),
             Cel::Num(c.valor),
-            txt(rotulo_conta(status_conta(c, hoje, d.cfg.alerta))),
+            txt(status_conta(c, hoje, d.cfg.alerta).rotulo()),
             txt(loja_de(c)),
             txt(fmt_cnpj(c.nota.as_ref().and_then(|n| n.cnpj.as_deref()).unwrap_or(""))),
             txt(if eh_doc(c) { modelo_doc(c) } else { String::new() }),
@@ -226,7 +216,7 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> String {
     ];
     for x in lancamentos_mes(d, m, hoje) {
         let sit = match x.sit {
-            Situacao::Conta(s) => rotulo_conta(s),
+            Situacao::Conta(s) => s.rotulo(),
             Situacao::Receb(s) => rotulo_receb(s),
         };
         let campos = [data_br(x.data, "num"), x.tipo.into(), x.desc, x.grupo, x.banco, dinheiro(x.valor), sit.into()];
