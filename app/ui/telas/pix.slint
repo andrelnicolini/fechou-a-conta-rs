@@ -1,8 +1,126 @@
-// Tela "Chaves PIX": vazia até o passo 13b, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Chaves PIX" (renderPix): nova chave, as minhas e as de terceiros, com copiar e excluir.
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Campo } from "../comum.slint";
+import { Painel, Acao, Linha, Dica } from "contas.slint";
 
-export component TelaPix inherits TelaVazia {
-    icone: "⚡";
-    titulo: "Chaves PIX";
-    passo: "13b";
+export struct LinhaPix { id: string, nome: string, tipo: string, chave: string, banco: string }
+
+export global Px {
+    in-out property <string> nome;
+    in-out property <int> tipo;
+    in-out property <string> chave;
+    in-out property <string> banco;
+    in-out property <int> dono;
+    in property <[LinhaPix]> minhas;
+    in property <[LinhaPix]> terceiros;
+    callback adicionar();
+    callback excluir(string);
+    // a tela copia (TextInput escondido) e avisa
+    callback copiada();
+    out property <[string]> tipos: ["CPF", "CNPJ", "E-mail", "Telefone", "Aleatória"];
+}
+
+component Cab inherits Text {
+    color: Tema.apagado;
+    font-weight: 600;
+    preferred-width: 0;
+    wrap: word-wrap;
+}
+
+component Lista inherits VerticalLayout {
+    in property <string> titulo;
+    in property <string> quem;
+    in property <string> vazio;
+    in property <[LinhaPix]> linhas;
+    callback copiar(string);
+    padding: 20px;
+    spacing: 0;
+    Text { text: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+    Rectangle { height: 12px; }
+    if root.linhas.length == 0: Text { text: root.vazio; color: Tema.apagado; wrap: word-wrap; }
+    if root.linhas.length > 0: Linha {
+        padding-bottom: 6px;
+        Cab { horizontal-stretch: 1.5; text: root.quem; }
+        Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; text: "Tipo"; }
+        Cab { horizontal-stretch: 2.4; text: "Chave"; }
+        Cab { horizontal-stretch: 1; text: "Banco"; }
+        Rectangle { width: 150px; }
+    }
+    for p in root.linhas: Rectangle {
+        Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+        Linha {
+            padding-top: Tema.linha;
+            padding-bottom: Tema.linha;
+            Text { horizontal-stretch: 1.5; preferred-width: 0; text: p.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+            Text { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; preferred-width: 0; text: p.tipo; color: Tema.apagado; vertical-alignment: center; }
+            // a chave não tem espaço para quebrar: quebra em qualquer ponto (e-mail e aleatória são compridas)
+            Text { horizontal-stretch: 2.4; preferred-width: 0; text: p.chave; color: Tema.texto; font-family: "Consolas"; vertical-alignment: center; wrap: char-wrap; }
+            Text { horizontal-stretch: 1; preferred-width: 0; text: p.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                width: 150px;
+                alignment: end;
+                Acao { texto: "📋 Copiar"; descricao: "Copiar a chave de " + p.nome; clicked => { root.copiar(p.chave); } }
+                Acao { width: 44px; texto: "🗑️"; descricao: "Excluir chave de " + p.nome; clicked => { Px.excluir(p.id); } }
+            }
+        }
+    }
+}
+
+export component TelaPix inherits Rectangle {
+    in property <string> vis;
+    // área de transferência: o Slint copia o que está selecionado num TextInput
+    area := TextInput { visible: false; }
+    function copiar(t: string) {
+        area.text = t;
+        area.select-all();
+        area.copy();
+        Px.copiada();
+    }
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: "Nova chave PIX"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+                    Linha {
+                        Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; LineEdit { text <=> Px.nome; } }
+                        Campo { rotulo: "Tipo"; ComboBox { model: Px.tipos; current-index <=> Px.tipo; } }
+                        Campo { horizontal-stretch: 2; rotulo: "Chave"; LineEdit { text <=> Px.chave; } }
+                    }
+                    Linha {
+                        Campo { horizontal-stretch: 2; rotulo: "Banco"; LineEdit { text <=> Px.banco; } }
+                        Campo { horizontal-stretch: 2; rotulo: "Esta chave é"; ComboBox { model: ["Minha chave", "De terceiros"]; current-index <=> Px.dono; } }
+                        VerticalLayout {
+                            alignment: end;
+                            Botao { texto: "Adicionar"; primario: true; clicked => { Px.adicionar(); } }
+                        }
+                    }
+                    Dica { text: "Cadastro só para controle: o app não faz pagamentos."; }
+                }
+            }
+            Painel {
+                Lista {
+                    titulo: "🙋 Minhas chaves";
+                    quem: "Nome";
+                    vazio: "Nenhuma chave sua cadastrada.";
+                    linhas: Px.minhas;
+                    copiar(t) => { root.copiar(t); }
+                }
+            }
+            Painel {
+                Lista {
+                    titulo: "👥 Chaves de terceiros";
+                    quem: "Favorecido";
+                    vazio: "Nenhuma chave de terceiros cadastrada.";
+                    linhas: Px.terceiros;
+                    copiar(t) => { root.copiar(t); }
+                }
+            }
+        }
+    }
 }
