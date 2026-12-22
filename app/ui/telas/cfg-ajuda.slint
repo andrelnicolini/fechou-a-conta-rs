@@ -1,0 +1,29 @@
+// Configurações › App e ajuda: "🧭 Ajuda". A lógica fica em src/telas/config/ajuda.rs.
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Bloco, Dica } from "../aparencia.slint";
+
+export global CfAjuda {
+    in property <string> versao;
+    callback tour();
+    callback novidades();
+    callback reiniciar();
+}
+
+export component SecaoAjuda inherits VerticalLayout {
+    Bloco {
+        titulo: "🧭 Ajuda";
+        Text { text: CfAjuda.versao; color: Tema.apagado; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Botao { texto: "▶️ Fazer o tour guiado"; primario: true; clicked => { CfAjuda.tour(); } }
+            Botao { texto: "✨ Ver as novidades desta versão"; clicked => { CfAjuda.novidades(); } }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Botao { texto: "🔄 Mostrar de novo os avisos dispensados"; clicked => { CfAjuda.reiniciar(); } }
+        }
+        Dica { text: "O tour mostra as telas principais em 1 minuto. “Mostrar de novo” volta o resumo da semana, as novidades e o tour para a próxima vez."; }
+    }
+}

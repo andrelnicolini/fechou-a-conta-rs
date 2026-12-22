@@ -2,6 +2,7 @@
 //! do original (gravada pelo oráculo em `constantes.json`) e são desenhadas por um só componente; as seções com
 //! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
+pub mod ajuda;
 mod bancos;
 mod categorias;
 mod comportamento;
@@ -35,7 +36,7 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
 const FALTA: [(&str, &str); 2] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
-    ("app", "ajuda, tour e novidades"),
+    ("app", "procurar versão nova e abrir o app quando o computador ligar"),
 ];
 
 /// Uma linha de `OPC`: `[seção, chave, tipo, rótulo, dica, padrão, extra, só]`.
@@ -258,6 +259,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     categorias::mostrar(ui, e);
     relatorios::mostrar(ui, e);
     comportamento::mostrar(ui, e);
+    ajuda::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -302,6 +304,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     categorias::ligar(ui, estado);
     relatorios::ligar(ui, estado);
     comportamento::ligar(ui, estado);
+    ajuda::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {

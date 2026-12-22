@@ -412,6 +412,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     drop(e);
     // se o tablet gravou algo mais novo na pasta da sincronização, oferece carregar
     crate::telas::config::sync::verificar(ui, &est);
+    // e as novidades, na primeira vez numa versão nova
+    crate::telas::config::ajuda::ao_entrar(ui, &est);
     ui.invoke_focar();
 }
 
