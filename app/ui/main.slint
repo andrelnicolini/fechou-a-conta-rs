@@ -1,0 +1,28 @@
+// Prova do passo 0: duas fontes variáveis embutidas, trocando a fonte e o peso enquanto o app roda.
+import "../fonts/inter.ttf";
+import "../fonts/lora.ttf";
+import { Button, Slider, ComboBox } from "std-widgets.slint";
+
+export component Principal inherits Window {
+    title: "Fechou a Conta!";
+    preferred-width: 720px;
+    preferred-height: 420px;
+    default-font-family: fonte;
+    in-out property <string> fonte: "Inter";
+    in-out property <float> peso: 400;
+    background: #f4f7f5;
+
+    VerticalLayout {
+        padding: 32px;
+        spacing: 18px;
+        Text { text: "Fechou a Conta!"; font-size: 40px; font-weight: root.peso; color: #15803d; }
+        Text { text: "Suas contas em dia, num lugar só. R$ 1.234,56 · ÁÉÍÕÇ áéíõç"; font-size: 20px; font-weight: root.peso; color: #1f2937; wrap: word-wrap; }
+        Text { text: "Fonte: \{root.fonte} · peso \{round(root.peso)}"; font-size: 14px; color: #6b7280; }
+        HorizontalLayout {
+            spacing: 12px;
+            ComboBox { model: ["Inter", "Lora"]; current-value <=> root.fonte; }
+            Slider { minimum: 100; maximum: 900; value <=> root.peso; }
+        }
+        Button { text: "Trocar a fonte"; clicked => { root.fonte = root.fonte == "Inter" ? "Lora" : "Inter"; } }
+    }
+}

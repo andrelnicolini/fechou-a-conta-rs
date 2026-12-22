@@ -1,0 +1,27 @@
+[package]
+name = "fc-import"
+description = "Leitores: OFX, CSV, boleto, NF-e, NFS-e, CT-e, cupom, NFC-e, QR, PDF, SEFAZ."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fc-core = { workspace = true }
+quick-xml = { workspace = true }
+scraper = { workspace = true }
+encoding_rs = { workspace = true }
+image = { workspace = true }
+rqrr = { workspace = true }
+pdf-extract = { workspace = true }
+lopdf = { workspace = true }
+reqwest = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+httpmock = { workspace = true }

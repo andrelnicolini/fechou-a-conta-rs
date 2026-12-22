@@ -1,0 +1,23 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  verificar:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
+        run: |
+          choco install strawberryperl -y --no-progress
+          "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" | Out-File -Append $env:GITHUB_ENV
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: reference/ intocado
+        run: |
+          if ((git -C reference rev-parse HEAD) -ne "9c50d09ce12245bf44f6afa33896e2cca2486964") { throw "reference/ mudou de commit" }
+          if (git -C reference status --porcelain) { throw "reference/ foi editado" }

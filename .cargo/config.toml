@@ -1,0 +1,3 @@
+[env]
+# o OpenSSL do SQLCipher precisa do Strawberry Perl (o perl do Git não tem Locale::Maketext::Simple)
+OPENSSL_SRC_PERL = "C:\\Strawberry\\perl\\bin\\perl.exe"

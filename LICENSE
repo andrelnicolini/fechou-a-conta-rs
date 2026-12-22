@@ -1,0 +1,79 @@
+Fechou a Conta! — versão nativa em Rust / native Rust version
+Copyright (c) 2026 André Luiz Nicolini
+Todos os direitos reservados. / All rights reserved.
+
+────────────────────────────────────────────────────────────────────────
+
+PORTUGUÊS
+
+Este software, incluindo o código-fonte, os arquivos de configuração, os
+ícones, o logotipo, as imagens e a documentação (o "Software"), é de
+propriedade exclusiva de André Luiz Nicolini.
+
+O código-fonte está disponível publicamente apenas para consulta. A
+disponibilidade pública não concede nenhuma licença. Sem autorização
+prévia e por escrito do titular, é proibido:
+
+  1. copiar, reproduzir ou redistribuir o Software, no todo ou em parte;
+  2. modificar, adaptar, traduzir ou criar obras derivadas do Software;
+  3. vender, sublicenciar, alugar ou explorar comercialmente o Software;
+  4. publicar o Software, ou versões modificadas dele, em lojas de
+     aplicativos, repositórios ou quaisquer outros meios;
+  5. remover ou alterar avisos de direitos autorais e desta licença.
+
+É permitido instalar e usar, para fins pessoais, os instaladores oficiais
+publicados pelo titular na página de Releases do repositório.
+
+O Software é fornecido "no estado em que se encontra", sem garantias de
+qualquer tipo, expressas ou implícitas. Em nenhuma hipótese o titular
+será responsável por danos, perda de dados ou outros prejuízos
+decorrentes do uso ou da impossibilidade de uso do Software.
+
+Componentes de terceiros incluídos no Software continuam regidos pelas
+suas próprias licenças, listadas abaixo.
+
+Pedidos de autorização: abra uma issue no repositório do projeto no
+GitHub.
+
+────────────────────────────────────────────────────────────────────────
+
+ENGLISH
+
+This software, including its source code, configuration files, icons,
+logo, images and documentation (the "Software"), is the exclusive
+property of André Luiz Nicolini.
+
+The source code is publicly available for reference only. Public
+availability does not grant any license. Without the prior written
+permission of the copyright holder, you may not:
+
+  1. copy, reproduce or redistribute the Software, in whole or in part;
+  2. modify, adapt, translate or create derivative works of the Software;
+  3. sell, sublicense, rent or commercially exploit the Software;
+  4. publish the Software, or modified versions of it, in app stores,
+     repositories or any other medium;
+  5. remove or alter copyright notices or this license.
+
+You may install and use, for personal purposes, the official installers
+published by the copyright holder on the repository's Releases page.
+
+The Software is provided "as is", without warranty of any kind, express
+or implied. In no event shall the copyright holder be liable for any
+damages, data loss or other harm arising from the use of, or inability
+to use, the Software.
+
+Third-party components included in the Software remain governed by
+their own licenses, listed below.
+
+Permission requests: open an issue in the project's GitHub repository.
+
+────────────────────────────────────────────────────────────────────────
+
+COMPONENTES DE TERCEIROS / THIRD-PARTY COMPONENTS
+
+  - Fontes / Fonts (Google Fonts, @fontsource) SIL Open Font License 1.1
+  - Slint .................................... Royalty-free License 2.0 / GPLv3
+  - SQLCipher ................................ BSD-style License
+  - OpenSSL .................................. Apache License 2.0
+  - Bibliotecas Rust / Rust crates ........... MIT / Apache 2.0 (ver Cargo.lock)
+  - reference/ (app original / original app) . mesma licença acima / same license

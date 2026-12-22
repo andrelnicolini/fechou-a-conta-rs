@@ -1,0 +1,12 @@
+[package]
+name = "fontes"
+description = "Converte as fontes .woff2 do app original para .ttf, que o Slint embute"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+wuff = { version = "0.2.10", features = ["brotli"] }

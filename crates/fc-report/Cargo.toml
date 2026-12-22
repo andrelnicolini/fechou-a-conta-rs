@@ -1,0 +1,16 @@
+[package]
+name = "fc-report"
+description = "Relatórios PDF e CSV."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fc-core = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
