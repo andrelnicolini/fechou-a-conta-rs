@@ -53,3 +53,46 @@ fn csvs_iguais_ao_original() {
         );
     }
 }
+
+/// PDFs montam nas 3 datas (o conteúdo é conferido visualmente; ver docs/paridade.md). Com `FC_PDF_SAIDA=<pasta>`
+/// grava os arquivos para olhar.
+#[test]
+fn pdfs_montam() {
+    use fc_report::pdf;
+    let saida = std::env::var_os("FC_PDF_SAIDA").map(PathBuf::from);
+    for data in DATAS {
+        let v: serde_json::Value = serde_json::from_str(&golden(&format!("demo/{data}/backup.json"))).expect("json");
+        let d = fc_legacy::formato::dados_de_legado(v).expect("demo");
+        let hoje: NaiveDate = data.parse().expect("data");
+        let m = mes_de(&d.cfg, hoje);
+        let feitos = [
+            ("mes", pdf::relatorio_mes(&d, m, hoje, hoje).expect("mes")),
+            ("anual", pdf::anual(&d, hoje.year(), hoje).expect("anual")),
+            ("fechamento", pdf::fechamento(&d, m, hoje).expect("fechamento")),
+        ];
+        for (nome, b) in feitos {
+            assert!(b.starts_with(b"%PDF-") && b.len() > 5_000, "{nome} {data}");
+            if let Some(p) = &saida {
+                fs::create_dir_all(p).expect("pasta");
+                fs::write(p.join(format!("{nome}-{data}.pdf")), b).expect("grava");
+            }
+        }
+    }
+}
+
+#[test]
+fn relatorio_automatico() {
+    use fc_report::pdf::{mes_do_automatico, salvar_automatico};
+    let v: serde_json::Value = serde_json::from_str(&golden("demo/2027-01-01/backup.json")).expect("json");
+    let mut d = fc_legacy::formato::dados_de_legado(v).expect("demo");
+    let hoje = NaiveDate::from_ymd_opt(2027, 1, 1).expect("data");
+    assert_eq!(mes_do_automatico(&d, hoje, false), None, "desligado");
+    d.cfg.extras.insert("relAuto".into(), true.into());
+    assert_eq!(mes_do_automatico(&d, hoje, true), None, "modo demo não salva");
+    let pasta = std::env::temp_dir().join(format!("fc-relauto-{}", std::process::id()));
+    let arq = salvar_automatico(&mut d, hoje, false, &pasta).expect("salva").expect("tem mês");
+    assert!(arq.ends_with("relatorio-2026-12.pdf") && arq.exists());
+    assert_eq!(d.cfg.extras["relAutoFeito"], "2026-12");
+    assert_eq!(salvar_automatico(&mut d, hoje, false, &pasta).expect("ok"), None, "uma vez por mês");
+    fs::remove_dir_all(pasta).ok();
+}

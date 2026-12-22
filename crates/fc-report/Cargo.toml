@@ -14,8 +14,11 @@ workspace = true
 fc-core = { workspace = true }
 chrono = { workspace = true }
 thiserror = { workspace = true }
+serde_json = { workspace = true }
+typst = { workspace = true }
+typst-pdf = { workspace = true }
+typst-layout = { workspace = true }
 
 [dev-dependencies]
 # só nos testes: converte os goldens do formato antigo
 fc-legacy = { workspace = true }
-serde_json = { workspace = true }
