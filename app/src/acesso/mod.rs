@@ -236,6 +236,16 @@ impl Sessao {
         Ok(self.base.gravar_dados(d)?)
     }
 
+    /// Apaga os arquivos que nenhuma conta usa mais.
+    ///
+    /// # Errors
+    /// Erro de SQL.
+    pub fn apagar_anexos_orfaos(&self, d: &Dados) -> Result<usize, Erro> {
+        let usados: Vec<&str> =
+            d.contas.iter().flat_map(|c| c.anexos.iter().flatten()).map(|a| a.id.as_str()).collect();
+        Ok(fc_store::anexos::apagar_orfaos(self.base.conexao(), &usados)?)
+    }
+
     /// # Errors
     /// Se o `chaves.json` não puder ser gravado.
     #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]

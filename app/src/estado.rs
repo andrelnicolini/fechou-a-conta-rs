@@ -61,6 +61,10 @@ impl AppEstado {
         *self = Self { sessao, demo, ..Self::novo(dados, self.hoje) };
         // como o original ao abrir: as faturas dos cartões acompanham as compras (grava na próxima mudança)
         fc_core::regras::cartao::sincronizar_faturas(&mut self.dados, &mut crate::acesso::novo_id);
+        if let Some(s) = &self.sessao {
+            // não impede abrir: no pior caso o arquivo sem dono fica para a próxima vez
+            let _ = s.apagar_anexos_orfaos(&self.dados);
+        }
     }
 
     /// Sai do perfil: a chave do banco sai da memória junto com a sessão.

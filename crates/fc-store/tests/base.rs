@@ -96,9 +96,16 @@ fn anexos_ficam_cifrados_no_banco() {
         criado_em: "2026-12-15T10:00:00-03:00".into(),
     };
     fc_store::anexos::guardar(b.conexao(), &a).unwrap();
-    assert_eq!(fc_store::anexos::ler(b.conexao(), "an1").unwrap(), Some(a));
+    assert_eq!(fc_store::anexos::ler(b.conexao(), "an1").unwrap(), Some(a.clone()));
     assert!(fc_store::anexos::apagar(b.conexao(), "an1").unwrap());
     assert_eq!(fc_store::anexos::ler(b.conexao(), "an1").unwrap(), None);
+    // órfãos: só sai o que nenhuma conta usa
+    for id in ["an2", "an3"] {
+        fc_store::anexos::guardar(b.conexao(), &fc_store::anexos::Anexo { id: id.into(), ..a.clone() }).unwrap();
+    }
+    assert_eq!(fc_store::anexos::apagar_orfaos(b.conexao(), &["an3"]).unwrap(), 1);
+    assert!(fc_store::anexos::ler(b.conexao(), "an3").unwrap().is_some());
+    assert!(fc_store::anexos::ler(b.conexao(), "an2").unwrap().is_none());
 }
 
 #[test]

@@ -41,7 +41,7 @@ pub fn fmt_qtd(q: f64) -> String {
     if dec.is_empty() { format!("{sinal}{milhar}") } else { format!("{sinal}{milhar},{dec}") }
 }
 
-fn loja_de(c: &Conta) -> &str {
+pub(super) fn loja_de(c: &Conta) -> &str {
     c.nota.as_ref().and_then(|n| n.loja.as_deref()).unwrap_or("")
 }
 
@@ -140,13 +140,23 @@ pub fn filtrados(d: &Dados, f: &Filtro) -> Vec<Produto> {
 }
 
 /// `valor / qtd` em centavos, arredondado.
-fn dividir(v: Centavos, q: f64) -> Centavos {
+pub(super) fn dividir(v: Centavos, q: f64) -> Centavos {
     if q == 0.0 {
         return v;
     }
+    vezes(v, 1.0 / q)
+}
+
+/// `valor × qtd` em centavos, arredondado.
+pub(super) fn vezes(v: Centavos, q: f64) -> Centavos {
     // shortcut: preço por unidade em f64, como o original; valores de nota cabem com folga no f64
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, reason = "centavos de uma nota fiscal")]
-    Centavos((v.0 as f64 / q).round() as i64)
+    Centavos((v.0 as f64 * q).round() as i64)
+}
+
+/// Quantidade escrita em português ("1.234,5").
+pub(super) fn ler_qtd(s: &str) -> Option<f64> {
+    s.trim().replace('.', "").replace(',', ".").parse().ok().filter(|q: &f64| q.is_finite())
 }
 
 fn linha(p: &Produto) -> LinhaProd {
@@ -330,8 +340,7 @@ pub fn salvar_produto(d: &mut Dados, novo: &str, edicoes: &[Edicao]) -> Option<S
         }
         novo.clone_into(&mut it.desc);
         it.un = Some(ed.un.trim().to_owned()).filter(|u| !u.is_empty());
-        let q: Option<f64> = ed.qtd.trim().replace('.', "").replace(',', ".").parse().ok();
-        if let Some(q) = q.filter(|q| *q > 0.0) {
+        if let Some(q) = ler_qtd(&ed.qtd).filter(|q| *q > 0.0) {
             it.qtd = Some(q);
         }
         if let Some(v) = Centavos::ler(&ed.valor).filter(|v| v.0 >= 0) {

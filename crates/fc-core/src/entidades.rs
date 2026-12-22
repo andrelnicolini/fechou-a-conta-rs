@@ -85,7 +85,7 @@ pub struct Anexo {
 
 /// Nota fiscal ou documento lido, preso à conta.
 #[skip_serializing_none]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Nota {
     pub loja: Option<String>,
     pub cnpj: Option<String>,

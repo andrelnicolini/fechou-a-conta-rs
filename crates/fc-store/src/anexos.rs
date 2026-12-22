@@ -55,3 +55,18 @@ pub fn ler(c: &Connection, id: &str) -> Result<Option<Anexo>, ErroBase> {
 pub fn apagar(c: &Connection, id: &str) -> Result<bool, ErroBase> {
     Ok(c.execute("DELETE FROM anexos WHERE id = ?1", [id])? > 0)
 }
+
+/// Apaga os anexos que nenhuma conta usa mais (conta excluída, nota tirada, arquivo removido). Roda ao abrir
+/// o perfil, e não na hora, para o "Desfazer" das telas ainda achar os arquivos. Devolve quantos apagou.
+///
+/// # Errors
+/// Erro de SQL.
+pub fn apagar_orfaos(c: &Connection, usados: &[&str]) -> Result<usize, ErroBase> {
+    let ids: Vec<String> =
+        c.prepare("SELECT id FROM anexos")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut n = 0;
+    for id in ids.iter().filter(|id| !usados.contains(&id.as_str())) {
+        n += usize::from(apagar(c, id)?);
+    }
+    Ok(n)
+}
