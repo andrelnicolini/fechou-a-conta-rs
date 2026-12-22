@@ -1,0 +1,890 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/andrelnicolini/fechou-a-conta-rs/docs/legado/backup-v4.schema.json",
+  "title": "Backup v4 do Fechou a Conta! (app original, v1.44.0)",
+  "description": "Dinheiro em reais (número). Datas AAAA-MM-DD, meses AAAA-MM. Campos não listados são aceitos (o app grava campos novos sem mudar a versão). Ver docs/legado/dados.md.",
+  "type": "object",
+  "required": [
+    "versao",
+    "contas",
+    "receb",
+    "cfg"
+  ],
+  "properties": {
+    "versao": {
+      "const": 4
+    },
+    "perfil": {
+      "type": "string"
+    },
+    "contas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/conta"
+      }
+    },
+    "receb": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/receb"
+      }
+    },
+    "bancos": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/banco"
+      }
+    },
+    "aplic": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/aplic"
+      }
+    },
+    "pix": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pix"
+      }
+    },
+    "extrato": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/extrato"
+      }
+    },
+    "cats": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cat"
+      }
+    },
+    "plats": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/plat"
+      }
+    },
+    "fixas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fixa"
+      }
+    },
+    "regras": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/regra"
+      }
+    },
+    "cartoes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cartao"
+      }
+    },
+    "compras": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/compra"
+      }
+    },
+    "lojas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/loja"
+      }
+    },
+    "favs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fav"
+      }
+    },
+    "saldos": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/saldo"
+      }
+    },
+    "eu": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/eu"
+      }
+    },
+    "cfg": {
+      "type": "object",
+      "properties": {
+        "alerta": {
+          "type": "integer"
+        },
+        "janela": {
+          "type": "integer"
+        },
+        "diaInicio": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 28
+        },
+        "limiteNeg": {
+          "type": "number"
+        },
+        "orcTotal": {
+          "type": "number"
+        },
+        "metaMes": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "mes": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$"
+    },
+    "reais": {
+      "type": "number"
+    },
+    "id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "desc",
+        "valor"
+      ],
+      "properties": {
+        "desc": {
+          "type": "string"
+        },
+        "qtd": {
+          "type": "number"
+        },
+        "un": {
+          "type": "string"
+        },
+        "valor": {
+          "type": "number"
+        }
+      }
+    },
+    "nota": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "loja": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cnpj": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cidade": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "modelo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "chave": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "numero": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "emissao": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "lida": {
+          "type": "boolean"
+        },
+        "total": {
+          "type": "number"
+        },
+        "itens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      }
+    },
+    "anexo": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        }
+      }
+    },
+    "conta": {
+      "type": "object",
+      "required": [
+        "id",
+        "desc",
+        "valor",
+        "venc"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "desc": {
+          "type": "string"
+        },
+        "valor": {
+          "type": "number"
+        },
+        "venc": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "paga": {
+          "type": "boolean"
+        },
+        "catId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bancoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "obs": {
+          "type": "string"
+        },
+        "fixaId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cartaoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fatura": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "pagaEm": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "valorOriginal": {
+          "type": "number"
+        },
+        "motivoDesc": {
+          "type": "string"
+        },
+        "docFatura": {
+          "type": "boolean"
+        },
+        "anexos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/anexo"
+          }
+        },
+        "nota": {
+          "$ref": "#/$defs/nota"
+        }
+      }
+    },
+    "receb": {
+      "type": "object",
+      "required": [
+        "id",
+        "valor",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "desc": {
+          "type": "string"
+        },
+        "valor": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "recebido": {
+          "type": "boolean"
+        },
+        "origem": {
+          "type": "string"
+        },
+        "bancoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "catId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "obs": {
+          "type": "string"
+        },
+        "comissao": {
+          "type": "boolean"
+        },
+        "produto": {
+          "type": "string"
+        },
+        "venda": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      }
+    },
+    "saldoEm": {
+      "type": "object",
+      "required": [
+        "data",
+        "valor"
+      ],
+      "properties": {
+        "data": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "valor": {
+          "type": "number"
+        }
+      }
+    },
+    "banco": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "agencia": {
+          "type": "string"
+        },
+        "conta": {
+          "type": "string"
+        },
+        "saldoInicial": {
+          "type": "number"
+        },
+        "dataSaldo": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "encerrado": {
+          "type": "boolean"
+        },
+        "cor": {
+          "type": "string"
+        },
+        "saldoExtrato": {
+          "$ref": "#/$defs/saldoEm"
+        },
+        "saldoReal": {
+          "$ref": "#/$defs/saldoEm"
+        }
+      }
+    },
+    "aplic": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "bancoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "meta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "prazo": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "movs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/saldoEm"
+          }
+        }
+      }
+    },
+    "pix": {
+      "type": "object",
+      "required": [
+        "id",
+        "chave"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "chave": {
+          "type": "string"
+        },
+        "banco": {
+          "type": "string"
+        },
+        "dono": {
+          "enum": [
+            "minha",
+            "favorecido"
+          ]
+        },
+        "favId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "fav": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "doc": {
+          "type": "string"
+        },
+        "banco": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "agencia": {
+          "type": "string"
+        },
+        "conta": {
+          "type": "string"
+        }
+      }
+    },
+    "extrato": {
+      "type": "object",
+      "required": [
+        "id",
+        "data",
+        "desc",
+        "valor"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "bancoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "data": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "desc": {
+          "type": "string"
+        },
+        "valor": {
+          "type": "number"
+        },
+        "fitid": {
+          "type": "string"
+        },
+        "conc": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "tipo",
+                "id"
+              ],
+              "properties": {
+                "tipo": {
+                  "enum": [
+                    "conta",
+                    "receb"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "antes": {
+                  "type": "object",
+                  "required": [],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "bancoId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "cat": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "cor": {
+          "type": "string"
+        },
+        "icone": {
+          "type": "string"
+        },
+        "limite": {
+          "type": "number"
+        },
+        "paiId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "plat": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "cor": {
+          "type": "string"
+        },
+        "icone": {
+          "type": "string"
+        },
+        "lembrete": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        }
+      }
+    },
+    "fixa": {
+      "type": "object",
+      "required": [
+        "id",
+        "desc",
+        "valor",
+        "dia",
+        "geradoAte"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "desc": {
+          "type": "string"
+        },
+        "valor": {
+          "type": "number"
+        },
+        "dia": {
+          "type": "integer"
+        },
+        "catId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bancoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "geradoAte": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "ativo": {
+          "type": "boolean"
+        }
+      }
+    },
+    "regra": {
+      "type": "object",
+      "required": [
+        "chave",
+        "catId"
+      ],
+      "properties": {
+        "chave": {
+          "type": "string"
+        },
+        "catId": {
+          "type": "string"
+        }
+      }
+    },
+    "cartao": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome",
+        "fecha",
+        "vence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "fecha": {
+          "type": "integer"
+        },
+        "vence": {
+          "type": "integer"
+        },
+        "limite": {
+          "type": "number"
+        },
+        "bancoId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cor": {
+          "type": "string"
+        }
+      }
+    },
+    "compra": {
+      "type": "object",
+      "required": [
+        "id",
+        "cartaoId",
+        "desc",
+        "valor",
+        "data",
+        "parcelas"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "cartaoId": {
+          "type": "string"
+        },
+        "desc": {
+          "type": "string"
+        },
+        "catId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valor": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "parcelas": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "loja": {
+      "type": "object",
+      "required": [
+        "id",
+        "nome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "cnpj": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "catId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "saldo": {
+      "type": "object",
+      "required": [
+        "id",
+        "ref",
+        "mes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "mes": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "inicio": {
+          "type": "number"
+        },
+        "fim": {
+          "type": "number"
+        }
+      }
+    },
+    "eu": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "renda": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

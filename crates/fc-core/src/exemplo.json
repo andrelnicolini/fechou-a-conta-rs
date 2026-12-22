@@ -1,0 +1,48 @@
+{
+  "contas": [
+    { "id": "c1", "desc": "Aluguel", "valor": 150000, "venc": "2026-12-10", "paga": true, "catId": "k1", "bancoId": "b1", "pagaEm": "2026-12-09" },
+    { "id": "c2", "desc": "Supermercado Bom Preço", "valor": 16140, "venc": "2026-12-05", "paga": true, "catId": "k2", "bancoId": "b1",
+      "nota": { "loja": "Supermercado Bom Preço", "cnpj": "11222333000181", "cidade": "Campinas/SP", "modelo": "NFC-e",
+        "itens": [{ "desc": "Arroz 5 kg", "qtd": 2, "un": "UN", "valor": 5580 }, { "desc": "Patinho kg", "qtd": 2.4, "un": "KG", "valor": 10560 }] },
+      "anexos": [{ "id": "an1", "nome": "cupom.pdf", "tipo": "application/pdf", "doc": "produto" }] },
+    { "id": "c3", "desc": "Internet", "valor": 9990, "venc": "2026-12-20", "paga": false, "catId": "k3", "fixaId": "f1" },
+    { "id": "c4", "desc": "💳 Fatura Roxinho (jan/27)", "valor": 30000, "venc": "2027-01-10", "paga": false, "catId": "k4", "cartaoId": "t1", "fatura": "2027-01" },
+    { "id": "c5", "desc": "Escola", "valor": 80000, "venc": "2026-12-08", "paga": true, "valorOriginal": 85000, "motivoDesc": "Pagamento adiantado" }
+  ],
+  "receb": [
+    { "id": "r1", "desc": "Salário", "valor": 920000, "data": "2026-12-05", "recebido": true, "origem": "Salário", "bancoId": "b1" },
+    { "id": "r2", "desc": "Comissão — Kit", "valor": 1500, "data": "2026-12-20", "recebido": false, "origem": "Natura", "comissao": true, "produto": "Kit", "venda": 15000, "pct": 10 }
+  ],
+  "bancos": [
+    { "id": "b1", "nome": "Nubank", "tipo": "Conta corrente", "agencia": "0001", "conta": "12345-6", "saldoInicial": 250000, "saldoExtrato": { "data": "2026-12-14", "valor": 1003010 } }
+  ],
+  "aplic": [{ "id": "a1", "nome": "Reserva", "tipo": "Caixinha", "bancoId": "b1", "meta": 1000000, "movs": [{ "data": "2026-12-06", "valor": 50000 }] }],
+  "pix": [
+    { "id": "p1", "nome": "Eu", "tipo": "E-mail", "chave": "eu@exemplo.com", "banco": "Nubank", "dono": "minha" },
+    { "id": "p2", "nome": "Imobiliária", "tipo": "CNPJ", "chave": "11222333000181", "banco": "Itaú", "dono": "favorecido", "favId": "v1" }
+  ],
+  "extrato": [
+    { "id": "e1", "bancoId": "b1", "data": "2026-12-09", "desc": "PIX IMOBILIARIA", "valor": -150000, "fitid": "X1", "conc": { "tipo": "conta", "id": "c1", "antes": { "ok": false, "bancoId": "b1" } } },
+    { "id": "e2", "bancoId": "b1", "data": "2026-12-12", "desc": "PADARIA", "valor": -2350 }
+  ],
+  "cats": [
+    { "id": "k1", "nome": "Moradia", "cor": "#257de0", "icone": "🏠" },
+    { "id": "k2", "nome": "Alimentação", "cor": "#f47230", "icone": "🍽️", "limite": 120000 },
+    { "id": "k3", "nome": "Internet e telefone", "cor": "#00b894", "icone": "📶" },
+    { "id": "k4", "nome": "Cartão de crédito", "cor": "#f2a600", "icone": "💳" },
+    { "id": "k5", "nome": "Padaria", "cor": "#ee7fac", "icone": "🥖", "paiId": "k2" }
+  ],
+  "plats": [
+    { "id": "s1", "nome": "Salário", "cor": "#2563eb", "icone": "💼", "lembrete": 5 },
+    { "id": "s2", "nome": "Natura", "cor": "#16a34a", "icone": "🌿" }
+  ],
+  "fixas": [{ "id": "f1", "desc": "Internet", "valor": 9990, "dia": 20, "catId": "k3", "bancoId": "b1", "geradoAte": "2027-01", "ativo": true }],
+  "regras": [{ "chave": "padaria", "catId": "k5" }],
+  "cartoes": [{ "id": "t1", "nome": "Roxinho", "fecha": 3, "vence": 10, "limite": 500000, "bancoId": "b1" }],
+  "compras": [{ "id": "m1", "cartaoId": "t1", "desc": "Tênis", "catId": "k2", "valor": 90000, "data": "2026-12-05", "parcelas": 3 }],
+  "lojas": [{ "id": "l1", "nome": "Supermercado Bom Preço", "cnpj": "11222333000181", "catId": "k2" }],
+  "favs": [{ "id": "v1", "nome": "Imobiliária", "doc": "11222333000181", "banco": "Itaú", "tipo": "Conta corrente", "agencia": "1234", "conta": "5678-9" }],
+  "saldos": [{ "id": "d1", "ref": "b1", "mes": "2026-11", "fim": 250000 }],
+  "eu": [{ "renda": 920000, "nomeCompleto": "Pessoa de Exemplo", "tipo": "pf" }],
+  "cfg": { "alerta": 3, "dispositivo": "exemplo" }
+}

@@ -4,7 +4,8 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 
 | Onde | Original | Rust | Motivo |
 |---|---|---|---|
-| — | — | — | — |
+| Exportação JSON (backup, sync) | grava `"campo": null` | não grava o campo | o app original trata `null` e ausente do mesmo jeito (`?.`, `||`, `??`); o teste de ida e volta compara sem os `null` |
+| `cfg.pin`, `cfg.pastaSync` e outros de `CFG_LOCAL` | junto das outras configurações | iguais, mas `pin` não migra | ver "Decisões" do plano: senhas e PIN antigos não migram |
 
 ## Defeitos do original encontrados pelo oráculo (corrigir no Rust e registrar acima)
 

@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "description": "Roda o app original (reference/index.html) num navegador automatizado e grava as respostas (goldens)",
-  "scripts": { "gerar": "node gerar.mjs" },
-  "devDependencies": { "playwright": "^1" }
+  "scripts": {
+    "gerar": "node gerar.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "playwright": "^1"
+  }
 }
