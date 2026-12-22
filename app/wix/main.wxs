@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='windows-1252'?>
+<!--
+  Instalador do Fechou a Conta! (WiX 3, gerado com `cargo wix -p fechou-a-conta`).
+  Por usuário: instala em %LOCALAPPDATA%\Programs\Fechou a Conta sem pedir administrador.
+  Os dados ficam em %APPDATA%\andrelnicolini\Fechou a Conta e NÃO são apagados ao desinstalar.
+  O UpgradeCode é fixo: uma versão maior substitui a anterior.
+-->
+<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
+  <Product Id='*'
+           Name='Fechou a Conta!'
+           UpgradeCode='35891906-35DD-4E5B-9C2A-FDAF4A293269'
+           Manufacturer='André Luiz Nicolini'
+           Language='1046'
+           Codepage='1252'
+           Version='$(var.Version)'>
+
+    <Package Id='*'
+             Description='Fechou a Conta! — contas a pagar e a receber'
+             Manufacturer='André Luiz Nicolini'
+             InstallerVersion='500'
+             Languages='1046'
+             Compressed='yes'
+             InstallScope='perUser'
+             InstallPrivileges='limited'
+             SummaryCodepage='1252'/>
+
+    <MajorUpgrade DowngradeErrorMessage='Já há uma versão mais nova do [ProductName] instalada.'/>
+    <Media Id='1' Cabinet='app.cab' EmbedCab='yes'/>
+
+    <Icon Id='icone.ico' SourceFile='wix\icone.ico'/>
+    <Property Id='ARPPRODUCTICON' Value='icone.ico'/>
+    <Property Id='ARPURLINFOABOUT' Value='https://github.com/andrelnicolini/fechou-a-conta-rs'/>
+    <Property Id='ARPNOMODIFY' Value='1'/>
+
+    <Directory Id='TARGETDIR' Name='SourceDir'>
+      <Directory Id='LocalAppDataFolder'>
+        <Directory Id='Programas' Name='Programs'>
+          <Directory Id='APPLICATIONFOLDER' Name='Fechou a Conta'/>
+        </Directory>
+      </Directory>
+      <Directory Id='ProgramMenuFolder'/>
+      <Directory Id='DesktopFolder'/>
+    </Directory>
+
+    <!-- por usuário, cada componente usa uma chave em HKCU como KeyPath (regra do Windows Installer) -->
+    <DirectoryRef Id='APPLICATIONFOLDER'>
+      <Component Id='Programa' Guid='6C1F0E52-0B8B-4F4B-9C1B-3E2C1F7A9D10'>
+        <File Id='exe' Name='fechou-a-conta.exe' Source='$(var.CargoTargetBinDir)\fechou-a-conta.exe'/>
+        <RegistryValue Root='HKCU' Key='Software\andrelnicolini\Fechou a Conta' Name='Instalado' Type='integer' Value='1' KeyPath='yes'/>
+        <RemoveFolder Id='TiraProgramas' Directory='Programas' On='uninstall'/>
+        <RemoveFolder Id='TiraPasta' On='uninstall'/>
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id='ProgramMenuFolder'>
+      <Component Id='AtalhoMenu' Guid='9A4D2B77-5E61-4C3A-8F0E-2D7B6C1E4F21'>
+        <Shortcut Id='AtalhoMenuIniciar' Name='Fechou a Conta!' Description='Contas a pagar e a receber'
+                  Target='[APPLICATIONFOLDER]fechou-a-conta.exe' WorkingDirectory='APPLICATIONFOLDER' Icon='icone.ico'>
+          <!-- o mesmo id das notificações (sistema::AUMID) -->
+          <ShortcutProperty Key='System.AppUserModel.ID' Value='com.andre.contassimples.rs'/>
+        </Shortcut>
+        <RegistryValue Root='HKCU' Key='Software\andrelnicolini\Fechou a Conta' Name='AtalhoMenu' Type='integer' Value='1' KeyPath='yes'/>
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id='DesktopFolder'>
+      <Component Id='AtalhoArea' Guid='3E8B5C19-7D24-4A6F-B0C2-8F1D9E3A5B42'>
+        <Shortcut Id='AtalhoAreaDeTrabalho' Name='Fechou a Conta!' Description='Contas a pagar e a receber'
+                  Target='[APPLICATIONFOLDER]fechou-a-conta.exe' WorkingDirectory='APPLICATIONFOLDER' Icon='icone.ico'>
+          <ShortcutProperty Key='System.AppUserModel.ID' Value='com.andre.contassimples.rs'/>
+        </Shortcut>
+        <RegistryValue Root='HKCU' Key='Software\andrelnicolini\Fechou a Conta' Name='AtalhoArea' Type='integer' Value='1' KeyPath='yes'/>
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id='Tudo' Title='Fechou a Conta!' Level='1'>
+      <ComponentRef Id='Programa'/>
+      <ComponentRef Id='AtalhoMenu'/>
+      <ComponentRef Id='AtalhoArea'/>
+    </Feature>
+  </Product>
+</Wix>

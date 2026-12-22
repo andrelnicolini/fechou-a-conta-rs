@@ -1,0 +1,36 @@
+# Instalador .msi: roda ao enviar uma tag v* (ex.: v0.2.0) e anexa o .msi a uma release com esse nome.
+# A versão vem do Cargo.toml; a tag precisa ser igual a ela.
+name: Release MSI
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  msi:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
+        run: |
+          choco install strawberryperl -y --no-progress
+          "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" | Out-File -Append $env:GITHUB_ENV
+      - name: WiX Toolset 3.14 (instalado aqui: as imagens novas do GitHub não trazem)
+        run: |
+          Invoke-WebRequest https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
+          Expand-Archive wix.zip -DestinationPath C:\wix314
+          cargo install cargo-wix --locked
+      - name: Tag igual à versão
+        run: |
+          $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq "fechou-a-conta" | ForEach-Object version
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} diferente da versão $v do Cargo.toml" }
+          "VERSAO=$v" | Out-File -Append $env:GITHUB_ENV
+      - name: Gerar o .msi
+        working-directory: app
+        run: cargo wix -p fechou-a-conta --bin-path C:\wix314 --nocapture --output "..\FechouAConta-$env:VERSAO.msi"
+      - name: Publicar na release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "${{ github.ref_name }}" "FechouAConta-$env:VERSAO.msi" --title "Fechou a Conta! $env:VERSAO" --notes "Instalador para Windows (por usuário, não pede administrador). Sem assinatura de código: o Windows pode mostrar o aviso do SmartScreen; clique em Mais informações › Executar assim mesmo."
