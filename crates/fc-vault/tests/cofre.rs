@@ -21,7 +21,12 @@ fn senha_certa_abre_errada_nao() {
     let aberto = Cofre::desbloquear(dir.path(), "p1", &s("senha certa")).unwrap();
     assert_eq!(*aberto.chave_banco().expose_secret(), chave);
     assert!(matches!(Cofre::desbloquear(dir.path(), "p1", &s("senha errada")), Err(ErroCofre::SenhaErrada)));
-    // logo depois do erro, nem a senha certa entra: tem que esperar
+    // logo depois do erro, nem a senha certa entra: tem que esperar. A espera do 1º erro é de 1 s contado em
+    // segundos inteiros e pode acabar durante o Argon2; com 5 erros (16 s) o teste não depende do relógio.
+    let arq = dir.path().join("tentativas.json");
+    let mut t: serde_json::Value = serde_json::from_slice(&std::fs::read(&arq).unwrap()).unwrap();
+    t["erros"] = 5.into();
+    std::fs::write(&arq, t.to_string()).unwrap();
     assert!(matches!(Cofre::desbloquear(dir.path(), "p1", &s("senha certa")), Err(ErroCofre::Espere { .. })));
     // apagar tentativas.json zera a espera, mas a senha errada continua errada
     std::fs::remove_file(dir.path().join("tentativas.json")).unwrap();

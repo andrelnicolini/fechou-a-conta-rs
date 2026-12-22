@@ -309,8 +309,9 @@ component BlocoProximos inherits Quadro {
     }
 }
 
-component BlocoRosca inherits Quadro {
-    titulo: "Para onde vai cada R$ 100 que entra";
+// anel e legenda da rosca: no Dashboard e no Relatório do mês
+export component Rosca inherits VerticalLayout {
+    spacing: 12px;
     if Pn.rosca-vazia: Vazio { text: "Sem entradas nem contas neste mês."; }
     if !Pn.rosca-vazia: HorizontalLayout {
         spacing: 18px;
@@ -343,6 +344,11 @@ component BlocoRosca inherits Quadro {
         }
     }
     if Pn.rosca-aviso != "": Text { text: Pn.rosca-aviso; color: Tema.negativo; wrap: word-wrap; }
+}
+
+component BlocoRosca inherits Quadro {
+    titulo: "Para onde vai cada R$ 100 que entra";
+    Rosca { }
 }
 
 component GraficoMeses inherits Quadro {

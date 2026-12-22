@@ -650,6 +650,29 @@ fn detalhes(d: &Dados, m: AnoMes) -> Detalhes {
     (barras(cats), barras(fontes), barras(maiores), barras(lojas), orcs)
 }
 
+/// A rosca "Para onde vai cada R$ 100" (no Dashboard e no Relatório do mês).
+pub fn mostrar_rosca(pn: &Pn, d: &Dados, m: AnoMes) {
+    let r = an::resumo_mes(d, m);
+    pn.set_rosca_vazia(r.entradas.0 == 0 && r.contas == 0);
+    pn.set_rosca_aviso(if r.saidas > r.entradas && r.entradas.0 > 0 {
+        format!("⚠️ As contas do mês passam das entradas em {}.", r.saidas - r.entradas).into()
+    } else {
+        SharedString::new()
+    });
+    pn.set_fatias(modelo(
+        fatias(d, m)
+            .into_iter()
+            .map(|(nome, x100, cmd, c)| Fatia {
+                nome: nome.into(),
+                valor: format!("R$\u{a0}{x100:.0}").into(),
+                cmd: cmd.into(),
+                sobra: c.is_none(),
+                cor: c.unwrap_or_default(),
+            })
+            .collect(),
+    ));
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let (m, hoje) = (e.mes, e.hoje);
@@ -713,25 +736,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         }
         None => pn.set_fluxo_vazio(true),
     }
-    let r = an::resumo_mes(d, m);
-    pn.set_rosca_vazia(r.entradas.0 == 0 && r.contas == 0);
-    pn.set_rosca_aviso(if r.saidas > r.entradas && r.entradas.0 > 0 {
-        format!("⚠️ As contas do mês passam das entradas em {}.", r.saidas - r.entradas).into()
-    } else {
-        SharedString::new()
-    });
-    pn.set_fatias(modelo(
-        fatias(d, m)
-            .into_iter()
-            .map(|(nome, x100, cmd, c)| Fatia {
-                nome: nome.into(),
-                valor: format!("R$\u{a0}{x100:.0}").into(),
-                cmd: cmd.into(),
-                sobra: c.is_none(),
-                cor: c.unwrap_or_default(),
-            })
-            .collect(),
-    ));
+    mostrar_rosca(&pn, d, m);
     let (prox, mais) = proximos(d, hoje);
     pn.set_proximos(modelo(prox));
     pn.set_prox_mais(i32::try_from(mais).unwrap_or(i32::MAX));

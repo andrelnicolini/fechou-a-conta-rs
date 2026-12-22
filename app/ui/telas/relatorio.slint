@@ -1,8 +1,170 @@
-// Tela "Relatório do mês": vazia até o passo 13e, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Relatório do mês" (renderRelatorio): cartões, entradas por fonte, saídas por categoria com a rosca,
+// todos os lançamentos, lojas e itens das notas. Os botões geram o PDF caprichado e a planilha CSV.
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo } from "../comum.slint";
+import { Painel } from "contas.slint";
+import { Rosca } from "painel.slint";
 
-export component TelaRelatorio inherits TelaVazia {
-    icone: "📑";
-    titulo: "Relatório do mês";
-    passo: "13e";
+// uma linha de tabela: c = células; neg pinta o valor de vermelho; total em negrito; tom -1 pinta a situação
+export struct LinhaRl { c: [string], neg: bool, total: bool, tom: int }
+
+export global Rl {
+    in property <[Resumo]> cards;
+    in property <[LinhaRl]> entradas;
+    in property <[LinhaRl]> saidas;
+    in property <[LinhaRl]> lancamentos;
+    in property <[LinhaRl]> lojas;
+    in property <[LinhaRl]> itens;
+    callback pdf();
+    callback csv();
+}
+
+// Colunas alinhadas: cada uma ocupa a sua parte (larg) da largura; os números ficam à direita.
+component Tabela inherits VerticalLayout {
+    in property <[string]> cab;
+    in property <[float]> larg;
+    in property <[bool]> num;
+    in property <[LinhaRl]> linhas;
+    in property <string> vazio;
+    // coluna do valor (verde ou vermelho) e da situação; -1 = nenhuma
+    in property <int> col-valor: -1;
+    in property <int> col-sit: -1;
+    HorizontalLayout {
+        spacing: 10px;
+        padding-bottom: 6px;
+        for t[i] in root.cab: Text {
+            horizontal-stretch: root.larg[i];
+            preferred-width: 0;
+            min-width: 0;
+            text: t;
+            color: Tema.apagado;
+            font-weight: 600;
+            wrap: word-wrap;
+            horizontal-alignment: root.num[i] ? right : left;
+        }
+    }
+    Rectangle { height: 1px; background: Tema.borda; }
+    if root.linhas.length == 0: Text {
+        text: root.vazio;
+        color: Tema.apagado;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        min-height: 44px;
+        vertical-alignment: center;
+    }
+    for l in root.linhas: VerticalLayout {
+        HorizontalLayout {
+            padding-top: 7px;
+            padding-bottom: 7px;
+            spacing: 10px;
+            for t[i] in l.c: Text {
+                horizontal-stretch: root.larg[i];
+                preferred-width: 0;
+                min-width: 0;
+                text: Tema.discreto && root.num[i] && i == root.col-valor ? "•••" : t;
+                wrap: word-wrap;
+                font-weight: l.total ? 700 : 400;
+                color: i == root.col-valor ? (l.neg ? Tema.negativo : #16a34a) : i == root.col-sit && l.tom < 0 ? Tema.negativo : Tema.texto;
+                horizontal-alignment: root.num[i] ? right : left;
+            }
+        }
+        Rectangle { height: 1px; background: Tema.borda; }
+    }
+}
+
+component Secao inherits Painel {
+    in property <string> titulo;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        alignment: start;
+        Text { text: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.15; font-weight: 700; wrap: word-wrap; }
+        @children
+    }
+}
+
+export component TelaRelatorio inherits Rectangle {
+    in property <string> vis;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Botao { texto: "📄 Relatório em PDF (com capa e gráficos)"; primario: true; clicked => { Rl.pdf(); } }
+                Botao { texto: "⬇️ Exportar planilha (CSV)"; clicked => { Rl.csv(); } }
+            }
+            Cartoes { itens: Rl.cards; }
+            HorizontalLayout {
+                spacing: 16px;
+                Secao {
+                    horizontal-stretch: 1;
+                    min-width: 360px;
+                    titulo: "Entradas por fonte";
+                    Tabela {
+                        cab: ["Fonte", "Previsto", "Recebido"];
+                        larg: [2, 1, 1];
+                        num: [false, true, true];
+                        linhas: Rl.entradas;
+                        vazio: "Nenhuma entrada neste mês.";
+                    }
+                }
+                Secao {
+                    horizontal-stretch: 1;
+                    min-width: 420px;
+                    titulo: "Saídas por categoria";
+                    Rosca { }
+                    Tabela {
+                        cab: ["Categoria", "Previsto", "Pago", "% das saídas"];
+                        larg: [2, 1.2, 1.2, 1];
+                        num: [false, true, true, true];
+                        linhas: Rl.saidas;
+                        vazio: "Nenhuma saída neste mês.";
+                    }
+                }
+            }
+            Secao {
+                titulo: "Todos os lançamentos do mês";
+                Tabela {
+                    cab: ["Data", "Tipo", "Descrição", "Categoria / fonte", "Banco", "Valor", "Situação"];
+                    larg: [1, 0.8, 2.4, 1.6, 1.2, 1.2, 1.3];
+                    num: [false, false, false, false, false, true, false];
+                    linhas: Rl.lancamentos;
+                    vazio: "Nenhum lançamento neste mês.";
+                    col-valor: 5;
+                    col-sit: 6;
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                Secao {
+                    horizontal-stretch: 1;
+                    min-width: 360px;
+                    titulo: "🏪 Onde gastei (lojas)";
+                    Tabela {
+                        cab: ["Loja / estabelecimento", "Compras", "Total"];
+                        larg: [2.4, 0.8, 1.2];
+                        num: [false, true, true];
+                        linhas: Rl.lojas;
+                        vazio: "Sem lojas neste mês: importe notas fiscais ou preencha a loja no 📎 das contas.";
+                    }
+                }
+                Secao {
+                    horizontal-stretch: 1;
+                    min-width: 420px;
+                    titulo: "🛒 Com o que gastei (itens das notas fiscais)";
+                    Tabela {
+                        cab: ["Item", "Loja", "Qtd.", "Total"];
+                        larg: [2.2, 1.6, 0.7, 1.1];
+                        num: [false, false, true, true];
+                        linhas: Rl.itens;
+                        vazio: "Importe o XML das notas fiscais (ou digite os itens no 📎 da conta) para ver o que comprou.";
+                    }
+                }
+            }
+        }
+    }
 }

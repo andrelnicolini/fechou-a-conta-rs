@@ -4,7 +4,7 @@
 
 | Tela / função | O que tem | Passo |
 |---|---|---|
-| `painel` | Dashboard: blocos configuráveis (`painelOrdem`, `painelOcultos`), abas Resumo/Detalhes, avisos, rosca "para onde vai cada R$ 100" | 13e (Dashboard e "🧩 Blocos" feitos; Relatório do mês: parte 3) |
+| `painel` | Dashboard: blocos configuráveis (`painelOrdem`, `painelOcultos`), abas Resumo/Detalhes, avisos, rosca "para onde vai cada R$ 100" | 13e (feito) |
 | `contas` | Contas a pagar: filtros, marcar paga (com desconto), várias de uma vez, painel lateral da conta | 13a (feito) |
 | `receb` | Contas a receber / entradas do mês | 13a (feito) |
 | `entradas` | Fontes de entrada (plats), lembrete por dia | 13a (feito; o aviso "Lançar Salário de …" aparece no dashboard, 13e) |
@@ -19,7 +19,7 @@
 | `gastos` | Gastos por produto ("com o que gastei", `prodPainel`; o `itemPainel` é o painel de conta, feito no 13a) | 13c (feito) |
 | `extrato` | Importar OFX/CSV, conciliação, saldo banco × app (sem arrastar o arquivo: o botão abre o diálogo do Windows) | 13d (feito) |
 | `saldos` | Saldos do fim do mês por banco e aplicação (o "Novo cofrinho" rápido desta tela só existe no celular; no notebook fica em Aplicações) | 13d (feito) |
-| `relatorio` | Relatório do mês, PDF, CSV | 13e |
+| `relatorio` | Relatório do mês, PDF, CSV | 13e (feito) |
 | `anual` | Relatório anual e PDF | 13g |
 | `comparar` | Comparar meses | 13g |
 | `projecao` | Projeção dos próximos meses | 13g |
