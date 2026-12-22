@@ -6,6 +6,7 @@ mod acesso;
 mod estado;
 mod leitura;
 mod registro;
+mod rotina;
 mod servicos;
 mod sistema;
 mod telas;
@@ -156,6 +157,14 @@ fn main() -> Result<(), slint::PlatformError> {
     tema::ligar(&ui, &estado);
     acesso::tela::ligar(&ui, &estado);
     sistema::atender_chamadas(ui.as_weak());
+    // de hora em hora: o aviso do dia e o backup automático (ao entrar, `acesso::tela` já roda os dois)
+    let rotina = slint::Timer::default();
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    rotina.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(3600), move || {
+        if let Some(ui) = fraca.upgrade() {
+            rotina::rodar(&ui, &est);
+        }
+    });
     // aberto pelo Windows: só o ícone perto do relógio (se ele falhar, abre a janela para não sumir de vez)
     if !abertura.minimizado || sistema::iniciar_bandeja(&ui.as_weak()).is_err() {
         sistema::mostrar_janela(&ui);

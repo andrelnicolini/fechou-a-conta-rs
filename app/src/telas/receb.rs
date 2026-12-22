@@ -394,6 +394,9 @@ pub(super) fn ao_receber(ui: &Principal, estado: &Estado, id: Id) {
     let mut e = estado.borrow_mut();
     let Some(recebeu) = alternar(&mut e.dados, &id) else { return };
     let texto = if recebeu { "✅ Entrada recebida" } else { "↩️ Recebimento desfeito" };
+    if recebeu {
+        servicos::tocar(&e.dados, servicos::Som::Recebido);
+    }
     let (fraca, est) = (ui.as_weak(), estado.clone());
     servicos::avisar_com(ui, texto, "Desfazer", move || {
         let Some(ui) = fraca.upgrade() else { return };

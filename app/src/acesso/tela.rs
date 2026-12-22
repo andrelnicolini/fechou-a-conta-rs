@@ -409,6 +409,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::telas::config::dados::automatico(ui, &mut e);
     // e o PDF do mês que passou, se o "Relatório automático" está ligado
     crate::telas::config::relatorios::automatico(ui, &mut e);
+    // e o aviso do dia, se já deu o horário
+    crate::rotina::avisar(ui, &mut e);
     drop(e);
     // se o tablet gravou algo mais novo na pasta da sincronização, oferece carregar
     crate::telas::config::sync::verificar(ui, &est);

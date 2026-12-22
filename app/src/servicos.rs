@@ -91,13 +91,21 @@ pub fn ligar(ui: &Principal) {
     });
 }
 
-/// Sons do original (`tocar`): pagar, receber, erro…
+/// Sons do original (`tocar`): pagar, receber e o aviso do dia.
 #[derive(Clone, Copy, Debug)]
 pub enum Som {
     Pago,
     Recebido,
-    Erro,
+    Aviso,
 }
 
-/// shortcut: sem som ainda; o passo 14 toca os sons (com o liga/desliga `sons` das Configurações).
-pub fn tocar(_som: Som) {}
+/// Um som curto, só com "Sons" ligado nas Configurações (as mesmas notas do original).
+pub fn tocar(d: &fc_core::entidades::Dados, som: Som) {
+    if !d.cfg.extras.get("sons").and_then(serde_json::Value::as_bool).unwrap_or(false) {
+        return;
+    }
+    crate::sistema::bipar(match som {
+        Som::Pago | Som::Recebido => &[523, 784],
+        Som::Aviso => &[660, 520],
+    });
+}

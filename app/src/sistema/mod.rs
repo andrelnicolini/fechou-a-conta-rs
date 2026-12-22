@@ -90,6 +90,78 @@ mod win {
     }
 }
 
+/// Toca as notas (Hz) em sequência, sem travar a tela.
+pub fn bipar(notas: &'static [u32]) {
+    #[cfg(windows)]
+    std::thread::spawn(move || {
+        for f in notas {
+            // SAFETY: só frequência e duração
+            let _ = unsafe { windows::Win32::System::Diagnostics::Debug::Beep(*f, 110) };
+        }
+    });
+    #[cfg(not(windows))]
+    let _ = notas;
+}
+
+/// Id do app para as notificações (o mesmo que o atalho do instalador vai levar).
+pub const AUMID: &str = "com.andre.contassimples.rs";
+
+#[cfg(windows)]
+static ULTIMA: std::sync::Mutex<Option<windows::UI::Notifications::ToastNotification>> = std::sync::Mutex::new(None);
+
+fn xml(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// Notificação do Windows; clicar nela abre a janela no Dashboard.
+///
+/// # Errors
+/// Se o Windows recusar (notificações desligadas para o app, por exemplo).
+pub fn notificar(titulo: &str, texto: &str, fraca: slint::Weak<Principal>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows::Data::Xml::Dom::XmlDocument;
+        use windows::Foundation::TypedEventHandler;
+        use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+        use windows::core::HSTRING;
+
+        // sem atalho no Menu Iniciar (antes do instalador), o Windows aceita o id registrado aqui
+        let chave = format!("Software\\Classes\\AppUserModelId\\{AUMID}");
+        if let Ok(k) = windows_registry::CURRENT_USER.create(&chave) {
+            let _ = k.set_string("DisplayName", NOME);
+        }
+        let corpo = format!(
+            "<toast><visual><binding template='ToastGeneric'><text>{}</text><text>{}</text></binding></visual></toast>",
+            xml(titulo),
+            xml(texto)
+        );
+        let r: windows::core::Result<()> = (|| {
+            let doc = XmlDocument::new()?;
+            doc.LoadXml(&HSTRING::from(corpo))?;
+            let toast = ToastNotification::CreateToastNotification(&doc)?;
+            toast.Activated(&TypedEventHandler::new(move |_, _| {
+                let _ = fraca.upgrade_in_event_loop(|ui| {
+                    mostrar_janela(&ui);
+                    ui.invoke_ir_para("painel".into(), slint::SharedString::new());
+                });
+                Ok(())
+            }))?;
+            ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)?;
+            // guarda a última: sem ela o clique não chega até aqui
+            if let Ok(mut u) = ULTIMA.lock() {
+                *u = Some(toast);
+            }
+            Ok(())
+        })();
+        r.map_err(|e| e.message())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (titulo, texto, fraca);
+        Ok(())
+    }
+}
+
 thread_local! {
     static BANDEJA: RefCell<Option<tray_icon::TrayIcon>> = const { RefCell::new(None) };
 }
@@ -216,5 +288,12 @@ mod testes {
     fn le_minimizado() {
         assert!(super::abertura(["app".into(), "--minimizado".into()]).minimizado);
         assert!(!super::abertura(["app".into()]).minimizado);
+    }
+
+    /// Mostra uma notificação de verdade: `cargo test -p fechou-a-conta -- --ignored notificacao`.
+    #[test]
+    #[ignore = "mostra uma notificação na tela"]
+    fn notificacao_de_verdade() {
+        super::notificar("Fechou a Conta!", "Teste do aviso diário <ok> & pronto.", slint::Weak::default()).unwrap();
     }
 }

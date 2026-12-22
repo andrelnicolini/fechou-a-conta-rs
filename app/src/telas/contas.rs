@@ -1254,7 +1254,7 @@ fn ao_confirmar_pagamento(ui: &Principal, e: &mut AppEstado) {
     pagar(c, valor, &motivo);
     let eco = economia(c);
     let aviso = format!("✅ {} paga{}", c.desc, if eco.0 > 0 { format!(" · economizou {eco}") } else { String::new() });
-    servicos::tocar(servicos::Som::Pago);
+    servicos::tocar(&e.dados, servicos::Som::Pago);
     LISTAS.with(|l| l.borrow_mut().pagando = None);
     ct.set_pagar_visivel(false);
     servicos::avisar(ui, &aviso);
@@ -1329,6 +1329,7 @@ fn ligar_massa(ui: &Principal, estado: &Estado) {
     };
     ct.on_massa_pagar(com_massa(|d, ids| {
         let (n, soma) = pagar_varias(d, ids);
+        servicos::tocar(d, servicos::Som::Pago);
         Some(format!("✅ {n} conta(s) paga(s) · {soma}"))
     }));
     ct.on_massa_excluir(com_massa(|d, ids| Some(format!("🗑️ {} conta(s) excluída(s)", excluir_varias(d, ids)))));

@@ -826,8 +826,8 @@ fn favorito(ui: &Principal, estado: &Estado, i: i32) {
         return;
     };
     gravar(ui, &mut e);
+    crate::servicos::tocar(&e.dados, crate::servicos::Som::Pago);
     drop(e);
-    crate::servicos::tocar(crate::servicos::Som::Pago);
     let (fraca, est) = (ui.as_weak(), estado.clone());
     let valor = f.valor.unwrap_or_default();
     crate::servicos::avisar_com(ui, &format!("⚡ {} lançada e paga hoje ({valor})", f.desc), "Desfazer", move || {

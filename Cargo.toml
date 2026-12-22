@@ -87,3 +87,7 @@ opt-level = 3
 
 [profile.dev.package.blake2]
 opt-level = 3
+
+# sem símbolos de depuração nas dependências: a pasta target passou de 70 GB e encheu o disco
+[profile.dev.package."*"]
+debug = false
