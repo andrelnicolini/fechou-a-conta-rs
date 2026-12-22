@@ -262,6 +262,10 @@ fn ligar_sessao(ui: &Principal) {
             if ui.global::<Ac>().get_fase() == "app" && estado().borrow().deve_bloquear(Instant::now()) {
                 bloquear(&ui);
             }
+            // e o backup automático no intervalo escolhido (o original confere de hora em hora)
+            if ui.global::<Ac>().get_fase() == "app" {
+                crate::telas::config::dados::automatico(&ui, &mut estado().borrow_mut());
+            }
         });
     });
 }
@@ -329,6 +333,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::telas::receb::reiniciar();
     crate::telas::comissoes::reiniciar();
     crate::mostrar(ui, &e);
+    // backup automático "ao abrir o app" (se o último tem mais de backupHoras)
+    crate::telas::config::dados::automatico(ui, &mut e);
     ui.invoke_focar();
 }
 

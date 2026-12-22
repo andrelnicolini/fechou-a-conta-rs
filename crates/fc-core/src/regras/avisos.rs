@@ -125,10 +125,10 @@ pub fn avisos_extras(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: boo
         let limite = if cfg.backup_dias == 0 { 15 } else { i64::from(cfg.backup_dias) };
         match dd {
             None if d.contas.len() > 5 => {
-                avisos.push(AvisoExtra { icone: "💾", texto: "Nenhum backup ainda".into(), ir: "config" });
+                avisos.push(AvisoExtra { icone: "💾", texto: "Nenhum backup ainda".into(), ir: "config/dados" });
             }
             Some(n) if n >= limite => {
-                avisos.push(AvisoExtra { icone: "💾", texto: format!("{n} dias sem backup"), ir: "config" });
+                avisos.push(AvisoExtra { icone: "💾", texto: format!("{n} dias sem backup"), ir: "config/dados" });
             }
             _ => {}
         }

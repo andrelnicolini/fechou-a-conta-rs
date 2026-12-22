@@ -48,6 +48,12 @@ impl From<fc_vault::ErroCofre> for Erro {
     }
 }
 
+impl From<fc_sync::backup::ErroBackup> for Erro {
+    fn from(e: fc_sync::backup::ErroBackup) -> Self {
+        Self(format!("Não deu para fazer o backup: {e}."))
+    }
+}
+
 impl From<fc_store::ErroBase> for Erro {
     fn from(e: fc_store::ErroBase) -> Self {
         Self(format!("Não deu para abrir os dados do perfil: {e}."))
@@ -68,6 +74,18 @@ pub fn raiz() -> PathBuf {
     }
     directories::ProjectDirs::from("br", "andrelnicolini", "Fechou a Conta")
         .map_or_else(|| PathBuf::from("perfis"), |d| d.data_dir().join("perfis"))
+}
+
+/// Pasta padrão dos backups `.fcbak`: `Documentos/Fechou a Conta/backups` (o app antigo usa `Minhas Contas`, com
+/// JSON sem cifra: as duas não se misturam). Com `FC_DADOS`, fica dentro dela, para os testes não mexerem nos Documentos.
+#[must_use]
+pub fn pasta_backups_padrao() -> PathBuf {
+    if let Some(p) = std::env::var_os("FC_DADOS") {
+        return PathBuf::from(p).join("backups");
+    }
+    directories::UserDirs::new()
+        .and_then(|u| u.document_dir().map(|d| d.join("Fechou a Conta").join("backups")))
+        .unwrap_or_else(|| raiz().with_file_name("backups"))
 }
 
 /// O nome do perfil vira nome de pasta: sem caracteres proibidos no Windows nem nomes reservados.
@@ -196,7 +214,7 @@ impl Sessao {
         Self::criar_com(raiz, nome, senha, dados, Kdf::PADRAO)
     }
 
-    fn criar_com(
+    pub(crate) fn criar_com(
         raiz: &Path,
         nome: &str,
         senha: &SecretString,
@@ -296,6 +314,41 @@ impl Sessao {
     #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]
     pub fn novo_codigo(&self) -> Result<CodigoRecuperacao, Erro> {
         Ok(self.cofre.novo_codigo(&self.pasta)?)
+    }
+
+    /// Backup `.fcbak` deste perfil em `destino`, com rodízio (`manter`, de 5 a 500). Devolve o arquivo criado.
+    ///
+    /// # Errors
+    /// Erro de disco, do banco ou do ZIP (o arquivo pela metade não fica).
+    pub fn backup(
+        &self,
+        destino: &Path,
+        manter: usize,
+        agora: chrono::DateTime<chrono::Local>,
+    ) -> Result<PathBuf, Erro> {
+        Ok(fc_sync::backup::fazer(
+            &self.base,
+            self.cofre.chave_banco(),
+            &self.pasta,
+            destino,
+            self.perfil(),
+            agora,
+            manter,
+        )?)
+    }
+
+    /// Comprovantes guardados no banco ("O que está guardado").
+    #[must_use]
+    pub fn qtd_anexos(&self) -> Option<usize> {
+        fc_store::anexos::contar(self.base.conexao()).ok()
+    }
+
+    /// Tamanho do banco cifrado em bytes, com o `-wal` (onde ficam as gravações recentes até o SQLite juntar).
+    #[must_use]
+    pub fn tamanho(&self) -> Option<u64> {
+        let banco = std::fs::metadata(self.pasta.join(BANCO)).ok()?.len();
+        let wal = std::fs::metadata(self.pasta.join(format!("{BANCO}-wal"))).map_or(0, |m| m.len());
+        Some(banco + wal)
     }
 
     #[must_use]

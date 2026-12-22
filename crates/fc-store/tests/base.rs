@@ -97,6 +97,7 @@ fn anexos_ficam_cifrados_no_banco() {
     };
     fc_store::anexos::guardar(b.conexao(), &a).unwrap();
     assert_eq!(fc_store::anexos::ler(b.conexao(), "an1").unwrap(), Some(a.clone()));
+    assert_eq!(fc_store::anexos::contar(b.conexao()).unwrap(), 1);
     assert!(fc_store::anexos::apagar(b.conexao(), "an1").unwrap());
     assert_eq!(fc_store::anexos::ler(b.conexao(), "an1").unwrap(), None);
     // órfãos: só sai o que nenhuma conta usa

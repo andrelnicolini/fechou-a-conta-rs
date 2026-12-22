@@ -222,8 +222,13 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
         }
     }
     for x in avisos_extras(d, hoje, agora, demo) {
-        let botao = if x.ir == "extrato" { "Importar" } else { "Ver" };
-        it.push(aviso(x.icone, x.texto, botao, &format!("ir:{}/", x.ir)));
+        let botao = match x.ir {
+            "extrato" => "Importar",
+            "config/dados" => "Fazer backup",
+            _ => "Ver",
+        };
+        let ir = if x.ir.contains('/') { format!("ir:{}", x.ir) } else { format!("ir:{}/", x.ir) };
+        it.push(aviso(x.icone, x.texto, botao, &ir));
     }
     if ligado(d, "avSaldos")
         && let Some(ls) = lembrete_saldos(d, hoje)

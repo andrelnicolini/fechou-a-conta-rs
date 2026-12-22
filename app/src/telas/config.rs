@@ -2,6 +2,7 @@
 //! do original (gravada pelo oráculo em `constantes.json`) e são desenhadas por um só componente; as seções com
 //! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
+pub mod dados;
 mod seguranca;
 
 use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
@@ -34,7 +35,7 @@ const FALTA: [(&str, &str); 11] = [
     ("relatorios", "o que vai no PDF e exportar para Excel"),
     ("comportamento", "atalhos de teclado"),
     ("sync", "PC e tablet com os mesmos dados e o histórico"),
-    ("dados", "backup, o que está guardado, modo demonstração e zona de perigo"),
+    ("dados", "restaurar um backup"),
     ("app", "ajuda, tour e novidades"),
 ];
 
@@ -249,6 +250,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         super::painel::mostrar_blocos(&ui.global::<Pn>(), d);
     }
     seguranca::mostrar(ui, e);
+    dados::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -284,6 +286,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         .collect();
     cf.set_secoes(modelo(secoes));
     seguranca::ligar(ui);
+    dados::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {

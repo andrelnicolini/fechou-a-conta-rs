@@ -1,0 +1,105 @@
+// Configurações › Backup e dados: Backup, O que está guardado, Modo demonstração e Zona de perigo (aba "dados"
+// do original). A lógica fica em src/telas/config/dados.rs; os dados de exemplo usam o mesmo Ac.demo() da entrada.
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+import { Bloco, Dica } from "../aparencia.slint";
+import { Ac } from "acesso.slint";
+
+export struct InfoPar { a: string, b: string }
+
+export global CfDados {
+    in property <bool> com-sessao;
+    in property <int> horas;
+    in property <string> info;
+    in property <string> pasta;
+    in property <[InfoPar]> resumo;
+    callback backup-agora();
+    callback escolher-pasta();
+    callback abrir-pasta();
+    callback exportar-json();
+    callback apagar-tudo();
+}
+
+component Info inherits Text {
+    color: Tema.apagado;
+    wrap: word-wrap;
+}
+
+export component SecaoDados inherits VerticalLayout {
+    spacing: 16px;
+    Bloco {
+        titulo: "💾 Backup";
+        if CfDados.com-sessao: Text {
+            text: "Backup automático ligado: ao entrar no app e a cada " + CfDados.horas + " hora(s). O arquivo .fcbak é cifrado: abre com a senha que o perfil tinha no dia (ou com o código de recuperação).";
+            color: Tema.texto;
+            wrap: word-wrap;
+        }
+        if CfDados.com-sessao: Info { text: CfDados.info; }
+        if CfDados.com-sessao: Info { text: "Pasta: " + CfDados.pasta; }
+        if CfDados.com-sessao: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Botao { texto: "💾 Fazer backup agora"; primario: true; clicked => { CfDados.backup-agora(); } }
+            Botao { texto: "📁 Escolher pasta…"; clicked => { CfDados.escolher-pasta(); } }
+            Botao { texto: "📂 Abrir pasta dos backups"; clicked => { CfDados.abrir-pasta(); } }
+        }
+        if CfDados.com-sessao: Dica { text: "Dica: escolha uma pasta do Google Drive ou do OneDrive para ter uma cópia fora deste computador."; }
+        if !CfDados.com-sessao: Info { text: "Nos dados de exemplo não há backup: nada aqui é gravado."; }
+        HorizontalLayout {
+            alignment: start;
+            Botao { texto: "📄 Exportar backup legível (.json)"; clicked => { CfDados.exportar-json(); } }
+        }
+        Dica { text: "Sem cifra, no formato do app antigo: serve para levar os dados a outro programa. Guarde com cuidado."; }
+    }
+    Bloco {
+        titulo: "📊 O que está guardado";
+        VerticalLayout {
+            for l in CfDados.resumo: VerticalLayout {
+                HorizontalLayout {
+                    padding-top: 9px;
+                    padding-bottom: 9px;
+                    spacing: 16px;
+                    Text { text: l.a; color: Tema.apagado; horizontal-stretch: 1; wrap: word-wrap; }
+                    Text { text: l.b; color: Tema.texto; font-weight: 700; horizontal-alignment: right; }
+                }
+                Rectangle { height: 1px; background: Tema.borda; }
+            }
+        }
+    }
+    Bloco {
+        titulo: "🧪 Modo demonstração";
+        Info {
+            text: Ac.em-demo
+                ? "Você está vendo os dados de exemplo. Para voltar aos seus dados, clique em “Sair do exemplo” e entre com a sua senha."
+                : "Mostra o app cheio de dados fictícios (uma família com 12 meses de contas, cartão, aplicações e extrato), para testar e conhecer as telas. Seus dados ficam guardados: para voltar, clique em “Sair do exemplo” e entre com a sua senha.";
+        }
+        HorizontalLayout {
+            alignment: start;
+            Botao {
+                texto: Ac.em-demo ? "Recomeçar os dados de exemplo" : "Ver com dados de exemplo";
+                primario: !Ac.em-demo;
+                clicked => { Ac.demo(); }
+            }
+        }
+    }
+    if CfDados.com-sessao: Bloco {
+        titulo: "⚠️ Zona de perigo";
+        Info { text: "Apaga contas, entradas, bancos, cartões, documentos e comprovantes deste perfil. Antes, o app guarda uma cópia na pasta de backups. A senha e o PIN continuam."; }
+        HorizontalLayout {
+            alignment: start;
+            Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: #dc2626;
+                background: perigo.has-hover ? #dc262633 : transparent;
+                width: rotulo.preferred-width + 36px;
+                height: rotulo.preferred-height + 22px;
+                accessible-role: button;
+                accessible-label: "Apagar todos os dados";
+                accessible-action-default => { CfDados.apagar-tudo(); }
+                rotulo := Text { text: "🗑️ Apagar todos os dados"; color: #ef4444; font-weight: 700; }
+                perigo := TouchArea { mouse-cursor: pointer; clicked => { CfDados.apagar-tudo(); } }
+            }
+        }
+    }
+}

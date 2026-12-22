@@ -29,6 +29,15 @@ pub fn guardar(c: &Connection, a: &Anexo) -> Result<(), ErroBase> {
     Ok(())
 }
 
+/// Quantos anexos há no banco ("O que está guardado").
+///
+/// # Errors
+/// Erro de SQL.
+pub fn contar(c: &Connection) -> Result<usize, ErroBase> {
+    let n: i64 = c.query_row("SELECT count(*) FROM anexos", [], |r| r.get(0))?;
+    Ok(usize::try_from(n).unwrap_or(0))
+}
+
 /// # Errors
 /// Erro de SQL.
 pub fn ler(c: &Connection, id: &str) -> Result<Option<Anexo>, ErroBase> {
