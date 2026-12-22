@@ -246,6 +246,31 @@ impl Sessao {
         Ok(fc_store::anexos::apagar_orfaos(self.base.conexao(), &usados)?)
     }
 
+    /// Guarda o arquivo de uma conta (cifrado, dentro do banco do perfil).
+    ///
+    /// # Errors
+    /// Erro de SQL.
+    pub fn guardar_anexo(&self, id: &str, conta: &str, nome: &str, mime: &str, dados: &[u8]) -> Result<(), Erro> {
+        let a = fc_store::anexos::Anexo {
+            id: id.into(),
+            dono_tipo: "conta".into(),
+            dono_id: conta.into(),
+            nome: nome.into(),
+            mime: mime.into(),
+            dados: dados.to_vec(),
+            criado_em: chrono::Local::now().to_rfc3339(),
+        };
+        Ok(fc_store::anexos::guardar(self.base.conexao(), &a)?)
+    }
+
+    /// Os bytes de um arquivo guardado; `None` se não está neste aparelho.
+    ///
+    /// # Errors
+    /// Erro de SQL.
+    pub fn ler_anexo(&self, id: &str) -> Result<Option<Vec<u8>>, Erro> {
+        Ok(fc_store::anexos::ler(self.base.conexao(), id)?.map(|a| a.dados))
+    }
+
     /// # Errors
     /// Se o `chaves.json` não puder ser gravado.
     #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]

@@ -97,7 +97,7 @@ fn leitores_iguais_ao_original() {
             _ => "text/plain",
         };
         let sem_rede = |_: &str| Err(ErroSefaz::NaoEhSefaz);
-        let ctx = Contexto { hoje: hoje(), ocr: None, buscar: &sem_rede };
+        let ctx = Contexto { hoje: hoje(), ocr: None, paginas: None, buscar: &sem_rede };
         if matches!(ext.as_str(), "pdf" | "xml" | "txt") {
             let nome = p.file_name().and_then(|s| s.to_str()).unwrap_or_default();
             confere("lerDocumento", &base, &ler_documento(nome, mime, &fs::read(&p).expect("ler"), &ctx), &mut falhas);

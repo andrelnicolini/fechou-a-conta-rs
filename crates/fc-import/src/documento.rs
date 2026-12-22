@@ -19,11 +19,16 @@ use crate::texto::{dados_do_texto, ler_texto, tipo_por_texto};
 /// OCR: texto de uma imagem e a confiança (0 a 100).
 pub type Ocr<'a> = &'a dyn Fn(&[u8]) -> Option<(String, u8)>;
 
+/// As primeiras `n` páginas de um PDF desenhadas como imagem (PNG), como o `paginasPdf` do original.
+pub type Paginas<'a> = &'a dyn Fn(&[u8], usize) -> Vec<Vec<u8>>;
+
 /// O que o leitor precisa de fora.
 pub struct Contexto<'a> {
     pub hoje: NaiveDate,
     /// `None` = sem OCR neste aparelho.
     pub ocr: Option<Ocr<'a>>,
+    /// `None` = sem como desenhar PDF neste aparelho (PDF escaneado fica com o pouco texto que tiver).
+    pub paginas: Option<Paginas<'a>>,
     /// Página da nota na SEFAZ (normalmente `sefaz::buscar_pagina_nota`).
     pub buscar: &'a dyn Fn(&str) -> Result<String, ErroSefaz>,
 }
@@ -41,6 +46,9 @@ pub struct Leitura {
     pub conf: u8,
     #[serde(skip)]
     pub texto: String,
+    /// Imagem para a prévia da conferência: a própria foto ou a 1ª página do PDF.
+    #[serde(skip)]
+    pub previa: Vec<u8>,
 }
 
 fn num_da_chave(k: &str) -> String {
@@ -212,9 +220,26 @@ pub fn ler_documento(nome: &str, mime: &str, bytes: &[u8], ctx: &Contexto<'_>) -
     if pdf {
         r.texto = texto_pdf(bytes).unwrap_or_default();
         r.origem = "pdf";
-        // shortcut: PDF escaneado (só imagem) precisa desenhar a página para o OCR; sem renderizador de PDF aqui,
-        // fica com o pouco texto que tiver (docs/paridade.md). Trocar quando entrar o pdfium na tela 13c.
+        let pouco = pouco_texto(&r.texto);
+        let paginas = ctx.paginas.map_or_else(Vec::new, |f| f(bytes, if pouco { 3 } else { 1 }));
+        if pouco && !paginas.is_empty() {
+            // PDF escaneado: só imagem
+            r.origem = "ocr";
+            let mut partes = Vec::new();
+            for p in &paginas {
+                if let Some((t, conf)) = ctx.ocr.and_then(|ocr| ocr(p)) {
+                    partes.push(t);
+                    r.conf = r.conf.min(conf);
+                }
+                if qr.is_empty() {
+                    qr = ler_qr(p).unwrap_or_default();
+                }
+            }
+            r.texto = partes.join("\n");
+        }
+        r.previa = paginas.into_iter().next().unwrap_or_default();
     } else {
+        r.previa = bytes.to_vec();
         qr = ler_qr(bytes).unwrap_or_default();
         if acha(regex!(r"\d{44}"), &qr) {
             r.origem = "qr";
@@ -284,7 +309,7 @@ mod testes {
                 .expect("html");
         let pagina = parse_nfce_html(&html).expect("página");
         let buscar = |u: &str| if u == URL { Ok(html.clone()) } else { Err(ErroSefaz::NaoEhSefaz) };
-        let ctx = Contexto { hoje: hoje(), ocr: None, buscar: &buscar };
+        let ctx = Contexto { hoje: hoje(), ocr: None, paginas: None, buscar: &buscar };
         let r = ler_documento("cupom.png", "image/png", &png(URL), &ctx);
         assert_eq!((r.origem, r.tipo.as_str()), ("qr", "NFC-e"));
         assert_eq!(r.d.chave.as_deref(), Some("35261211222333000181650010000008911000012346"));
@@ -297,7 +322,7 @@ mod testes {
     #[test]
     fn sefaz_fora_do_ar_deixa_conferir() {
         let buscar = |_: &str| Err(ErroSefaz::Status(503));
-        let ctx = Contexto { hoje: hoje(), ocr: None, buscar: &buscar };
+        let ctx = Contexto { hoje: hoje(), ocr: None, paginas: None, buscar: &buscar };
         let r = ler_documento("cupom.png", "image/png", &png(URL), &ctx);
         assert_eq!(r.d.cnpj.as_deref(), Some("11222333000181"));
         assert!(r.duvidas.contains(&"total"), "{:?}", r.duvidas);
@@ -307,10 +332,33 @@ mod testes {
     fn foto_sem_qr_vai_para_o_ocr() {
         let ocr = |_: &[u8]| Some(("RECIBO\nRecebi de Fulano a importância de R$ 120,00\n10/12/2026".to_owned(), 80));
         let buscar = |_: &str| Err(ErroSefaz::NaoEhSefaz);
-        let ctx = Contexto { hoje: hoje(), ocr: Some(&ocr), buscar: &buscar };
+        let ctx = Contexto { hoje: hoje(), ocr: Some(&ocr), paginas: None, buscar: &buscar };
         let r = ler_documento("foto.jpg", "image/jpeg", &png("sem chave"), &ctx);
         assert_eq!((r.origem, r.tipo.as_str(), r.conf), ("ocr", "Recibo", 80));
         assert_eq!(r.d.total, Some(Centavos(12000)));
         assert!(r.duvidas.contains(&"total") && r.duvidas.contains(&"data"));
+        assert!(!r.previa.is_empty(), "a foto vira a prévia");
+    }
+
+    #[test]
+    fn pdf_escaneado_desenha_as_paginas_e_passa_o_ocr() {
+        let ocr = |_: &[u8]| {
+            Some((
+                "RECIBO\nRecebi de Fulano a importância de R$ 120,00\n10/12/2026\nJose da Silva - CPF 529.982.247-25"
+                    .to_owned(),
+                70,
+            ))
+        };
+        let paginas = |_: &[u8], n: usize| {
+            assert_eq!(n, 3, "escaneado: até 3 páginas");
+            vec![png("pagina 1")]
+        };
+        let buscar = |_: &str| Err(ErroSefaz::NaoEhSefaz);
+        let ctx = Contexto { hoje: hoje(), ocr: Some(&ocr), paginas: Some(&paginas), buscar: &buscar };
+        let r = ler_documento("recibo.pdf", "application/pdf", b"%PDF-1.4 sem texto", &ctx);
+        assert_eq!((r.origem, r.tipo.as_str(), r.conf), ("ocr", "Recibo", 70));
+        assert_eq!(r.d.total, Some(Centavos(12000)));
+        assert!(!r.previa.is_empty(), "a 1ª página vira a prévia");
+        assert_eq!(r.d.loja.as_deref(), Some("Jose da Silva"), "sem o traço antes do CPF");
     }
 }

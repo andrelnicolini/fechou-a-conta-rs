@@ -4,6 +4,7 @@
 
 mod acesso;
 mod estado;
+mod leitura;
 mod registro;
 mod servicos;
 mod sistema;

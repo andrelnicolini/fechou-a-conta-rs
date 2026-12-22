@@ -25,7 +25,12 @@ fn todos(t: &str) {
 
 fn arquivos(b: &[u8]) {
     let buscar = |_: &str| Err(ErroSefaz::NaoEhSefaz);
-    let ctx = Contexto { hoje: NaiveDate::from_ymd_opt(2026, 12, 15).expect("data"), ocr: None, buscar: &buscar };
+    let ctx = Contexto {
+        hoje: NaiveDate::from_ymd_opt(2026, 12, 15).expect("data"),
+        ocr: None,
+        paginas: None,
+        buscar: &buscar,
+    };
     for (nome, mime) in [("a.pdf", "application/pdf"), ("a.xml", "text/xml"), ("a.png", "image/png")] {
         let _ = ler_documento(nome, mime, b, &ctx);
     }

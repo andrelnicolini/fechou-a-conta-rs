@@ -14,6 +14,7 @@ mod comum;
 pub mod config;
 pub mod contas;
 pub mod entradas;
+pub mod envio;
 pub mod extrato;
 pub mod fechamento;
 pub mod gastos;
@@ -49,6 +50,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     categorias::ligar(ui, estado);
     motivos::ligar(ui, estado);
     notas::ligar(ui, estado);
+    envio::ligar(ui, estado);
     gastos::ligar(ui, estado);
     lojas::ligar(ui, estado);
     sobre::ligar(ui, estado);

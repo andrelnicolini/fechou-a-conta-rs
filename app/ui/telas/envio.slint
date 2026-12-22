@@ -1,0 +1,275 @@
+// "Enviar documentos" (fDoc) e a conferência de cada arquivo lido (dlgLer): tudo editável antes de salvar.
+import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Campo, Dinheiro, Marcar, Cortina } from "../comum.slint";
+import { Painel, Acao, Linha } from "contas.slint";
+import { Editavel } from "entradas.slint";
+
+export struct ItemNp { desc: string, qtd: string, un: string, unit: string, total: string }
+
+export global Ev {
+    callback escolher();
+    in property <bool> lendo;
+    in property <string> status;
+    // conferência
+    in property <bool> aberto;
+    in property <string> passo;
+    in property <string> titulo;
+    in property <string> origem;
+    in property <string> aviso;
+    in property <bool> aviso-erro;
+    in-out property <int> tipo;
+    in-out property <bool> paga;
+    in-out property <string> loja;
+    in-out property <string> cnpj;
+    in-out property <string> numero;
+    in-out property <string> data;
+    in-out property <string> venc;
+    in-out property <string> total;
+    in-out property <string> obs;
+    in property <bool> d-loja;
+    in property <bool> d-cnpj;
+    in property <bool> d-data;
+    in property <bool> d-venc;
+    in property <bool> d-total;
+    in property <[string]> cats;
+    in-out property <int> cat;
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    in property <[string]> contas;
+    in-out property <int> conta;
+    in property <bool> tem-previa;
+    in property <image> previa;
+    in property <string> previa-texto;
+    in property <string> salvar-texto;
+    in property <[ItemNp]> itens;
+    in property <string> soma;
+    in property <bool> difere;
+    callback salvar();
+    callback pular();
+    callback fechar();
+    callback recalcular();
+    callback usar-soma();
+    callback item(int, string, string);
+    callback acao-item(string, int);
+    // rótulo de campo que a leitura marcou para conferir
+    public pure function rot(texto: string, duvida: bool) -> string {
+        return (duvida ? "⚠️ " : "") + texto;
+    }
+}
+
+component Secao inherits Text {
+    color: Tema.apagado;
+    font-weight: 700;
+    font-size: Tema.tamanho * 0.85;
+}
+
+component Data inherits LineEdit {
+    placeholder-text: "dd/mm/aaaa";
+    min-width: 0;
+}
+
+export component EnviarDocs inherits VerticalLayout {
+    padding: 28px;
+    spacing: 16px;
+    alignment: start;
+    Painel {
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            Text { text: "Enviar documentos"; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; wrap: word-wrap; }
+            Rectangle {
+                min-height: 170px;
+                border-radius: 14px;
+                border-width: 2px;
+                border-color: toque.has-hover && !Ev.lendo ? Tema.destaque : Tema.borda;
+                background: toque.has-hover && !Ev.lendo ? Tema.destaque.with-alpha(0.06) : transparent;
+                accessible-role: button;
+                accessible-label: "Escolher documentos para enviar";
+                accessible-action-default => { Ev.escolher(); }
+                toque := TouchArea {
+                    mouse-cursor: Ev.lendo ? default : pointer;
+                    clicked => { Ev.escolher(); }
+                }
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 6px;
+                    alignment: center;
+                    Text { text: "📤"; font-size: Tema.tamanho * 2.6; horizontal-alignment: center; }
+                    Text { text: Ev.lendo ? "Lendo…" : "Clique para escolher os documentos"; color: Tema.texto; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                    Text { text: "pode mandar vários de uma vez · XML, PDF ou foto"; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
+                    if Ev.status != "": Text { text: Ev.status; color: Tema.destaque; horizontal-alignment: center; wrap: word-wrap; }
+                }
+            }
+            Text {
+                text: "NF-e, NFC-e (cupom), NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos, em XML, PDF ou foto. O app descobre o tipo, lê os dados (fotos e PDFs escaneados pelo OCR do Windows, sem internet) e mostra tudo para você conferir antes de salvar.";
+                color: Tema.apagado;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component ItensLer inherits VerticalLayout {
+    spacing: 8px;
+    Secao { text: "ITENS" + (Ev.itens.length > 0 ? " (" + Ev.itens.length + ")" : ""); }
+    if Ev.itens.length == 0: Text { text: "Nenhum item. Use “Adicionar item”."; color: Tema.apagado; }
+    for it[i] in Ev.itens: Rectangle {
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Tema.borda;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 4px;
+                Editavel {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    text <=> it.desc;
+                    placeholder-text: "Descrição do item";
+                    pronto(t) => { Ev.item(i, "desc", t); }
+                }
+                Acao { width: 32px; opacity: i > 0 ? 1 : 0.25; texto: "▲"; descricao: "Subir o item"; clicked => { if i > 0 { Ev.acao-item("subir", i); } } }
+                Acao { width: 32px; opacity: i < Ev.itens.length - 1 ? 1 : 0.25; texto: "▼"; descricao: "Descer o item"; clicked => { if i < Ev.itens.length - 1 { Ev.acao-item("descer", i); } } }
+                Acao { width: 32px; texto: "🗑️"; descricao: "Excluir o item"; clicked => { Ev.acao-item("excluir", i); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Campo { horizontal-stretch: 1; rotulo: "Qtd"; Editavel { min-width: 0; preferred-width: 0; text <=> it.qtd; pronto(t) => { Ev.item(i, "qtd", t); } } }
+                Campo { horizontal-stretch: 1; rotulo: "Un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.un; pronto(t) => { Ev.item(i, "un", t); } } }
+                Campo { horizontal-stretch: 1.4; rotulo: "Valor un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.unit; pronto(t) => { Ev.item(i, "unit", t); } } }
+                Campo {
+                    horizontal-stretch: 1.4;
+                    rotulo: "Total";
+                    Dinheiro { valor: it.total; font-weight: 700; vertical-alignment: center; min-height: 32px; }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Botao { texto: "➕ Adicionar item"; clicked => { Ev.acao-item("novo", -1); } }
+    }
+    if Ev.soma != "": Rectangle {
+        border-radius: 10px;
+        background: Ev.difere ? Tema.negativo.with-alpha(0.1) : #16a34a20;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            Text { text: Ev.soma; color: Tema.texto; wrap: word-wrap; }
+            if Ev.difere: HorizontalLayout {
+                alignment: start;
+                Botao { texto: "Usar a soma como valor"; clicked => { Ev.usar-soma(); } }
+            }
+        }
+    }
+}
+
+// A conferência: prévia à esquerda, dados à direita, tudo editável.
+export component ConferirDoc inherits Cortina {
+    fechar => { Ev.fechar(); }
+    Rectangle {
+        width: min(1180px, parent.width - 40px);
+        height: parent.height - 40px;
+        border-radius: Tema.raio;
+        background: Tema.superficie;
+        TouchArea { }  // cliques na caixa não fecham
+        FocusScope {
+            key-pressed(e) => {
+                if e.text == Key.Escape { Ev.fechar(); return accept; }
+                reject
+            }
+        }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    if Ev.passo != "": Text { text: Ev.passo; color: Tema.apagado; font-weight: 600; }
+                    Text { text: "Conferir documento · " + Ev.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
+                    if Ev.origem != "": Text { text: Ev.origem; color: Tema.apagado; }
+                }
+                Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar sem salvar os que faltam"; clicked => { Ev.fechar(); } }
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 18px;
+                // prévia
+                Rectangle {
+                    horizontal-stretch: 2;
+                    min-width: 200px;
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: Tema.borda;
+                    background: Tema.fundo;
+                    clip: true;
+                    if Ev.tem-previa: Image { x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px; source: Ev.previa; image-fit: contain; }
+                    if !Ev.tem-previa && Ev.previa-texto != "": ScrollView {
+                        VerticalLayout {
+                            padding: 12px;
+                            Text { text: Ev.previa-texto; color: Tema.texto; wrap: word-wrap; font-family: "Consolas"; font-size: Tema.tamanho * 0.85; }
+                        }
+                    }
+                    if !Ev.tem-previa && Ev.previa-texto == "": Text { text: "Sem prévia deste arquivo."; color: Tema.apagado; }
+                }
+                // dados
+                ScrollView {
+                    horizontal-stretch: 3;
+                    VerticalLayout {
+                        padding-right: 12px;
+                        spacing: 12px;
+                        alignment: start;
+                        if Ev.aviso != "": Rectangle {
+                            border-radius: 10px;
+                            background: Ev.aviso-erro ? Tema.negativo.with-alpha(0.12) : #f59e0b22;
+                            VerticalLayout {
+                                padding: 10px;
+                                Text { text: Ev.aviso; color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+                            }
+                        }
+                        Linha {
+                            Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["🧾 NFC-e (cupom)", "🧾 NF-e (produto)", "🛠️ NFS-e (serviço)", "📦 CT-e (transporte)", "📄 Fatura (luz, água…)", "💸 Boleto", "🏛️ Guia (DARF, DAS…)", "📝 Recibo", "🧾 Outra nota"]; current-index <=> Ev.tipo; } }
+                            Campo {
+                                rotulo: "Situação";
+                                Marcar { text: "Já está paga"; checked <=> Ev.paga; min-height: 32px; }
+                            }
+                        }
+                        Campo { rotulo: Ev.rot("Emitente / estabelecimento", Ev.d-loja); LineEdit { text <=> Ev.loja; min-width: 0; } }
+                        Linha {
+                            Campo { rotulo: Ev.rot("CNPJ ou CPF do emitente", Ev.d-cnpj); LineEdit { text <=> Ev.cnpj; min-width: 0; } }
+                            Campo { rotulo: "Número / chave"; LineEdit { text <=> Ev.numero; min-width: 0; } }
+                        }
+                        Linha {
+                            Campo { rotulo: Ev.rot("Emissão", Ev.d-data); Data { text <=> Ev.data; } }
+                            Campo { rotulo: Ev.rot("Vencimento", Ev.d-venc); Data { text <=> Ev.venc; } }
+                            Campo {
+                                rotulo: Ev.rot("Valor (R$)", Ev.d-total);
+                                LineEdit {
+                                    text <=> Ev.total;
+                                    min-width: 0;
+                                    edited => { Ev.recalcular(); }
+                                }
+                            }
+                        }
+                        Linha {
+                            Campo { rotulo: "Categoria"; ComboBox { min-width: 0; model: Ev.cats; current-index <=> Ev.cat; } }
+                            Campo { rotulo: "Banco"; ComboBox { min-width: 0; model: Ev.bancos; current-index <=> Ev.banco; } }
+                        }
+                        Campo { rotulo: "Ligar à conta"; ComboBox { min-width: 0; model: Ev.contas; current-index <=> Ev.conta; } }
+                        Campo { rotulo: "Observação"; LineEdit { text <=> Ev.obs; min-width: 0; } }
+                        ItensLer { }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Botao { texto: "Pular este"; clicked => { Ev.pular(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Botao { texto: Ev.salvar-texto; primario: true; clicked => { Ev.salvar(); } }
+            }
+        }
+    }
+}

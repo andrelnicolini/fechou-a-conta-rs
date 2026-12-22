@@ -177,7 +177,8 @@ fn tres_letras(l: &str) -> bool {
 }
 
 fn sem_pontuacao_final(s: &str) -> String {
-    regex!(r"[:\-–|]+$").replace(s, "").into_owned()
+    // "Fulano - CPF ...": depois de cortar o documento sobra "Fulano - " (com espaço no fim)
+    regex!(r"[\s:\-–|]+$").replace(s, "").into_owned()
 }
 
 /// Emitente: o nome que vem antes (ou na mesma linha) do CNPJ/CPF.

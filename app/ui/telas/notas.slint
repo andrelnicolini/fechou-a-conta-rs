@@ -2,12 +2,12 @@
 // (notaPainel) em que tudo é editável e salva sozinho a cada campo. "Enviar documentos" é a vista "cad".
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, TelaVazia } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo } from "contas.slint";
 import { Editavel } from "entradas.slint";
+import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
 
 export struct LinhaNota { id: string, data: string, titulo: string, itens: string, tipo: string, total: string, sit: string, urgente: bool, paga: bool }
-export struct ItemNp { desc: string, qtd: string, un: string, unit: string, total: string }
 export struct ArqNp { id: string, nome: string, icone: string }
 
 export global Nt {
@@ -307,7 +307,7 @@ export component TelaNotas inherits Rectangle {
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-nome := Text { visible: false; text: Nt.largo; font-weight: 700; }
-    if root.vis == "cad": TelaVazia { icone: "📤"; titulo: "Enviar documentos"; passo: "13c (parte 4)"; }
+    if root.vis == "cad": ScrollView { EnviarDocs { } }
     if root.vis != "cad": ScrollView {
         VerticalLayout {
             padding: 28px;
@@ -373,4 +373,5 @@ export component TelaNotas inherits Rectangle {
         width: root.largura-painel;
         height: root.height;
     }
+    if Ev.aberto: ConferirDoc { }
 }

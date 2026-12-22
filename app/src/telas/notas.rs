@@ -58,7 +58,7 @@ fn rotulo_modelo(k: &str) -> &'static str {
 }
 
 /// `GRUPO_DOC`.
-fn grupo(modelo: &str) -> &'static str {
+pub(super) fn grupo(modelo: &str) -> &'static str {
     match modelo {
         "NFS-e" | "CT-e" => "servico",
         "Fatura" | "Boleto" | "Guia" | "Recibo" => "fatura",
@@ -265,7 +265,15 @@ pub fn mudar(c: &mut Conta, campo: &str, v: &str, hoje: NaiveDate) -> Result<(),
 /// # Errors
 /// Texto do aviso quando o valor não serve.
 pub fn mudar_item(c: &mut Conta, i: usize, campo: &str, v: &str) -> Result<(), String> {
-    let Some(it) = itens_mut(c).get_mut(i) else { return Ok(()) };
+    editar_item(itens_mut(c), i, campo, v)
+}
+
+/// O mesmo para uma lista solta de itens (a conferência de "Enviar documentos").
+///
+/// # Errors
+/// Texto do aviso quando o valor não serve.
+pub(super) fn editar_item(itens: &mut [ItemNota], i: usize, campo: &str, v: &str) -> Result<(), String> {
+    let Some(it) = itens.get_mut(i) else { return Ok(()) };
     let v = v.trim();
     let atual = it.qtd.filter(|q| *q > 0.0).unwrap_or(1.0);
     match campo {
@@ -288,7 +296,18 @@ pub fn mudar_item(c: &mut Conta, i: usize, campo: &str, v: &str) -> Result<(), S
 
 /// Os botões dos itens: novo, subir, descer, excluir e "usar a soma como valor".
 pub fn acao_item(c: &mut Conta, acao: &str, k: usize) {
-    let itens = itens_mut(c);
+    if acao == "usarSoma" {
+        let tot: Centavos = itens_mut(c).iter().map(|i| i.valor).sum();
+        if tot.0 > 0 {
+            novo_valor(c, tot);
+        }
+    } else {
+        mover_item(itens_mut(c), acao, k);
+    }
+}
+
+/// Novo, excluir, subir e descer numa lista de itens.
+pub(super) fn mover_item(itens: &mut Vec<ItemNota>, acao: &str, k: usize) {
     match acao {
         "novo" => itens.push(ItemNota {
             desc: String::new(),
@@ -302,17 +321,11 @@ pub fn acao_item(c: &mut Conta, acao: &str, k: usize) {
         }
         "subir" if k > 0 && k < itens.len() => itens.swap(k - 1, k),
         "descer" if k + 1 < itens.len() => itens.swap(k, k + 1),
-        "usarSoma" => {
-            let tot: Centavos = itens.iter().map(|i| i.valor).sum();
-            if tot.0 > 0 {
-                novo_valor(c, tot);
-            }
-        }
         _ => {}
     }
 }
 
-fn vazio(i: &ItemNota) -> bool {
+pub(super) fn vazio(i: &ItemNota) -> bool {
     i.desc.trim().is_empty() && i.valor.0 == 0
 }
 
@@ -332,16 +345,22 @@ pub fn limpar_itens(d: &mut Dados, id: &Id) -> bool {
 #[must_use]
 pub fn soma(c: &Conta) -> (String, bool) {
     let itens = c.nota.as_ref().and_then(|n| n.itens.as_ref()).map_or(&[][..], Vec::as_slice);
+    texto_soma(itens, c.valor_original.unwrap_or(c.valor), "o valor da nota")
+}
+
+/// A soma dos itens comparada a `base` ("o valor da nota" no painel, "o valor" na conferência).
+#[must_use]
+pub(super) fn texto_soma(itens: &[ItemNota], base: Centavos, qual: &str) -> (String, bool) {
     if itens.is_empty() {
         return (String::new(), false);
     }
     let tot: Centavos = itens.iter().map(|i| i.valor).sum();
-    let dif = tot.0 - c.valor_original.unwrap_or(c.valor).0;
+    let dif = tot.0 - base.0;
     if dif == 0 {
-        (format!("Soma dos itens: {tot} · ✓ bate com o valor da nota"), false)
+        (format!("Soma dos itens: {tot} · ✓ bate com {qual}"), false)
     } else {
         let quanto = if dif > 0 { "passa" } else { "falta" };
-        (format!("Soma dos itens: {tot} · {quanto} {} do valor da nota", Centavos(dif.abs())), true)
+        (format!("Soma dos itens: {tot} · {quanto} {} d{qual}", Centavos(dif.abs())), true)
     }
 }
 
@@ -460,7 +479,10 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
 }
 
 /// Troca as linhas uma a uma quando a quantidade não mudou, para o campo em edição não perder o foco.
-fn atualizar<T: Clone + PartialEq + 'static>(atual: &slint::ModelRc<T>, novo: Vec<T>) -> Option<slint::ModelRc<T>> {
+pub(super) fn atualizar<T: Clone + PartialEq + 'static>(
+    atual: &slint::ModelRc<T>,
+    novo: Vec<T>,
+) -> Option<slint::ModelRc<T>> {
     let Some(vm) = atual.as_any().downcast_ref::<VecModel<T>>().filter(|vm| vm.row_count() == novo.len()) else {
         return Some(modelo(novo));
     };
@@ -470,6 +492,23 @@ fn atualizar<T: Clone + PartialEq + 'static>(atual: &slint::ModelRc<T>, novo: Ve
         }
     }
     None
+}
+
+/// As linhas de itens da tela (painel e conferência).
+pub(super) fn linhas_itens(itens: &[ItemNota]) -> Vec<ItemNp> {
+    itens
+        .iter()
+        .map(|i| {
+            let q = i.qtd.filter(|q| *q > 0.0).unwrap_or(1.0);
+            ItemNp {
+                desc: i.desc.as_str().into(),
+                qtd: fmt_qtd(q).into(),
+                un: i.un.clone().unwrap_or_else(|| "un".into()).into(),
+                unit: dividir(i.valor, q).numero().into(),
+                total: i.valor.to_string().into(),
+            }
+        })
+        .collect()
 }
 
 fn posicao<T>(lista: &[(Id, T)], id: Option<&Id>) -> i32 {
@@ -510,21 +549,7 @@ fn mostrar_painel(ui: &Principal, d: &Dados, c: &Conta, hoje: NaiveDate) {
     nt.set_p_bancos(modelo(std::iter::once("— nenhum —".into()).chain(bancos.iter().map(|(_, n)| n.into())).collect()));
     nt.set_p_banco(posicao(&bancos, c.banco_id.as_ref()));
     nt.set_p_obs(c.obs.clone().unwrap_or_default().into());
-    let itens: Vec<ItemNp> = nota
-        .itens
-        .iter()
-        .flatten()
-        .map(|i| {
-            let q = i.qtd.filter(|q| *q > 0.0).unwrap_or(1.0);
-            ItemNp {
-                desc: i.desc.as_str().into(),
-                qtd: fmt_qtd(q).into(),
-                un: i.un.clone().unwrap_or_else(|| "un".into()).into(),
-                unit: dividir(i.valor, q).numero().into(),
-                total: i.valor.to_string().into(),
-            }
-        })
-        .collect();
+    let itens = linhas_itens(nota.itens.as_deref().unwrap_or_default());
     if let Some(novo) = atualizar(&nt.get_p_itens(), itens) {
         nt.set_p_itens(novo);
     }

@@ -14,7 +14,7 @@
 | `bancos` | Contas bancárias, saldo calculado × real, rendimentos (encerrar fica em Configurações › Bancos, 13f) | 13b (feito) |
 | `pix` | Chaves PIX minhas e de favorecidos (`favs`) | 13b (feito) |
 | `aplic` | Aplicações e cofrinhos (`data-view="aplic cofrinhos"`): saldos, aportes e resgates | 13b (feito) |
-| `notas` | Notas fiscais: leitor único (XML, PDF, foto + OCR), conferência (`dlgLer`), painel lateral editável (`notaPainel`) | 13c |
+| `notas` | Notas fiscais: leitor único (XML, PDF, foto + OCR), conferência (`dlgLer`), painel lateral editável (`notaPainel`) | 13c (feito) |
 | `lojas` | Estabelecimentos ("onde gastei") | 13c (feito) |
 | `gastos` | Gastos por produto ("com o que gastei", `prodPainel`; o `itemPainel` é o painel de conta, feito no 13a) | 13c (feito) |
 | `extrato` | Importar OFX/CSV, conciliação, saldo banco × app | 13d |
