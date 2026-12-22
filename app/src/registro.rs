@@ -167,7 +167,6 @@ pub enum Acao {
 }
 
 /// `ATALHOS`: (id em `atalhosOff`, tecla, descrição), na ordem da tela de Configurações.
-#[allow(dead_code, reason = "lista da tela de Configurações (passo 13f)")]
 pub const ATALHOS: [(&str, &str, &str); 7] = [
     ("ctrlN", "Ctrl + N", "Nova conta"),
     ("ctrlE", "Ctrl + E", "Nova entrada"),

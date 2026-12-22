@@ -4,6 +4,7 @@
 
 mod bancos;
 mod categorias;
+mod comportamento;
 pub mod dados;
 pub mod lancar;
 pub mod listas;
@@ -32,9 +33,8 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
-const FALTA: [(&str, &str); 3] = [
+const FALTA: [(&str, &str); 2] = [
     ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
-    ("comportamento", "atalhos de teclado"),
     ("app", "ajuda, tour e novidades"),
 ];
 
@@ -257,6 +257,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     bancos::mostrar(ui, e);
     categorias::mostrar(ui, e);
     relatorios::mostrar(ui, e);
+    comportamento::mostrar(ui, e);
 }
 
 fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
@@ -300,6 +301,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     bancos::ligar(ui, estado);
     categorias::ligar(ui, estado);
     relatorios::ligar(ui, estado);
+    comportamento::ligar(ui, estado);
 
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_abrir(move |k| {
