@@ -56,5 +56,5 @@ pub enum Som {
     Erro,
 }
 
-/// shortcut: sem som ainda; o passo 12c toca os sons (com o liga/desliga `sons` das Configurações).
+/// shortcut: sem som ainda; o passo 14 toca os sons (com o liga/desliga `sons` das Configurações).
 pub fn tocar(_som: Som) {}

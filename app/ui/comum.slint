@@ -77,6 +77,46 @@ export component Marcar inherits Rectangle {
     }
 }
 
+// Cartão de resumo do topo das telas (`cards` do original): rótulo, valor grande e detalhe.
+export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro: bool }
+
+export component Cartoes inherits HorizontalLayout {
+    in property <[Resumo]> itens;
+    spacing: 12px;
+    for c in root.itens: Rectangle {
+        horizontal-stretch: 1;
+        min-width: 0;
+        background: Tema.superficie;
+        border-radius: Tema.raio;
+        border-width: 1px;
+        border-color: Tema.borda;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 4px;
+            Text { text: c.rotulo; color: Tema.apagado; wrap: word-wrap; }
+            Text { text: c.dinheiro && Tema.discreto ? "R$ •••" : c.valor; color: Tema.texto; font-size: Tema.tamanho * 1.6; font-weight: 700; wrap: word-wrap; }
+            if c.detalhe != "": Text { text: Tema.discreto && c.dinheiro ? "" : c.detalhe; color: Tema.apagado; wrap: word-wrap; }
+        }
+    }
+}
+
+// Rótulo em cima do campo, como os <label> dos formulários do original.
+export component Campo inherits VerticalLayout {
+    in property <string> rotulo;
+    spacing: 4px;
+    horizontal-stretch: 1;
+    Text { text: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    @children
+}
+
+// Valor em reais que some no modo discreto (Ctrl+D).
+export component Dinheiro inherits Text {
+    in property <string> valor;
+    text: Tema.discreto ? "R$ •••" : root.valor;
+    color: Tema.texto;
+    horizontal-alignment: right;
+}
+
 export struct ResultadoBusca {
     tela: string,
     vis: string,
@@ -121,7 +161,7 @@ export component Aviso inherits Rectangle {
 }
 
 // Fundo escurecido que fecha ao clicar fora.
-component Cortina inherits Rectangle {
+export component Cortina inherits Rectangle {
     callback fechar();
     background: #0007;
     TouchArea { clicked => { root.fechar(); } }

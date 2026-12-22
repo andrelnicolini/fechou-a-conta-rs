@@ -492,5 +492,6 @@ Caminho crítico: 0 → 1 → 3 → 9a → 9b → 11 → 13e/13g → 15 → 16 (
 | 2026-12-21 | Argon2id com parâmetros fixos (64 MiB, t=3) em vez de calibrados | Calibrar se o desbloqueio ficar lento em PCs fracos |
 | 2026-12-22 | Tour guiado sai do 12c e vai para o 13f; sons saem do 12c e vão para o 14 | O tour aponta para as telas, que só ficam prontas no 13; os sons tocam junto com as notificações |
 | 2026-12-22 | O painel de aparência (12c) fica em `app/ui/aparencia.slint` e aparece em Configurações até o 13f montar as seções | O 12c precisava de uma tela para conferir as opções |
+| 2026-12-22 | O 13a sai em partes: parte 1 é "Contas a pagar" (cartões, formulário, blocos com filtros, pagar com desconto, desfazer, editar, copiar, excluir); parte 2 traz lote, "Todas as próximas", ações em várias e o painel lateral; depois receb, entradas, categorias e comissões | Cada parte é conferida na janela antes de seguir; as telas se redesenham pelo `telas::mostrar`, chamado a cada mudança do estado |
 
 Plano original: Carlos Guilherme Klein — https://gist.github.com/carlosguilhermeklein/34a57d470310017b2a457efe62d505d8

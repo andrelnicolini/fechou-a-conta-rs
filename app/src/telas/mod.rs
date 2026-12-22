@@ -53,3 +53,10 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     sobre::ligar(ui, estado);
     config::ligar(ui, estado);
 }
+
+/// Redesenha a tela aberta com o estado atual; chamado pelo `main::mostrar` a cada mudança.
+pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
+    if e.tela == "contas" {
+        contas::mostrar(ui, e);
+    }
+}

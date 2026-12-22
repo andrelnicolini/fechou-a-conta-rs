@@ -1,6 +1,1039 @@
-//! Tela "Contas a pagar": callbacks e modelos da tela. Vazia até o passo 13a.
+//! Tela "Contas a pagar" (`renderContas`, `gruposContas`, `fConta`, `pedirPagamento` e as ações `pagar`, `editarConta`,
+//! `duplicarConta`, `excluirConta` do original). A parte de cima é pura (testada sem janela); `ligar` e `mostrar`
+//! copiam para o global `Ct` do Slint.
+//!
+//! shortcut: ainda sem "Cadastro em lote", "Todas as próximas", marcar várias e o painel lateral da conta; vêm na
+//! parte 2 do passo 13a.
 
-use crate::Principal;
-use crate::estado::Estado;
+use std::cell::RefCell;
 
-pub fn ligar(_ui: &Principal, _estado: &Estado) {}
+use chrono::NaiveDate;
+use fc_core::data::{AnoMes, MESES, add_meses, data_br, dias};
+use fc_core::dinheiro::Centavos;
+use fc_core::entidades::{Conta, Dados};
+use fc_core::id::Id;
+use fc_core::regras::analises::{bancos_ativos, contas_do_mes, mes_de};
+use fc_core::regras::categorizacao::{aprender, sem_acento, sugerir_cat};
+use fc_core::regras::lancamentos::{StatusConta, banco_padrao, status_conta};
+use fc_core::regras::relatorios::{MOTIVOS_PADRAO, tem_sufixo_parcela};
+use serde_json::Value;
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+
+use crate::estado::{AppEstado, Estado};
+use crate::{BlocoConta, Ct, ParcelaConta, Principal, Resumo, servicos};
+
+/// Filtro de categoria ou banco: todos, "sem" ou um id.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum Escolha {
+    #[default]
+    Todos,
+    Sem,
+    Um(Id),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Situacao {
+    #[default]
+    Todas,
+    Aberta,
+    Vencida,
+    Paga,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Filtros {
+    pub busca: String,
+    pub cat: Escolha,
+    pub banco: Escolha,
+    pub situacao: Situacao,
+}
+
+/// Descrição sem o "(3/10)" do fim.
+#[must_use]
+pub fn sem_sufixo(desc: &str) -> &str {
+    if tem_sufixo_parcela(desc) { desc.trim_end().rsplit_once('(').map_or(desc, |(a, _)| a.trim_end()) } else { desc }
+}
+
+/// `chaveConta`: parcelas e meses da mesma conta caem no mesmo bloco.
+#[must_use]
+pub fn chave_conta(c: &Conta) -> String {
+    if let Some(f) = &c.fixa_id {
+        format!("f:{}", f.as_str())
+    } else if let Some(k) = &c.cartao_id {
+        format!("k:{}", k.as_str())
+    } else {
+        format!("d:{}", sem_acento(sem_sufixo(&c.desc)).trim())
+    }
+}
+
+/// `economia`: quanto saiu mais barato que o valor da conta.
+#[must_use]
+pub fn economia(c: &Conta) -> Centavos {
+    match (c.paga, c.valor_original) {
+        (true, Some(o)) => Centavos(o.0 - c.valor.0),
+        _ => Centavos(0),
+    }
+}
+
+/// Marca como paga; abaixo do valor guarda o original e o motivo (desconto), acima vira o novo valor (juros).
+pub fn pagar(c: &mut Conta, valor: Centavos, motivo: &str) {
+    c.paga = true;
+    if valor.0 < c.valor.0 {
+        c.valor_original = Some(c.valor);
+        c.valor = valor;
+        c.motivo_desc = Some(motivo.to_owned());
+    } else {
+        c.valor = valor;
+    }
+}
+
+/// `desfazerPagamento`.
+pub fn desfazer_pagamento(c: &mut Conta) {
+    c.paga = false;
+    if let Some(o) = c.valor_original.take() {
+        c.valor = o;
+    }
+    c.motivo_desc = None;
+}
+
+/// `prazo`: texto e se é urgente (até 7 dias ou vencida).
+#[must_use]
+pub fn prazo(c: &Conta, hoje: NaiveDate) -> (String, bool) {
+    if c.paga {
+        return ("✅ Paga".into(), false);
+    }
+    let d = dias(hoje, c.venc);
+    let txt = match d {
+        ..0 => format!("Venceu há {} dia{}", -d, if d < -1 { "s" } else { "" }),
+        0 => "Vence hoje".into(),
+        1 => "Vence amanhã".into(),
+        _ => format!("Vence em {d} dias"),
+    };
+    (txt, d <= 7)
+}
+
+fn passa(d: &Dados, f: &Filtros, c: &Conta, hoje: NaiveDate) -> bool {
+    let banco = match &f.banco {
+        Escolha::Todos => true,
+        Escolha::Sem => c.banco_id.is_none(),
+        Escolha::Um(id) => c.banco_id.as_ref() == Some(id),
+    };
+    let cat = match &f.cat {
+        Escolha::Todos => true,
+        Escolha::Sem => c.cat_id.is_none(),
+        Escolha::Um(id) => {
+            c.cat_id.as_ref() == Some(id)
+                || d.cats
+                    .iter()
+                    .find(|x| Some(&x.id) == c.cat_id.as_ref())
+                    .is_some_and(|x| x.pai_id.as_ref() == Some(id))
+        }
+    };
+    let st = status_conta(c, hoje, d.cfg.alerta);
+    let sit = match f.situacao {
+        Situacao::Todas => true,
+        Situacao::Aberta => !c.paga && st != StatusConta::Vencida,
+        Situacao::Vencida => st == StatusConta::Vencida,
+        Situacao::Paga => st == StatusConta::Paga,
+    };
+    banco && cat && sit
+}
+
+/// Um bloco de `gruposContas`: as contas da mesma chave, por vencimento.
+#[derive(Debug)]
+pub struct Bloco<'a> {
+    pub contas: Vec<&'a Conta>,
+    pub prox: Option<&'a Conta>,
+    pub ult: &'a Conta,
+}
+
+impl Bloco<'_> {
+    #[must_use]
+    pub fn referencia(&self) -> &Conta {
+        self.prox.unwrap_or(self.ult)
+    }
+    #[must_use]
+    pub fn abertas(&self) -> usize {
+        self.contas.iter().filter(|c| !c.paga).count()
+    }
+}
+
+/// `gruposContas`: blocos que passam nos filtros e quantos ficaram de fora por estarem quitados.
+#[must_use]
+pub fn blocos<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> (Vec<Bloco<'a>>, usize) {
+    let busca = sem_acento(f.busca.trim());
+    let mut chaves: Vec<String> = Vec::new();
+    let mut grupos: Vec<Vec<&Conta>> = Vec::new();
+    for c in &d.contas {
+        let loja = c.nota.as_ref().and_then(|n| n.loja.as_deref()).unwrap_or("");
+        if !busca.is_empty() && !sem_acento(&format!("{} {loja}", c.desc)).contains(&busca) {
+            continue;
+        }
+        let k = chave_conta(c);
+        if let Some(i) = chaves.iter().position(|x| *x == k) {
+            grupos[i].push(c);
+        } else {
+            chaves.push(k);
+            grupos.push(vec![c]);
+        }
+    }
+    let mut quitadas = 0;
+    let mut lista: Vec<Bloco> = grupos
+        .into_iter()
+        .filter(|l| l.iter().any(|c| passa(d, f, c, hoje)))
+        .map(|mut l| {
+            l.sort_by_key(|c| c.venc);
+            let prox = l.iter().copied().find(|c| !c.paga);
+            let ult = *l.last().expect("bloco nunca é vazio");
+            Bloco { contas: l, prox, ult }
+        })
+        .filter(|b| {
+            let ver = b.prox.is_some() || f.situacao == Situacao::Paga || !busca.is_empty();
+            if !ver {
+                quitadas += 1;
+            }
+            ver
+        })
+        .collect();
+    let ordem = d.cfg.extras.get("ordemContas").and_then(Value::as_str).unwrap_or("venc");
+    lista.sort_by(|a, b| {
+        let (ra, rb) = (a.referencia(), b.referencia());
+        let por_ordem = match ordem {
+            "valor" => rb.valor.0.cmp(&ra.valor.0),
+            "nome" => ra.desc.to_lowercase().cmp(&rb.desc.to_lowercase()),
+            _ => std::cmp::Ordering::Equal,
+        };
+        a.prox
+            .is_none()
+            .cmp(&b.prox.is_none())
+            .then(por_ordem)
+            .then_with(|| match (a.prox, b.prox) {
+                (Some(x), Some(y)) => x.venc.cmp(&y.venc),
+                _ => std::cmp::Ordering::Equal,
+            })
+            .then_with(|| b.ult.venc.cmp(&a.ult.venc))
+    });
+    (lista, quitadas)
+}
+
+/// Os cinco cartões do topo: (rótulo, valor, detalhe, é dinheiro).
+#[must_use]
+pub fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<(String, String, String, bool)> {
+    let cm = contas_do_mes(d, m);
+    let soma = |it: &mut dyn Iterator<Item = Centavos>| Centavos(it.map(|v| v.0).sum());
+    let tot = soma(&mut cm.iter().map(|c| c.valor));
+    let pago = soma(&mut cm.iter().filter(|c| c.paga).map(|c| c.valor));
+    let vencidas = d.contas.iter().filter(|c| status_conta(c, hoje, d.cfg.alerta) == StatusConta::Vencida).count();
+    let eco_mes = soma(&mut cm.iter().map(|c| economia(c)));
+    let ano = m.primeiro_dia().format("%Y").to_string();
+    let eco_ano = soma(&mut d.contas.iter().filter(|c| c.venc.format("%Y").to_string() == ano).map(economia));
+    vec![
+        ("Falta pagar".into(), Centavos(tot.0 - pago.0).to_string(), format!("de {tot} no mês"), true),
+        ("Total do mês".into(), tot.to_string(), format!("{} conta(s)", cm.len()), true),
+        ("Já pago".into(), pago.to_string(), String::new(), true),
+        ("Vencidas (todos os meses)".into(), vencidas.to_string(), String::new(), false),
+        ("💰 Economizei no mês".into(), eco_mes.to_string(), format!("no ano: {eco_ano}"), true),
+    ]
+}
+
+/// "Parcela 3/10" ou "dez/26".
+#[must_use]
+pub fn rotulo_parcela(c: &Conta) -> String {
+    if tem_sufixo_parcela(&c.desc) {
+        let dentro = c.desc.trim_end().trim_end_matches(')').rsplit_once('(').map_or("", |(_, x)| x);
+        format!("Parcela {}", dentro.trim())
+    } else {
+        let mes: usize = c.venc.format("%m").to_string().parse().unwrap_or(1);
+        format!("{}/{}", MESES[mes - 1], c.venc.format("%y"))
+    }
+}
+
+/// Dados do formulário "Uma conta".
+#[derive(Clone, Debug, Default)]
+pub struct Formulario {
+    pub desc: String,
+    pub valor: String,
+    pub venc: String,
+    pub cat: Option<Id>,
+    pub banco: Option<Id>,
+    pub obs: String,
+}
+
+/// `dd/mm/aaaa` ou `aaaa-mm-dd`.
+#[must_use]
+pub fn ler_data(t: &str) -> Option<NaiveDate> {
+    let t = t.trim();
+    NaiveDate::parse_from_str(t, "%d/%m/%Y").or_else(|_| NaiveDate::parse_from_str(t, "%Y-%m-%d")).ok()
+}
+
+/// `aoEnviar("fConta")`: valida, cria ou altera; devolve o aviso e o vencimento.
+///
+/// # Errors
+/// Texto para mostrar quando falta a descrição, o valor ou a data.
+pub fn salvar(
+    d: &mut Dados,
+    f: &Formulario,
+    editando: Option<&Id>,
+    novo_id: impl FnOnce() -> Id,
+) -> Result<(String, NaiveDate), String> {
+    let desc = f.desc.trim().to_owned();
+    if desc.is_empty() {
+        return Err("Escreva a descrição da conta.".into());
+    }
+    let valor = Centavos::ler(&f.valor).filter(|v| v.0 > 0).ok_or("Escreva um valor maior que zero.")?;
+    let venc = ler_data(&f.venc).ok_or("Escreva o vencimento no formato dd/mm/aaaa.")?;
+    if let Some(cat) = &f.cat {
+        aprender(d, &desc, cat);
+    }
+    let obs = Some(f.obs.trim().to_owned()).filter(|o| !o.is_empty());
+    let aplicar = |c: &mut Conta| {
+        c.desc.clone_from(&desc);
+        c.valor = valor;
+        c.venc = venc;
+        c.cat_id.clone_from(&f.cat);
+        c.banco_id.clone_from(&f.banco);
+        c.obs.clone_from(&obs);
+    };
+    if let Some(id) = editando {
+        let c = d.contas.iter_mut().find(|c| c.id == *id).ok_or("A conta não existe mais.")?;
+        aplicar(c);
+        Ok(("✏️ Conta atualizada".into(), venc))
+    } else {
+        let mut c = Conta::nova(novo_id(), desc.clone(), valor, venc);
+        aplicar(&mut c);
+        d.contas.push(c);
+        Ok(("✅ Conta adicionada".into(), venc))
+    }
+}
+
+/// `duplicarConta`: a mesma conta no mês seguinte, em aberto, sem nota, anexos nem desconto.
+pub fn duplicar(d: &mut Dados, id: &Id, novo_id: Id) -> Option<NaiveDate> {
+    let c = d.contas.iter().find(|c| c.id == *id)?;
+    let mut n = c.clone();
+    n.id = novo_id;
+    n.paga = false;
+    if let Some(o) = n.valor_original.take() {
+        n.valor = o;
+    }
+    n.motivo_desc = None;
+    n.nota = None;
+    n.anexos = None;
+    n.doc_fatura = None;
+    n.fixa_id = None;
+    n.paga_em = None;
+    n.venc = add_meses(c.venc, 1);
+    let venc = n.venc;
+    d.contas.push(n);
+    Some(venc)
+}
+
+/// `excluirConta` (depois da confirmação): tira a conta e solta a linha do extrato ligada a ela.
+pub fn excluir(d: &mut Dados, id: &Id) {
+    d.contas.retain(|c| c.id != *id);
+    for l in &mut d.extrato {
+        if l.conc.as_ref().is_some_and(|c| c.id == *id) {
+            l.conc = None;
+        }
+    }
+}
+
+/// O último lançamento com a mesma descrição (preenche banco, valor e categoria, como no original).
+#[must_use]
+pub fn pelo_ultimo<'a>(d: &'a Dados, desc: &str) -> Option<&'a Conta> {
+    let base = |t: &str| sem_acento(sem_sufixo(t).trim());
+    let alvo = base(desc);
+    if alvo.is_empty() {
+        return None;
+    }
+    d.contas.iter().filter(|c| base(&c.desc) == alvo).max_by_key(|c| c.venc)
+}
+
+/// `dataPadrao(cfg.diaVenc)`: o dia escolhido nas Configurações no mês de hoje (ou no mês aberto).
+#[must_use]
+pub fn data_padrao(d: &Dados, hoje: NaiveDate, mes: AnoMes) -> NaiveDate {
+    let base =
+        if d.cfg.extras.get("dataPadrao").and_then(Value::as_str) == Some("mes") { mes } else { AnoMes::de(hoje) };
+    let dia = d
+        .cfg
+        .extras
+        .get("diaVenc")
+        .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()))
+        .and_then(|v| u32::try_from(v).ok())
+        .filter(|v| *v > 0);
+    let hoje_dia: u32 = hoje.format("%d").to_string().parse().unwrap_or(1);
+    fc_core::data::dia_no_mes(base, dia.unwrap_or(if base == AnoMes::de(hoje) { hoje_dia } else { 1 }))
+}
+
+fn motivos(d: &Dados) -> Vec<String> {
+    let cfg: Vec<String> = d
+        .cfg
+        .extras
+        .get("motivos")
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, |l| l.iter().filter_map(Value::as_str).map(str::to_owned).collect());
+    if cfg.is_empty() { MOTIVOS_PADRAO.iter().map(|m| (*m).to_owned()).collect() } else { cfg }
+}
+
+/// Texto do diálogo de pagamento (`dlgPagarDet`).
+#[must_use]
+pub fn detalhe_pagamento(c: &Conta, hoje: NaiveDate) -> String {
+    let dd = dias(hoje, c.venc);
+    let quando = match dd {
+        1.. => format!(" (faltam {dd} dia(s): pagando antes, informe o desconto)"),
+        ..0 => format!(" (venceu há {} dia(s))", -dd),
+        0 => " (vence hoje)".into(),
+    };
+    format!("{} — valor da conta {}, vence {}{quando}.", c.desc, c.valor, data_br(c.venc, "%d/%m/%Y"))
+}
+
+/// `dlgPagarEco`: economia ou juros.
+#[must_use]
+pub fn texto_economia(c: &Conta, pago: Option<Centavos>) -> String {
+    let Some(v) = pago else { return String::new() };
+    let e = c.valor.0 - v.0;
+    match e.cmp(&0) {
+        std::cmp::Ordering::Greater => {
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, reason = "porcentagem pequena")]
+            let pct = (e as f64 / c.valor.0 as f64 * 100.0).round() as i64;
+            format!("💰 Você economiza {} ({pct}%).", Centavos(e))
+        }
+        std::cmp::Ordering::Less => format!("⚠️ Pagando {} a mais (juros ou multa).", Centavos(-e)),
+        std::cmp::Ordering::Equal => String::new(),
+    }
+}
+
+// ---------- janela ----------
+
+#[derive(Default)]
+struct Listas {
+    iniciado: bool,
+    cats_form: Vec<Option<Id>>,
+    bancos_form: Vec<Option<Id>>,
+    cats_filtro: Vec<Escolha>,
+    bancos_filtro: Vec<Escolha>,
+    editando: Option<Id>,
+    pagando: Option<Id>,
+}
+
+thread_local! {
+    static LISTAS: RefCell<Listas> = RefCell::new(Listas::default());
+}
+
+/// Esquece o estado da tela (outro perfil foi aberto).
+pub fn reiniciar() {
+    LISTAS.with(|l| *l.borrow_mut() = Listas::default());
+}
+
+fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+
+fn indice<T: PartialEq>(lista: &[T], x: &T) -> i32 {
+    lista.iter().position(|y| y == x).and_then(|i| i32::try_from(i).ok()).unwrap_or(0)
+}
+
+fn pegar<T: Clone + Default>(lista: &[T], i: i32) -> T {
+    usize::try_from(i).ok().and_then(|i| lista.get(i)).cloned().unwrap_or_default()
+}
+
+fn cor(c: u32) -> slint::Color {
+    let [_, r, g, b] = c.to_be_bytes();
+    slint::Color::from_rgb_u8(r, g, b)
+}
+
+/// `chipCat`: ícone e nome, e a cor da categoria.
+fn rotulo_cat(d: &Dados, id: Option<&Id>) -> (String, slint::Color) {
+    id.and_then(|id| d.cats.iter().find(|c| c.id == *id)).map_or_else(
+        || ("Sem categoria".into(), cor(0x64_748b)),
+        |c| {
+            let rgb = c.cor.as_deref().and_then(crate::tema::hex).unwrap_or(0x64_748b);
+            (format!("{} {}", c.icone.as_deref().unwrap_or(""), c.nome).trim().to_owned(), cor(rgb))
+        },
+    )
+}
+
+/// Categorias em ordem de pai e filhas (`opcoesCats`).
+fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
+    let topo = d.cats.iter().filter(|c| c.pai_id.as_ref().is_none_or(|p| !d.cats.iter().any(|x| x.id == *p)));
+    topo.flat_map(|c| {
+        std::iter::once((c.id.clone(), c.nome.clone())).chain(
+            d.cats
+                .iter()
+                .filter(|f| f.pai_id.as_ref() == Some(&c.id))
+                .map(|f| (f.id.clone(), format!("\u{a0}\u{a0}\u{a0}↳ {}", f.nome))),
+        )
+    })
+    .collect()
+}
+
+fn nome_banco(d: &Dados, id: Option<&Id>) -> String {
+    id.and_then(|id| d.bancos.iter().find(|b| b.id == *id)).map_or_else(|| "—".into(), |b| b.nome.clone())
+}
+
+fn filtros(ui: &Principal) -> Filtros {
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        Filtros {
+            busca: ct.get_busca().to_string(),
+            cat: pegar(&l.cats_filtro, ct.get_f_cat()),
+            banco: pegar(&l.bancos_filtro, ct.get_f_banco()),
+            situacao: match ct.get_f_status() {
+                1 => Situacao::Aberta,
+                2 => Situacao::Vencida,
+                3 => Situacao::Paga,
+                _ => Situacao::Todas,
+            },
+        }
+    })
+}
+
+fn parcela_ui(c: &Conta) -> ParcelaConta {
+    let eco = economia(c);
+    ParcelaConta {
+        id: c.id.as_str().into(),
+        rotulo: rotulo_parcela(c).into(),
+        venc: data_br(c.venc, "%d/%m/%Y").into(),
+        valor: c.valor.to_string().into(),
+        economia: if eco.0 > 0 { format!("economizou {eco}").into() } else { SharedString::new() },
+        paga: c.paga,
+    }
+}
+
+fn bloco_ui(d: &Dados, b: &Bloco, hoje: NaiveDate) -> BlocoConta {
+    let r = b.referencia();
+    let unica = b.contas.len() == 1;
+    let nome = if let Some(k) = &r.cartao_id {
+        format!("💳 Fatura {}", d.cartoes.iter().find(|x| x.id == *k).map_or("", |x| x.nome.as_str()))
+    } else {
+        sem_sufixo(&r.desc).to_owned()
+    };
+    let pagas = b.contas.len() - b.abertas();
+    let mut info =
+        if unica { nome_banco(d, r.banco_id.as_ref()) } else { format!("{pagas} de {} pagas", b.contas.len()) };
+    if let Some(p) = b.prox {
+        info = format!("{info} · próxima {}", data_br(p.venc, "%d/%m/%Y"));
+    }
+    let (prazo_txt, urgente) = prazo(r, hoje);
+    let falta = Centavos(b.contas.iter().filter(|c| !c.paga).map(|c| c.valor.0).sum());
+    let valor = match b.prox {
+        Some(_) if !unica => falta,
+        Some(p) => p.valor,
+        None => r.valor,
+    };
+    let (cat, cat_cor) = rotulo_cat(d, r.cat_id.as_ref());
+    #[allow(clippy::cast_precision_loss, reason = "contagem pequena")]
+    let progresso = pagas as f32 / b.contas.len() as f32;
+    BlocoConta {
+        id: r.id.as_str().into(),
+        nome: nome.into(),
+        cat: cat.into(),
+        cat_cor,
+        info: info.into(),
+        progresso,
+        prazo: prazo_txt.into(),
+        urgente,
+        paga: r.paga,
+        valor: valor.to_string().into(),
+        detalhe: if !unica && b.prox.is_some() {
+            format!("em aberto ({})", b.abertas()).into()
+        } else {
+            SharedString::new()
+        },
+        unica,
+        prox_id: if unica {
+            r.id.as_str().into()
+        } else {
+            b.prox.map_or_else(SharedString::new, |p| p.id.as_str().into())
+        },
+        editavel: r.cartao_id.is_none(),
+        aberto: false,
+        parcelas: modelo(b.contas.iter().map(|c| parcela_ui(c)).collect()),
+    }
+}
+
+/// Redesenha a tela com o estado atual (chamado pelo `telas::mostrar`).
+pub fn mostrar(ui: &Principal, e: &AppEstado) {
+    let d = &e.dados;
+    let ct = ui.global::<Ct>();
+    let primeira = LISTAS.with(|l| !l.borrow().iniciado);
+    // listas dos campos, mantendo o que estava escolhido
+    let (cat_f, banco_f, fcat, fbanco) = LISTAS.with(|l| {
+        let l = l.borrow();
+        (
+            pegar(&l.cats_form, ct.get_cat()),
+            pegar(&l.bancos_form, ct.get_banco()),
+            pegar(&l.cats_filtro, ct.get_f_cat()),
+            pegar(&l.bancos_filtro, ct.get_f_banco()),
+        )
+    });
+    let cats = cats_em_ordem(d);
+    let bancos: Vec<(Id, String)> = bancos_ativos(d).map(|b| (b.id.clone(), b.nome.clone())).collect();
+    let cats_form: Vec<Option<Id>> = std::iter::once(None).chain(cats.iter().map(|(id, _)| Some(id.clone()))).collect();
+    let bancos_form: Vec<Option<Id>> =
+        std::iter::once(None).chain(bancos.iter().map(|(id, _)| Some(id.clone()))).collect();
+    let cats_filtro: Vec<Escolha> =
+        [Escolha::Todos, Escolha::Sem].into_iter().chain(cats.iter().map(|(id, _)| Escolha::Um(id.clone()))).collect();
+    let bancos_filtro: Vec<Escolha> = [Escolha::Todos, Escolha::Sem]
+        .into_iter()
+        .chain(bancos.iter().map(|(id, _)| Escolha::Um(id.clone())))
+        .collect();
+    let nomes = |primeiros: &[&str], l: &[(Id, String)]| -> ModelRc<SharedString> {
+        modelo(
+            primeiros
+                .iter()
+                .map(|s| SharedString::from(*s))
+                .chain(l.iter().map(|(_, n)| SharedString::from(n.as_str())))
+                .collect(),
+        )
+    };
+    ct.set_cats_form(nomes(&["— sem categoria —"], &cats));
+    ct.set_bancos_form(nomes(&["— nenhuma —"], &bancos));
+    ct.set_cats_filtro(nomes(&["Todas as categorias", "Sem categoria"], &cats));
+    ct.set_bancos_filtro(nomes(&["Todos os bancos", "Sem banco"], &bancos));
+    ct.set_cat(indice(&cats_form, &cat_f));
+    ct.set_banco(indice(&bancos_form, &banco_f));
+    ct.set_f_cat(indice(&cats_filtro, &fcat));
+    ct.set_f_banco(indice(&bancos_filtro, &fbanco));
+    LISTAS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.cats_form = cats_form;
+        l.bancos_form = bancos_form;
+        l.cats_filtro = cats_filtro;
+        l.bancos_filtro = bancos_filtro;
+        l.iniciado = true;
+    });
+    if primeira {
+        limpar_form(ui, e);
+    }
+    ct.set_motivos(modelo(
+        std::iter::once("Motivos prontos…".to_owned()).chain(motivos(d)).map(SharedString::from).collect(),
+    ));
+    ct.set_cards(modelo(
+        cards(d, e.mes, e.hoje)
+            .into_iter()
+            .map(|(rotulo, valor, detalhe, dinheiro)| Resumo {
+                rotulo: rotulo.into(),
+                valor: valor.into(),
+                detalhe: detalhe.into(),
+                dinheiro,
+            })
+            .collect(),
+    ));
+    mostrar_lista(ui, e);
+}
+
+fn mostrar_lista(ui: &Principal, e: &AppEstado) {
+    let d = &e.dados;
+    let ct = ui.global::<Ct>();
+    let f = filtros(ui);
+    // blocos abertos continuam abertos depois de pagar ou filtrar (pelo id de qualquer parcela)
+    let abertos: Vec<SharedString> = ct
+        .get_blocos()
+        .iter()
+        .filter(|b| b.aberto)
+        .flat_map(|b| b.parcelas.iter().map(|p| p.id).collect::<Vec<_>>())
+        .collect();
+    let (lista, quitadas) = blocos(d, &f, e.hoje);
+    let abrir_tudo = !f.busca.trim().is_empty();
+    ct.set_blocos(modelo(
+        lista
+            .iter()
+            .map(|b| {
+                let ui_b = bloco_ui(d, b, e.hoje);
+                let aberto = !ui_b.unica
+                    && (abrir_tudo || b.contas.iter().any(|c| abertos.iter().any(|a| a.as_str() == c.id.as_str())));
+                BlocoConta { aberto, ..ui_b }
+            })
+            .collect(),
+    ));
+    let vazio = match (lista.is_empty(), d.contas.is_empty()) {
+        (false, _) => "",
+        (true, true) => "Nenhuma conta ainda. Cadastre acima.",
+        (true, false) => "Nenhuma conta com esses filtros.",
+    };
+    ct.set_vazio(vazio.into());
+    let rodape = if quitadas > 0 {
+        format!("{quitadas} conta(s) já quitada(s) não aparecem. Escolha “Pagas” no filtro para ver.")
+    } else {
+        String::new()
+    };
+    ct.set_rodape(rodape.into());
+}
+
+fn limpar_form(ui: &Principal, e: &AppEstado) {
+    let d = &e.dados;
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.editando = None;
+        let cat_padrao =
+            d.cfg.extras.get("catPadrao").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| Id(s.to_owned()));
+        ct.set_cat(indice(&l.cats_form, &cat_padrao));
+        ct.set_banco(indice(&l.bancos_form, &banco_padrao(&d.cfg, &d.bancos, None)));
+    });
+    ct.set_desc(SharedString::new());
+    ct.set_valor(SharedString::new());
+    ct.set_boleto(SharedString::new());
+    ct.set_obs(SharedString::new());
+    ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes), "%d/%m/%Y").into());
+    ct.set_editando(SharedString::new());
+}
+
+fn formulario(ui: &Principal) -> Formulario {
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        Formulario {
+            desc: ct.get_desc().into(),
+            valor: ct.get_valor().into(),
+            venc: ct.get_venc().into(),
+            cat: pegar(&l.cats_form, ct.get_cat()),
+            banco: pegar(&l.bancos_form, ct.get_banco()),
+            obs: ct.get_obs().into(),
+        }
+    })
+}
+
+fn gravar(ui: &Principal, e: &mut AppEstado) {
+    e.mexeu();
+    if let Err(erro) = e.salvar() {
+        servicos::avisar(ui, &erro.0);
+    }
+    crate::mostrar(ui, e);
+}
+
+fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
+    let f = formulario(ui);
+    let editando = LISTAS.with(|l| l.borrow().editando.clone());
+    match salvar(&mut e.dados, &f, editando.as_ref(), crate::acesso::novo_id) {
+        Ok((aviso, venc)) => {
+            servicos::avisar(ui, &aviso);
+            e.mes = mes_de(&e.dados.cfg, venc);
+            limpar_form(ui, e);
+            gravar(ui, e);
+        }
+        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+    }
+}
+
+/// Saiu do campo Descrição: preenche pelo último lançamento igual ou sugere a categoria.
+fn ao_sair_da_desc(ui: &Principal, e: &mut AppEstado) {
+    let ct = ui.global::<Ct>();
+    if LISTAS.with(|l| l.borrow().editando.is_some()) {
+        return;
+    }
+    let desc = ct.get_desc();
+    let mut feito = Vec::new();
+    if let Some(ult) = pelo_ultimo(&e.dados, &desc) {
+        LISTAS.with(|l| {
+            let l = l.borrow();
+            if ct.get_banco() == 0 && ult.banco_id.as_ref().is_some_and(|b| l.bancos_form.contains(&Some(b.clone()))) {
+                ct.set_banco(indice(&l.bancos_form, &ult.banco_id));
+                feito.push("banco");
+            }
+            if ct.get_valor().trim().is_empty() {
+                ct.set_valor(ult.valor_original.unwrap_or(ult.valor).numero().into());
+                feito.push("valor");
+            }
+            if ct.get_cat() == 0 && ult.cat_id.is_some() {
+                ct.set_cat(indice(&l.cats_form, &ult.cat_id));
+                feito.push("categoria");
+            }
+        });
+    }
+    if !feito.is_empty() {
+        servicos::avisar(ui, &format!("🕘 Preenchido pelo último lançamento: {}", feito.join(", ")));
+    } else if ct.get_cat() == 0
+        && let Some(s) = sugerir_cat(&e.dados, &desc)
+    {
+        LISTAS.with(|l| ct.set_cat(indice(&l.borrow().cats_form, &Some(s.clone()))));
+        let nome = e.dados.cats.iter().find(|c| c.id == s).map_or_else(String::new, |c| c.nome.clone());
+        servicos::avisar(ui, &format!("🏷️ Categoria sugerida: {nome}"));
+    }
+}
+
+fn ao_mudar_cat(ui: &Principal, e: &mut AppEstado) {
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        if l.editando.is_some() {
+            return;
+        }
+        let cat: Option<Id> = pegar(&l.cats_form, ct.get_cat());
+        let da_cat = cat
+            .as_ref()
+            .and_then(|c| e.dados.cfg.extras.get("bancoCat")?.get(c.as_str())?.as_str().map(|b| Id(b.to_owned())));
+        if let Some(b) = da_cat.filter(|b| l.bancos_form.contains(&Some(b.clone()))) {
+            ct.set_banco(indice(&l.bancos_form, &Some(b)));
+        }
+    });
+}
+
+fn ao_colar_boleto(ui: &Principal, e: &mut AppEstado) {
+    let ct = ui.global::<Ct>();
+    let txt = ct.get_boleto();
+    let Some(b) = fc_import::boleto::ler_boleto(&txt, e.hoje) else { return };
+    if let Some(v) = b.valor {
+        ct.set_valor(v.numero().into());
+    }
+    let venc = b.venc.as_deref().and_then(ler_data);
+    if let Some(v) = venc {
+        ct.set_venc(data_br(v, "%d/%m/%Y").into());
+    }
+    if ct.get_obs().trim().is_empty() {
+        ct.set_obs(format!("Boleto: {}", txt.chars().filter(char::is_ascii_digit).collect::<String>()).into());
+    }
+    let valor = b.valor.map_or_else(|| "valor não informado".to_owned(), |v| v.to_string());
+    let quando = venc.map_or_else(String::new, |v| format!(" · vence {}", data_br(v, "%d/%m/%Y")));
+    servicos::avisar(ui, &format!("🧾 Boleto lido: {valor}{quando}"));
+}
+
+fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
+    let Some(c) = e.dados.contas.iter().find(|c| c.id == id) else { return };
+    let ct = ui.global::<Ct>();
+    ct.set_desc(c.desc.as_str().into());
+    ct.set_valor(c.valor.numero().into());
+    ct.set_venc(data_br(c.venc, "%d/%m/%Y").into());
+    ct.set_obs(c.obs.as_deref().unwrap_or("").into());
+    ct.set_boleto(SharedString::new());
+    LISTAS.with(|l| {
+        let mut l = l.borrow_mut();
+        ct.set_cat(indice(&l.cats_form, &c.cat_id));
+        ct.set_banco(indice(&l.bancos_form, &c.banco_id));
+        l.editando = Some(id);
+    });
+    ct.set_editando(format!("✏️ Editando: {}", c.desc).into());
+}
+
+fn ao_pagar(ui: &Principal, e: &mut AppEstado, id: Id) {
+    let Some(c) = e.dados.contas.iter_mut().find(|c| c.id == id) else { return };
+    if c.paga {
+        desfazer_pagamento(c);
+        servicos::avisar(ui, "↩️ Pagamento desfeito");
+        gravar(ui, e);
+        return;
+    }
+    let ct = ui.global::<Ct>();
+    ct.set_pagar_det(detalhe_pagamento(c, e.hoje).into());
+    ct.set_pagar_valor(c.valor.numero().into());
+    let antes = dias(e.hoje, c.venc) > 0;
+    let motivo = if antes { motivos(&e.dados).into_iter().next().unwrap_or_default() } else { String::new() };
+    ct.set_pagar_motivo(motivo.into());
+    ct.set_pagar_eco(SharedString::new());
+    LISTAS.with(|l| l.borrow_mut().pagando = Some(id));
+    ct.set_pagar_visivel(true);
+}
+
+fn ao_confirmar_pagamento(ui: &Principal, e: &mut AppEstado) {
+    let ct = ui.global::<Ct>();
+    let Some(id) = LISTAS.with(|l| l.borrow().pagando.clone()) else { return };
+    let Some(valor) = Centavos::ler(&ct.get_pagar_valor()).filter(|v| v.0 > 0) else {
+        servicos::avisar(ui, "⚠️ Escreva o valor pago.");
+        return;
+    };
+    let motivo = ct.get_pagar_motivo().trim().to_owned();
+    let Some(c) = e.dados.contas.iter_mut().find(|c| c.id == id) else { return };
+    if valor.0 < c.valor.0 && motivo.is_empty() {
+        servicos::avisar(ui, "⚠️ Escreva o motivo do desconto.");
+        return;
+    }
+    pagar(c, valor, &motivo);
+    let eco = economia(c);
+    let aviso = format!("✅ {} paga{}", c.desc, if eco.0 > 0 { format!(" · economizou {eco}") } else { String::new() });
+    servicos::tocar(servicos::Som::Pago);
+    LISTAS.with(|l| l.borrow_mut().pagando = None);
+    ct.set_pagar_visivel(false);
+    servicos::avisar(ui, &aviso);
+    gravar(ui, e);
+}
+
+fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
+    let e = estado.borrow();
+    let Some(c) = e.dados.contas.iter().find(|c| c.id == id) else { return };
+    if c.cartao_id.is_some() && !c.paga {
+        servicos::avisar(
+            ui,
+            "Esta é a fatura do cartão: ela some sozinha quando não tiver compras. Exclua as compras na tela 💳 Cartões de crédito.",
+        );
+        return;
+    }
+    let n = c.anexos.as_ref().map_or(0, Vec::len);
+    let anexos =
+        if n > 0 { format!(" Os {n} comprovante(s) anexado(s) também serão apagados.") } else { String::new() };
+    drop(e);
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    servicos::confirmar(ui, &format!("Excluir esta conta?{anexos}"), move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        excluir(&mut e.dados, &id);
+        servicos::avisar(&ui, "🗑️ Conta excluída");
+        gravar(&ui, &mut e);
+    });
+}
+
+/// Liga os callbacks do global `Ct`.
+pub fn ligar(ui: &Principal, estado: &Estado) {
+    let ct = ui.global::<Ct>();
+    let com = |f: fn(&Principal, &mut AppEstado)| {
+        let (fraca, est) = (ui.as_weak(), estado.clone());
+        move || {
+            if let Some(ui) = fraca.upgrade() {
+                f(&ui, &mut est.borrow_mut());
+            }
+        }
+    };
+    let com_id = |f: fn(&Principal, &mut AppEstado, Id)| {
+        let (fraca, est) = (ui.as_weak(), estado.clone());
+        move |id: SharedString| {
+            if let Some(ui) = fraca.upgrade() {
+                f(&ui, &mut est.borrow_mut(), Id(id.to_string()));
+            }
+        }
+    };
+    ct.on_filtrar(com(|ui, e| mostrar_lista(ui, e)));
+    ct.on_cancelar(com(|ui, e| limpar_form(ui, e)));
+    ct.on_salvar(com(ao_salvar));
+    ct.on_desc_pronta(com(ao_sair_da_desc));
+    ct.on_cat_mudou(com(ao_mudar_cat));
+    ct.on_boleto_mudou(com(ao_colar_boleto));
+    ct.on_editar(com_id(ao_editar));
+    ct.on_duplicar(com_id(|ui, e, id| {
+        if let Some(venc) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
+            servicos::avisar(ui, &format!("📋 Copiada para {} — ajuste o valor se mudar", data_br(venc, "%d/%m/%Y")));
+            gravar(ui, e);
+        }
+    }));
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ct.on_excluir(move |id| {
+        if let Some(ui) = fraca.upgrade() {
+            ao_excluir(&ui, &est, Id(id.to_string()));
+        }
+    });
+    ct.on_pagar(com_id(ao_pagar));
+    ct.on_pagar_valor_mudou(com(|ui, e| {
+        let ct = ui.global::<Ct>();
+        let Some(id) = LISTAS.with(|l| l.borrow().pagando.clone()) else { return };
+        if let Some(c) = e.dados.contas.iter().find(|c| c.id == id) {
+            ct.set_pagar_eco(texto_economia(c, Centavos::ler(&ct.get_pagar_valor())).into());
+        }
+    }));
+    ct.on_pagar_cancelar(com(|ui, _| {
+        LISTAS.with(|l| l.borrow_mut().pagando = None);
+        ui.global::<Ct>().set_pagar_visivel(false);
+    }));
+    ct.on_pagar_ok(com(ao_confirmar_pagamento));
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn d(s: &str) -> NaiveDate {
+        NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+    }
+
+    fn conta(id: &str, desc: &str, valor: i64, venc: &str, paga: bool) -> Conta {
+        let mut c = Conta::nova(Id(id.into()), desc.into(), Centavos(valor), d(venc));
+        c.paga = paga;
+        c
+    }
+
+    #[test]
+    fn blocos_agrupam_parcelas_e_escondem_quitadas() {
+        let dados = Dados {
+            contas: vec![
+                conta("1", "Geladeira (01/03)", 10_000, "2026-11-10", true),
+                conta("2", "Geladeira (02/03)", 10_000, "2026-12-10", false),
+                conta("3", "Geladeira (03/03)", 10_000, "2027-01-10", false),
+                conta("4", "Luz", 15_000, "2026-12-05", true),
+                conta("5", "Água", 8_000, "2026-12-20", false),
+            ],
+            ..Dados::default()
+        };
+        let hoje = d("2026-12-15");
+        let (l, quitadas) = blocos(&dados, &Filtros::default(), hoje);
+        assert_eq!(quitadas, 1, "Luz paga some");
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].contas.len(), 3, "Geladeira vence antes (10/12) que Água (20/12)");
+        assert_eq!(l[0].prox.unwrap().id.as_str(), "2");
+        assert_eq!(l[0].abertas(), 2);
+        assert_eq!(rotulo_parcela(l[0].contas[0]), "Parcela 01/03");
+        assert_eq!(rotulo_parcela(l[1].contas[0]), "dez/26");
+        let pagas = Filtros { situacao: Situacao::Paga, ..Filtros::default() };
+        assert_eq!(blocos(&dados, &pagas, hoje).0.len(), 2, "Pagas mostra Geladeira (tem parcela paga) e Luz");
+        let busca = Filtros { busca: "agua".into(), ..Filtros::default() };
+        assert_eq!(blocos(&dados, &busca, hoje).0.len(), 1, "busca sem acento");
+        assert_eq!(chave_conta(&dados.contas[0]), chave_conta(&dados.contas[2]));
+        assert_eq!(prazo(&dados.contas[1], hoje), ("Venceu há 5 dias".into(), true));
+        assert_eq!(prazo(&dados.contas[4], hoje), ("Vence em 5 dias".into(), true));
+        assert!(!prazo(&dados.contas[2], hoje).1);
+    }
+
+    #[test]
+    fn pagar_com_desconto_juros_e_desfazer() {
+        let mut c = conta("1", "Escola", 100_000, "2026-12-20", false);
+        let hoje = d("2026-12-15");
+        assert!(detalhe_pagamento(&c, hoje).contains("faltam 5 dia(s)"));
+        assert_eq!(texto_economia(&c, Some(Centavos(95_000))), "💰 Você economiza R$\u{a0}50,00 (5%).");
+        pagar(&mut c, Centavos(95_000), "Pagamento antecipado");
+        assert_eq!(
+            (c.valor, c.valor_original, economia(&c)),
+            (Centavos(95_000), Some(Centavos(100_000)), Centavos(5_000))
+        );
+        desfazer_pagamento(&mut c);
+        assert_eq!((c.paga, c.valor, c.valor_original, c.motivo_desc.clone()), (false, Centavos(100_000), None, None));
+        pagar(&mut c, Centavos(102_000), "");
+        assert_eq!((c.valor, economia(&c)), (Centavos(102_000), Centavos(0)), "juros viram o novo valor");
+    }
+
+    #[test]
+    fn salvar_duplicar_excluir_e_pelo_ultimo() {
+        let mut dados = Dados::default();
+        let f = Formulario {
+            desc: " Internet ".into(),
+            valor: "129,90".into(),
+            venc: "10/12/2026".into(),
+            ..Formulario::default()
+        };
+        let (aviso, venc) = salvar(&mut dados, &f, None, || Id("a".into())).unwrap();
+        assert_eq!((aviso.as_str(), venc), ("✅ Conta adicionada", d("2026-12-10")));
+        assert_eq!((dados.contas[0].desc.as_str(), dados.contas[0].valor), ("Internet", Centavos(12_990)));
+        assert!(salvar(&mut dados, &Formulario { valor: "0".into(), ..f.clone() }, None, || Id("b".into())).is_err());
+        assert!(
+            salvar(&mut dados, &Formulario { venc: "31/02/2026".into(), ..f.clone() }, None, || Id("b".into()))
+                .is_err()
+        );
+        let editar = Formulario { valor: "139,90".into(), ..f.clone() };
+        assert_eq!(
+            salvar(&mut dados, &editar, Some(&Id("a".into())), || Id("x".into())).unwrap().0,
+            "✏️ Conta atualizada"
+        );
+        assert_eq!(dados.contas.len(), 1);
+        pagar(&mut dados.contas[0], Centavos(13_000), "Negociação");
+        assert_eq!(duplicar(&mut dados, &Id("a".into()), Id("b".into())), Some(d("2027-01-10")));
+        let copia = &dados.contas[1];
+        assert_eq!(
+            (copia.paga, copia.valor, copia.valor_original),
+            (false, Centavos(13_990), None),
+            "a cópia volta ao valor cheio"
+        );
+        assert_eq!(pelo_ultimo(&dados, "internet").unwrap().id.as_str(), "b");
+        excluir(&mut dados, &Id("a".into()));
+        assert_eq!(dados.contas.len(), 1);
+        assert_eq!(sem_sufixo("Geladeira (02/12) "), "Geladeira");
+        assert_eq!(ler_data("2026-12-10"), Some(d("2026-12-10")));
+    }
+
+    #[test]
+    fn cards_do_mes() {
+        let mut c = conta("1", "Escola", 100_000, "2026-12-20", false);
+        pagar(&mut c, Centavos(90_000), "Desconto à vista");
+        let dados = Dados { contas: vec![c, conta("2", "Luz", 20_000, "2026-12-02", false)], ..Dados::default() };
+        let k = cards(&dados, AnoMes::new(2026, 12), d("2026-12-15"));
+        assert_eq!(k[0].1, "R$\u{a0}200,00");
+        assert_eq!(k[1].2, "2 conta(s)");
+        assert_eq!(k[3].1, "1", "Luz vencida");
+        assert_eq!(k[4].1, "R$\u{a0}100,00");
+    }
+}

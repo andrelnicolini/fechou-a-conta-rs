@@ -102,7 +102,7 @@ pub struct Visual {
     pub dicas: bool,
 }
 
-fn hex(s: &str) -> Option<u32> {
+pub fn hex(s: &str) -> Option<u32> {
     let s = s.strip_prefix('#')?;
     match s.len() {
         6 => u32::from_str_radix(s, 16).ok(),

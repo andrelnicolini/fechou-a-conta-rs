@@ -44,13 +44,14 @@ fn menu() -> ModelRc<GrupoMenu> {
 }
 
 /// Copia o estado da navegação para a janela.
-fn mostrar(ui: &Principal, e: &AppEstado) {
+pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ui.set_tela(e.tela.into());
     ui.set_vis(e.vis.as_str().into());
     ui.set_titulo(registro::tela(e.tela).map_or("", |t| t.titulo).into());
     ui.set_mes_rotulo(e.rotulo_mes().into());
     ui.global::<Tema>().set_discreto(e.discreto);
     ui.global::<Ac>().set_boas_vindas(e.boas_vindas());
+    telas::mostrar(ui, e);
 }
 
 fn ligar_navegacao(ui: &Principal, estado: &Estado) {

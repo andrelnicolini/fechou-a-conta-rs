@@ -1,8 +1,371 @@
-// Tela "Contas a pagar": vazia até o passo 13a, que preenche este arquivo.
-import { TelaVazia } from "../comum.slint";
+// Tela "Contas a pagar" (renderContas, gruposContas, fConta e o diálogo de pagamento do original).
+// A lógica fica em src/telas/contas.rs; aqui só o desenho e os campos.
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina } from "../comum.slint";
 
-export component TelaContas inherits TelaVazia {
-    icone: "🧾";
-    titulo: "Contas a pagar";
-    passo: "13a";
+export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, economia: string, paga: bool }
+
+export struct BlocoConta {
+    id: string,
+    nome: string,
+    cat: string,
+    cat-cor: color,
+    info: string,
+    progresso: float,
+    prazo: string,
+    urgente: bool,
+    paga: bool,
+    valor: string,
+    detalhe: string,
+    unica: bool,
+    prox-id: string,
+    editavel: bool,
+    aberto: bool,
+    parcelas: [ParcelaConta],
+}
+
+export global Ct {
+    in property <[Resumo]> cards;
+    in property <[BlocoConta]> blocos;
+    in property <string> vazio;
+    in property <string> rodape;
+    // filtros
+    in property <[string]> cats-filtro;
+    in property <[string]> bancos-filtro;
+    in-out property <string> busca;
+    in-out property <int> f-cat;
+    in-out property <int> f-banco;
+    in-out property <int> f-status;
+    callback filtrar();
+    // formulário
+    in property <[string]> cats-form;
+    in property <[string]> bancos-form;
+    in-out property <string> desc;
+    in-out property <string> valor;
+    in-out property <string> venc;
+    in-out property <string> boleto;
+    in-out property <string> obs;
+    in-out property <int> cat;
+    in-out property <int> banco;
+    in property <string> editando;
+    callback salvar();
+    callback cancelar();
+    callback desc-pronta();
+    callback cat-mudou();
+    callback boleto-mudou();
+    // ações
+    callback pagar(string);
+    callback editar(string);
+    callback duplicar(string);
+    callback excluir(string);
+    // diálogo "Pagar conta"
+    in property <bool> pagar-visivel;
+    in property <string> pagar-det;
+    in-out property <string> pagar-valor;
+    in-out property <string> pagar-motivo;
+    in property <string> pagar-eco;
+    in property <[string]> motivos;
+    callback pagar-valor-mudou();
+    callback pagar-ok();
+    callback pagar-cancelar();
+}
+
+component Painel inherits Rectangle {
+    background: Tema.superficie;
+    border-radius: Tema.raio;
+    border-width: 1px;
+    border-color: Tema.borda;
+}
+
+component Dica inherits Text {
+    visible: Tema.dicas;
+    height: Tema.dicas ? self.preferred-height : 0;
+    color: Tema.apagado;
+    wrap: word-wrap;
+}
+
+component Acao inherits Rectangle {
+    in property <string> texto;
+    in property <string> descricao;
+    callback clicked();
+    min-width: rot.preferred-width + 16px;
+    min-height: 32px;
+    border-radius: 6px;
+    background: toque.pressed ? Tema.borda : toque.has-hover ? Tema.fundo : transparent;
+    accessible-role: button;
+    accessible-label: root.descricao != "" ? root.descricao : root.texto;
+    rot := Text { text: root.texto; color: Tema.texto; horizontal-alignment: center; vertical-alignment: center; }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Chip inherits Rectangle {
+    in property <string> texto;
+    in property <color> cor;
+    visible: root.texto != "";
+    height: rot.preferred-height + 6px;
+    width: rot.preferred-width + 14px;
+    border-radius: self.height / 2;
+    background: root.cor.with-alpha(0.16);
+    rot := Text { text: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; }
+}
+
+component Prazo inherits Text {
+    in property <bool> urgente;
+    in property <bool> paga;
+    color: root.paga ? #16a34a : root.urgente ? Tema.negativo : Tema.apagado;
+    font-weight: root.urgente || root.paga ? 600 : 400;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+component Linha inherits HorizontalLayout {
+    spacing: 12px;
+}
+
+component Bloco inherits Rectangle {
+    in-out property <BlocoConta> b;
+    callback alternar();
+    border-width: 1px;
+    border-color: Tema.borda;
+    border-radius: 10px;
+    background: Tema.superficie;
+    VerticalLayout {
+        Rectangle {
+            TouchArea {
+                enabled: !root.b.unica;
+                mouse-cursor: root.b.unica ? default : pointer;
+                clicked => { root.alternar(); }
+            }
+            Linha {
+                padding: 10px;
+                padding-left: 14px;
+                VerticalLayout {
+                    horizontal-stretch: 3;
+                    spacing: 4px;
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if !root.b.unica: Path {
+                            width: 10px;
+                            height: 10px;
+                            y: (parent.height - self.height) / 2;
+                            fill: Tema.texto;
+                            viewbox-width: 10;
+                            viewbox-height: 10;
+                            // triângulo para a direita (fechado) ou para baixo (aberto)
+                            commands: root.b.aberto ? "M 0 2 L 10 2 L 5 9 Z" : "M 2 0 L 9 5 L 2 10 Z";
+                        }
+                        Text { text: root.b.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                    }
+                    HorizontalLayout { alignment: start; Chip { texto: root.b.cat; cor: root.b.cat-cor; } }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 2.5;
+                    alignment: center;
+                    spacing: 4px;
+                    if !root.b.unica: Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Tema.borda;
+                        Rectangle { x: 0; width: parent.width * root.b.progresso; border-radius: 3px; background: #16a34a; }
+                    }
+                    Text { text: root.b.info; color: Tema.apagado; wrap: word-wrap; }
+                }
+                Prazo { horizontal-stretch: 1.6; text: root.b.prazo; urgente: root.b.urgente; paga: root.b.paga; }
+                VerticalLayout {
+                    horizontal-stretch: 1.4;
+                    alignment: center;
+                    Dinheiro { valor: root.b.valor; font-weight: 700; }
+                    if root.b.detalhe != "": Text { text: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
+                }
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    min-width: 230px;
+                    alignment: end;
+                    spacing: 2px;
+                    if root.b.prox-id != "": Acao {
+                        texto: root.b.paga ? "↩️ Desfazer" : "✅ Pagar";
+                        descricao: (root.b.paga ? "Desfazer pagamento de " : "Pagar ") + root.b.nome;
+                        clicked => { Ct.pagar(root.b.prox-id); }
+                    }
+                    if root.b.unica && root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.b.nome; clicked => { Ct.editar(root.b.id); } }
+                    if root.b.unica && root.b.editavel: Acao { texto: "📋"; descricao: "Copiar " + root.b.nome + " para o próximo mês"; clicked => { Ct.duplicar(root.b.id); } }
+                    if root.b.unica: Acao { texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Ct.excluir(root.b.id); } }
+                }
+            }
+        }
+        if root.b.aberto: VerticalLayout {
+            padding-left: 40px;
+            padding-right: 14px;
+            padding-bottom: 8px;
+            for p in root.b.parcelas: Rectangle {
+                Rectangle { y: 0; height: 1px; background: Tema.borda; }
+                Linha {
+                    padding-top: Tema.linha;
+                    padding-bottom: Tema.linha;
+                    Text { horizontal-stretch: 2; text: p.rotulo; color: p.paga ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                    Text { horizontal-stretch: 1.5; text: p.venc; color: Tema.apagado; vertical-alignment: center; }
+                    VerticalLayout {
+                        horizontal-stretch: 1.5;
+                        alignment: center;
+                        Dinheiro { valor: p.valor; color: p.paga ? Tema.apagado : Tema.texto; }
+                        if p.economia != "": Text { text: Tema.discreto ? "" : p.economia; color: #16a34a; horizontal-alignment: right; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        horizontal-stretch: 0;
+                        min-width: 230px;
+                        alignment: end;
+                        spacing: 2px;
+                        Acao { texto: p.paga ? "↩️ Desfazer" : "✅ Pagar"; descricao: (p.paga ? "Desfazer pagamento de " : "Pagar ") + p.rotulo; clicked => { Ct.pagar(p.id); } }
+                        if root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + p.rotulo; clicked => { Ct.editar(p.id); } }
+                        Acao { texto: "🗑️"; descricao: "Excluir " + p.rotulo; clicked => { Ct.excluir(p.id); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component TelaContas inherits Rectangle {
+    in property <string> vis;
+    // ao editar, sobe até o formulário (como o original)
+    property <string> editando: Ct.editando;
+    changed editando => { if self.editando != "" { rolagem.viewport-y = 0; } }
+
+    rolagem := ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+
+            Cartoes { itens: Ct.cards; }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text {
+                        text: Ct.editando != "" ? Ct.editando : "➕ Uma conta";
+                        color: Tema.texto;
+                        font-size: Tema.tamanho * 1.25;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    Linha {
+                        Campo {
+                            horizontal-stretch: 2;
+                            rotulo: "Descrição";
+                            LineEdit {
+                                text <=> Ct.desc;
+                                placeholder-text: "Ex.: Aluguel";
+                                changed has-focus => { if !self.has-focus { Ct.desc-pronta(); } }
+                                accepted => { Ct.desc-pronta(); }
+                            }
+                        }
+                        Campo {
+                            rotulo: "Categoria";
+                            ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
+                        }
+                    }
+                    Linha {
+                        Campo { rotulo: "Valor (R$)"; LineEdit { text <=> Ct.valor; placeholder-text: "0,00"; } }
+                        Campo { rotulo: "Vencimento"; LineEdit { text <=> Ct.venc; placeholder-text: "dd/mm/aaaa"; } }
+                        Campo { rotulo: "Pagar pela conta"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.banco; } }
+                    }
+                    Campo {
+                        rotulo: "Linha digitável do boleto (opcional)";
+                        LineEdit {
+                            text <=> Ct.boleto;
+                            placeholder-text: "Cole aqui a linha do boleto: o valor e o vencimento são preenchidos sozinhos";
+                            edited => { Ct.boleto-mudou(); }
+                        }
+                    }
+                    Campo { rotulo: "Observação (opcional)"; LineEdit { text <=> Ct.obs; placeholder-text: "Ex.: pago com PIX, código…"; } }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        Botao { texto: Ct.editando != "" ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Ct.salvar(); } }
+                        if Ct.editando != "": Botao { texto: "Cancelar"; clicked => { Ct.cancelar(); } }
+                    }
+                }
+            }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    Linha {
+                        LineEdit {
+                            horizontal-stretch: 2;
+                            text <=> Ct.busca;
+                            placeholder-text: "🔎 Buscar conta…";
+                            edited => { Ct.filtrar(); }
+                        }
+                        ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
+                        ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
+                        ComboBox {
+                            horizontal-stretch: 1;
+                            model: ["Todas as situações", "Em aberto", "Vencidas", "Pagas"];
+                            current-index <=> Ct.f-status;
+                            selected => { Ct.filtrar(); }
+                        }
+                    }
+                    Dica { text: "Todas as contas, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as parcelas."; }
+                    for b[i] in Ct.blocos: Bloco {
+                        b: b;
+                        alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
+                    }
+                    if Ct.vazio != "": Text { text: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
+                    if Ct.rodape != "": Dica { text: Ct.rodape; }
+                }
+            }
+        }
+    }
+
+    if Ct.pagar-visivel: Cortina {
+        fechar => { Ct.pagar-cancelar(); }
+        Rectangle {
+            width: min(520px, parent.width - 48px);
+            height: caixa.preferred-height;
+            border-radius: Tema.raio;
+            background: Tema.superficie;
+            TouchArea { }
+            caixa := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text { text: "✅ Pagar conta"; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; }
+                Text { text: Ct.pagar-det; color: Tema.apagado; wrap: word-wrap; }
+                Campo {
+                    rotulo: "Valor pago (R$)";
+                    LineEdit { text <=> Ct.pagar-valor; edited => { Ct.pagar-valor-mudou(); } accepted => { Ct.pagar-ok(); } }
+                }
+                Campo {
+                    rotulo: "Motivo do desconto";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit { horizontal-stretch: 1; text <=> Ct.pagar-motivo; placeholder-text: "Ex.: Pagamento antecipado"; }
+                        ComboBox {
+                            horizontal-stretch: 0;
+                            min-width: 200px;
+                            model: Ct.motivos;
+                            current-index: 0;
+                            // o item 0 é só o rótulo "Motivos prontos…"
+                            selected(v) => {
+                                if self.current-index > 0 { Ct.pagar-motivo = v; }
+                                self.current-index = 0;
+                            }
+                        }
+                    }
+                }
+                if Ct.pagar-eco != "": Text { text: Ct.pagar-eco; color: Tema.texto; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    Botao { texto: "Cancelar"; clicked => { Ct.pagar-cancelar(); } }
+                    Botao { texto: "✅ Confirmar pagamento"; primario: true; clicked => { Ct.pagar-ok(); } }
+                }
+            }
+        }
+    }
 }
