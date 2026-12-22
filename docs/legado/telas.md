@@ -25,9 +25,9 @@
 | `projecao` | Projeção dos próximos meses | 13g |
 | `fechamento` | Fechamento do mês | 13g |
 | `motivos` | Motivos de desconto | 13g |
-| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f (aparência: 12c; usuários: 12b) |
+| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f (aparência: 12c; senha, PIN e código de recuperação: funções do 12b em `acesso::Sessao`, formulário no 13f) |
 | `sobre` | Sobre, ajuda e novidades | 13f |
-| Tela de acesso (`#acesso`), PIN (`#cadeado`), primeira execução, modo demo | login PBKDF2, pergunta secreta, bloqueio por inatividade | 12b |
+| Tela de acesso (`#acesso`), PIN (`#cadeado`), primeira execução, modo demo | login PBKDF2, pergunta secreta, bloqueio por inatividade; "Vamos começar? São 3 passos" | 12b (feito) |
 | `dlgSemana` | Resumo da semana | 14 |
 | `dlgBlocos` | Organizar o dashboard | 13e |
 | `dlgNovidades` | Novidades da versão | 13f |

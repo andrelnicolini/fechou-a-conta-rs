@@ -2,6 +2,35 @@
 import { Button, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 
+// Botão da casa: o "primary" do Fluent usa a cor de destaque do Windows (azul); aqui segue o Tema.
+export component Botao inherits Rectangle {
+    in property <string> texto;
+    in property <bool> primario;
+    in property <bool> ativo: true;
+    callback clicked();
+    min-width: rotulo.preferred-width + 32px;
+    min-height: 38px;
+    border-radius: 8px;
+    opacity: root.ativo ? 1 : 0.55;
+    background: root.primario
+        ? (toque.pressed ? Tema.destaque.darker(25%) : toque.has-hover && root.ativo ? Tema.destaque.darker(12%) : Tema.destaque)
+        : (toque.pressed ? Tema.borda : toque.has-hover && root.ativo ? Tema.fundo : Tema.superficie);
+    border-width: root.primario ? 0 : 1px;
+    border-color: Tema.borda;
+    rotulo := Text {
+        text: root.texto;
+        color: root.primario ? Tema.sobre-destaque : Tema.texto;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    toque := TouchArea {
+        enabled: root.ativo;
+        mouse-cursor: root.ativo ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
 export struct ResultadoBusca {
     tela: string,
     vis: string,
@@ -70,8 +99,8 @@ export component Confirmar inherits Cortina {
             HorizontalLayout {
                 alignment: end;
                 spacing: 10px;
-                Button { text: "Cancelar"; clicked => { root.responder(false); } }
-                Button { text: "Confirmar"; primary: true; clicked => { root.responder(true); } }
+                Botao { texto: "Cancelar"; clicked => { root.responder(false); } }
+                Botao { texto: "Confirmar"; primario: true; clicked => { root.responder(true); } }
             }
         }
     }

@@ -2,6 +2,7 @@
 //! entrega a janela para cada tela ligar os seus callbacks (`telas::ligar_todas`). Ver ADR 0006.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod acesso;
 mod estado;
 mod registro;
 mod servicos;
@@ -48,6 +49,7 @@ fn mostrar(ui: &Principal, e: &AppEstado) {
     ui.set_titulo(registro::tela(e.tela).map_or("", |t| t.titulo).into());
     ui.set_mes_rotulo(e.rotulo_mes().into());
     ui.global::<Tema>().set_discreto(e.discreto);
+    ui.global::<Ac>().set_boas_vindas(e.boas_vindas());
 }
 
 fn ligar_navegacao(ui: &Principal, estado: &Estado) {
@@ -55,6 +57,7 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
     ui.on_ir_para(move |tela, vis| {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
+        e.mexeu();
         if e.ir_para(&tela, &vis) {
             mostrar(&ui, &e);
         }
@@ -63,6 +66,7 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
     ui.on_mudar_mes(move |delta| {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
+        e.mexeu();
         e.mudar_mes(delta);
         mostrar(&ui, &e);
     });
@@ -86,6 +90,9 @@ fn ligar_atalhos(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ui.on_tecla(move |tecla, ctrl, alt| {
         let Some(ui) = fraca.upgrade() else { return false };
+        // shortcut: só teclas que chegam à janela e cliques de navegação contam como uso (Slint não tem um
+        // gancho global de mouse); as telas dos passos 13 chamam `mexeu()` nos próprios eventos
+        est.borrow_mut().mexeu();
         let desligados = est.borrow().atalhos_desligados();
         let Some(acao) = registro::atalho(&tecla, ctrl, alt, &desligados) else { return false };
         let mut e = est.borrow_mut();
@@ -134,7 +141,7 @@ fn main() -> Result<(), slint::PlatformError> {
         return Ok(());
     }
     let ui = Principal::new()?;
-    // shortcut: perfil vazio até o passo 12b abrir o cofre (login, primeira execução, modo demo)
+    // vazio até a tela de acesso abrir um perfil ou o demo
     let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), chrono::Local::now().date_naive())));
     ui.set_menu(menu());
     mostrar(&ui, &estado.borrow());
@@ -142,9 +149,9 @@ fn main() -> Result<(), slint::PlatformError> {
     ligar_navegacao(&ui, &estado);
     ligar_atalhos(&ui, &estado);
     telas::ligar_todas(&ui, &estado);
+    acesso::tela::ligar(&ui, &estado);
     sistema::iniciar_bandeja();
     // shortcut: com --minimizado o passo 14 deixa a janela só na bandeja; até lá abre normalmente
     let _ = abertura.minimizado;
-    servicos::avisar(&ui, "Bem-vindo ao Fechou a Conta! (versão nova em construção)");
     ui.run()
 }

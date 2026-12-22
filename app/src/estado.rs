@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
 use fc_core::data::{AnoMes, MESES_LONGOS};
@@ -10,6 +11,7 @@ use fc_core::entidades::Dados;
 use fc_core::regras::analises::mes_de;
 use serde_json::{Map, Value};
 
+use crate::acesso::{Erro, Sessao, TravaPin};
 use crate::registro::{self, TELAS_INICIAIS};
 
 /// Estado compartilhado pelos adaptadores das telas (tudo roda na thread da interface).
@@ -26,6 +28,11 @@ pub struct AppEstado {
     pub vis: String,
     /// Valores escondidos (Ctrl+D).
     pub discreto: bool,
+    /// Perfil aberto; `None` antes de entrar e no modo demo (que nunca grava).
+    pub sessao: Option<Sessao>,
+    pub demo: bool,
+    pub ultima_atividade: Instant,
+    pub trava_pin: TravaPin,
 }
 
 impl AppEstado {
@@ -35,7 +42,65 @@ impl AppEstado {
         let inicial = dados.cfg.extras.get("telaInicial").and_then(Value::as_str).unwrap_or("painel");
         let tela = TELAS_INICIAIS.iter().copied().find(|t| *t == inicial).unwrap_or("painel");
         let discreto = dados.cfg.extras.get("discretoAoAbrir").and_then(Value::as_bool).unwrap_or(false);
-        Self { mes: mes_de(&dados.cfg, hoje), dados, hoje, tela, vis: String::new(), discreto }
+        Self {
+            mes: mes_de(&dados.cfg, hoje),
+            dados,
+            hoje,
+            tela,
+            vis: String::new(),
+            discreto,
+            sessao: None,
+            demo: false,
+            ultima_atividade: Instant::now(),
+            trava_pin: TravaPin::default(),
+        }
+    }
+
+    /// Troca tudo pelo perfil que acabou de abrir (ou pelo demo, com `sessao` = `None`).
+    pub fn abrir(&mut self, dados: Dados, sessao: Option<Sessao>, demo: bool) {
+        *self = Self { sessao, demo, ..Self::novo(dados, self.hoje) };
+    }
+
+    /// Sai do perfil: a chave do banco sai da memória junto com a sessão.
+    pub fn fechar(&mut self) {
+        *self = Self::novo(Dados::default(), self.hoje);
+    }
+
+    /// Grava os dados no banco do perfil (no demo não grava nada).
+    ///
+    /// # Errors
+    /// Erro de SQL; o banco fica como estava.
+    pub fn salvar(&mut self) -> Result<(), Erro> {
+        match &mut self.sessao {
+            Some(s) => s.salvar(&self.dados),
+            None => Ok(()),
+        }
+    }
+
+    pub fn mexeu(&mut self) {
+        self.ultima_atividade = Instant::now();
+    }
+
+    /// Com PIN, bloqueia depois de `cfg.bloqueio` minutos parado (padrão 15; 0 = só ao abrir), como o original.
+    #[must_use]
+    pub fn deve_bloquear(&self, agora: Instant) -> bool {
+        let minutos = self.dados.cfg.extras.get("bloqueio").and_then(Value::as_u64).unwrap_or(15);
+        minutos > 0
+            && self.sessao.as_ref().is_some_and(Sessao::tem_pin)
+            && agora.duration_since(self.ultima_atividade) > Duration::from_secs(minutos * 60)
+    }
+
+    /// "Vamos começar? São 3 passos": só fora do demo e enquanto não há banco, conta nem entrada.
+    #[must_use]
+    pub fn boas_vindas(&self) -> bool {
+        !self.demo && self.dados.contas.is_empty() && self.dados.receb.is_empty() && self.dados.bancos.is_empty()
+    }
+
+    /// Primeiro nome para o "Olá, …" do cadeado.
+    #[must_use]
+    pub fn primeiro_nome(&self) -> Option<String> {
+        let nome = self.dados.cfg.extras.get("nome").and_then(Value::as_str)?;
+        nome.split_whitespace().next().map(str::to_owned)
     }
 
     /// Vai para uma tela; `false` (e nada muda) se a tela não existe.
@@ -128,5 +193,21 @@ mod testes {
         assert_eq!(e.filtro("receb"), Some(&json!("x")));
         e.dados.cfg.extras.insert("atalhosOff".into(), json!(["ctrlK"]));
         assert_eq!(e.atalhos_desligados(), ["ctrlK"]);
+    }
+
+    #[test]
+    fn demo_boas_vindas_e_bloqueio() {
+        let mut e = AppEstado::novo(Dados::default(), hoje());
+        assert!(e.boas_vindas(), "perfil vazio mostra os 3 passos");
+        e.ir_para("contas", "");
+        e.abrir(crate::acesso::dados_demo(hoje()), None, true);
+        assert!(e.demo && !e.boas_vindas() && e.tela == "painel");
+        assert!(e.salvar().is_ok(), "demo não grava nada");
+        let depois = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+        assert!(!e.deve_bloquear(depois), "sem PIN nunca bloqueia");
+        e.dados.cfg.extras.insert("nome".into(), json!("Ana Maria Souza"));
+        assert_eq!(e.primeiro_nome().as_deref(), Some("Ana"));
+        e.fechar();
+        assert!(!e.demo && e.dados.contas.is_empty());
     }
 }

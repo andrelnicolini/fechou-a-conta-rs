@@ -147,6 +147,27 @@ impl Base {
         copia::copiar_cifrado(&self.conn, destino, chave)
     }
 
+    /// Valor da tabela `meta` (dados locais do perfil que não vão para backup nem sincronização, como o PIN).
+    ///
+    /// # Errors
+    /// Erro de SQL.
+    pub fn ler_meta(&self, chave: &str) -> Result<Option<String>, ErroBase> {
+        use rusqlite::OptionalExtension;
+        Ok(self.conn.query_row("SELECT valor FROM meta WHERE chave = ?1", [chave], |r| r.get(0)).optional()?.flatten())
+    }
+
+    /// Grava (`Some`) ou apaga (`None`) um valor da tabela `meta`.
+    ///
+    /// # Errors
+    /// Erro de SQL.
+    pub fn gravar_meta(&self, chave: &str, valor: Option<&str>) -> Result<(), ErroBase> {
+        match valor {
+            Some(v) => self.conn.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?1, ?2)", [chave, v])?,
+            None => self.conn.execute("DELETE FROM meta WHERE chave = ?1", [chave])?,
+        };
+        Ok(())
+    }
+
     /// # Errors
     /// Ver `copia::verificar_integridade`.
     pub fn verificar_integridade(&self) -> Result<(), ErroBase> {

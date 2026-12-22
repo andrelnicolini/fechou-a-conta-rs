@@ -1,0 +1,466 @@
+//! Acesso: perfis cifrados (um cofre + um banco por pasta), entrar, recuperar, PIN, modo demo e importação do app
+//! antigo. Sem Slint, para testar sem janela; `acesso/tela.rs` liga isto à interface. Ver ADR 0002 e passo 12b.
+
+pub mod tela;
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use argon2::{Algorithm, Argon2, Params, Version};
+use chrono::{NaiveDate, NaiveDateTime};
+use fc_core::entidades::Dados;
+use fc_core::id::Id;
+use fc_legacy::importar::Relatorio;
+use fc_store::Base;
+use fc_vault::{CodigoRecuperacao, Cofre, Kdf};
+use rand::Rng;
+use secrecy::SecretString;
+
+/// Arquivo do banco cifrado dentro da pasta do perfil (ao lado do `chaves.json` do cofre).
+const BANCO: &str = "dados.db";
+/// Chave da tabela `meta` com o PIN: fora do `cfg`, para nunca ir para backup nem sincronização.
+const META_PIN: &str = "pin";
+/// Original: 5 PINs errados em seguida travam por 30 s.
+const PIN_ERROS: u32 = 5;
+const PIN_ESPERA: Duration = Duration::from_secs(30);
+
+/// Erro já com o texto para mostrar ao usuário.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Erro(pub String);
+
+impl fmt::Display for Erro {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<fc_vault::ErroCofre> for Erro {
+    fn from(e: fc_vault::ErroCofre) -> Self {
+        use fc_vault::ErroCofre as E;
+        Self(match e {
+            E::SenhaErrada => "Senha errada.".into(),
+            E::Espere { segundos } => format!("Muitas tentativas erradas. Espere {segundos} s e tente de novo."),
+            E::JaExiste => "Já existe um perfil com esse nome.".into(),
+            E::NaoExiste => "Esse perfil não existe neste computador.".into(),
+            outro => format!("Não deu para abrir o perfil: {outro}."),
+        })
+    }
+}
+
+impl From<fc_store::ErroBase> for Erro {
+    fn from(e: fc_store::ErroBase) -> Self {
+        Self(format!("Não deu para abrir os dados do perfil: {e}."))
+    }
+}
+
+impl From<fc_legacy::formato::ErroFormato> for Erro {
+    fn from(e: fc_legacy::formato::ErroFormato) -> Self {
+        Self(format!("Esse arquivo não é um backup do app antigo: {e}."))
+    }
+}
+
+/// Pasta com um subdiretório por perfil. `FC_DADOS` troca a pasta (testes e desenvolvimento).
+#[must_use]
+pub fn raiz() -> PathBuf {
+    if let Some(p) = std::env::var_os("FC_DADOS") {
+        return PathBuf::from(p);
+    }
+    directories::ProjectDirs::from("br", "andrelnicolini", "Fechou a Conta")
+        .map_or_else(|| PathBuf::from("perfis"), |d| d.data_dir().join("perfis"))
+}
+
+/// O nome do perfil vira nome de pasta: sem caracteres proibidos no Windows nem nomes reservados.
+///
+/// # Errors
+/// O motivo, para mostrar ao usuário.
+pub fn nome_valido(nome: &str) -> Result<&str, Erro> {
+    let n = nome.trim();
+    let erro = |m: &str| Err(Erro(m.into()));
+    if n.is_empty() {
+        return erro("Dê um nome ao perfil.");
+    }
+    if n.chars().count() > 40 {
+        return erro("O nome do perfil pode ter até 40 letras.");
+    }
+    if n.chars().any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c)) || n.ends_with('.') {
+        return erro("O nome do perfil não pode ter < > : \" / \\ | ? * nem terminar com ponto.");
+    }
+    let base = n.split('.').next().unwrap_or(n).to_ascii_uppercase();
+    let reservado = ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str())
+        || (base.len() == 4
+            && (base.starts_with("COM") || base.starts_with("LPT"))
+            && base.as_bytes()[3].is_ascii_digit());
+    if reservado {
+        return erro("Esse nome é reservado pelo Windows; escolha outro.");
+    }
+    Ok(n)
+}
+
+/// # Errors
+/// Senha curta (o original pede 6) ou repetição diferente.
+pub fn senha_valida(senha: &str, repete: &str) -> Result<(), Erro> {
+    if senha.chars().count() < 6 {
+        return Err(Erro("A senha precisa ter pelo menos 6 caracteres.".into()));
+    }
+    if senha != repete {
+        return Err(Erro("As duas senhas estão diferentes.".into()));
+    }
+    Ok(())
+}
+
+/// Perfis criados neste computador, em ordem alfabética.
+#[must_use]
+pub fn perfis(raiz: &Path) -> Vec<String> {
+    let Ok(dir) = std::fs::read_dir(raiz) else { return Vec::new() };
+    let mut v: Vec<String> = dir
+        .flatten()
+        .filter(|e| e.path().join(BANCO).exists())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    v.sort_by_key(|n| n.to_lowercase());
+    v
+}
+
+/// Id no formato do `uid()` do original.
+#[must_use]
+pub fn novo_id() -> Id {
+    let ms =
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+    let mut b = [0u8; 8];
+    rand::rng().fill_bytes(&mut b);
+    Id::novo(ms, u64::from_le_bytes(b))
+}
+
+/// Perfil vazio com o que o `carregar()` do original cria sozinho (categorias, fontes, dispositivo).
+#[must_use]
+pub fn dados_novos() -> Dados {
+    fc_legacy::importar::importar(serde_json::json!({ "contas": [] }), &mut || novo_id())
+        .expect("perfil vazio sempre importa")
+        .0
+}
+
+/// Modo demo: dados de exemplo só em memória (nunca gravados, nunca misturados com um perfil).
+#[must_use]
+pub fn dados_demo(hoje: NaiveDate) -> Dados {
+    let mut d = dados_novos();
+    fc_core::demo::semear_demo(&mut d, hoje, &mut || novo_id());
+    d.cfg.demo_pronto = Some(true);
+    d
+}
+
+/// Perfil aberto: chave do banco em memória e conexão com o banco cifrado.
+pub struct Sessao {
+    cofre: Cofre,
+    pasta: PathBuf,
+    base: Base,
+}
+
+impl fmt::Debug for Sessao {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sessao").field("perfil", &self.cofre.perfil()).finish_non_exhaustive()
+    }
+}
+
+impl Sessao {
+    /// Cria a pasta, o cofre e o banco de um perfil novo com `dados`. O código de recuperação volta uma vez só.
+    ///
+    /// # Errors
+    /// Nome inválido, perfil que já existe, erro de disco.
+    pub fn criar(
+        raiz: &Path,
+        nome: &str,
+        senha: &SecretString,
+        dados: &Dados,
+    ) -> Result<(Self, CodigoRecuperacao), Erro> {
+        Self::criar_com(raiz, nome, senha, dados, Kdf::PADRAO)
+    }
+
+    fn criar_com(
+        raiz: &Path,
+        nome: &str,
+        senha: &SecretString,
+        dados: &Dados,
+        kdf: Kdf,
+    ) -> Result<(Self, CodigoRecuperacao), Erro> {
+        let nome = nome_valido(nome)?;
+        let pasta = raiz.join(nome);
+        if pasta.exists() {
+            return Err(Erro("Já existe um perfil com esse nome.".into()));
+        }
+        let r = (|| {
+            let (cofre, codigo) = Cofre::criar_com(&pasta, nome, senha, kdf)?;
+            let mut base = Base::abrir(&pasta.join(BANCO), cofre.chave_banco())?;
+            base.gravar_dados(dados)?;
+            Ok((Self { cofre, pasta: pasta.clone(), base }, codigo))
+        })();
+        if r.is_err() {
+            // a pasta acabou de ser criada por esta chamada: sem limpar, o nome ficaria preso a um perfil pela metade
+            let _ = std::fs::remove_dir_all(&pasta);
+        }
+        r
+    }
+
+    /// # Errors
+    /// Senha errada (com espera depois de vários erros), perfil inexistente, banco corrompido.
+    pub fn entrar(raiz: &Path, nome: &str, senha: &SecretString) -> Result<(Self, Dados), Erro> {
+        let pasta = raiz.join(nome_valido(nome)?);
+        let cofre = Cofre::desbloquear(&pasta, nome.trim(), senha)?;
+        Self::abrir(cofre, pasta)
+    }
+
+    /// Esqueceu a senha: entra com o código de recuperação e grava a senha nova.
+    ///
+    /// # Errors
+    /// Como `entrar`.
+    pub fn recuperar(raiz: &Path, nome: &str, codigo: &str, nova: &SecretString) -> Result<(Self, Dados), Erro> {
+        let pasta = raiz.join(nome_valido(nome)?);
+        let cofre = Cofre::recuperar(&pasta, nome.trim(), codigo, nova)?;
+        Self::abrir(cofre, pasta)
+    }
+
+    fn abrir(cofre: Cofre, pasta: PathBuf) -> Result<(Self, Dados), Erro> {
+        let base = Base::abrir(&pasta.join(BANCO), cofre.chave_banco())?;
+        let dados = base.carregar_dados()?;
+        Ok((Self { cofre, pasta, base }, dados))
+    }
+
+    #[must_use]
+    pub fn perfil(&self) -> &str {
+        self.cofre.perfil()
+    }
+
+    /// # Errors
+    /// Erro de SQL; o banco fica como estava.
+    pub fn salvar(&mut self, d: &Dados) -> Result<(), Erro> {
+        Ok(self.base.gravar_dados(d)?)
+    }
+
+    /// # Errors
+    /// Se o `chaves.json` não puder ser gravado.
+    #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]
+    pub fn trocar_senha(&self, nova: &SecretString) -> Result<(), Erro> {
+        Ok(self.cofre.trocar_senha(&self.pasta, nova)?)
+    }
+
+    /// # Errors
+    /// Se o `chaves.json` não puder ser gravado.
+    #[allow(dead_code, reason = "Configurações › Perfis (passo 13f)")]
+    pub fn novo_codigo(&self) -> Result<CodigoRecuperacao, Erro> {
+        Ok(self.cofre.novo_codigo(&self.pasta)?)
+    }
+
+    #[must_use]
+    pub fn tem_pin(&self) -> bool {
+        matches!(self.base.ler_meta(META_PIN), Ok(Some(_)))
+    }
+
+    /// Cria, troca (`Some`) ou tira (`None`) o PIN. O PIN só destrava a tela: a chave já está em memória.
+    ///
+    /// # Errors
+    /// PIN fora de 4 a 8 números, erro de SQL.
+    #[allow(dead_code, reason = "Configurações › Comportamento (passo 13f)")]
+    pub fn definir_pin(&self, pin: Option<&str>) -> Result<(), Erro> {
+        let Some(pin) = pin else { return Ok(self.base.gravar_meta(META_PIN, None)?) };
+        if !(4..=8).contains(&pin.len()) || !pin.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(Erro("O PIN precisa ter de 4 a 8 números.".into()));
+        }
+        let mut sal = [0u8; 16];
+        rand::rng().fill_bytes(&mut sal);
+        let valor = format!("{}:{}", hex(&sal), hex(&hash_pin(pin, &sal)));
+        Ok(self.base.gravar_meta(META_PIN, Some(&valor))?)
+    }
+
+    #[must_use]
+    pub fn pin_confere(&self, pin: &str) -> bool {
+        let Ok(Some(guardado)) = self.base.ler_meta(META_PIN) else { return false };
+        let Some((sal, hash)) = guardado.split_once(':') else { return false };
+        let Some(sal) = de_hex(sal) else { return false };
+        hex(&hash_pin(pin, &sal)) == hash
+    }
+}
+
+/// Argon2id com os parâmetros mínimos do cofre: o PIN tem poucos dígitos, quem segura a força bruta é a trava.
+fn hash_pin(pin: &str, sal: &[u8]) -> [u8; 32] {
+    let Kdf { m, t, p } = Kdf::MINIMO;
+    let params = Params::new(m, t, p, Some(32)).expect("parâmetros fixos válidos");
+    let mut out = [0u8; 32];
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into(pin.as_bytes(), sal, &mut out)
+        .expect("sal de 16 bytes");
+    out
+}
+
+fn hex(b: &[u8]) -> String {
+    use std::fmt::Write;
+    b.iter().fold(String::with_capacity(b.len() * 2), |mut s, x| {
+        let _ = write!(s, "{x:02x}");
+        s
+    })
+}
+
+fn de_hex(s: &str) -> Option<Vec<u8>> {
+    (0..s.len()).step_by(2).map(|i| s.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok())).collect()
+}
+
+/// Trava de tentativas do PIN (em memória, como no original).
+#[derive(Debug, Default)]
+pub struct TravaPin {
+    erros: u32,
+    ate: Option<Instant>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ResultadoPin {
+    Certo,
+    Errado,
+    Espere(u64),
+}
+
+impl TravaPin {
+    pub fn tentar(&mut self, agora: Instant, certo: impl FnOnce() -> bool) -> ResultadoPin {
+        if let Some(ate) = self.ate {
+            if agora < ate {
+                return ResultadoPin::Espere((ate - agora).as_secs().max(1));
+            }
+            *self = Self::default();
+        }
+        if certo() {
+            *self = Self::default();
+            return ResultadoPin::Certo;
+        }
+        self.erros += 1;
+        if self.erros >= PIN_ERROS {
+            self.ate = Some(agora + PIN_ESPERA);
+            return ResultadoPin::Espere(PIN_ESPERA.as_secs());
+        }
+        ResultadoPin::Errado
+    }
+}
+
+/// Um perfil do app antigo achado na pasta de backups (só o backup mais novo de cada um).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Antigo {
+    /// `None`: backup manual ou de sincronização, sem nome de perfil.
+    pub perfil: Option<String>,
+    pub caminho: PathBuf,
+    pub quando: Option<NaiveDateTime>,
+}
+
+/// Backups do app antigo agrupados por perfil, o mais novo de cada grupo.
+#[must_use]
+pub fn backups_antigos(pasta: &Path) -> Vec<Antigo> {
+    fc_legacy::descobrir::backups_por_perfil(pasta)
+        .into_iter()
+        .filter_map(|(perfil, achados)| {
+            achados.into_iter().next().map(|a| Antigo { perfil, caminho: a.caminho, quando: a.quando })
+        })
+        .collect()
+}
+
+/// Lê um backup do app antigo: os dados convertidos e o relatório do que foi encontrado.
+///
+/// # Errors
+/// Arquivo que não abre ou não é do app.
+pub fn ler_antigo(caminho: &Path) -> Result<(Dados, Relatorio), Erro> {
+    let bytes = std::fs::read(caminho).map_err(|e| Erro(format!("Não deu para ler {}: {e}.", caminho.display())))?;
+    let v = serde_json::from_slice(&bytes).map_err(|_| Erro("Esse arquivo não é um backup do app antigo.".into()))?;
+    let (d, rel, _) = fc_legacy::importar::importar(v, &mut || novo_id())?;
+    Ok((d, rel))
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn senha(s: &str) -> SecretString {
+        SecretString::from(s.to_owned())
+    }
+
+    #[test]
+    fn nomes_de_perfil() {
+        assert_eq!(nome_valido("  Casa  "), Ok("Casa"));
+        for ruim in ["", "a/b", "x:y", "fim.", "CON", "com1", "Lpt9.txt", &"x".repeat(41)] {
+            assert!(nome_valido(ruim).is_err(), "{ruim:?}");
+        }
+        assert!(nome_valido("Comércio").is_ok());
+        assert!(senha_valida("12345", "12345").is_err());
+        assert!(senha_valida("123456", "123457").is_err());
+        assert!(senha_valida("123456", "123456").is_ok());
+    }
+
+    #[test]
+    fn acesso_cria_entra_recupera_e_guarda_pin() {
+        let raiz = tempfile::tempdir().unwrap();
+        let mut d = dados_novos();
+        assert!(!d.cats.is_empty(), "perfil novo já vem com as categorias padrão");
+        d.cfg.extras.insert("nome".into(), "Ana".into());
+        let (mut s, codigo) = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO).unwrap();
+        assert_eq!(perfis(raiz.path()), ["Casa"]);
+        assert!(Sessao::criar_com(raiz.path(), "Casa", &senha("outra123"), &d, Kdf::MINIMO).is_err());
+
+        assert!(!s.tem_pin());
+        assert!(s.definir_pin(Some("12a4")).is_err());
+        s.definir_pin(Some("2468")).unwrap();
+        assert!(s.pin_confere("2468") && !s.pin_confere("1357"));
+        d.cfg.extras.insert("nome".into(), "Ana Maria".into());
+        s.salvar(&d).unwrap();
+        drop(s);
+
+        assert_eq!(Sessao::entrar(raiz.path(), "Casa", &senha("errada")).unwrap_err(), Erro("Senha errada.".into()));
+        let espera = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap_err();
+        assert!(espera.0.starts_with("Muitas tentativas"), "o cofre segura tentativas seguidas: {espera}");
+        std::thread::sleep(Duration::from_millis(2100));
+        let (s, lido) = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap();
+        assert_eq!(lido.cfg.extras["nome"], "Ana Maria");
+        assert!(s.tem_pin() && s.pin_confere("2468"), "PIN fica no banco cifrado");
+        assert!(
+            lido.cfg.extras.get("pin").is_none_or(serde_json::Value::is_null),
+            "PIN nunca vai para o cfg (backup e sync)"
+        );
+        drop(s);
+
+        let (s, _) = Sessao::recuperar(raiz.path(), "Casa", &codigo.para_mostrar(), &senha("nova-senha")).unwrap();
+        s.definir_pin(None).unwrap();
+        assert!(!s.tem_pin());
+        drop(s);
+        assert!(Sessao::entrar(raiz.path(), "Casa", &senha("nova-senha")).is_ok());
+    }
+
+    #[test]
+    fn trava_do_pin() {
+        let mut t = TravaPin::default();
+        let t0 = Instant::now();
+        for _ in 0..4 {
+            assert_eq!(t.tentar(t0, || false), ResultadoPin::Errado);
+        }
+        assert_eq!(t.tentar(t0, || false), ResultadoPin::Espere(30));
+        assert_eq!(t.tentar(t0 + Duration::from_secs(10), || true), ResultadoPin::Espere(20));
+        assert_eq!(t.tentar(t0 + Duration::from_secs(31), || true), ResultadoPin::Certo);
+    }
+
+    #[test]
+    fn demo_e_importacao_do_antigo() {
+        let hoje = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let demo = dados_demo(hoje);
+        assert!(!demo.contas.is_empty() && demo.cfg.demo_pronto == Some(true));
+
+        let pasta = tempfile::tempdir().unwrap();
+        let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/golden/demo/2026-12-15/backup.json");
+        let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(golden).unwrap()).unwrap();
+        for (perfil, arquivo) in
+            [("Casa", "minhas-contas-2026-12-14_101500.json"), ("Loja", "minhas-contas-2026-12-15_090000.json")]
+        {
+            v["perfil"] = perfil.into();
+            std::fs::write(pasta.path().join(arquivo), v.to_string()).unwrap();
+        }
+        std::fs::write(pasta.path().join("minhas-contas-2026-12-01_080000.json"), v.to_string()).unwrap();
+        let achados = backups_antigos(pasta.path());
+        assert_eq!(achados.len(), 2, "um por perfil, o mais novo");
+        let loja = achados.iter().find(|a| a.perfil.as_deref() == Some("Loja")).unwrap();
+        let (d, rel) = ler_antigo(&loja.caminho).unwrap();
+        assert_eq!(d.contas.len(), demo.contas.len());
+        assert!(rel.to_string().contains("Perfil: Loja"));
+        assert!(ler_antigo(&pasta.path().join("nao-existe.json")).is_err());
+    }
+}

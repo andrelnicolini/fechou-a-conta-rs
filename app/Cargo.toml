@@ -30,6 +30,12 @@ tray-icon = { workspace = true }
 auto-launch = { workspace = true }
 open = { workspace = true }
 directories = { workspace = true }
+secrecy = { workspace = true }
+argon2 = { workspace = true }
+rand = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [build-dependencies]
 slint-build = { workspace = true }

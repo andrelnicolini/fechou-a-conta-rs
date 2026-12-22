@@ -2159,6 +2159,7 @@ checksum = "f01f72121f35ff82c86494a151be666e9f76c6614e4b30a98db901247630d908"
 name = "fechou-a-conta"
 version = "0.1.0"
 dependencies = [
+ "argon2",
  "auto-launch",
  "chrono",
  "directories",
@@ -2170,9 +2171,12 @@ dependencies = [
  "fc-sync",
  "fc-vault",
  "open",
+ "rand 0.10.5",
+ "secrecy",
  "serde_json",
  "slint",
  "slint-build",
+ "tempfile",
  "tray-icon",
  "unicode-normalization",
 ]

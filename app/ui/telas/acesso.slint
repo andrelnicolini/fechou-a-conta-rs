@@ -1,0 +1,372 @@
+// Tela de acesso (#acesso do original): primeira execução, entrar, criar perfil, esqueci a senha, código de
+// recuperação e importação do app antigo; e o cadeado do PIN (#cadeado). A lógica fica em src/acesso/.
+import { LineEdit, ComboBox, CheckBox, ScrollView } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+
+export struct PerfilAntigo {
+    rotulo: string,
+    detalhe: string,
+    marcado: bool,
+}
+
+// Lado esquerdo com a marca (igual nas duas telas).
+component Marca inherits Rectangle {
+    background: @linear-gradient(160deg, #15803d 0%, #14532d 100%);
+    clip: true;
+    Rectangle { x: -80px; y: -60px; width: 260px; height: 260px; border-radius: 130px; background: #ffffff10; }
+    Rectangle { x: parent.width - 140px; y: parent.height - 200px; width: 320px; height: 320px; border-radius: 160px; background: #ffffff0c; }
+    VerticalLayout {
+        alignment: center;
+        padding: 40px;
+        spacing: 14px;
+        Image { source: @image-url("../imagens/icone.png"); height: 84px; image-fit: contain; }
+        Text { text: "Fechou a Conta!"; color: #ffffff; font-size: 32px; font-weight: 800; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: "Suas contas em dia,\nnum lugar só."; color: #ffffffd0; font-size: 17px; horizontal-alignment: center; wrap: word-wrap; }
+    }
+    Text {
+        x: 20px;
+        y: parent.height - 48px;
+        width: parent.width - 40px;
+        text: "Seus dados ficam neste computador, protegidos pela sua senha.";
+        color: #ffffffa0;
+        font-size: 12px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+component Link inherits Rectangle {
+    in property <string> texto;
+    in property <bool> ativo: true;
+    callback clicado();
+    height: rotulo.preferred-height + 6px;
+    width: rotulo.preferred-width;
+    rotulo := Text {
+        text: root.texto;
+        color: root.ativo ? Tema.destaque : Tema.apagado;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        mouse-cursor: root.ativo ? pointer : default;
+        enabled: root.ativo;
+        clicked => { root.clicado(); }
+    }
+}
+
+component Titulo inherits VerticalLayout {
+    in property <string> titulo;
+    in property <string> sub;
+    spacing: 4px;
+    Text { text: root.titulo; font-size: 24px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+    if root.sub != "": Text { text: root.sub; color: Tema.apagado; wrap: word-wrap; }
+}
+
+component Rotulo inherits Text {
+    color: Tema.texto;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+component Erro inherits Text {
+    color: Tema.negativo;
+    wrap: word-wrap;
+}
+
+// Cartão branco centralizado no lado direito.
+component Lado inherits Rectangle {
+    background: Tema.fundo;
+    horizontal-stretch: 1;
+    Rectangle {
+        width: min(440px, root.width - 64px);
+        height: conteudo.preferred-height;
+        x: (root.width - self.width) / 2;
+        y: max(16px, (root.height - self.height) / 2);
+        border-radius: 16px;
+        background: Tema.superficie;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #0f2a3a18;
+        conteudo := VerticalLayout {
+            padding: 32px;
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+// Estado da tela de acesso e do cadeado, lido e escrito pelo Rust (src/acesso/tela.rs).
+export global Ac {
+    // acesso | app | cadeado
+    in-out property <string> fase: "acesso";
+    // inicio | entrar | criar | esqueci | codigo | importar | importar-senha
+    in-out property <string> vista: "entrar";
+    in property <[string]> perfis;
+    in-out property <int> perfil-atual;
+    in-out property <string> erro;
+    in property <bool> ocupado;
+    in property <string> codigo;
+    in property <string> relatorio;
+    in-out property <[PerfilAntigo]> antigos;
+    in property <bool> procurou;
+    in property <string> pasta-antiga;
+    in property <string> importar-titulo;
+    in property <string> importar-nome;
+
+    callback entrar(string, string);
+    callback criar(string, string, string);
+    callback recuperar(string, string, string, string);
+    callback demo();
+    callback procurar-antigos();
+    callback importar-escolhidos();
+    callback importar-criar(string, string, string);
+    callback codigo-ok();
+
+    // cadeado
+    in property <string> ola: "Sessão bloqueada";
+    in-out property <string> pin-erro;
+    in property <bool> travado;
+    callback desbloquear(string);
+    callback sair();
+    // barra de cima e Dashboard
+    in property <bool> em-demo;
+    in property <bool> tem-pin;
+    in property <string> perfil;
+    in property <bool> boas-vindas;
+    callback bloquear();
+}
+
+export component Acesso inherits Rectangle {
+    function ir(v: string) { Ac.erro = ""; Ac.vista = v; }
+
+    HorizontalLayout {
+        Marca { width: clamp(root.width * 0.42, 320px, 560px); }
+        Lado {
+            if Ac.vista == "inicio": VerticalLayout {
+                spacing: 14px;
+                Titulo { titulo: "Bem-vindo ao Fechou a Conta!"; sub: "Como você quer começar?"; }
+                Botao { texto: "✨ Criar meu perfil"; primario: true; ativo: !Ac.ocupado; clicked => { root.ir("criar"); } }
+                Botao { texto: "📦 Trazer meus dados do app antigo"; ativo: !Ac.ocupado; clicked => { root.ir("importar"); } }
+                Botao { texto: "👀 Ver com dados de exemplo"; ativo: !Ac.ocupado; clicked => { Ac.demo(); } }
+                Text {
+                    text: "Os dados de exemplo ficam só na memória: nada é gravado e nada se mistura com os seus dados.";
+                    color: Tema.apagado;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+
+            if Ac.vista == "entrar": VerticalLayout {
+                spacing: 10px;
+                Titulo { titulo: "Bem-vindo de volta"; sub: "Entre para ver suas contas."; }
+                Rotulo { text: "Perfil"; }
+                ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
+                Rotulo { text: "Senha"; }
+                senha-entrar := LineEdit {
+                    input-type: password;
+                    enabled: !Ac.ocupado;
+                    accepted => { Ac.entrar(Ac.perfis[Ac.perfil-atual], self.text); }
+                }
+                if Ac.erro != "": Erro { text: Ac.erro; }
+                Botao {
+                    texto: Ac.ocupado ? "Abrindo…" : "Entrar";
+                    primario: true;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.entrar(Ac.perfis[Ac.perfil-atual], senha-entrar.text); }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    Link { texto: "Esqueci a senha"; ativo: !Ac.ocupado; clicado => { root.ir("esqueci"); } }
+                    Rectangle { }
+                    Link { texto: "Criar outro perfil"; ativo: !Ac.ocupado; clicado => { root.ir("criar"); } }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    Link { texto: "Trazer do app antigo"; ativo: !Ac.ocupado; clicado => { root.ir("importar"); } }
+                    Rectangle { }
+                    Link { texto: "Ver com dados de exemplo"; ativo: !Ac.ocupado; clicado => { Ac.demo(); } }
+                }
+                init => { senha-entrar.focus(); }
+            }
+
+            if Ac.vista == "criar": VerticalLayout {
+                spacing: 10px;
+                Titulo { titulo: "Criar perfil"; sub: "Cada perfil tem os seus próprios dados e a sua senha."; }
+                Rotulo { text: "Nome do perfil (ex.: Casa, Loja)"; }
+                nome-criar := LineEdit { enabled: !Ac.ocupado; }
+                Rotulo { text: "Senha (pelo menos 6 caracteres)"; }
+                senha-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                Rotulo { text: "Repita a senha"; }
+                repete-criar := LineEdit {
+                    input-type: password;
+                    enabled: !Ac.ocupado;
+                    accepted => { Ac.criar(nome-criar.text, senha-criar.text, self.text); }
+                }
+                Text {
+                    text: "Não há como abrir os dados sem a senha. Ao criar, você recebe um código de recuperação: guarde-o.";
+                    color: Tema.apagado;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                if Ac.erro != "": Erro { text: Ac.erro; }
+                Botao {
+                    texto: Ac.ocupado ? "Criando…" : "Criar e entrar";
+                    primario: true;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.criar(nome-criar.text, senha-criar.text, repete-criar.text); }
+                }
+                Link {
+                    texto: Ac.perfis.length > 0 ? "← Já tenho perfil" : "← Voltar";
+                    ativo: !Ac.ocupado;
+                    clicado => { root.ir(Ac.perfis.length > 0 ? "entrar" : "inicio"); }
+                }
+                init => { nome-criar.focus(); }
+            }
+
+            if Ac.vista == "esqueci": VerticalLayout {
+                spacing: 10px;
+                Titulo { titulo: "Esqueci a senha"; sub: "Use o código de recuperação que você guardou ao criar o perfil."; }
+                Rotulo { text: "Perfil"; }
+                ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
+                Rotulo { text: "Código de recuperação"; }
+                codigo-esqueci := LineEdit { placeholder-text: "XXXX-XXXX-…"; enabled: !Ac.ocupado; }
+                Rotulo { text: "Nova senha"; }
+                senha-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                Rotulo { text: "Repita a nova senha"; }
+                repete-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                if Ac.erro != "": Erro { text: Ac.erro; }
+                Botao {
+                    texto: Ac.ocupado ? "Conferindo…" : "Trocar a senha e entrar";
+                    primario: true;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.recuperar(Ac.perfis[Ac.perfil-atual], codigo-esqueci.text, senha-esqueci.text, repete-esqueci.text); }
+                }
+                Link { texto: "← Voltar para entrar"; ativo: !Ac.ocupado; clicado => { root.ir("entrar"); } }
+            }
+
+            if Ac.vista == "codigo": VerticalLayout {
+                spacing: 12px;
+                Titulo { titulo: "Guarde seu código de recuperação"; sub: "É a única forma de entrar se você esquecer a senha. Anote num papel ou num lugar seguro: ele não aparece de novo."; }
+                Rectangle {
+                    border-radius: 10px;
+                    background: #f0fdf4;
+                    border-color: Tema.destaque;
+                    border-width: 1px;
+                    height: codigo-texto.preferred-height + 28px;
+                    codigo-texto := Text {
+                        width: parent.width - 28px;
+                        text: Ac.codigo;
+                        font-family: "Consolas";
+                        font-size: 20px;
+                        font-weight: 700;
+                        color: Tema.texto;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+                if Ac.relatorio != "": VerticalLayout {
+                    spacing: 6px;
+                    Rotulo { text: "O que veio do app antigo"; }
+                    Rectangle {
+                        border-radius: 8px;
+                        background: Tema.fundo;
+                        height: min(rel.preferred-height + 20px, 200px);
+                        ScrollView {
+                            rel := Text { x: 10px; y: 10px; width: parent.width - 20px; text: Ac.relatorio; color: Tema.texto; font-size: 13px; wrap: word-wrap; }
+                        }
+                    }
+                }
+                anotei := CheckBox { text: "Anotei o código num lugar seguro"; }
+                Botao { texto: "Continuar"; primario: true; ativo: anotei.checked; clicked => { Ac.codigo-ok(); } }
+            }
+
+            if Ac.vista == "importar": VerticalLayout {
+                spacing: 12px;
+                Titulo { titulo: "Trazer do app antigo"; sub: "Primeiro abra o app antigo e clique em 💾 Backup agora. Depois volte aqui."; }
+                Botao {
+                    texto: Ac.procurou ? "🔄 Procurar de novo" : "Já fiz o backup, procurar";
+                    primario: !Ac.procurou;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.procurar-antigos(); }
+                }
+                if Ac.procurou && Ac.antigos.length == 0: Text {
+                    text: "Nenhum backup encontrado em " + Ac.pasta-antiga + ". Confira se o app antigo gravou o backup nessa pasta.";
+                    color: Tema.apagado;
+                    wrap: word-wrap;
+                }
+                if Ac.antigos.length > 0: VerticalLayout {
+                    spacing: 6px;
+                    Rotulo { text: "Escolha os perfis para trazer"; }
+                    for a[i] in Ac.antigos: HorizontalLayout {
+                        spacing: 8px;
+                        CheckBox {
+                            checked: a.marcado;
+                            toggled => { Ac.antigos[i].marcado = self.checked; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: a.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+                            Text { text: a.detalhe; color: Tema.apagado; font-size: 12px; wrap: word-wrap; }
+                        }
+                    }
+                }
+                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.antigos.length > 0: Botao {
+                    texto: "Continuar";
+                    primario: true;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.importar-escolhidos(); }
+                }
+                Link {
+                    texto: "← Voltar";
+                    ativo: !Ac.ocupado;
+                    clicado => { root.ir(Ac.perfis.length > 0 ? "entrar" : "inicio"); }
+                }
+            }
+
+            if Ac.vista == "importar-senha": VerticalLayout {
+                spacing: 10px;
+                Titulo { titulo: Ac.importar-titulo; sub: "As senhas do app antigo não vêm junto: crie uma senha nova para este perfil."; }
+                Rotulo { text: "Nome do perfil"; }
+                nome-imp := LineEdit { text: Ac.importar-nome; enabled: !Ac.ocupado; }
+                Rotulo { text: "Senha nova (pelo menos 6 caracteres)"; }
+                senha-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                Rotulo { text: "Repita a senha"; }
+                repete-imp := LineEdit {
+                    input-type: password;
+                    enabled: !Ac.ocupado;
+                    accepted => { Ac.importar-criar(nome-imp.text, senha-imp.text, self.text); }
+                }
+                if Ac.erro != "": Erro { text: Ac.erro; }
+                Botao {
+                    texto: Ac.ocupado ? "Criando…" : "Criar este perfil";
+                    primario: true;
+                    ativo: !Ac.ocupado;
+                    clicked => { Ac.importar-criar(nome-imp.text, senha-imp.text, repete-imp.text); }
+                }
+                init => { senha-imp.focus(); }
+            }
+        }
+    }
+}
+
+// Sessão bloqueada pelo PIN: a chave continua em memória, o PIN só destrava a tela.
+export component Cadeado inherits Rectangle {
+    HorizontalLayout {
+        Marca { width: clamp(root.width * 0.42, 320px, 560px); }
+        Lado {
+            Text { text: "🔒"; font-size: 36px; horizontal-alignment: center; }
+            Titulo { titulo: Ac.ola; sub: "Digite seu PIN para continuar de onde parou."; }
+            Rotulo { text: "PIN"; }
+            pin := LineEdit {
+                input-type: password;
+                enabled: !Ac.travado;
+                accepted => { Ac.desbloquear(self.text); self.text = ""; }
+            }
+            if Ac.pin-erro != "": Erro { text: Ac.pin-erro; }
+            Botao { texto: "Desbloquear"; primario: true; ativo: !Ac.travado; clicked => { Ac.desbloquear(pin.text); pin.text = ""; } }
+            Link { texto: "Esqueci o PIN: entrar com a senha"; clicado => { Ac.sair(); } }
+        }
+    }
+    init => { pin.focus(); }
+}

@@ -1,0 +1,60 @@
+// "Vamos começar? São 3 passos" (#boasVindas do original): aparece no Dashboard enquanto o perfil não tem banco,
+// conta nem entrada, e nunca no modo demo.
+import { Tema } from "../tema.slint";
+import { Botao } from "../comum.slint";
+
+component Passo inherits HorizontalLayout {
+    in property <string> numero;
+    in property <string> texto;
+    in property <string> botao;
+    callback clicado();
+    spacing: 12px;
+    Rectangle {
+        width: 28px;
+        height: 28px;
+        border-radius: 14px;
+        background: Tema.destaque;
+        Text { text: root.numero; color: Tema.sobre-destaque; font-weight: 700; }
+    }
+    Text { text: root.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+    Botao { texto: root.botao; clicked => { root.clicado(); } }
+}
+
+export component BoasVindas inherits Rectangle {
+    callback ir-para(string, string);
+    callback demo();
+    border-radius: Tema.raio;
+    background: Tema.superficie;
+    border-color: Tema.borda;
+    border-width: 1px;
+    height: caixa.preferred-height;
+    caixa := VerticalLayout {
+        padding: 22px;
+        spacing: 14px;
+        Text { text: "👋 Vamos começar? São 3 passos"; font-size: 18px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+        Passo {
+            numero: "1";
+            texto: "Cadastre sua conta bancária — para saber quanto tem em cada banco.";
+            botao: "🏦 Cadastrar banco";
+            clicado => { root.ir-para("bancos", "cad"); }
+        }
+        Passo {
+            numero: "2";
+            texto: "Lance as contas a pagar do mês — aluguel, luz, escola…";
+            botao: "🧾 Lançar conta";
+            clicado => { root.ir-para("contas", "cad"); }
+        }
+        Passo {
+            numero: "3";
+            texto: "Lance o que vai receber — salário e outras entradas.";
+            botao: "💰 Lançar entrada";
+            clicado => { root.ir-para("receb", "cad"); }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: "Quer ver antes como fica com tudo preenchido?"; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+            Botao { texto: "Ver com dados de exemplo"; clicked => { root.demo(); } }
+            Rectangle { }
+        }
+    }
+}
