@@ -79,7 +79,7 @@ rmSync(GOLD, { recursive: true, force: true });
   });
   for (const [fn, v] of Object.entries(soltos)) grava(`funcoes/${fn}/soltos.json`, v);
   // constantes do app (padrões das configurações, categorias e fontes iniciais)
-  grava("constantes.json", await page.evaluate(() => ({ CFG_PADRAO, CFG_LOCAL, CATS_PADRAO, PLATS_PADRAO, CORES_CAT, CORES_CAT_V1, ICONES_CAT, BLOCOS, TEMAS, FONTES, VISUAL_PADRAO })));
+  grava("constantes.json", await page.evaluate(() => ({ CFG_PADRAO, CFG_LOCAL, CATS_PADRAO, PLATS_PADRAO, CORES_CAT, CORES_CAT_V1, ICONES_CAT, BLOCOS, TEMAS, FONTES, VISUAL_PADRAO, OPC, SECOES_CFG, DESC_CFG, PADRAO_EXTRA })));
   // parcelas do cartão: 2.000 pares (valor, n) sorteados com semente fixa
   const parc = await page.evaluate(() => {
     let a = 42; const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

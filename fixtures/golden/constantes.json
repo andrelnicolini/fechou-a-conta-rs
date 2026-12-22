@@ -207,6 +207,25 @@
     "#9333ea",
     "#64748b"
   ],
+  "DESC_CFG": {
+    "aparencia": "Cores, tema, fonte e os quadros do Dashboard. A prévia mostra o resultado na hora.",
+    "app": "Atualizações, tablet, tour e novidades.",
+    "avisos": "O que o app avisa, quando e em que horário.",
+    "bancos": "Ordem dos bancos, bancos encerrados e cartões.",
+    "calculos": "Mês financeiro, metas, orçamento total e saldo.",
+    "categorias": "Subcategorias, regras aprendidas e entradas fixas.",
+    "comportamento": "Confirmações, sons e teclas de atalho.",
+    "conforto": "Contraste, animações, zoom e dicas.",
+    "dados": "Cópias de segurança e o que está guardado.",
+    "eu": "Sua foto, dados pessoais, endereços e contatos. Fica guardado só neste aparelho, no perfil em uso.",
+    "formatos": "Como datas e valores aparecem.",
+    "lancar": "O que já vem preenchido e o que é obrigatório ao lançar.",
+    "listas": "Ordem, colunas e filtros das listas.",
+    "perfil": "Perfis separados, valores ocultos e levar as configurações para outro aparelho.",
+    "relatorios": "O que vai no PDF e como sai a planilha.",
+    "seguranca": "PIN de acesso e bloqueio automático.",
+    "sync": "Mesmos dados no notebook e no tablet."
+  },
   "FONTES": {
     "Cinzel": "cinzel",
     "Comfortaa": "comfortaa",
@@ -247,6 +266,899 @@
     "Transporte": "🚗",
     "Água": "💧"
   },
+  "OPC": [
+    [
+      "conforto",
+      "contraste",
+      "sim",
+      "Alto contraste",
+      "Cores mais fortes e bordas mais visíveis, para ler melhor.",
+      false
+    ],
+    [
+      "conforto",
+      "menosAnim",
+      "sim",
+      "Menos animações",
+      "Desliga as transições e os movimentos das telas.",
+      false
+    ],
+    [
+      "conforto",
+      "semFundo",
+      "sim",
+      "Esconder o fundo decorativo",
+      "Tira os desenhos de contabilidade do fundo da tela.",
+      false
+    ],
+    [
+      "conforto",
+      "zoom",
+      "sel",
+      "Zoom geral",
+      "Aumenta ou diminui tudo de uma vez: letras, botões e gráficos.",
+      100,
+      [
+        [
+          90,
+          "90%"
+        ],
+        [
+          100,
+          "100% — padrão"
+        ],
+        [
+          110,
+          "110%"
+        ],
+        [
+          125,
+          "125%"
+        ]
+      ]
+    ],
+    [
+      "conforto",
+      "dicas",
+      "sim",
+      "Mostrar as dicas nas telas",
+      "As frases cinzas de explicação embaixo dos formulários e das listas.",
+      true
+    ],
+    [
+      "formatos",
+      "fmtData",
+      "sel",
+      "Formato da data",
+      "Como as datas aparecem nas listas e relatórios. As planilhas (CSV) usam sempre 21/12/2026.",
+      "num",
+      [
+        [
+          "num",
+          "21/12/2026"
+        ],
+        [
+          "curta",
+          "21/dez/2026"
+        ],
+        [
+          "longa",
+          "21 de dezembro de 2026"
+        ]
+      ]
+    ],
+    [
+      "formatos",
+      "semanaInicio",
+      "sel",
+      "A semana começa no",
+      "Usado no resumo da semana (de qual dia a qual dia ele mostra).",
+      1,
+      [
+        [
+          0,
+          "Domingo"
+        ],
+        [
+          1,
+          "Segunda-feira"
+        ]
+      ]
+    ],
+    [
+      "formatos",
+      "centavos",
+      "sim",
+      "Mostrar os centavos no Dashboard",
+      "Desligado: R$ 1.500 em vez de R$ 1.500,00 nos cards e gráficos do Dashboard. As listas continuam com centavos.",
+      true
+    ],
+    [
+      "formatos",
+      "arredondar",
+      "sim",
+      "Arredondar valores grandes no Dashboard",
+      "R$ 12,2 mil em vez de R$ 12.229,52, a partir de R$ 10 mil. Passe o mouse para ver o valor exato.",
+      false
+    ],
+    [
+      "avisos",
+      "notificar",
+      "sim",
+      "Notificação do Windows / Android",
+      "Uma notificação por dia, a partir do horário escolhido, com o resumo das pendências.",
+      true
+    ],
+    [
+      "avisos",
+      "horaAviso",
+      "hora",
+      "Horário do aviso",
+      "A partir de que horas a notificação do dia aparece.",
+      "09:00"
+    ],
+    [
+      "avisos",
+      "silencioDe",
+      "hora",
+      "Horário silencioso: de",
+      "Nenhuma notificação entre estes dois horários. Deixe vazio para não usar.",
+      ""
+    ],
+    [
+      "avisos",
+      "silencioAte",
+      "hora",
+      "Horário silencioso: até",
+      "Depois deste horário as notificações voltam.",
+      ""
+    ],
+    [
+      "avisos",
+      "alerta",
+      "num",
+      "“Vence logo” com quantos dias",
+      "A conta fica amarela (vence logo) quando faltam estes dias.",
+      3,
+      {
+        "max": 60,
+        "min": 0,
+        "suf": "dia(s)"
+      }
+    ],
+    [
+      "avisos",
+      "avisoQuando",
+      "sel",
+      "Avisar de cada conta",
+      "Em que dias a notificação fala de uma conta que vai vencer.",
+      "alerta",
+      [
+        [
+          "dia",
+          "Só no dia do vencimento"
+        ],
+        [
+          "vespera",
+          "Na véspera e no dia"
+        ],
+        [
+          "alerta",
+          "Nos dias de “vence logo” e no dia"
+        ]
+      ]
+    ],
+    [
+      "avisos",
+      "avVenc",
+      "sim",
+      "Contas vencidas e vencendo",
+      "No Dashboard e na notificação.",
+      true
+    ],
+    [
+      "avisos",
+      "avOrc",
+      "sim",
+      "Orçamento estourando (80% e 100%)",
+      "Por categoria e o orçamento total do mês.",
+      true
+    ],
+    [
+      "avisos",
+      "avNeg",
+      "sim",
+      "Saldo do banco ficando baixo",
+      "Olha as contas e as entradas previstas dos próximos 45 dias.",
+      true
+    ],
+    [
+      "avisos",
+      "limiteNeg",
+      "dinheiro",
+      "Avisar quando o saldo ficar abaixo de",
+      "0 = só quando ficar negativo.",
+      0
+    ],
+    [
+      "avisos",
+      "avSaldos",
+      "sim",
+      "Lembrete de digitar os saldos do mês",
+      "No último dia do mês e nos 5 primeiros dias do mês seguinte.",
+      true
+    ],
+    [
+      "avisos",
+      "avSemana",
+      "sim",
+      "Resumo da semana",
+      "Janela com o que vence e o que entra, na primeira vez que abre o app no dia escolhido.",
+      true
+    ],
+    [
+      "avisos",
+      "semanaDia",
+      "sel",
+      "Dia do resumo da semana",
+      "Em que dia da semana o resumo aparece.",
+      1,
+      [
+        [
+          0,
+          "Domingo"
+        ],
+        [
+          1,
+          "Segunda-feira"
+        ],
+        [
+          2,
+          "Terça-feira"
+        ],
+        [
+          3,
+          "Quarta-feira"
+        ],
+        [
+          4,
+          "Quinta-feira"
+        ],
+        [
+          5,
+          "Sexta-feira"
+        ],
+        [
+          6,
+          "Sábado"
+        ]
+      ]
+    ],
+    [
+      "avisos",
+      "avConciliar",
+      "sim",
+      "Lembrete de conciliar o extrato",
+      "Só aparece para quem já importou extrato alguma vez.",
+      true
+    ],
+    [
+      "avisos",
+      "conciliarDias",
+      "num",
+      "Lembrar de conciliar depois de",
+      "Dias sem importar um extrato novo.",
+      15,
+      {
+        "max": 90,
+        "min": 3,
+        "suf": "dia(s)"
+      }
+    ],
+    [
+      "avisos",
+      "avSemBanco",
+      "sim",
+      "Contas do mês sem banco ou sem categoria",
+      "Ajuda a manter os relatórios certinhos.",
+      false
+    ],
+    [
+      "avisos",
+      "avBackup",
+      "sim",
+      "Lembrete de backup",
+      "Quando faz tempo que não há uma cópia dos dados.",
+      true
+    ],
+    [
+      "avisos",
+      "backupDias",
+      "num",
+      "Lembrar do backup depois de",
+      "Dias sem nenhuma cópia (automática ou exportada).",
+      15,
+      {
+        "max": 90,
+        "min": 3,
+        "suf": "dia(s)"
+      }
+    ],
+    [
+      "avisos",
+      "avCartao",
+      "sim",
+      "Cartão perto do limite",
+      "Usa o limite de cada cartão (em Bancos e cartões).",
+      true
+    ],
+    [
+      "avisos",
+      "cartaoPct",
+      "num",
+      "Avisar quando o cartão usar",
+      "Percentual do limite já usado em compras ainda não pagas.",
+      80,
+      {
+        "max": 100,
+        "min": 10,
+        "suf": "% do limite"
+      }
+    ],
+    [
+      "lancar",
+      "dataPadrao",
+      "sel",
+      "Data que vem preenchida",
+      "Ao abrir uma conta ou entrada nova.",
+      "hoje",
+      [
+        [
+          "hoje",
+          "Hoje"
+        ],
+        [
+          "mes",
+          "No mês que estou vendo"
+        ]
+      ]
+    ],
+    [
+      "lancar",
+      "diaVenc",
+      "num",
+      "Dia de vencimento padrão",
+      "0 = o dia de hoje. Ex.: 10 = as contas novas já vêm para o dia 10.",
+      0,
+      {
+        "max": 31,
+        "min": 0
+      }
+    ],
+    [
+      "lancar",
+      "catPadrao",
+      "selCat",
+      "Categoria padrão",
+      "Vem escolhida nas contas novas, quando o app não sugere outra pela descrição.",
+      ""
+    ],
+    [
+      "lancar",
+      "bancoPadrao",
+      "selBanco",
+      "Banco padrão",
+      "Vem escolhido nas contas e entradas novas.",
+      ""
+    ],
+    [
+      "lancar",
+      "obrigCat",
+      "sim",
+      "Categoria obrigatória",
+      "Não deixa salvar uma conta sem categoria.",
+      false
+    ],
+    [
+      "lancar",
+      "obrigBanco",
+      "sim",
+      "Banco obrigatório",
+      "Não deixa salvar conta ou entrada sem banco.",
+      false
+    ],
+    [
+      "lancar",
+      "continuarCad",
+      "sim",
+      "Continuar cadastrando",
+      "Depois de salvar, a janela fica aberta e limpa para lançar o próximo.",
+      false
+    ],
+    [
+      "lancar",
+      "pagarAoConciliar",
+      "sim",
+      "Marcar como paga ao conciliar",
+      "Ao ligar um item do extrato a uma conta, ela vira paga (e a entrada, recebida).",
+      true
+    ],
+    [
+      "listas",
+      "telaInicial",
+      "sel",
+      "Abrir o app na tela",
+      "A primeira tela que aparece ao abrir.",
+      "painel",
+      [
+        [
+          "painel",
+          "Dashboard"
+        ],
+        [
+          "contas",
+          "Contas a pagar"
+        ],
+        [
+          "receb",
+          "A receber"
+        ],
+        [
+          "notas",
+          "Notas fiscais"
+        ],
+        [
+          "extrato",
+          "Conciliação bancária"
+        ],
+        [
+          "saldos",
+          "Saldos do mês"
+        ]
+      ]
+    ],
+    [
+      "listas",
+      "ordemContas",
+      "sel",
+      "Ordem das contas",
+      "Na lista de contas a pagar.",
+      "venc",
+      [
+        [
+          "venc",
+          "Pelo vencimento"
+        ],
+        [
+          "valor",
+          "Pelo valor (maior primeiro)"
+        ],
+        [
+          "nome",
+          "Pelo nome"
+        ]
+      ]
+    ],
+    [
+      "listas",
+      "ordemReceb",
+      "sel",
+      "Ordem das entradas",
+      "Na lista de entradas a receber.",
+      "data",
+      [
+        [
+          "data",
+          "Pela data"
+        ],
+        [
+          "valor",
+          "Pelo valor (maior primeiro)"
+        ],
+        [
+          "nome",
+          "Pela fonte"
+        ]
+      ]
+    ],
+    [
+      "listas",
+      "esconderPagas",
+      "sim",
+      "Esconder o que já foi pago ou recebido",
+      "Parcelas pagas e entradas recebidas somem das listas. Para ver, escolha “Pagas” no filtro.",
+      false
+    ],
+    [
+      "listas",
+      "porPagina",
+      "sel",
+      "Itens por vez nas listas",
+      "Com mais itens, aparece o botão “Mostrar mais”.",
+      0,
+      [
+        [
+          25,
+          "25"
+        ],
+        [
+          50,
+          "50"
+        ],
+        [
+          0,
+          "Todos"
+        ]
+      ]
+    ],
+    [
+      "listas",
+      "lembrarFiltro",
+      "sim",
+      "Lembrar os filtros",
+      "A busca, a categoria e a situação escolhidas continuam ao fechar e abrir o app.",
+      true
+    ],
+    [
+      "calculos",
+      "diaInicio",
+      "num",
+      "Meu mês financeiro começa no dia",
+      "Ex.: 5 = o mês vai do dia 5 ao dia 4 do mês seguinte (para quem recebe no dia 5).",
+      1,
+      {
+        "max": 28,
+        "min": 1
+      }
+    ],
+    [
+      "calculos",
+      "saldoComAplic",
+      "sim",
+      "Somar cofrinhos e aplicações no saldo",
+      "No card de saldo do Dashboard.",
+      false
+    ],
+    [
+      "calculos",
+      "metaTipo",
+      "sel",
+      "Meta de economia do mês",
+      "Quanto quer guardar todo mês. Aparece no Dashboard, em “Sobra do mês”.",
+      "valor",
+      [
+        [
+          "valor",
+          "Um valor em R$"
+        ],
+        [
+          "pct",
+          "Uma % das entradas"
+        ]
+      ]
+    ],
+    [
+      "calculos",
+      "metaMes",
+      "dinheiro",
+      "Valor ou % da meta",
+      "Ex.: 1.000,00 (R$) ou 15 (%). 0 = sem meta.",
+      0
+    ],
+    [
+      "calculos",
+      "orcTotal",
+      "dinheiro",
+      "Orçamento total do mês",
+      "Teto de gastos do mês todo. Avisa em 80% e 100%. 0 = sem teto.",
+      0
+    ],
+    [
+      "calculos",
+      "rendaLimite",
+      "num",
+      "Renda comprometida saudável até",
+      "Acima disso o indicador fica amarelo; 20 pontos acima, vermelho.",
+      70,
+      {
+        "max": 95,
+        "min": 30,
+        "suf": "%"
+      }
+    ],
+    [
+      "calculos",
+      "cartaoMes",
+      "sel",
+      "Compras no cartão contam no",
+      "Vale para os orçamentos por categoria.",
+      "fatura",
+      [
+        [
+          "fatura",
+          "Mês da fatura"
+        ],
+        [
+          "compra",
+          "Mês da compra"
+        ]
+      ]
+    ],
+    [
+      "calculos",
+      "janela",
+      "num",
+      "Conciliação: dias de diferença aceitos",
+      "Até quantos dias de diferença entre o extrato e a conta o app sugere o par.",
+      10,
+      {
+        "max": 90,
+        "min": 0,
+        "suf": "dia(s)"
+      }
+    ],
+    [
+      "categorias",
+      "agruparSub",
+      "sim",
+      "Somar as subcategorias no grupo",
+      "Nos gráficos, Moradia › Aluguel entra no total de Moradia.",
+      true
+    ],
+    [
+      "categorias",
+      "esconderCatsVazias",
+      "sim",
+      "Esconder categorias sem uso nos filtros",
+      "Categorias sem nenhuma conta não aparecem nas listas de filtro.",
+      false
+    ],
+    [
+      "relatorios",
+      "pdfTitulo",
+      "texto",
+      "Nome na capa do PDF",
+      "Ex.: Família Silva. Vazio = o seu nome.",
+      ""
+    ],
+    [
+      "relatorios",
+      "csvSep",
+      "sel",
+      "Separador da planilha (CSV)",
+      "Ponto e vírgula abre direto no Excel em português.",
+      ";",
+      [
+        [
+          ";",
+          "Ponto e vírgula (;)"
+        ],
+        [
+          ",",
+          "Vírgula (,)"
+        ]
+      ]
+    ],
+    [
+      "relatorios",
+      "relAuto",
+      "sim",
+      "Relatório automático",
+      "No dia 1º, ao abrir o app, salva sozinho o PDF do mês que passou na pasta escolhida abaixo.",
+      false,
+      null,
+      "desktop"
+    ],
+    [
+      "comportamento",
+      "confirmarExcluir",
+      "sim",
+      "Perguntar antes de excluir",
+      "Desligado: exclui na hora e mostra “Desfazer” por alguns segundos.",
+      false
+    ],
+    [
+      "comportamento",
+      "sons",
+      "sim",
+      "Sons",
+      "Um som curto ao pagar, ao receber e nos avisos.",
+      false
+    ],
+    [
+      "perfil",
+      "nome",
+      "texto",
+      "Seu nome na saudação",
+      "Vazio = o nome de usuário do Windows.",
+      "",
+      null,
+      "celular"
+    ],
+    [
+      "perfil",
+      "discretoAoAbrir",
+      "sim",
+      "Abrir com os valores ocultos",
+      "Os valores aparecem borrados até você clicar em “Mostrar valores”.",
+      false
+    ],
+    [
+      "perfil",
+      "ocultarAoSair",
+      "sim",
+      "Ocultar os valores ao sair da janela",
+      "Quando você troca para outro programa, os valores ficam borrados.",
+      false
+    ],
+    [
+      "seguranca",
+      "bloqueio",
+      "sel",
+      "Bloquear com o PIN depois de",
+      "Só vale com PIN ligado.",
+      15,
+      [
+        [
+          5,
+          "5 minutos parado"
+        ],
+        [
+          15,
+          "15 minutos parado"
+        ],
+        [
+          30,
+          "30 minutos parado"
+        ],
+        [
+          0,
+          "Só ao abrir o app"
+        ]
+      ]
+    ],
+    [
+      "sync",
+      "syncCfg",
+      "sim",
+      "Levar as configurações junto",
+      "Cores, menu, avisos e preferências vão para o outro aparelho. Desligado: só os dados.",
+      true
+    ],
+    [
+      "sync",
+      "syncLembrete",
+      "sim",
+      "Lembrar de sincronizar",
+      "Ao abrir o tablet, oferece pegar os dados do PC; havendo mudanças, oferece enviar.",
+      true,
+      null,
+      "tablet"
+    ],
+    [
+      "dados",
+      "backupHoras",
+      "sel",
+      "Backup automático a cada",
+      "Além de um backup ao abrir o app.",
+      6,
+      [
+        [
+          6,
+          "6 horas"
+        ],
+        [
+          24,
+          "1 dia"
+        ],
+        [
+          168,
+          "1 semana"
+        ]
+      ],
+      "desktop"
+    ],
+    [
+      "dados",
+      "backupManter",
+      "sel",
+      "Guardar quantos backups",
+      "Os mais antigos são apagados da pasta.",
+      30,
+      [
+        [
+          10,
+          "10"
+        ],
+        [
+          30,
+          "30"
+        ],
+        [
+          60,
+          "60"
+        ],
+        [
+          100,
+          "100"
+        ]
+      ],
+      "desktop"
+    ],
+    [
+      "app",
+      "checarAtualizacao",
+      "sim",
+      "Avisar quando houver versão nova",
+      "Consulta o GitHub do app uma vez por dia. Nenhum dado seu é enviado.",
+      true
+    ],
+    [
+      "app",
+      "novidades",
+      "sim",
+      "Mostrar as novidades ao atualizar",
+      "Uma janelinha com o que mudou, na primeira vez que abre uma versão nova.",
+      true
+    ],
+    [
+      "app",
+      "iniciarMin",
+      "sim",
+      "Abrir minimizado com o Windows",
+      "Quando o app abre junto com o Windows, ele fica escondido perto do relógio. Clique no ícone para abrir.",
+      false,
+      null,
+      "desktop"
+    ],
+    [
+      "app",
+      "telaCheia",
+      "sim",
+      "Tela cheia",
+      "Esconde a barra de cima do Android para ganhar espaço.",
+      false,
+      null,
+      "tablet"
+    ],
+    [
+      "app",
+      "orientacao",
+      "sel",
+      "Girar a tela",
+      "Trava o tablet deitado ou em pé.",
+      "auto",
+      [
+        [
+          "auto",
+          "Automático"
+        ],
+        [
+          "landscape",
+          "Sempre deitado"
+        ],
+        [
+          "portrait",
+          "Sempre em pé"
+        ]
+      ],
+      "tablet"
+    ]
+  ],
+  "PADRAO_EXTRA": {
+    "comportamento": [
+      "atalhosOff"
+    ],
+    "lancar": [
+      "bancoCat"
+    ],
+    "listas": [
+      "colsOcultas"
+    ],
+    "relatorios": [
+      "pdfOcultos"
+    ]
+  },
   "PLATS_PADRAO": [
     [
       "Shopee",
@@ -284,6 +1196,25 @@
       "📥"
     ]
   ],
+  "SECOES_CFG": {
+    "aparencia": "🎨 Aparência",
+    "app": "📱 App e ajuda",
+    "avisos": "🔔 Avisos e lembretes",
+    "bancos": "💳 Bancos e cartões",
+    "calculos": "🧮 Cálculos e metas",
+    "categorias": "🏷️ Categorias e entradas",
+    "comportamento": "⌨️ Comportamento e atalhos",
+    "conforto": "👓 Conforto e leitura",
+    "dados": "💾 Backup e dados",
+    "eu": "🪪 Meu perfil",
+    "formatos": "🔤 Formatos",
+    "lancar": "✍️ Lançamentos",
+    "listas": "📋 Listas e telas",
+    "perfil": "👤 Perfis e privacidade",
+    "relatorios": "📑 Relatórios e planilhas",
+    "seguranca": "🔒 Segurança",
+    "sync": "🔄 Sincronização"
+  },
   "TEMAS": [
     {
       "corIcone": "destaque",

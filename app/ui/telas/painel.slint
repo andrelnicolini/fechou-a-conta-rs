@@ -485,6 +485,26 @@ component BlocoDetalhe inherits Quadro {
     }
 }
 
+// as linhas do "Organizar o Dashboard" (no diálogo e em Configurações › Aparência)
+export component ListaBlocos inherits VerticalLayout {
+    alignment: start;
+    for b[i] in Pn.blocos: HorizontalLayout {
+        height: 44px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        padding-right: 12px;
+        spacing: 8px;
+        Marcar {
+            horizontal-stretch: 1;
+            text: b.nome;
+            checked: b.ver;
+            toggled => { Pn.bloco-ver(b.k, self.checked); }
+        }
+        Botao { texto: "▲"; ativo: i > 0; accessible-role: button; accessible-label: "Subir " + b.nome; clicked => { Pn.bloco-mover(b.k, -1); } }
+        Botao { texto: "▼"; ativo: i < Pn.blocos.length - 1; accessible-role: button; accessible-label: "Descer " + b.nome; clicked => { Pn.bloco-mover(b.k, 1); } }
+    }
+}
+
 // dlgBlocos: o mesmo quadro de Configurações › Dashboard
 component OrganizarBlocos inherits Cortina {
     fechar => { Pn.blocos-aberto = false; }
@@ -510,24 +530,7 @@ component OrganizarBlocos inherits Cortina {
             ScrollView {
                 // cabe na janela: o que sobra rola
                 height: min(Pn.blocos.length * 44px, root.height - 280px);
-                VerticalLayout {
-                alignment: start;
-                for b[i] in Pn.blocos: HorizontalLayout {
-                height: 44px;
-                padding-top: 3px;
-                padding-bottom: 3px;
-                padding-right: 12px;
-                spacing: 8px;
-                Marcar {
-                    horizontal-stretch: 1;
-                    text: b.nome;
-                    checked: b.ver;
-                    toggled => { Pn.bloco-ver(b.k, self.checked); }
-                }
-                Botao { texto: "▲"; ativo: i > 0; accessible-role: button; accessible-label: "Subir " + b.nome; clicked => { Pn.bloco-mover(b.k, -1); } }
-                Botao { texto: "▼"; ativo: i < Pn.blocos.length - 1; accessible-role: button; accessible-label: "Descer " + b.nome; clicked => { Pn.bloco-mover(b.k, 1); } }
-                }
-                }
+                ListaBlocos { }
             }
             HorizontalLayout {
                 alignment: start;

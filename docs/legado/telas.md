@@ -25,7 +25,7 @@
 | `projecao` | Projeção dos próximos meses | 13g |
 | `fechamento` | Fechamento do mês | 13g |
 | `motivos` | Motivos de desconto | 13g |
-| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f (Cores e fonte e Conforto: feitos no 12c, `ui/aparencia.slint`; senha, PIN e código de recuperação: funções do 12b em `acesso::Sessao`, formulário no 13f) |
+| `config` | Configurações: Meu perfil (ViaCEP), Dashboard, Menu, Banco padrão por categoria, Lançamento rápido, Relatórios, Comportamento, Perfis e usuários, Backup, Sincronização, Aparência (9 temas, 24 fontes), exportar/importar configurações, "Apagar tudo" | 13f, parte 1 (feita): as 17 seções à esquerda, "Voltar ao padrão desta seção" com Desfazer e as opções simples da tabela `OPC`; Aparência com Cores e fonte e os quadros do Dashboard. Faltam os quadros próprios de cada seção (perfil, PIN, backup, sync…) |
 | `sobre` | Sobre, ajuda e novidades | 13f |
 | Tela de acesso (`#acesso`), PIN (`#cadeado`), primeira execução, modo demo | login PBKDF2, pergunta secreta, bloqueio por inatividade; "Vamos começar? São 3 passos" | 12b (feito) |
 | `dlgSemana` | Resumo da semana | 14 |

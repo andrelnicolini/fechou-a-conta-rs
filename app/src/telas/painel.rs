@@ -185,7 +185,7 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
     }
     if !tem_pin && !demo {
         let t = "Crie um PIN — o app passa a pedir o PIN ao abrir e depois de 15 minutos sem uso".to_owned();
-        it.push(aviso("🔒", t, "Criar PIN", "ir:config/"));
+        it.push(aviso("🔒", t, "Criar PIN", "ir:config/seguranca"));
     }
     for a in d.aplic.iter().filter(|a| a.meta.is_some_and(|m| m.0 > 0 && super::aplic::saldo(a) >= m)) {
         it.push(aviso("🎯", format!("Meta da {} alcançada: {}", a.nome, super::aplic::saldo(a)), "", ""));
@@ -650,6 +650,21 @@ fn detalhes(d: &Dados, m: AnoMes) -> Detalhes {
     (barras(cats), barras(fontes), barras(maiores), barras(lojas), orcs)
 }
 
+/// A lista do "Organizar o Dashboard" (no diálogo e em Configurações › Aparência).
+pub fn mostrar_blocos(pn: &Pn, d: &Dados) {
+    pn.set_blocos(modelo(
+        ordem(d)
+            .iter()
+            .filter(|k| !SO_CELULAR.contains(k))
+            .map(|k| ItemBloco {
+                k: (*k).into(),
+                nome: BLOCOS.iter().find(|b| b.0 == *k).map_or("", |b| b.1).into(),
+                ver: visivel(d, k),
+            })
+            .collect(),
+    ));
+}
+
 /// A rosca "Para onde vai cada R$ 100" (no Dashboard e no Relatório do mês).
 pub fn mostrar_rosca(pn: &Pn, d: &Dados, m: AnoMes) {
     let r = an::resumo_mes(d, m);
@@ -693,17 +708,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     });
     let ordem = ordem(d);
     pn.set_bi_primeiro(ordem.iter().position(|k| *k == "bi") < ordem.iter().position(|k| *k == "cards"));
-    pn.set_blocos(modelo(
-        ordem
-            .iter()
-            .filter(|k| !SO_CELULAR.contains(k))
-            .map(|k| ItemBloco {
-                k: (*k).into(),
-                nome: BLOCOS.iter().find(|b| b.0 == *k).map_or("", |b| b.1).into(),
-                ver: visivel(d, k),
-            })
-            .collect(),
-    ));
+    mostrar_blocos(&pn, d);
     pn.set_detalhes(modelo(
         ordem.iter().filter(|k| !RESUMO.contains(k) && ver(k)).map(|k| SharedString::from(*k)).collect(),
     ));

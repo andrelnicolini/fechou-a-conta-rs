@@ -42,6 +42,8 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Dashboard: dicas ao passar o mouse nos gráficos | balão com o valor do dia ou do mês | sem balão; o valor do fim do mês aparece embaixo do fluxo e os números das barras e da rosca ficam escritos ao lado | o Slint não tem balão pronto; nenhum número fica só no balão |
 | Dashboard: arrumação | blocos em grade que se ajusta à largura; "Perfil: X ·" antes da data | ordem fixa no Resumo (avisos, indicadores, números, fluxo + próximos, rosca + 6 meses), como a grade do original no notebook; em Detalhes os quadros seguem `painelOrdem`; sem o prefixo do perfil | o original também só usa `painelOrdem` no celular; "🧩 Blocos" esconde e mostra os quadros |
 | Dashboard: botões dos favoritos (lançamento rápido) | na barra do Dashboard | ainda não | vêm junto com Configurações › Lançamentos (13f) |
+| Configurações: opções guardadas que ainda não mudam nada | cada opção age na hora | 17 opções já aparecem e são guardadas, mas o Rust ainda não as lê: `semFundo`, `centavos`, `arredondar`, `notificar`, `horaAviso`, `continuarCad`, `esconderPagas`, `esconderCatsVazias`, `confirmarExcluir`, `sons`, `ocultarAoSair`, `backupHoras`, `backupManter`, `checarAtualizacao`, `novidades`, `iniciarMin` | as de bandeja, notificação, sons e abrir com o Windows chegam no 14; as outras, nas partes seguintes do 13f e na revisão final (16) |
+| Configurações: "Voltar ao padrão desta seção" | `↺` no botão e no aviso | `🔄` | o `↺` aparece como um quadrado na fonte do app |
 
 ## Defeitos do original encontrados pelo oráculo (corrigir no Rust e registrar acima)
 

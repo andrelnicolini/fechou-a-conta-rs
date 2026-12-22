@@ -1,14 +1,193 @@
-// Tela "Configurações": por enquanto só Cores e fonte e Conforto (passo 12c); o passo 13f preenche as outras seções.
+// Tela "Configurações" (notebook): seções à esquerda, a escolhida à direita com título, descrição e
+// "↺ Voltar ao padrão desta seção". As opções simples vêm da tabela OPC do original (src/telas/config.rs).
+import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { PainelAparencia } from "../aparencia.slint";
+import { Botao, Marcar } from "../comum.slint";
+import { Bloco, Dica, PainelConforto, PainelCores } from "../aparencia.slint";
+import { Painel } from "contas.slint";
+import { ListaBlocos, Pn } from "painel.slint";
+
+// grupo != "": a seção abre um grupo do menu ("Meu perfil", "Visual"…)
+export struct SecaoCf { k: string, nome: string, grupo: string }
+// tipo: sim, sel, selCat, selBanco, num, dinheiro, hora ou texto (como no OPC do original)
+export struct Opcao {
+    k: string,
+    rot: string,
+    dica: string,
+    tipo: string,
+    ligado: bool,
+    texto: string,
+    escolhas: [string],
+    atual: int,
+    suf: string,
+}
+
+export global Cf {
+    in property <[SecaoCf]> secoes;
+    in property <string> secao;
+    in property <string> titulo;
+    in property <string> desc;
+    // quadros desta seção que ainda não foram portados
+    in property <string> falta;
+    in property <[Opcao]> opcoes;
+    callback abrir(string);
+    callback mudar(string, string);
+    callback escolher(string, int);
+    callback padrao();
+}
+
+component LinhaOpcao inherits VerticalLayout {
+    in property <Opcao> o;
+    HorizontalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+            Text { text: o.rot; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+            if o.dica != "": Dica { text: o.dica; }
+        }
+        VerticalLayout {
+            width: 300px;
+            alignment: center;
+            if o.tipo == "sim": HorizontalLayout {
+                alignment: end;
+                Marcar {
+                    checked: o.ligado;
+                    descricao: o.rot;
+                    toggled => { Cf.mudar(o.k, self.checked ? "true" : "false"); }
+                }
+            }
+            if o.tipo == "sel" || o.tipo == "selCat" || o.tipo == "selBanco": ComboBox {
+                model: o.escolhas;
+                current-index: o.atual;
+                selected => { Cf.escolher(o.k, self.current-index); }
+            }
+            if o.tipo == "num" || o.tipo == "dinheiro" || o.tipo == "hora" || o.tipo == "texto": HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    text: o.texto;
+                    accessible-label: o.rot;
+                    placeholder-text: o.tipo == "dinheiro" ? "0,00" : o.tipo == "hora" ? "HH:MM" : "";
+                    input-type: o.tipo == "num" ? number : text;
+                    accepted => { Cf.mudar(o.k, self.text); }
+                    changed has-focus => {
+                        if !self.has-focus { Cf.mudar(o.k, self.text); }
+                    }
+                }
+                if o.suf != "": Text { text: o.suf; color: Tema.apagado; vertical-alignment: center; }
+            }
+        }
+    }
+    Rectangle { height: 1px; background: Tema.borda; }
+}
+
+component ItemMenuCfg inherits Rectangle {
+    in property <SecaoCf> s;
+    property <bool> ativo: Cf.secao == s.k;
+    height: 33px;
+    border-radius: 8px;
+    background: root.ativo ? Tema.destaque.transparentize(80%) : toque.has-hover ? Tema.fundo : transparent;
+    accessible-role: tab;
+    accessible-label: s.nome;
+    accessible-item-selected: root.ativo;
+    accessible-action-default => { Cf.abrir(s.k); }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Cf.abrir(s.k); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        Text {
+            text: s.nome;
+            color: Tema.texto;
+            font-weight: root.ativo ? 700 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
 
 export component TelaConfig inherits Rectangle {
     in property <string> vis;
-    VerticalLayout {
-        padding: 32px;
-        spacing: 10px;
-        Text { text: "⚙️  Configurações"; font-size: Tema.tamanho * 1.83; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
-        Text { text: "As outras seções chegam no passo 13f da reescrita."; color: Tema.apagado; wrap: word-wrap; }
-        PainelAparencia { }
+    // outra seção começa do topo
+    property <string> sec: Cf.secao;
+    changed sec => { rolo.content-y = 0; }
+    HorizontalLayout {
+        padding: 20px;
+        spacing: 20px;
+        Painel {
+            width: 270px;
+            ScrollView {
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 2px;
+                    alignment: start;
+                    for s in Cf.secoes: VerticalLayout {
+                        if s.grupo != "": Text {
+                            text: s.grupo;
+                            color: Tema.apagado;
+                            font-weight: 700;
+                            font-size: Tema.tamanho * 0.9;
+                            height: self.preferred-height + 10px;
+                            vertical-alignment: bottom;
+                        }
+                        ItemMenuCfg { s: s; }
+                    }
+                }
+            }
+        }
+        rolo := ScrollView {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                spacing: 16px;
+                alignment: start;
+                padding-right: 8px;
+                Painel {
+                    HorizontalLayout {
+                        padding: 18px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Text { text: Cf.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; wrap: word-wrap; }
+                            Text { text: Cf.desc; color: Tema.apagado; wrap: word-wrap; }
+                        }
+                        if Cf.secao != "eu": VerticalLayout {
+                            alignment: center;
+                            Botao { texto: "🔄 Voltar ao padrão desta seção"; clicked => { Cf.padrao(); } }
+                        }
+                    }
+                }
+                if Cf.secao == "aparencia": PainelCores { }
+                if Cf.secao == "aparencia": Bloco {
+                    titulo: "🧩 Dashboard";
+                    Dica { text: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só."; }
+                    ListaBlocos { }
+                    HorizontalLayout {
+                        alignment: start;
+                        Botao { texto: "Restaurar dashboard padrão"; clicked => { Pn.blocos-padrao(); } }
+                    }
+                }
+                if Cf.secao == "conforto": PainelConforto { }
+                if Cf.opcoes.length > 0: Painel {
+                    VerticalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        padding-top: 6px;
+                        padding-bottom: 6px;
+                        for o in Cf.opcoes: LinhaOpcao { o: o; }
+                    }
+                }
+                if Cf.falta != "": Text {
+                    text: "Ainda vem para esta seção (próximas partes do passo 13f): " + Cf.falta + ".";
+                    color: Tema.apagado;
+                    wrap: word-wrap;
+                }
+            }
+        }
     }
 }

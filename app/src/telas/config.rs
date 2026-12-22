@@ -1,6 +1,387 @@
-//! Tela "Configurações": callbacks e modelos da tela. Vazia até o passo 13f.
+//! Tela "Configurações" (notebook: seções à esquerda, como `mostrarAba`). As opções simples vêm da tabela `OPC`
+//! do original (gravada pelo oráculo em `constantes.json`) e são desenhadas por um só componente; as seções com
+//! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
-use crate::Principal;
-use crate::estado::Estado;
+use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
+use fc_core::dinheiro::Centavos;
+use fc_core::entidades::Dados;
+use fc_core::regras::analises as an;
+use serde_json::{Map, Value};
+use slint::{ComponentHandle, SharedString};
 
-pub fn ligar(_ui: &Principal, _estado: &Estado) {}
+use super::comum::{gravar, modelo};
+use crate::estado::{AppEstado, Estado};
+use crate::{Cf, Opcao, Pn, Principal, SecaoCf, servicos, tema};
+
+/// Seções na ordem do menu do original (`abas-cfg`), com o grupo de cada uma.
+const GRUPOS: [(&str, &[&str]); 4] = [
+    ("Meu perfil", &["eu", "perfil", "seguranca"]),
+    ("Visual", &["aparencia", "conforto", "formatos"]),
+    ("Uso", &["avisos", "lancar", "listas", "calculos", "bancos", "categorias", "relatorios", "comportamento"]),
+    ("Sistema", &["sync", "dados", "app"]),
+];
+
+/// Quadros das seções que ainda não foram portados (somem conforme as partes do 13f ficam prontas).
+const FALTA: [(&str, &str); 12] = [
+    ("eu", "foto, dados pessoais, endereços (com CEP), telefones, contatos de emergência e redes sociais"),
+    ("perfil", "perfis e levar as configurações para outro aparelho"),
+    ("seguranca", "usuário e senha, PIN de acesso"),
+    ("lancar", "banco padrão por categoria e lançamento rápido (favoritos)"),
+    ("listas", "colunas visíveis"),
+    ("bancos", "ordem dos bancos, bancos encerrados e cartões de crédito"),
+    ("categorias", "subcategorias, regras aprendidas e entradas fixas"),
+    ("relatorios", "o que vai no PDF e exportar para Excel"),
+    ("comportamento", "atalhos de teclado"),
+    ("sync", "PC e tablet com os mesmos dados e o histórico"),
+    ("dados", "backup, o que está guardado, modo demonstração e zona de perigo"),
+    ("app", "ajuda, tour e novidades"),
+];
+
+/// Uma linha de `OPC`: `[seção, chave, tipo, rótulo, dica, padrão, extra, só]`.
+struct Opc {
+    sec: &'static str,
+    k: &'static str,
+    tipo: &'static str,
+    rot: &'static str,
+    dica: &'static str,
+    padrao: &'static Value,
+    extra: &'static Value,
+}
+
+/// As opções deste aparelho (as "só no celular/tablet" ficam de fora).
+fn opcs() -> impl Iterator<Item = Opc> {
+    CONSTANTES["OPC"].as_array().into_iter().flatten().filter_map(|o| {
+        let a = o.as_array()?;
+        let txt = |i: usize| a.get(i).and_then(Value::as_str);
+        if matches!(txt(7), Some("celular" | "tablet")) {
+            return None;
+        }
+        Some(Opc {
+            sec: txt(0)?,
+            k: txt(1)?,
+            tipo: txt(2)?,
+            rot: txt(3)?,
+            dica: txt(4).unwrap_or(""),
+            padrao: a.get(5).unwrap_or(&Value::Null),
+            extra: a.get(6).unwrap_or(&Value::Null),
+        })
+    })
+}
+
+fn texto_de(tabela: &str, k: &str) -> &'static str {
+    CONSTANTES[tabela][k].as_str().unwrap_or("")
+}
+
+/// A seção pedida em `vis`, ou "Meu perfil" (a primeira, como `abaCfg = "eu"`).
+fn secao(vis: &str) -> &'static str {
+    GRUPOS.iter().flat_map(|g| g.1.iter()).find(|s| **s == vis).copied().unwrap_or("eu")
+}
+
+fn mapa(c: &Config) -> Map<String, Value> {
+    match serde_json::to_value(c) {
+        Ok(Value::Object(m)) => m,
+        _ => Map::new(),
+    }
+}
+
+/// Grava uma chave do `cfg` (campo tipado ou `extras`). `false` se nada mudou ou o valor não cabe no campo.
+pub fn definir(d: &mut Dados, k: &str, v: Value) -> bool {
+    let mut tudo = mapa(&d.cfg);
+    if tudo.get(k) == Some(&v) {
+        return false;
+    }
+    tudo.insert(k.into(), v);
+    match serde_json::from_value(Value::Object(tudo)) {
+        Ok(cfg) => {
+            d.cfg = cfg;
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// O padrão de uma chave no formato nativo (dinheiro em centavos).
+fn padrao_nativo(k: &str, v: &Value) -> Value {
+    if CAMPOS_DINHEIRO.contains(&k) { Value::from(Centavos::de_reais(v.as_f64().unwrap_or(0.0)).0) } else { v.clone() }
+}
+
+fn mesmo(a: &Value, b: &Value) -> bool {
+    a == b
+        || matches!((a.as_f64(), b.as_f64()), (Some(x), Some(y)) if (x - y).abs() < 1e-9)
+        || a.as_str().is_some_and(|s| Some(s) == b.as_str())
+}
+
+/// As escolhas de uma lista: (valor gravado, texto mostrado).
+fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
+    match o.tipo {
+        "sel" => o
+            .extra
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| Some((p.get(0)?.clone(), p.get(1)?.as_str()?.to_owned())))
+            .collect(),
+        "selCat" => std::iter::once((Value::from(""), "— nenhuma —".to_owned()))
+            .chain(d.cats.iter().map(|c| (Value::from(c.id.as_str()), an::nome_cat(d, Some(&c.id)))))
+            .collect(),
+        "selBanco" => std::iter::once((Value::from(""), "— nenhum —".to_owned()))
+            .chain(an::bancos_ativos(d).map(|b| (Value::from(b.id.as_str()), b.nome.clone())))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `lerOpc`: o que a pessoa digitou, no tipo do valor padrão. `Err` com o aviso se não serve.
+fn ler(o: &Opc, txt: &str) -> Result<Value, &'static str> {
+    let txt = txt.trim();
+    match o.tipo {
+        "sim" => Ok((txt == "true").into()),
+        "num" => {
+            let lim = |c: &str, p: f64| o.extra.get(c).and_then(Value::as_f64).unwrap_or(p);
+            let v = txt.replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite()).map(f64::round);
+            let v =
+                v.unwrap_or_else(|| o.padrao.as_f64().unwrap_or(0.0)).clamp(lim("min", f64::MIN), lim("max", f64::MAX));
+            #[allow(clippy::cast_possible_truncation, reason = "limitado por min e max da opção")]
+            Ok(Value::from(v as i64))
+        }
+        "dinheiro" => {
+            let c = if txt.is_empty() { Centavos(0) } else { Centavos::ler(txt).ok_or("⚠️ Valor inválido.")? };
+            let c = if c.0 > 0 { c } else { Centavos(0) };
+            Ok(if c.0 == 0 {
+                0.into()
+            } else if CAMPOS_DINHEIRO.contains(&o.k) {
+                c.0.into()
+            } else {
+                c.reais().into()
+            })
+        }
+        "hora" => {
+            let ok = txt.is_empty()
+                || txt.split_once(':').is_some_and(|(h, m)| {
+                    h.len() == 2
+                        && m.len() == 2
+                        && h.parse::<u8>().is_ok_and(|h| h < 24)
+                        && m.parse::<u8>().is_ok_and(|m| m < 60)
+                });
+            if ok { Ok(txt.into()) } else { Err("⚠️ Horário inválido: use HH:MM, como 09:00.") }
+        }
+        _ => Ok(txt.chars().take(40).collect::<String>().into()),
+    }
+}
+
+fn opcao(d: &Dados, m: &Map<String, Value>, o: &Opc) -> Opcao {
+    let v = m.get(o.k).unwrap_or(o.padrao);
+    let lista = escolhas(d, o);
+    let texto = match o.tipo {
+        "dinheiro" => {
+            let cent = if CAMPOS_DINHEIRO.contains(&o.k) {
+                Centavos(v.as_i64().unwrap_or(0))
+            } else {
+                Centavos::de_reais(v.as_f64().unwrap_or(0.0))
+            };
+            if cent.0 == 0 { String::new() } else { cent.numero() }
+        }
+        "num" => v.as_f64().map_or_default(|n| format!("{n}")),
+        _ => v.as_str().unwrap_or("").to_owned(),
+    };
+    Opcao {
+        k: o.k.into(),
+        rot: o.rot.into(),
+        dica: o.dica.into(),
+        tipo: o.tipo.into(),
+        ligado: v.as_bool().unwrap_or(false),
+        texto: texto.into(),
+        atual: lista.iter().position(|(x, _)| mesmo(x, v)).and_then(|i| i32::try_from(i).ok()).unwrap_or(0),
+        escolhas: modelo(lista.into_iter().map(|(_, t)| SharedString::from(t)).collect()),
+        suf: o.extra.get("suf").and_then(Value::as_str).unwrap_or("").into(),
+    }
+}
+
+/// `aplicarOpc`: o que muda fora do `cfg` quando uma opção muda.
+fn aplicar(e: &mut AppEstado, k: &str) {
+    match k {
+        "diaInicio" => e.mes = an::mes_de(&e.dados.cfg, e.hoje),
+        "lembrarFiltro" if !e.dados.cfg.extras.get("lembrarFiltro").and_then(Value::as_bool).unwrap_or(false) => {
+            e.dados.cfg.extras.insert("filtros".into(), Value::Object(Map::new()));
+        }
+        _ => {}
+    }
+}
+
+/// "↺ Voltar ao padrão desta seção": só as chaves desta seção (e as listas de `PADRAO_EXTRA`).
+fn padrao_secao(d: &mut Dados, sec: &str) -> Result<(), &'static str> {
+    if sec == "aparencia" {
+        tema::padrao(&mut d.cfg.extras);
+        super::painel::blocos_padrao(d);
+        return Ok(());
+    }
+    let mut chaves: Vec<(&str, Value)> =
+        opcs().filter(|o| o.sec == sec).map(|o| (o.k, padrao_nativo(o.k, o.padrao))).collect();
+    let extra = CONSTANTES["PADRAO_EXTRA"][sec].as_array().into_iter().flatten().filter_map(Value::as_str);
+    chaves.extend(extra.map(|k| (k, padrao_legado().get(k).cloned().unwrap_or(Value::Null))));
+    if chaves.is_empty() {
+        return Err("Esta seção não tem opções para voltar ao padrão.");
+    }
+    for (k, v) in chaves {
+        definir(d, k, v);
+    }
+    Ok(())
+}
+
+pub fn mostrar(ui: &Principal, e: &AppEstado) {
+    let d = &e.dados;
+    let sec = secao(&e.vis);
+    let cf = ui.global::<Cf>();
+    cf.set_secao(sec.into());
+    cf.set_titulo(texto_de("SECOES_CFG", sec).into());
+    cf.set_desc(texto_de("DESC_CFG", sec).into());
+    cf.set_falta(FALTA.iter().find(|f| f.0 == sec).map_or("", |f| f.1).into());
+    let m = mapa(&d.cfg);
+    // "Conforto e leitura" usa o painel do 12c (aparencia.slint), que já aplica as opções na hora
+    let lista = if sec == "conforto" {
+        Vec::new()
+    } else {
+        opcs().filter(|o| o.sec == sec).map(|o| opcao(d, &m, &o)).collect()
+    };
+    cf.set_opcoes(modelo(lista));
+    if sec == "aparencia" {
+        super::painel::mostrar_blocos(&ui.global::<Pn>(), d);
+    }
+}
+
+fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static str>) {
+    match v {
+        Err(aviso) => {
+            servicos::avisar(ui, aviso);
+            crate::mostrar(ui, e);
+        }
+        Ok(v) => {
+            if definir(&mut e.dados, k, v) {
+                aplicar(e, k);
+                gravar(ui, e);
+                servicos::avisar(ui, "✅ Salvo");
+            } else {
+                // valor recusado ou igual: volta o campo ao que está gravado
+                crate::mostrar(ui, e);
+            }
+        }
+    }
+}
+
+pub fn ligar(ui: &Principal, estado: &Estado) {
+    let cf = ui.global::<Cf>();
+    let secoes: Vec<SecaoCf> = GRUPOS
+        .iter()
+        .flat_map(|(g, ks)| {
+            ks.iter().enumerate().map(move |(i, k)| SecaoCf {
+                k: (*k).into(),
+                nome: texto_de("SECOES_CFG", k).into(),
+                grupo: if i == 0 { (*g).into() } else { SharedString::new() },
+            })
+        })
+        .collect();
+    cf.set_secoes(modelo(secoes));
+
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cf.on_abrir(move |k| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        e.mexeu();
+        k.as_str().clone_into(&mut e.vis);
+        crate::mostrar(&ui, &e);
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cf.on_mudar(move |k, txt| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let Some(o) = opcs().find(|o| o.k == k.as_str()) else { return };
+        mudar(&ui, &mut est.borrow_mut(), o.k, ler(&o, &txt));
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cf.on_escolher(move |k, i| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let Some(o) = opcs().find(|o| o.k == k.as_str()) else { return };
+        let mut e = est.borrow_mut();
+        let v = usize::try_from(i).ok().and_then(|i| escolhas(&e.dados, &o).into_iter().nth(i)).map(|x| x.0);
+        mudar(&ui, &mut e, o.k, v.ok_or("⚠️ Escolha inválida."));
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cf.on_padrao(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        let sec = secao(&e.vis);
+        let antes = e.dados.cfg.clone();
+        if let Err(aviso) = padrao_secao(&mut e.dados, sec) {
+            servicos::avisar(&ui, aviso);
+            return;
+        }
+        for o in opcs().filter(|o| o.sec == sec) {
+            aplicar(&mut e, o.k);
+        }
+        gravar(&ui, &mut e);
+        tema::atualizar(&ui, &e.dados.cfg.extras);
+        let (fraca, est) = (ui.as_weak(), est.clone());
+        servicos::avisar_com(&ui, "🔄 Seção de volta ao padrão", "Desfazer", move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            let mut e = est.borrow_mut();
+            e.dados.cfg = antes;
+            gravar(&ui, &mut e);
+            tema::atualizar(&ui, &e.dados.cfg.extras);
+        });
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn achar(k: &str) -> Opc {
+        opcs().find(|o| o.k == k).unwrap()
+    }
+
+    #[test]
+    fn tabela_do_original() {
+        assert!(opcs().count() >= 60);
+        assert!(opcs().all(|o| !o.rot.is_empty() && !o.sec.is_empty()));
+        assert!(opcs().all(|o| o.k != "nome"), "\"nome\" é só do celular");
+        assert_eq!(secao("seguranca"), "seguranca");
+        assert_eq!(secao(""), "eu");
+        assert_eq!(texto_de("SECOES_CFG", "avisos"), "🔔 Avisos e lembretes");
+    }
+
+    #[test]
+    fn ler_como_o_original() {
+        assert_eq!(ler(&achar("alerta"), "7"), Ok(7.into()));
+        assert_eq!(ler(&achar("alerta"), "500"), Ok(60.into()), "acima do máximo fica no máximo");
+        assert_eq!(ler(&achar("alerta"), "abc"), Ok(3.into()), "inválido volta ao padrão");
+        assert_eq!(ler(&achar("limiteNeg"), "1.234,56"), Ok(123_456.into()), "limiteNeg é guardado em centavos");
+        assert_eq!(ler(&achar("metaMes"), "500"), Ok(500.0.into()), "metaMes fica em reais");
+        assert_eq!(ler(&achar("limiteNeg"), ""), Ok(0.into()));
+        assert!(ler(&achar("horaAviso"), "25:00").is_err());
+        assert_eq!(ler(&achar("silencioDe"), ""), Ok("".into()));
+    }
+
+    #[test]
+    fn grava_campo_tipado_e_extra_e_volta_ao_padrao() {
+        let mut d = Dados::default();
+        assert!(definir(&mut d, "alerta", 9.into()));
+        assert_eq!(d.cfg.alerta, 9);
+        assert!(!definir(&mut d, "alerta", 9.into()), "igual não conta como mudança");
+        assert!(definir(&mut d, "fmtData", "longa".into()));
+        assert_eq!(d.cfg.extras["fmtData"], "longa");
+        assert!(!definir(&mut d, "alerta", "nove".into()), "tipo errado é recusado");
+        padrao_secao(&mut d, "avisos").unwrap();
+        assert_eq!(d.cfg.alerta, 3);
+        assert_eq!(d.cfg.extras["fmtData"], "longa", "outra seção fica como estava");
+        assert!(padrao_secao(&mut d, "eu").is_err());
+    }
+
+    #[test]
+    fn lista_mostra_o_valor_gravado() {
+        let d = Dados::default();
+        let m = mapa(&d.cfg);
+        let o = opcao(&d, &m, &achar("bloqueio"));
+        assert_eq!(o.atual, 1, "15 minutos é a 2ª escolha");
+        let o = opcao(&d, &m, &achar("catPadrao"));
+        assert_eq!(o.atual, 0);
+    }
+}
