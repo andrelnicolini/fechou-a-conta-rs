@@ -49,6 +49,8 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Perfis: apagar | "Apagar um perfil…" escolhe qualquer perfil da lista | "Apagar este perfil…" só no perfil aberto (entrou com a senha), com duas confirmações e um `.fcbak` antes (sem backup não apaga) | apagar o perfil de outra pessoa sem a senha dela não pode |
 | Perfis: criar | campo "Novo perfil" | "Criar outro perfil" leva à tela de criar (nome, senha e código de recuperação) | perfil novo precisa de senha |
 | Código de recuperação novo | não existe | Segurança › "Gerar um código novo" (o de antes deixa de valer) | perdeu o papel do código, gera outro |
+| ⚡ Favorito: valor digitado errado | vira "sem valor" calado | avisa "Valor inválido" | é dinheiro: melhor avisar |
+| ⚡ Favoritos no Dashboard | na mesma linha dos botões | numa linha própria logo abaixo | na linha dos botões o texto ficava cortado |
 | Sincronização: carregar o arquivo do tablet | sem backup que falhe, carrega igual | sem backup não carrega (avisa) | trocar todos os dados sem cópia não pode |
 | Sincronização: ligar | escolhe a pasta | avisa antes que o arquivo fica sem cifra | o resto do app é cifrado |
 | "Apagar tudo" e sincronização | mantém pastaBackup, pastaSync e dispositivo | igual (e também o registro do último backup) | — |

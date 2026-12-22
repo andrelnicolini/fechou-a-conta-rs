@@ -701,6 +701,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let windows = std::env::var("USERNAME").unwrap_or_default();
     pn.set_ola(saudacao(d, hoje, agora.hour(), &windows).into());
     pn.set_hoje(hoje_txt(hoje).into());
+    let favs = super::config::lancar::favoritos(d);
+    pn.set_favs(modelo(favs.iter().map(|f| SharedString::from(format!("⚡ {}", f.desc))).collect()));
     let ver = |k: &str| visivel(d, k);
     pn.set_ver(VerPn {
         alertas: ver("alertas"),
@@ -798,12 +800,44 @@ fn acao(ui: &Principal, estado: &Estado, acao: &str) {
     }
 }
 
+/// Um ⚡ favorito: com valor lança paga hoje (com "Desfazer"); sem valor abre a conta nova preenchida.
+fn favorito(ui: &Principal, estado: &Estado, i: i32) {
+    use super::config::lancar;
+    let mut e = estado.borrow_mut();
+    let Some(f) = usize::try_from(i).ok().and_then(|i| lancar::favoritos(&e.dados).into_iter().nth(i)) else { return };
+    let hoje = e.hoje;
+    let Some(novo) = lancar::lancar_fav(&mut e.dados, &f, crate::acesso::novo_id(), hoje) else {
+        drop(e);
+        ui.invoke_ir_para("contas".into(), "cad".into());
+        super::contas::preencher_nova(ui, &estado.borrow(), &f.desc, f.cat.as_ref(), f.banco.as_ref());
+        return;
+    };
+    gravar(ui, &mut e);
+    drop(e);
+    crate::servicos::tocar(crate::servicos::Som::Pago);
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    let valor = f.valor.unwrap_or_default();
+    crate::servicos::avisar_com(ui, &format!("⚡ {} lançada e paga hoje ({valor})", f.desc), "Desfazer", move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        e.dados.contas.retain(|c| c.id != novo);
+        gravar(&ui, &mut e);
+        crate::servicos::avisar(&ui, "Desfeito");
+    });
+}
+
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let pn = ui.global::<Pn>();
     let fraca = ui.as_weak();
     pn.on_ir(move |tela, vis| {
         if let Some(ui) = fraca.upgrade() {
             ui.invoke_ir_para(tela, vis);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pn.on_fav(move |i| {
+        if let Some(ui) = fraca.upgrade() {
+            favorito(&ui, &est, i);
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());

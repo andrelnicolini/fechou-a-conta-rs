@@ -75,6 +75,9 @@ export global Pn {
     in property <[Orc]> orcs;
     in-out property <bool> blocos-aberto;
     in property <[ItemBloco]> blocos;
+    // ⚡ favoritos (Configurações › Lançamentos)
+    in property <[string]> favs;
+    callback fav(int);
     callback ir(string, string);
     callback acao(string);
     callback bloco-ver(string, bool);
@@ -573,6 +576,10 @@ export component TelaPainel inherits Rectangle {
                         }
                     }
                 }
+            }
+            if Pn.favs.length > 0: FlexboxLayout {
+                spacing: 8px;
+                for f[i] in Pn.favs: Botao { texto: f; clicked => { Pn.fav(i); } }
             }
             if Pn.aba == 0: VerticalLayout {
                 spacing: 16px;

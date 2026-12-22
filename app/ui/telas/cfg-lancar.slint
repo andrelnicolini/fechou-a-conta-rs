@@ -1,0 +1,103 @@
+// Configurações › Lançamentos: banco padrão por categoria e ⚡ lançamento rápido (favoritos no Dashboard).
+// A lógica fica em src/telas/config/lancar.rs.
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Campo } from "../comum.slint";
+import { Bloco, Dica } from "../aparencia.slint";
+
+export struct LinhaBancoCat { cat: string, banco: int }
+export struct LinhaFavLanc { desc: string, cat: string, banco: string, valor: string }
+
+export global CfLancar {
+    in property <[string]> cats;
+    in property <[string]> bancos;
+    in property <[string]> bancos-cat;
+    in property <[LinhaBancoCat]> por-cat;
+    in property <[LinhaFavLanc]> favs;
+    in-out property <string> desc;
+    in-out property <string> valor;
+    in-out property <int> cat;
+    in-out property <int> banco;
+    callback banco-cat(int, int);
+    callback adicionar();
+    callback subir(int);
+    callback tirar(int);
+}
+
+component Linha inherits Rectangle {
+    height: 1px;
+    background: Tema.borda;
+}
+
+export component SecaoLancar inherits VerticalLayout {
+    spacing: 16px;
+    Bloco {
+        titulo: "🏦 Banco padrão por categoria";
+        Dica { text: "Ao escolher a categoria de uma conta nova, o banco vem preenchido. Ex.: Alimentação sempre no Nubank."; }
+        if CfLancar.por-cat.length == 0: Text { text: "Nenhuma categoria."; color: Tema.apagado; }
+        VerticalLayout {
+            for l[i] in CfLancar.por-cat: VerticalLayout {
+                HorizontalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 16px;
+                    Text { text: l.cat; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                    ComboBox {
+                        width: 280px;
+                        model: CfLancar.bancos-cat;
+                        current-index: l.banco;
+                        selected => { CfLancar.banco-cat(i, self.current-index); }
+                    }
+                }
+                Linha { }
+            }
+        }
+    }
+    Bloco {
+        titulo: "⚡ Lançamento rápido (favoritos no Dashboard)";
+        Dica { text: "Botões de 1 clique no Dashboard para lançar contas frequentes. O valor é opcional: sem valor, abre a conta nova já preenchida para você digitar."; }
+        HorizontalLayout {
+            spacing: 12px;
+            Campo {
+                rotulo: "Descrição";
+                LineEdit { text <=> CfLancar.desc; placeholder-text: "Ex.: Mercado"; }
+            }
+            Campo {
+                rotulo: "Valor (opcional)";
+                LineEdit { text <=> CfLancar.valor; placeholder-text: "0,00"; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Campo {
+                rotulo: "Categoria";
+                ComboBox { model: CfLancar.cats; current-index <=> CfLancar.cat; }
+            }
+            Campo {
+                rotulo: "Banco";
+                ComboBox { model: CfLancar.bancos; current-index <=> CfLancar.banco; }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Botao { texto: "Adicionar favorito"; primario: true; clicked => { CfLancar.adicionar(); } }
+        }
+        if CfLancar.favs.length == 0: Text { text: "Nenhum favorito ainda."; color: Tema.apagado; }
+        VerticalLayout {
+            for f[i] in CfLancar.favs: VerticalLayout {
+                HorizontalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 16px;
+                    Text { text: f.desc; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 2; wrap: word-wrap; }
+                    Text { text: f.cat; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 2; wrap: word-wrap; }
+                    Text { text: f.banco; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 2; wrap: word-wrap; }
+                    Text { text: f.valor; color: Tema.texto; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1; }
+                    Botao { texto: "⬆️ Subir"; ativo: i > 0; clicked => { if i > 0 { CfLancar.subir(i); } } }
+                    Botao { texto: "🗑️ Tirar"; clicked => { CfLancar.tirar(i); } }
+                }
+                Linha { }
+            }
+        }
+    }
+}

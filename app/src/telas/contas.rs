@@ -1007,6 +1007,23 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     ct.set_editando(SharedString::new());
 }
 
+/// Um ⚡ favorito sem valor: a conta nova já com a descrição, a categoria, o banco e o vencimento hoje.
+pub fn preencher_nova(ui: &Principal, e: &AppEstado, desc: &str, cat: Option<&Id>, banco: Option<&Id>) {
+    limpar_form(ui, e);
+    let ct = ui.global::<Ct>();
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        if cat.is_some() {
+            ct.set_cat(indice(&l.cats_form, &cat.cloned()));
+        }
+        if banco.is_some() {
+            ct.set_banco(indice(&l.bancos_form, &banco.cloned()));
+        }
+    });
+    ct.set_desc(desc.into());
+    ct.set_venc(data_br(e.hoje, "%d/%m/%Y").into());
+}
+
 fn limpar_lote(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
