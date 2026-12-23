@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/fc-core", "crates/fc-vault", "crates/fc-store", "crates/fc-legacy", "crates/fc-import", "crates/fc-sync", "crates/fc-report", "app", "tools/fontes"]
 
 [workspace.package]
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.100"
 authors = ["André Luiz Nicolini"]

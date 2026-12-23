@@ -141,6 +141,7 @@ export component Principal inherits Window {
     in property <string> confirmar-nao: "Cancelar";
     in property <bool> confirmar-visivel;
     callback confirmar-resposta(bool);
+    callback confirmar-dispensar();
 
     in-out property <bool> busca-visivel;
     in property <[ResultadoBusca]> resultados;
@@ -263,6 +264,7 @@ export component Principal inherits Window {
         sim: root.confirmar-sim;
         nao: root.confirmar-nao;
         responder(sim) => { root.confirmar-resposta(sim); teclado.focus(); }
+        dispensar => { root.confirmar-dispensar(); teclado.focus(); }
     }
     if root.aviso-visivel: Aviso {
         texto: root.aviso;

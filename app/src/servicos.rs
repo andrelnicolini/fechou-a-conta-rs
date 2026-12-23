@@ -99,7 +99,7 @@ pub fn confirmar(ui: &Principal, texto: &str, sim: impl FnOnce() + 'static) {
     ui.set_confirmar_visivel(true);
 }
 
-/// Duas saídas que fazem algo (ex.: conflito da sincronização). Fechar com Esc conta como `nao`.
+/// Duas saídas que fazem algo (ex.: conflito da sincronização). Fechar com Esc ou clicando fora não faz nenhuma.
 pub fn escolher(
     ui: &Principal,
     texto: &str,
@@ -123,6 +123,12 @@ pub fn ligar(ui: &Principal) {
         let acao = AO_AGIR.with(|a| a.borrow_mut().take());
         if let Some(acao) = acao {
             acao();
+        }
+    });
+    let fraca = ui.as_weak();
+    ui.on_confirmar_dispensar(move || {
+        if let Some(ui) = fraca.upgrade() {
+            ui.set_confirmar_visivel(false);
         }
     });
     let fraca = ui.as_weak();

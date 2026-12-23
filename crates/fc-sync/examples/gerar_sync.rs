@@ -10,7 +10,7 @@ fn main() {
     let mut d = fc_legacy::formato::dados_de_legado(v).expect("demo");
     d.cfg.dispositivo = Some("rust-oraculo".into());
     std::fs::create_dir_all(&pasta).expect("pasta");
-    let salvo = fc_sync::pasta::escrever(&pasta, &d, chrono::Utc::now()).expect("escrever");
+    let salvo = fc_sync::pasta::escrever(&pasta, &d, chrono::Utc::now(), None).expect("escrever");
     println!("{}", pasta.join(fc_sync::pasta::ARQUIVO).display());
     eprintln!("salvoEm {salvo}");
 }

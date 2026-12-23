@@ -1,6 +1,6 @@
 //! Configurações › Sincronização: a pasta do Drive/OneDrive onde o PC e o tablet trocam `minhas-contas-sync.json`
 //! (o mesmo arquivo do app antigo e do APK). O PC lê ao entrar e no "Sincronizar agora" e grava 3 s depois de cada
-//! mudança nos dados. A lógica de decidir e de aplicar fica em `fc_sync::pasta`.
+//! mudança nos dados, nunca por cima do que o tablet salvou e ele ainda não viu. A lógica de decidir e de aplicar fica em `fc_sync::pasta`.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -46,18 +46,35 @@ fn registrar(e: &mut AppEstado, oque: &str) {
     e.sincronizado();
 }
 
-/// `syncEscrever`: grava o pacote na pasta. `false` (com aviso) se a pasta sumiu ou deu erro.
-fn escrever(ui: &Principal, e: &mut AppEstado) -> bool {
-    let Some(p) = pasta(e) else { return false };
+/// `syncEscrever`: grava o pacote na pasta. `false` (com aviso) se a pasta sumiu, se deu erro ou se o tablet salvou
+/// algo que este computador ainda não viu; `trocar` é o `salvoEm` do pacote que a pessoa mandou trocar.
+fn escrever(ui: &Principal, est: &Estado, trocar: Option<&str>) -> bool {
+    let mut e = est.borrow_mut();
+    let Some(p) = pasta(&e) else { return false };
     if e.sessao.is_none() {
         return false;
     }
-    match sp::escrever(&p, &e.dados, Utc::now()) {
+    match sp::escrever(&p, &e.dados, Utc::now(), trocar) {
         Ok(salvo_em) => {
             e.dados.cfg.extras.insert("ultimaSync".into(), salvo_em.into());
-            registrar(e, "📤 Enviado para a pasta");
-            gravar(ui, e);
+            registrar(&mut e, "📤 Enviado para a pasta");
+            gravar(ui, &mut e);
             true
+        }
+        // um aviso, e não a pergunta: ela abriria no meio do que a pessoa está digitando
+        Err(sp::ErroSync::HaNovo) => {
+            let (fraca, est) = (ui.as_weak(), est.clone());
+            servicos::avisar_com(
+                ui,
+                "🔄 O tablet salvou dados novos. Os deste computador ainda não foram enviados.",
+                "Ver",
+                move || {
+                    if let Some(ui) = fraca.upgrade() {
+                        verificar(&ui, &est);
+                    }
+                },
+            );
+            false
         }
         Err(erro) => {
             servicos::avisar(ui, &format!("⚠️ Sincronização: {erro}"));
@@ -97,9 +114,8 @@ pub fn verificar(ui: &Principal, est: &Estado) -> bool {
     let (pacote, decisao) = {
         let e = est.borrow();
         let Some(p) = pasta(&e).filter(|_| e.sessao.is_some()) else { return false };
-        let Some((_, pacote)) = sp::ler_mais_novo(&p) else { return false };
-        let decisao = sp::avaliar(&e.dados, &pacote);
-        (pacote, decisao)
+        let Some(novidade) = sp::novidade(&p, &e.dados) else { return false };
+        novidade
     };
     match decisao {
         Decisao::Invalido | Decisao::MesmoAparelho | Decisao::Velho { .. } => false,
@@ -133,9 +149,8 @@ pub fn verificar(ui: &Principal, est: &Estado) -> bool {
                 ("Manter os deste", move || {
                     PENDENTE.with(|x| x.borrow_mut().take());
                     if let Some(ui) = fraca2.upgrade() {
-                        let mut e = est2.borrow_mut();
-                        let _ = super::dados::fazer(&mut e);
-                        if escrever(&ui, &mut e) {
+                        let _ = super::dados::fazer(&mut est2.borrow_mut());
+                        if escrever(&ui, &est2, Some(&salvo_em)) {
                             servicos::avisar(&ui, "🔄 Mantidos os dados deste computador");
                         }
                     }
@@ -182,7 +197,7 @@ fn escolher_pasta(ui: &Principal, est: &Estado) {
     est.borrow_mut().dados.cfg.extras.insert("pastaSync".into(), p.display().to_string().into());
     gravar(ui, &mut est.borrow_mut());
     // se o tablet já gravou algo lá, oferece carregar antes de gravar por cima
-    if !verificar(ui, est) && escrever(ui, &mut est.borrow_mut()) {
+    if !verificar(ui, est) && escrever(ui, est, None) {
         servicos::avisar(ui, "🔄 Sincronização ligada");
     }
 }
@@ -202,7 +217,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_agora(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        if !verificar(&ui, &est) && escrever(&ui, &mut est.borrow_mut()) {
+        if !verificar(&ui, &est) && escrever(&ui, &est, None) {
             servicos::avisar(&ui, "🔄 Sincronizado");
         }
     });
@@ -219,9 +234,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     RELOGIO.with(|t| {
         t.start(TimerMode::Repeated, Duration::from_secs(1), move || {
             let Some(ui) = fraca.upgrade() else { return };
-            let Ok(mut e) = est.try_borrow_mut() else { return };
-            if e.sync.pronto(Instant::now()) && pasta(&e).is_some() {
-                escrever(&ui, &mut e);
+            if est.try_borrow_mut().is_ok_and(|mut e| e.sync.pronto(Instant::now())) {
+                escrever(&ui, &est, None);
             }
         });
     });

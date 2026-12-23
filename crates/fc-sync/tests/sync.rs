@@ -27,7 +27,7 @@ fn aparelho(disp: &str) -> Dados {
 fn escreve_e_le_o_mais_novo() {
     let dir = tempfile::tempdir().unwrap();
     let celular = aparelho("celular");
-    let salvo = pasta::escrever(dir.path(), &celular, utc("2026-12-15T10:00:00Z")).unwrap();
+    let salvo = pasta::escrever(dir.path(), &celular, utc("2026-12-15T10:00:00Z"), None).unwrap();
     assert_eq!(salvo, "2026-12-15T10:00:00.000Z");
     // cópia velha do Drive, arquivo pela metade e um que não é da sincronização
     let mut velho: Value = serde_json::from_slice(&fs::read(dir.path().join(pasta::ARQUIVO)).unwrap()).unwrap();
@@ -44,7 +44,7 @@ fn escreve_e_le_o_mais_novo() {
     assert!(!dir.path().join(format!("{}.tmp", pasta::ARQUIVO)).exists());
     // pasta sumiu (OneDrive desconectado)
     assert!(matches!(
-        pasta::escrever(&dir.path().join("nao-existe"), &celular, Utc::now()),
+        pasta::escrever(&dir.path().join("nao-existe"), &celular, Utc::now(), None),
         Err(pasta::ErroSync::Pasta)
     ));
     assert!(pasta::ler_mais_novo(&dir.path().join("nao-existe")).is_none());
@@ -55,7 +55,7 @@ fn decide_como_o_original() {
     let dir = tempfile::tempdir().unwrap();
     let mut celular = aparelho("celular");
     celular.contas.truncate(1);
-    pasta::escrever(dir.path(), &celular, utc("2026-12-15T10:00:00Z")).unwrap();
+    pasta::escrever(dir.path(), &celular, utc("2026-12-15T10:00:00Z"), None).unwrap();
     let (_, pacote) = pasta::ler_mais_novo(dir.path()).unwrap();
 
     let mut pc = aparelho("pc");
@@ -79,12 +79,54 @@ fn decide_como_o_original() {
 }
 
 #[test]
+fn nao_grava_por_cima_do_que_o_tablet_salvou() {
+    let dir = tempfile::tempdir().unwrap();
+    let arq = dir.path().join(pasta::ARQUIVO);
+    let mut pc = aparelho("pc");
+    let salvo = pasta::escrever(dir.path(), &pc, utc("2026-12-15T10:00:00Z"), None).unwrap();
+    pc.cfg.extras.insert("ultimaSync".into(), salvo.into());
+    pc.cfg.mudou_desde_sync = Some(true);
+    let mut pacote: Value = serde_json::from_slice(&fs::read(&arq).unwrap()).unwrap();
+    pacote["dispositivo"] = json!("tablet");
+    // mais novo, com o relógio do tablet atrasado, e ainda baixando
+    for salvo in ["2026-12-15T10:05:00.000Z", "2026-12-15T09:55:00.000Z", ""] {
+        pacote["salvoEm"] = json!(salvo);
+        let mut texto = pacote.to_string();
+        if salvo.is_empty() {
+            texto.truncate(texto.len() / 2);
+        }
+        fs::write(&arq, &texto).unwrap();
+        assert!(
+            pasta::escrever(dir.path(), &pc, utc("2026-12-15T10:10:00Z"), None).is_err(),
+            "gravou por cima: {salvo:?}"
+        );
+        assert_eq!(fs::read_to_string(&arq).unwrap(), texto);
+        assert_eq!(pasta::novidade(dir.path(), &pc).is_some(), !salvo.is_empty());
+    }
+    // "Manter os deste": troca só o pacote que a pessoa viu, e fica mais novo mesmo com o tablet adiantado
+    pacote["salvoEm"] = json!("2026-12-15T11:00:00.000Z");
+    fs::write(&arq, pacote.to_string()).unwrap();
+    let agora = utc("2026-12-15T10:10:00Z");
+    let outro = pasta::escrever(dir.path(), &pc, agora, Some("2026-12-15T10:05:00.000Z"));
+    assert!(matches!(outro, Err(pasta::ErroSync::HaNovo)));
+    let salvo = pasta::escrever(dir.path(), &pc, agora, Some("2026-12-15T11:00:00.000Z")).unwrap();
+    assert_eq!(salvo, "2026-12-15T11:00:00.001Z");
+    // o que já foi recebido não impede a próxima gravação, nem a cópia velha que o tablet deixou
+    pasta::aplicar(&mut pc, &pacote).unwrap();
+    fs::write(&arq, pacote.to_string()).unwrap();
+    pacote["salvoEm"] = json!("2026-12-01T00:00:00.000Z");
+    fs::write(dir.path().join("minhas-contas-sync (1).json"), pacote.to_string()).unwrap();
+    assert!(pasta::novidade(dir.path(), &pc).is_none());
+    pasta::escrever(dir.path(), &pc, agora, None).unwrap();
+}
+
+#[test]
 fn aplicar_substitui_e_guarda_o_que_e_deste_aparelho() {
     let dir = tempfile::tempdir().unwrap();
     let mut celular = aparelho("celular");
     celular.contas.truncate(2);
     celular.cfg.alerta = 9;
-    pasta::escrever(dir.path(), &celular, utc("2026-12-15T10:00:00Z")).unwrap();
+    pasta::escrever(dir.path(), &celular, utc("2026-12-15T10:00:00Z"), None).unwrap();
     let (_, pacote) = pasta::ler_mais_novo(dir.path()).unwrap();
 
     let mut pc = aparelho("pc");

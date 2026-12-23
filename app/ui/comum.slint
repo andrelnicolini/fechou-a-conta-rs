@@ -593,7 +593,9 @@ export component Confirmar inherits Cortina {
     in property <string> sim: "Confirmar";
     in property <string> nao: "Cancelar";
     callback responder(bool);
-    fechar => { root.responder(false); }
+    // clicar fora não é resposta: o "não" também pode fazer algo (ex.: gravar por cima do que o tablet salvou)
+    callback dispensar();
+    fechar => { root.dispensar(); }
     Rectangle {
         width: min(480px, parent.width - 48px);
         height: caixa.preferred-height;

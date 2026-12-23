@@ -29,6 +29,10 @@ pub const ATRASO: Duration = Duration::from_secs(3);
 pub enum ErroSync {
     #[error("pasta de sincronização indisponível")]
     Pasta,
+    #[error("o outro aparelho salvou dados novos na pasta")]
+    HaNovo,
+    #[error("o arquivo {0} está incompleto, talvez ainda baixando; se continuar assim, apague-o da pasta")]
+    Incompleto(String),
     #[error("dados grandes demais para a sincronização (mais de 50 MB)")]
     Grande,
     #[error("erro de arquivo: {0}")]
@@ -45,13 +49,31 @@ fn eh_arquivo_sync(nome: &str) -> bool {
 }
 
 /// Grava o pacote v5 em `pasta/minhas-contas-sync.json` (arquivo temporário + troca de nome). Devolve o `salvoEm`.
+/// Nunca por cima do que o outro aparelho salvou e este ainda não viu, a não ser que seja o pacote que a pessoa
+/// mandou trocar: `trocar` é o `salvoEm` dele.
 ///
 /// # Errors
-/// `Pasta` se a pasta não existe (OneDrive desconectado), `Grande` acima de 50 MB, ou erro de arquivo.
-pub fn escrever(pasta: &Path, d: &Dados, agora: DateTime<Utc>) -> Result<String, ErroSync> {
+/// `HaNovo` ou `Incompleto` se gravar apagaria dados do outro aparelho, `Pasta` se a pasta não existe (OneDrive
+/// desconectado), `Grande` acima de 50 MB, ou erro de arquivo.
+pub fn escrever(pasta: &Path, d: &Dados, agora: DateTime<Utc>, trocar: Option<&str>) -> Result<String, ErroSync> {
     if !pasta.is_dir() {
         return Err(ErroSync::Pasta);
     }
+    let (lido, incompleto) = ler(pasta);
+    if let Some(nome) = incompleto {
+        return Err(ErroSync::Incompleto(nome));
+    }
+    let salvo = lido.as_ref().and_then(|(_, v)| v.get("salvoEm")).and_then(Value::as_str);
+    if lido.as_ref().is_some_and(|l| decidir(d, l).is_some()) && salvo != trocar {
+        return Err(ErroSync::HaNovo);
+    }
+    // com os relógios diferentes, o que se grava agora ainda tem de ser o mais novo
+    let agora = [salvo, ultima(d)]
+        .into_iter()
+        .flatten()
+        .filter_map(|s| DateTime::parse_from_rfc3339(s).ok())
+        .map(|s| s.with_timezone(&Utc) + Duration::from_millis(1))
+        .fold(agora, DateTime::max);
     let pacote = pacote_sync(d, agora);
     let salvo_em = pacote.get("salvoEm").and_then(Value::as_str).unwrap_or_default().to_owned();
     let json = serde_json::to_vec(&pacote)?;
@@ -73,15 +95,23 @@ pub fn escrever(pasta: &Path, d: &Dados, agora: DateTime<Utc>) -> Result<String,
 /// grande demais ou sem `salvoEm` é ignorado. `None` se a pasta não existe ou não tem nenhum válido.
 #[must_use]
 pub fn ler_mais_novo(pasta: &Path) -> Option<(PathBuf, Value)> {
+    ler(pasta).0
+}
+
+/// O pacote mais novo e o nome de um arquivo da sincronização que não deu para ler (se houver).
+fn ler(pasta: &Path) -> (Option<(PathBuf, Value)>, Option<String>) {
     let mut melhor: Option<(PathBuf, Value, String)> = None;
-    for e in fs::read_dir(pasta).ok()?.flatten() {
+    let mut incompleto = None;
+    let Ok(arquivos) = fs::read_dir(pasta) else { return (None, None) };
+    for e in arquivos.flatten() {
         let nome = e.file_name().to_string_lossy().into_owned();
-        if !eh_arquivo_sync(&nome) || e.metadata().map_or(true, |m| !m.is_file() || m.len() > LIMITE) {
+        if !eh_arquivo_sync(&nome) || e.path().is_dir() {
             continue;
         }
-        let Ok(v) =
-            fs::read(e.path()).map_err(|_| ()).and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|_| ()))
-        else {
+        let pequeno = e.metadata().is_ok_and(|m| m.len() <= LIMITE);
+        let lido = pequeno.then(|| fs::read(e.path()).ok()).flatten();
+        let Some(v) = lido.and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
+            incompleto = Some(nome);
             continue;
         };
         let Some(salvo) = v.get("salvoEm").and_then(Value::as_str).map(str::to_owned) else { continue };
@@ -89,7 +119,7 @@ pub fn ler_mais_novo(pasta: &Path) -> Option<(PathBuf, Value)> {
             melhor = Some((e.path(), v, salvo));
         }
     }
-    melhor.map(|(p, v, _)| (p, v))
+    (melhor.map(|(p, v, _)| (p, v)), incompleto)
 }
 
 /// Quantos itens de cada coleção, para a interface mostrar no conflito.
@@ -144,13 +174,44 @@ pub fn avaliar(d: &Dados, pacote: &Value) -> Decisao {
     if disp.is_some() && disp == d.cfg.dispositivo.as_deref() {
         return Decisao::MesmoAparelho;
     }
-    let ultima = d.cfg.extras.get("ultimaSync").and_then(Value::as_str).filter(|s| !s.is_empty());
-    let velho = ultima.is_some_and(|u| salvo_em.as_str() <= u);
+    let velho = ultima(d).is_some_and(|u| salvo_em.as_str() <= u);
     if d.cfg.mudou_desde_sync == Some(true) && !velho {
-        let este = contar(&Value::Object(dados_para_legado(d)));
-        return Decisao::Conflito { salvo_em, este, outro: contar(pacote) };
+        return conflito(d, pacote, salvo_em);
     }
     if velho { Decisao::Velho { salvo_em } } else { Decisao::Novo { salvo_em } }
+}
+
+fn ultima(d: &Dados) -> Option<&str> {
+    d.cfg.extras.get("ultimaSync").and_then(Value::as_str).filter(|s| !s.is_empty())
+}
+
+fn conflito(d: &Dados, pacote: &Value, salvo_em: String) -> Decisao {
+    let este = contar(&Value::Object(dados_para_legado(d)));
+    Decisao::Conflito { salvo_em, este, outro: contar(pacote) }
+}
+
+/// `Novo` ou `Conflito` se o pacote lido é do outro aparelho e este ainda não viu; senão, `None`.
+fn decidir(d: &Dados, (arquivo, pacote): &(PathBuf, Value)) -> Option<Decisao> {
+    match avaliar(d, pacote) {
+        // o arquivo que este aparelho grava voltou com outro conteúdo: o relógio do outro está atrasado, ou a
+        // pasta mudou. Não dá para saber qual é o mais novo, então a pessoa escolhe
+        Decisao::Velho { salvo_em }
+            if arquivo.file_name().is_some_and(|n| n.eq_ignore_ascii_case(ARQUIVO))
+                && ultima(d) != Some(&*salvo_em) =>
+        {
+            Some(conflito(d, pacote, salvo_em))
+        }
+        x @ (Decisao::Novo { .. } | Decisao::Conflito { .. }) => Some(x),
+        _ => None,
+    }
+}
+
+/// O que o outro aparelho salvou na pasta e este ainda não viu.
+#[must_use]
+pub fn novidade(pasta: &Path, d: &Dados) -> Option<(Value, Decisao)> {
+    let lido = ler(pasta).0?;
+    let decisao = decidir(d, &lido)?;
+    Some((lido.1, decisao))
 }
 
 /// Substitui os dados deste aparelho pelos do pacote (a parte de gravar do `aplicarSync`): cada coleção que
