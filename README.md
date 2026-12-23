@@ -43,7 +43,7 @@ Todos os prints usam os dados de exemplo do app.
 
 ## Instalação
 
-Ainda não há instalador publicado desta versão. Quando houver, ele estará em [Releases](https://github.com/andrelnicolini/fechou-a-conta-rs/releases), como `FechouAConta-X.Y.Z.msi`, para Windows de 64 bits.
+Baixe o `FechouAConta-X.Y.Z.msi` mais novo em [Releases](https://github.com/andrelnicolini/fechou-a-conta-rs/releases/latest), para Windows de 64 bits.
 
 - Instala só para o seu usuário, sem pedir administrador, com atalhos no Menu Iniciar e na área de trabalho.
 - Sem certificado de assinatura, o Windows pode mostrar o aviso do SmartScreen: **Mais informações › Executar assim mesmo**.
