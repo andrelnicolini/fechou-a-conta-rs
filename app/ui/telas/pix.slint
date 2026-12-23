@@ -1,7 +1,8 @@
 // Tela "Chaves PIX" (renderPix): nova chave, as minhas e as de terceiros, com copiar e excluir.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo } from "../comum.slint";
+import { Botao, Campo, Moldura } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaPix { id: string, nome: string, tipo: string, chave: string, banco: string }
@@ -21,7 +22,7 @@ export global Px {
     out property <[string]> tipos: ["CPF", "CNPJ", "E-mail", "Telefone", "Aleatória"];
 }
 
-component Cab inherits Text {
+component Cab inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     preferred-width: 0;
@@ -36,27 +37,27 @@ component Lista inherits VerticalLayout {
     callback copiar(string);
     padding: 20px;
     spacing: 0;
-    Text { text: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+    TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
     Rectangle { height: 12px; }
-    if root.linhas.length == 0: Text { text: root.vazio; color: Tema.apagado; wrap: word-wrap; }
+    if root.linhas.length == 0: TextoIcone { txt: root.vazio; color: Tema.apagado; wrap: word-wrap; }
     if root.linhas.length > 0: Linha {
         padding-bottom: 6px;
-        Cab { horizontal-stretch: 1.5; text: root.quem; }
-        Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; text: "Tipo"; }
-        Cab { horizontal-stretch: 2.4; text: "Chave"; }
-        Cab { horizontal-stretch: 1; text: "Banco"; }
+        Cab { horizontal-stretch: 1.5; min-width: 0; txt: root.quem; }
+        Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; txt: "Tipo"; }
+        Cab { horizontal-stretch: 2.4; min-width: 0; txt: "Chave"; }
+        Cab { horizontal-stretch: 1; min-width: 0; txt: "Banco"; }
         Rectangle { width: 150px; }
     }
     for p in root.linhas: Rectangle {
-        Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+        Moldura { }
         Linha {
             padding-top: Tema.linha;
             padding-bottom: Tema.linha;
-            Text { horizontal-stretch: 1.5; preferred-width: 0; text: p.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-            Text { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; preferred-width: 0; text: p.tipo; color: Tema.apagado; vertical-alignment: center; }
+            TextoIcone { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; txt: p.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+            TextoIcone { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: p.tipo; color: Tema.apagado; vertical-alignment: center; }
             // a chave não tem espaço para quebrar: quebra em qualquer ponto (e-mail e aleatória são compridas)
-            Text { horizontal-stretch: 2.4; preferred-width: 0; text: p.chave; color: Tema.texto; font-family: "Consolas"; vertical-alignment: center; wrap: char-wrap; }
-            Text { horizontal-stretch: 1; preferred-width: 0; text: p.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+            TextoIcone { horizontal-stretch: 2.4; min-width: 0; preferred-width: 0; txt: p.chave; color: Tema.texto; font-family: "Consolas"; vertical-alignment: center; wrap: char-wrap; }
+            TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: p.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
             HorizontalLayout {
                 width: 150px;
                 alignment: end;
@@ -82,27 +83,6 @@ export component TelaPix inherits Rectangle {
             padding: 28px;
             spacing: 16px;
             alignment: start;
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
-                    Text { text: "Nova chave PIX"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
-                    Linha {
-                        Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; LineEdit { text <=> Px.nome; } }
-                        Campo { rotulo: "Tipo"; ComboBox { model: Px.tipos; current-index <=> Px.tipo; } }
-                        Campo { horizontal-stretch: 2; rotulo: "Chave"; LineEdit { text <=> Px.chave; } }
-                    }
-                    Linha {
-                        Campo { horizontal-stretch: 2; rotulo: "Banco"; LineEdit { text <=> Px.banco; } }
-                        Campo { horizontal-stretch: 2; rotulo: "Esta chave é"; ComboBox { model: ["Minha chave", "De terceiros"]; current-index <=> Px.dono; } }
-                        VerticalLayout {
-                            alignment: end;
-                            Botao { texto: "Adicionar"; primario: true; clicked => { Px.adicionar(); } }
-                        }
-                    }
-                    Dica { text: "Cadastro só para controle: o app não faz pagamentos."; }
-                }
-            }
             Painel {
                 Lista {
                     titulo: "🙋 Minhas chaves";

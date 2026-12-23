@@ -1,6 +1,7 @@
 // Configurações › Bancos e cartões: ordem, cor e "encerrado" dos bancos; banco e limite de cada cartão.
 // A lógica fica em src/telas/config/bancos.rs; a cor usa a paleta e o Bc.cor de Cadastros › Bancos.
 import { ComboBox, LineEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Marcar, Selo } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
@@ -24,7 +25,7 @@ component Linha inherits Rectangle {
     background: Tema.borda;
 }
 
-component Titulo inherits Text {
+component Titulo inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     vertical-alignment: center;
@@ -34,7 +35,7 @@ export component SecaoBancos inherits VerticalLayout {
     spacing: 16px;
     Bloco {
         titulo: "🏦 Bancos";
-        Dica { text: "Use Subir e Descer para a ordem em que aparecem nas listas. Um banco encerrado some das listas de escolha e dos avisos, mas o histórico continua. Clique no selo para mudar a cor."; }
+        Dica { txt: "Use ▲ ▼ para a ordem em que aparecem nas listas. Um banco encerrado some das listas de escolha e dos avisos, mas o histórico continua. Clique no selo para mudar a cor."; }
         if CfBancos.bancos.length == 0: Text { text: "Nenhum banco cadastrado."; color: Tema.apagado; }
         VerticalLayout {
             for b[i] in CfBancos.bancos: VerticalLayout {
@@ -42,8 +43,8 @@ export component SecaoBancos inherits VerticalLayout {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 12px;
-                    Botao { texto: "⬆️ Subir"; ativo: i > 0; clicked => { if i > 0 { CfBancos.mover(i, -1); } } }
-                    Botao { texto: "⬇️ Descer"; ativo: i < CfBancos.bancos.length - 1; clicked => { if i < CfBancos.bancos.length - 1 { CfBancos.mover(i, 1); } } }
+                    Botao { texto: "▲"; descricao: "Subir " + b.nome; max-width: 40px; ativo: i > 0; clicked => { if i > 0 { CfBancos.mover(i, -1); } } }
+                    Botao { texto: "▼"; descricao: "Descer " + b.nome; max-width: 40px; ativo: i < CfBancos.bancos.length - 1; clicked => { if i < CfBancos.bancos.length - 1 { CfBancos.mover(i, 1); } } }
                     VerticalLayout {
                         alignment: center;
                         Selo {
@@ -58,8 +59,9 @@ export component SecaoBancos inherits VerticalLayout {
                             }
                         }
                     }
-                    Text { text: b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                    TextoIcone { txt: b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
                     Marcar {
+                        chave: true;
                         text: "Encerrado";
                         checked: b.encerrado;
                         toggled => { CfBancos.encerrado(i, self.checked); }
@@ -89,14 +91,14 @@ export component SecaoBancos inherits VerticalLayout {
     }
     Bloco {
         titulo: "💳 Cartões de crédito";
-        Dica { text: "De qual banco sai o pagamento de cada fatura, e o limite (para o aviso de limite, em Avisos e lembretes). Deixe o limite vazio para \"sem limite\"."; }
+        Dica { txt: "De qual banco sai o pagamento de cada fatura, e o limite (para o aviso de limite, em Avisos e lembretes). Deixe o limite vazio para \"sem limite\"."; }
         if CfBancos.cartoes.length == 0: Text { text: "Nenhum cartão cadastrado."; color: Tema.apagado; }
         if CfBancos.cartoes.length > 0: HorizontalLayout {
             spacing: 12px;
-            Titulo { text: "Cartão"; horizontal-stretch: 2; }
-            Titulo { text: "Fatura paga pelo banco"; horizontal-stretch: 2; }
-            Titulo { text: "Limite (R$)"; horizontal-stretch: 1.5; }
-            Titulo { text: "Usado agora"; horizontal-stretch: 1.2; horizontal-alignment: right; }
+            Titulo { txt: "Cartão"; horizontal-stretch: 2; min-width: 0; preferred-width: 0; }
+            Titulo { txt: "Fatura paga pelo banco"; horizontal-stretch: 2; min-width: 0; preferred-width: 0; }
+            Titulo { txt: "Limite (R$)"; horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; }
+            Titulo { txt: "Usado agora"; horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; horizontal-alignment: right; }
         }
         VerticalLayout {
             for k[i] in CfBancos.cartoes: VerticalLayout {
@@ -104,15 +106,19 @@ export component SecaoBancos inherits VerticalLayout {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 12px;
-                    Text { text: k.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 2; wrap: word-wrap; }
+                    TextoIcone { txt: k.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 2; min-width: 0; preferred-width: 0; wrap: word-wrap; }
                     ComboBox {
                         horizontal-stretch: 2;
+                        min-width: 0;
+                        preferred-width: 0;
                         model: CfBancos.opcoes;
                         current-index: k.banco;
                         selected => { CfBancos.cartao-banco(i, self.current-index); }
                     }
                     LineEdit {
                         horizontal-stretch: 1.5;
+                        min-width: 0;
+                        preferred-width: 0;
                         text: k.limite;
                         placeholder-text: "sem limite";
                         accessible-label: "Limite de " + k.nome;
@@ -121,7 +127,7 @@ export component SecaoBancos inherits VerticalLayout {
                             if !self.has-focus { CfBancos.cartao-limite(i, self.text); }
                         }
                     }
-                    Text { text: k.usado; color: Tema.texto; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1.2; }
+                    TextoIcone { txt: k.usado; color: Tema.texto; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; }
                 }
                 Linha { }
             }

@@ -1,4 +1,8 @@
 * text=auto eol=lf
 *.ttf binary
 *.png binary
-fixtures/** -text
+fixtures/** -text linguist-vendored
+# "Languages" do GitHub: só o código do app conta
+tools/** linguist-vendored
+app/src/icones_dados.rs linguist-generated
+*.slint linguist-detectable

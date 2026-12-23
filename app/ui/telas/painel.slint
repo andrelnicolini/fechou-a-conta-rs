@@ -1,6 +1,7 @@
 // Tela "Dashboard" (renderPainel2, notebook): saudação, abas Resumo/Detalhes, avisos, indicadores, números e
 // gráficos. Os quadros escondidos em Configurações › Dashboard não aparecem (Pn.ver e Pn.detalhes).
 import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Cortina, Marcar, Resumo, Segmento, Dinheiro } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
@@ -89,14 +90,14 @@ export global Pn {
     callback blocos-padrao();
 }
 
-component Titulo inherits Text {
+component Titulo inherits TextoIcone {
     color: Tema.texto;
     font-size: Tema.tamanho * 1.15;
     font-weight: 700;
     wrap: word-wrap;
 }
 
-component Vazio inherits Text {
+component Vazio inherits TextoIcone {
     color: Tema.apagado;
     wrap: word-wrap;
 }
@@ -107,7 +108,7 @@ component Quadro inherits Painel {
         padding: 18px;
         spacing: 12px;
         alignment: start;
-        if root.titulo != "": Titulo { text: root.titulo; }
+        if root.titulo != "": Titulo { txt: root.titulo; }
         @children
     }
 }
@@ -115,8 +116,8 @@ component Quadro inherits Painel {
 component LinhaAviso inherits HorizontalLayout {
     in property <AvisoPn> a;
     spacing: 10px;
-    Text { text: a.icone; vertical-alignment: center; }
-    Text { horizontal-stretch: 1; text: a.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+    TextoIcone { txt: a.icone; vertical-alignment: center; }
+    TextoIcone { horizontal-stretch: 1; txt: a.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
     if a.botao != "": Acao { texto: a.botao; descricao: a.botao + ": " + a.texto; clicked => { Pn.acao(a.acao); } }
 }
 
@@ -150,11 +151,11 @@ component TileBi inherits Painel {
     VerticalLayout {
         padding: 14px;
         spacing: 6px;
-        Text { text: t.rot; color: Tema.apagado; wrap: word-wrap; }
+        TextoIcone { txt: t.rot; color: Tema.apagado; wrap: word-wrap; }
         HorizontalLayout {
             spacing: 8px;
-            Text {
-                text: Tema.discreto && t.medida < 0 && t.spark != "" ? "R$ •••" : t.valor;
+            TextoIcone {
+                txt: Tema.discreto && t.medida < 0 && t.spark != "" ? "R$ •••" : t.valor;
                 font-size: Tema.tamanho * 1.5;
                 font-weight: 700;
                 color: t.neg ? Tema.negativo : Tema.texto;
@@ -196,13 +197,13 @@ component TileBi inherits Painel {
             Rectangle { x: parent.width * t.lim / 100; width: 2px; background: Tema.texto; }
             Rectangle { x: parent.width * t.lim2 / 100; width: 2px; background: Tema.texto; }
         }
-        Text {
-            text: t.var;
+        TextoIcone {
+            txt: t.var;
             color: t.tom > 0 ? #16a34a : t.tom < 0 ? Tema.negativo : Tema.apagado;
             wrap: word-wrap;
         }
-        if t.extra != "": Text {
-            text: t.extra;
+        if t.extra != "": TextoIcone {
+            txt: t.extra;
             color: t.extra-tom > 0 ? #16a34a : t.extra-tom < 0 ? Tema.negativo : Tema.texto;
             wrap: word-wrap;
         }
@@ -216,17 +217,17 @@ component BlocoBi inherits HorizontalLayout {
 
 component GraficoFluxo inherits Quadro {
     titulo: "Fluxo do mês — saldo acumulado previsto (entradas − saídas, dia a dia)";
-    if Pn.fluxo-vazio: Vazio { text: "Sem contas nem entradas neste mês."; }
+    if Pn.fluxo-vazio: Vazio { txt: "Sem contas nem entradas neste mês."; }
     if !Pn.fluxo-vazio: VerticalLayout {
         spacing: 8px;
         HorizontalLayout {
             spacing: 6px;
             Rectangle {
                 width: 52px;
-                for m in Pn.fluxo-eixo: Text {
+                for m in Pn.fluxo-eixo: TextoIcone {
                     y: m.pos * parent.height - self.preferred-height / 2;
                     width: parent.width;
-                    text: m.texto;
+                    txt: m.texto;
                     color: Tema.apagado;
                     font-size: Tema.tamanho * 0.85;
                     horizontal-alignment: right;
@@ -268,7 +269,7 @@ component GraficoFluxo inherits Quadro {
                     width: 8px;
                     height: 8px;
                     border-radius: 4px;
-                    background: #16a34a;
+                    background: Tema.destaque;
                     border-width: 2px;
                     border-color: Tema.superficie;
                 }
@@ -278,9 +279,9 @@ component GraficoFluxo inherits Quadro {
             padding-left: 58px;
             dias := Rectangle {
                 height: 18px;
-                for m in Pn.fluxo-dias: Text {
+                for m in Pn.fluxo-dias: TextoIcone {
                     x: m.pos * dias.width - self.preferred-width / 2;
-                    text: m.texto;
+                    txt: m.texto;
                     color: Tema.apagado;
                     font-size: Tema.tamanho * 0.85;
                 }
@@ -290,10 +291,10 @@ component GraficoFluxo inherits Quadro {
             spacing: 4px;
             alignment: start;
             Text { text: "Fecha o mês em"; color: Tema.apagado; }
-            Text { text: Tema.discreto ? "R$ •••" : Pn.fluxo-fim; font-weight: 700; color: Pn.fluxo-fim-neg ? Tema.negativo : #16a34a; }
+            TextoIcone { txt: Tema.discreto ? "R$ •••" : Pn.fluxo-fim; font-weight: 700; color: Pn.fluxo-fim-neg ? Tema.negativo : #16a34a; }
         }
-        if Pn.fluxo-neg: Text {
-            text: "⚠️ Fica negativo em algum momento: veja os dias abaixo da linha zero.";
+        if Pn.fluxo-neg: TextoIcone {
+            txt: "⚠️ Fica negativo em algum momento: veja os dias abaixo da linha zero.";
             color: Tema.negativo;
             wrap: word-wrap;
         }
@@ -302,13 +303,13 @@ component GraficoFluxo inherits Quadro {
 
 component BlocoProximos inherits Quadro {
     titulo: "Próximos vencimentos";
-    if Pn.proximos.length == 0: Vazio { text: "Nada pendente. 🎉"; }
+    if Pn.proximos.length == 0: Vazio { txt: "Nada pendente. 🎉"; }
     for p in Pn.proximos: HorizontalLayout {
         spacing: 10px;
-        Text { width: 84px; text: p.data; color: Tema.apagado; vertical-alignment: center; }
-        Text { horizontal-stretch: 1; min-width: 80px; text: p.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+        TextoIcone { width: 84px; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: p.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
         Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : #16a34a; vertical-alignment: center; }
-        Text { width: 118px; text: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+        TextoIcone { width: 118px; txt: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
     }
     if Pn.prox-mais > 0: HorizontalLayout {
         alignment: start;
@@ -319,7 +320,7 @@ component BlocoProximos inherits Quadro {
 // anel e legenda da rosca: no Dashboard e no Relatório do mês
 export component Rosca inherits VerticalLayout {
     spacing: 12px;
-    if Pn.rosca-vazia: Vazio { text: "Sem entradas nem contas neste mês."; }
+    if Pn.rosca-vazia: Vazio { txt: "Sem entradas nem contas neste mês."; }
     if !Pn.rosca-vazia: HorizontalLayout {
         spacing: 18px;
         Rectangle {
@@ -345,12 +346,12 @@ export component Rosca inherits VerticalLayout {
             for f in Pn.fatias: HorizontalLayout {
                 spacing: 8px;
                 Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: f.sobra ? Tema.destaque : f.cor; }
-                Text { horizontal-stretch: 1; min-width: 60px; text: f.nome; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-                Text { text: f.valor; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
+                TextoIcone { horizontal-stretch: 1; min-width: 60px; txt: f.nome; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+                TextoIcone { txt: f.valor; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
             }
         }
     }
-    if Pn.rosca-aviso != "": Text { text: Pn.rosca-aviso; color: Tema.negativo; wrap: word-wrap; }
+    if Pn.rosca-aviso != "": TextoIcone { txt: Pn.rosca-aviso; color: Tema.negativo; wrap: word-wrap; }
 }
 
 component BlocoRosca inherits Quadro {
@@ -366,17 +367,17 @@ export component GraficoMeses inherits Quadro {
     HorizontalLayout {
         spacing: 16px;
         alignment: start;
-        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: #16a34a; } Text { text: "Entradas"; color: Tema.texto; } }
-        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: #dc2626; } Text { text: "Saídas (contas)"; color: Tema.texto; } }
+        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: Tema.destaque; } Text { text: "Entradas"; color: Tema.texto; } }
+        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: Tema.destaque.with-alpha(0.4); } Text { text: "Saídas (contas)"; color: Tema.texto; } }
     }
     HorizontalLayout {
         spacing: 6px;
         Rectangle {
             width: 52px;
-            for m in root.eixo: Text {
+            for m in root.eixo: TextoIcone {
                 y: m.pos * (parent.height - 22px) - self.preferred-height / 2;
                 width: parent.width;
-                text: m.texto;
+                txt: m.texto;
                 color: Tema.apagado;
                 font-size: Tema.tamanho * 0.85;
                 horizontal-alignment: right;
@@ -405,7 +406,7 @@ export component GraficoMeses inherits Quadro {
                             width: parent.bw;
                             height: c.e * parent.height;
                             border-radius: 3px;
-                            background: #16a34a;
+                            background: Tema.destaque;
                         }
                         Rectangle {
                             x: parent.width / 2 + 1px;
@@ -413,12 +414,12 @@ export component GraficoMeses inherits Quadro {
                             width: parent.bw;
                             height: c.s * parent.height;
                             border-radius: 3px;
-                            background: #dc2626;
+                            background: Tema.destaque.with-alpha(0.4);
                         }
                     }
-                    Text {
+                    TextoIcone {
                         height: 22px;
-                        text: c.rot;
+                        txt: c.rot;
                         color: c.atual ? Tema.texto : Tema.apagado;
                         font-weight: c.atual ? 700 : 400;
                         horizontal-alignment: center;
@@ -434,12 +435,12 @@ component Barras inherits VerticalLayout {
     in property <[Barra]> itens;
     in property <string> vazio;
     spacing: 10px;
-    if root.itens.length == 0: Vazio { text: root.vazio; }
+    if root.itens.length == 0: Vazio { txt: root.vazio; }
     for b in root.itens: VerticalLayout {
         spacing: 4px;
         HorizontalLayout {
             spacing: 10px;
-            Text { horizontal-stretch: 1; min-width: 80px; text: b.rot; color: Tema.texto; wrap: word-wrap; }
+            TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: b.rot; color: Tema.texto; wrap: word-wrap; }
             Dinheiro { valor: b.valor; font-weight: 700; }
         }
         Rectangle {
@@ -453,7 +454,7 @@ component Barras inherits VerticalLayout {
                 background: b.tem-cor ? b.cor : Tema.destaque;
             }
         }
-        if b.det != "": Text { text: Tema.discreto ? "" : b.det; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
+        if b.det != "": TextoIcone { txt: Tema.discreto ? "" : b.det; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
     }
 }
 
@@ -469,16 +470,16 @@ component BlocoDetalhe inherits Quadro {
     if k == "categorias": Barras { itens: Pn.categorias; vazio: "Nenhuma conta neste mês."; }
     if k == "plataformas": Barras { itens: Pn.fontes; vazio: "Nenhuma entrada neste mês."; }
     if k == "maiores": Barras { itens: Pn.maiores; vazio: "Nenhuma conta neste mês."; }
-    if k == "lojas": Barras { itens: Pn.lojas; vazio: "Importe notas fiscais ou preencha a loja no 📎 das contas para ver onde gastou."; }
+    if k == "lojas": Barras { itens: Pn.lojas; vazio: "Importe notas fiscais ou preencha a loja no clipe das contas para ver onde gastou."; }
     if k == "orcamento": VerticalLayout {
         spacing: 12px;
-        if Pn.orcs.length == 0: Vazio { text: "Defina um orçamento por mês nas categorias (Configurações › 🏷️ Minhas categorias)."; }
+        if Pn.orcs.length == 0: Vazio { txt: "Defina um orçamento por mês nas categorias (Configurações › 🏷️ Minhas categorias)."; }
         for o in Pn.orcs: VerticalLayout {
             spacing: 4px;
             HorizontalLayout {
                 spacing: 10px;
-                Text { horizontal-stretch: 1; min-width: 80px; text: o.nome; color: Tema.texto; wrap: word-wrap; }
-                Text { text: Tema.discreto ? "•••" : o.txt; color: Tema.texto; }
+                TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: o.nome; color: Tema.texto; wrap: word-wrap; }
+                TextoIcone { txt: Tema.discreto ? "•••" : o.txt; color: Tema.texto; }
             }
             Rectangle {
                 height: 10px;
@@ -510,8 +511,8 @@ export component ListaBlocos inherits VerticalLayout {
             checked: b.ver;
             toggled => { Pn.bloco-ver(b.k, self.checked); }
         }
-        Botao { texto: "▲"; ativo: i > 0; accessible-role: button; accessible-label: "Subir " + b.nome; clicked => { Pn.bloco-mover(b.k, -1); } }
-        Botao { texto: "▼"; ativo: i < Pn.blocos.length - 1; accessible-role: button; accessible-label: "Descer " + b.nome; clicked => { Pn.bloco-mover(b.k, 1); } }
+        Botao { texto: "▲"; ativo: i > 0; descricao: "Subir " + b.nome; clicked => { Pn.bloco-mover(b.k, -1); } }
+        Botao { texto: "▼"; ativo: i < Pn.blocos.length - 1; descricao: "Descer " + b.nome; clicked => { Pn.bloco-mover(b.k, 1); } }
     }
 }
 
@@ -529,8 +530,8 @@ component OrganizarBlocos inherits Cortina {
             spacing: 12px;
             HorizontalLayout {
                 spacing: 10px;
-                Titulo { horizontal-stretch: 1; text: "🧩 Organizar o Dashboard"; vertical-alignment: center; }
-                Botao { texto: "×"; accessible-role: button; accessible-label: "Fechar"; clicked => { Pn.blocos-aberto = false; } }
+                Titulo { horizontal-stretch: 1; txt: "🧩 Organizar o Dashboard"; vertical-alignment: center; }
+                Botao { texto: "×"; descricao: "Fechar"; clicked => { Pn.blocos-aberto = false; } }
             }
             Text {
                 text: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só.";
@@ -569,8 +570,8 @@ export component TelaPainel inherits Rectangle {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: 2px;
-                        Text { text: Pn.ola; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
-                        Text { text: Pn.hoje; color: Tema.apagado; wrap: word-wrap; }
+                        TextoIcone { txt: Pn.ola; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
+                        TextoIcone { txt: Pn.hoje; color: Tema.apagado; wrap: word-wrap; }
                     }
                     VerticalLayout {
                         alignment: center;
@@ -609,7 +610,7 @@ export component TelaPainel inherits Rectangle {
                     if Pn.ver.meses: GraficoMeses { horizontal-stretch: 3; min-width: 400px; }
                 }
             }
-            if Pn.aba == 1 && Pn.detalhes.length == 0: Vazio { text: "Todos os quadros de Detalhes estão escondidos (Configurações › Dashboard)."; }
+            if Pn.aba == 1 && Pn.detalhes.length == 0: Vazio { txt: "Todos os quadros de Detalhes estão escondidos (Configurações › Dashboard)."; }
             if Pn.aba == 1: FlexboxLayout {
                 spacing: 16px;
                 alignment: stretch;

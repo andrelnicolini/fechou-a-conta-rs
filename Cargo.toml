@@ -91,3 +91,10 @@ opt-level = 3
 # sem símbolos de depuração nas dependências: a pasta target passou de 70 GB e encheu o disco
 [profile.dev.package."*"]
 debug = false
+
+# compilador do Slint (build.rs) otimizado e só números de linha no app: recompilar uma tela leva bem menos
+[profile.dev.build-override]
+opt-level = 2
+
+[profile.dev.package.fechou-a-conta]
+debug = "line-tables-only"

@@ -11,7 +11,7 @@ use fc_core::regras::cartao::{fatura_de, limite_usado, parcelas, sincronizar_fat
 use fc_core::regras::categorizacao::aprender;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{self, com, cor, cor_conhecida, gravar, modelo, nome_banco, rotulo_cat};
+use super::comum::{self, com, cor, cor_conhecida, gravar, modelo, nome_banco, opcoes, rotulo_cat};
 use super::contas::{cats_em_ordem, ler_data};
 use crate::estado::{AppEstado, Estado};
 use crate::{CartaoDes, Cc, LinhaCartao, LinhaCompra, Principal, servicos};
@@ -250,7 +250,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cc.set_largo_cat(comum::maior_palavra(cats.iter().map(String::as_str).chain(["Categoria"])));
     cc.set_meus(modelo(meus(d, e.hoje)));
     let nomes = |primeiro: Option<&str>, resto: Vec<String>| {
-        modelo(primeiro.into_iter().map(SharedString::from).chain(resto.into_iter().map(SharedString::from)).collect())
+        opcoes(primeiro.into_iter().map(SharedString::from).chain(resto.into_iter().map(SharedString::from)).collect())
     };
     cc.set_cartoes_form(nomes(None, d.cartoes.iter().map(|c| c.nome.clone()).collect()));
     if cc.get_cartao() >= i32::try_from(d.cartoes.len()).unwrap_or(0) {
@@ -279,10 +279,11 @@ fn ao_adicionar_compra(ui: &Principal, e: &mut AppEstado) {
             cc.set_parcelas("1".into());
             cc.set_cat(0);
             e.mes = fatura;
+            servicos::fechar_form(ui);
             servicos::avisar(ui, &format!("💳 Compra lançada na fatura de {}", nome_mes(fatura)));
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 
@@ -302,10 +303,11 @@ fn ao_adicionar_cartao(ui: &Principal, e: &mut AppEstado) {
                 set(&cc, SharedString::new());
             }
             cc.set_banco(0);
+            servicos::fechar_form(ui);
             servicos::avisar(ui, "💳 Cartão adicionado");
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 

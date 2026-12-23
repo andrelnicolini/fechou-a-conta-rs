@@ -1,5 +1,6 @@
 // Configurações › Meu perfil: foto ou avatar e dados pessoais. A lógica fica em src/telas/config/eu.rs.
 import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Icone, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao } from "../comum.slint";
 import { Acao } from "contas.slint";
@@ -51,7 +52,7 @@ component CampoEu inherits VerticalLayout {
     in-out property <string> valor;
     spacing: 4px;
     horizontal-stretch: 1;
-    Text { text: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    TextoIcone { txt: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
     LineEdit {
         text <=> root.valor;
         placeholder-text: root.dica;
@@ -71,8 +72,9 @@ export component Avatar inherits Rectangle {
     clip: true;
     background: Tema.borda;
     if root.tem-foto: Image { width: root.lado; height: root.lado; source: root.foto; image-fit: cover; }
-    if !root.tem-foto: Text {
-        text: root.emoji == "" ? "👤" : root.emoji;
+    if !root.tem-foto && root.emoji == "": Icone { emoji: "👤"; lado: root.lado * 0.6; cor: Tema.apagado; }
+    if !root.tem-foto && root.emoji != "": Text {
+        text: root.emoji;
         font-size: root.lado * 0.55;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -102,7 +104,7 @@ component CampoLista inherits VerticalLayout {
     callback enter();
     spacing: 4px;
     horizontal-stretch: 1;
-    Text { text: root.f.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    TextoIcone { txt: root.f.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
     if root.f.opcoes.length > 0: EscolhaLista {
         model: root.f.opcoes;
         atual: root.f.atual;
@@ -123,7 +125,7 @@ component CartaoEu inherits Rectangle {
     in property <CardEu> c;
     callback acao(string);
     callback copiar(string);
-    border-radius: 10px;
+    border-radius: Tema.raio;
     border-width: 1px;
     border-color: root.c.principal ? Tema.destaque : Tema.borda;
     background: Tema.superficie;
@@ -133,16 +135,16 @@ component CartaoEu inherits Rectangle {
         spacing: 4px;
         HorizontalLayout {
             spacing: 8px;
-            Text { text: root.c.tit; color: Tema.texto; font-weight: 700; horizontal-stretch: 1; wrap: word-wrap; }
-            if root.c.principal: Text { text: "⭐ Principal"; color: Tema.destaque; font-weight: 600; }
+            TextoIcone { txt: root.c.tit; color: Tema.texto; font-weight: 700; horizontal-stretch: 1; wrap: word-wrap; }
+            if root.c.principal: TextoIcone { txt: "⭐ Principal"; color: Tema.destaque; font-weight: 600; }
         }
-        Text {
-            text: root.c.linha;
+        TextoIcone {
+            txt: root.c.linha;
             color: root.c.link ? Tema.destaque : Tema.texto;
             wrap: word-wrap;
             TouchArea { enabled: root.c.link; mouse-cursor: root.c.link ? pointer : default; clicked => { root.acao("abrir"); } }
         }
-        if root.c.sub != "": Text { text: root.c.sub; color: Tema.apagado; wrap: word-wrap; }
+        if root.c.sub != "": TextoIcone { txt: root.c.sub; color: Tema.apagado; wrap: word-wrap; }
         HorizontalLayout {
             alignment: end;
             spacing: 2px;
@@ -166,7 +168,7 @@ export component SecaoEu inherits VerticalLayout {
     }
     Bloco {
         titulo: "🖼️ Foto ou avatar";
-        Dica { text: "Aparece ao lado da saudação no Dashboard."; }
+        Dica { txt: "Aparece ao lado da saudação no Dashboard."; }
         HorizontalLayout {
             spacing: 16px;
             Avatar { lado: 72px; emoji: CfEu.avatar-emoji; foto: CfEu.avatar-foto; tem-foto: CfEu.tem-foto; }
@@ -177,7 +179,12 @@ export component SecaoEu inherits VerticalLayout {
                 // quebra a linha quando não cabe (12 emojis passam da largura da página)
                 FlexboxLayout {
                     spacing: 4px;
-                    for x in CfEu.emojis: Botao { texto: x; clicked => { CfEu.emoji(x); } }
+                    // aqui o emoji é o próprio avatar: não vira ícone
+                    for x in CfEu.emojis: Botao {
+                        min-width: 46px;
+                        clicked => { CfEu.emoji(x); }
+                        Text { text: x; font-size: Tema.tamanho * 1.4; }
+                    }
                 }
                 HorizontalLayout {
                     alignment: start;
@@ -229,13 +236,13 @@ export component SecaoEu inherits VerticalLayout {
             }
             Rectangle { horizontal-stretch: 1; }
         }
-        Dica { text: CfEu.pj
+        Dica { txt: CfEu.pj
             ? "Salva sozinho ao sair de cada campo. O faturamento entra na “renda comprometida” dos meses sem entradas lançadas; a razão social e o CNPJ saem na capa do relatório em PDF."
             : "Salva sozinho ao sair de cada campo. A renda entra na “renda comprometida” dos meses sem entradas lançadas; o nome completo e o CPF saem na capa do relatório em PDF."; }
     }
     for l[li] in CfEuL.listas: Bloco {
         titulo: l.titulo;
-        if l.cards.length == 0: Text { text: l.vazio; color: Tema.apagado; }
+        if l.cards.length == 0: TextoIcone { txt: l.vazio; color: Tema.apagado; }
         FlexboxLayout {
             spacing: 10px;
             for x[i] in l.cards: CartaoEu {
@@ -245,7 +252,7 @@ export component SecaoEu inherits VerticalLayout {
                 copiar(t) => { root.copiar(t); }
             }
         }
-        Text { text: l.form-tit; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.05; wrap: word-wrap; }
+        TextoIcone { txt: l.form-tit; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.05; wrap: word-wrap; }
         for linha in l.linhas: HorizontalLayout {
             spacing: 12px;
             for f in linha.campos: CampoLista {
@@ -253,7 +260,7 @@ export component SecaoEu inherits VerticalLayout {
                 versao: l.versao;
                 mudou(v) => { CfEuL.campo(li, f.k, v); }
                 enter => { CfEuL.salvar(li); }
-                if f.k == "cep": Text { text: l.info; color: Tema.apagado; wrap: word-wrap; }
+                if f.k == "cep": TextoIcone { txt: l.info; color: Tema.apagado; wrap: word-wrap; }
             }
             if linha.campos.length == 1: Rectangle { horizontal-stretch: 1; }
         }

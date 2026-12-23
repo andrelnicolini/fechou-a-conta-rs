@@ -38,7 +38,9 @@
           <Directory Id='APPLICATIONFOLDER' Name='Fechou a Conta'/>
         </Directory>
       </Directory>
-      <Directory Id='ProgramMenuFolder'/>
+      <Directory Id='ProgramMenuFolder'>
+        <Directory Id='PastaMenu' Name='Fechou a Conta!'/>
+      </Directory>
       <Directory Id='DesktopFolder'/>
     </Directory>
 
@@ -52,13 +54,16 @@
       </Component>
     </DirectoryRef>
 
-    <DirectoryRef Id='ProgramMenuFolder'>
-      <Component Id='AtalhoMenu' Guid='9A4D2B77-5E61-4C3A-8F0E-2D7B6C1E4F21'>
+    <DirectoryRef Id='PastaMenu'>
+      <Component Id='AtalhoMenu' Guid='B17C3D58-2F94-4E0B-A6D3-71C85E9A0F36'>
         <Shortcut Id='AtalhoMenuIniciar' Name='Fechou a Conta!' Description='Contas a pagar e a receber'
                   Target='[APPLICATIONFOLDER]fechou-a-conta.exe' WorkingDirectory='APPLICATIONFOLDER' Icon='icone.ico'>
           <!-- o mesmo id das notificações (sistema::AUMID) -->
           <ShortcutProperty Key='System.AppUserModel.ID' Value='com.andre.contassimples.rs'/>
         </Shortcut>
+        <Shortcut Id='AtalhoDesinstalar' Name='Desinstalar o Fechou a Conta!' Description='Tira o programa; os seus dados ficam'
+                  Target='[SystemFolder]msiexec.exe' Arguments='/x [ProductCode]' Icon='icone.ico'/>
+        <RemoveFolder Id='TiraPastaMenu' On='uninstall'/>
         <RegistryValue Root='HKCU' Key='Software\andrelnicolini\Fechou a Conta' Name='AtalhoMenu' Type='integer' Value='1' KeyPath='yes'/>
       </Component>
     </DirectoryRef>

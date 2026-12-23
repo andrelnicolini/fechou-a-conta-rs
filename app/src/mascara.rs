@@ -1,0 +1,215 @@
+//! Formatação enquanto se digita (valor em reais e data), contas do calendário e Enter = próximo campo.
+
+use chrono::{Datelike, Local, NaiveDate};
+use fc_core::dinheiro::Centavos;
+use slint::ComponentHandle;
+
+use crate::telas::contas::ler_data;
+use crate::{Digitado, Mascara, Principal};
+
+/// Quantos algarismos (e vírgula) ficam à direita do cursor depois da digitação.
+fn a_direita(antes: &str, novo: &str) -> usize {
+    let (a, n) = (antes.chars().count(), novo.chars().count());
+    // selecionou tudo e digitou por cima: o cursor fica depois do que foi digitado
+    if n <= 1 {
+        return 0;
+    }
+    let igual = antes.chars().zip(novo.chars()).take_while(|(a, b)| a == b).count();
+    let resto = a.min(n) - igual;
+    antes
+        .chars()
+        .rev()
+        .zip(novo.chars().rev())
+        .take(resto)
+        .take_while(|(a, b)| a == b)
+        .filter(|(_, c)| c.is_ascii_digit() || *c == ',')
+        .count()
+}
+
+/// Posição do cursor em `t` com `direita` algarismos depois dele (0 = no fim).
+fn cursor(t: &str, direita: usize) -> usize {
+    if direita == 0 {
+        return t.len();
+    }
+    (0..=t.len())
+        .find(|i| t[*i..].bytes().filter(|c| c.is_ascii_digit() || *c == b',').count() == direita)
+        .unwrap_or(t.len())
+}
+
+/// "1500" → "1.500"; "1500,5" → "1.500,5". Ponto digitado (teclado numérico) vira vírgula; texto colado
+/// ("1500.50", "R$ 80") é lido como o app lê os valores. Devolve também a posição do cursor.
+fn valor(antes: &str, novo: &str) -> (String, usize) {
+    if novo.chars().count() > antes.chars().count() + 1
+        && let Some(c) = Centavos::ler(novo)
+    {
+        let t = if c.0 < 0 { format!("-{}", c.abs().numero()) } else { c.numero() };
+        let fim = t.len();
+        return (t, fim);
+    }
+    let direita = a_direita(antes, novo);
+    let mut t = novo.to_owned();
+    if novo.chars().count() == antes.chars().count() + 1 && novo.matches('.').count() > antes.matches('.').count() {
+        let i = antes.bytes().zip(novo.bytes()).take_while(|(a, b)| a == b).count();
+        if t[i..].starts_with('.') {
+            t.replace_range(i..=i, ",");
+        }
+    }
+    let sinal = if t.trim_start().starts_with('-') { "-" } else { "" };
+    let (int, dec) = t.split_once(',').map_or((t.as_str(), None), |(a, b)| (a, Some(b)));
+    let algarismos = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
+    let (mut int, dec) = (algarismos(int), dec.map(algarismos));
+    int = int.trim_start_matches('0').to_owned();
+    if int.is_empty() && (dec.is_some() || t.contains('0')) {
+        int.push('0');
+    }
+    let mut r = String::from(sinal);
+    for (i, c) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i).is_multiple_of(3) {
+            r.push('.');
+        }
+        r.push(c);
+    }
+    if let Some(d) = dec {
+        r.push(',');
+        r.extend(d.chars().take(2));
+    }
+    let pos = cursor(&r, direita);
+    (r, pos)
+}
+
+/// Ao sair do campo: "150" → "150,00". O que não é valor fica como está (o erro aparece ao salvar).
+fn completar(t: &str) -> String {
+    match Centavos::ler(t) {
+        Some(c) if c.0 < 0 => format!("-{}", c.abs().numero()),
+        Some(c) => c.numero(),
+        None => t.to_owned(),
+    }
+}
+
+/// "22122026" → "22/12/2026"; "1/2" → "01/02/". Apagando, ou com data colada de outro formato, não mexe.
+fn data(antes: &str, novo: &str) -> (String, usize) {
+    let direita = a_direita(antes, novo);
+    if novo.len() <= antes.len() || !novo.bytes().all(|c| c.is_ascii_digit() || c == b'/') {
+        // ao apagar, o cursor fica onde a pessoa apagou
+        let pos = cursor(novo, direita);
+        return (novo.to_owned(), pos);
+    }
+    let mut partes = [String::new(), String::new(), String::new()];
+    let mut i = 0;
+    for c in novo.chars() {
+        let cheia = partes[i].len() == if i == 2 { 4 } else { 2 };
+        if c == '/' {
+            if i < 2 && !partes[i].is_empty() {
+                if partes[i].len() == 1 {
+                    partes[i].insert(0, '0');
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if cheia {
+            if i == 2 {
+                break;
+            }
+            i += 1;
+        }
+        partes[i].push(c);
+    }
+    let [mut r, mes, ano] = partes;
+    if r.len() == 2 {
+        r.push('/');
+        r.push_str(&mes);
+        if mes.len() == 2 {
+            r.push('/');
+            r.push_str(&ano);
+        }
+    }
+    let pos = cursor(&r, direita);
+    (r, pos)
+}
+
+fn dia_um(ano: i32, mes: i32) -> Option<NaiveDate> {
+    NaiveDate::from_ymd_opt(ano, u32::try_from(mes).ok()?, 1)
+}
+
+fn num(n: impl TryInto<i32>) -> i32 {
+    n.try_into().unwrap_or(0)
+}
+
+pub fn ligar(ui: &Principal) {
+    let digitado = |(texto, pos): (String, usize)| Digitado { texto: texto.into(), pos: num(pos) };
+    let m = ui.global::<Mascara>();
+    m.on_valor(move |antes, novo| digitado(valor(&antes, &novo)));
+    m.on_data(move |antes, novo| digitado(data(&antes, &novo)));
+    m.on_completar(|t| completar(&t).into());
+    m.on_inicio(|a, m| dia_um(a, m).map_or(0, |d| num(d.weekday().num_days_from_sunday())));
+    m.on_quantos(|a, m| dia_um(a, m).map_or(30, |d| num(d.num_days_in_month())));
+    m.on_parte(|t, i| {
+        let d = ler_data(&t).unwrap_or_else(|| Local::now().date_naive());
+        match i {
+            0 => num(d.day()),
+            1 => num(d.month()),
+            _ => d.year(),
+        }
+    });
+    m.on_texto(|d, m, a| format!("{d:02}/{m:02}/{a:04}").into());
+    let fraca = ui.as_weak();
+    m.on_proximo(move || {
+        // depois deste evento: o Slint não aceita outra tecla no meio de uma. Não com Timer: com o computador
+        // ocupado, as teclas seguintes chegariam antes dele e cairiam no campo anterior
+        let _ = fraca.upgrade_in_event_loop(|ui| {
+            use slint::platform::{Key, WindowEvent};
+            ui.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Tab.into() });
+            ui.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Tab.into() });
+        });
+    });
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Digita uma tecla de cada vez no fim do campo.
+    fn digitar(f: fn(&str, &str) -> (String, usize), teclas: &str) -> String {
+        teclas.chars().fold(String::new(), |t, c| {
+            let (r, pos) = f(&t, &format!("{t}{c}"));
+            assert_eq!(pos, r.len(), "cursor no fim: {r}");
+            r
+        })
+    }
+
+    #[test]
+    fn valor_enquanto_digita() {
+        assert_eq!(digitar(valor, "150"), "150");
+        assert_eq!(digitar(valor, "1500"), "1.500");
+        assert_eq!(digitar(valor, "1111111"), "1.111.111");
+        assert_eq!(digitar(valor, "1500,505"), "1.500,50");
+        assert_eq!(digitar(valor, "1500.5"), "1.500,5", "ponto do teclado numérico");
+        assert_eq!(digitar(valor, "0,5"), "0,5");
+        assert_eq!(digitar(valor, "-20a"), "-20");
+        assert_eq!(valor("", "1500.50").0, "1.500,50", "colado");
+        assert_eq!(valor("", "R$ 80").0, "80,00", "colado");
+        assert_eq!(valor("1.500", "1.50"), ("150".into(), 3), "apagar no fim");
+        assert_eq!(valor("1.500", "1500"), ("1.500".into(), 1), "apagar o ponto anda o cursor");
+        assert_eq!(valor("1.500", "12.500"), ("12.500".into(), 2), "no meio");
+        assert_eq!(valor("5", ""), (String::new(), 0));
+        assert_eq!(valor("150,00", "2"), ("2".into(), 1), "por cima do valor selecionado");
+        assert_eq!(valor("150,00", "0"), ("0".into(), 1), "por cima do valor selecionado");
+        assert_eq!(valor("1.500", "1.70"), ("170".into(), 2), "por cima de um pedaço");
+        assert_eq!(
+            (completar("150"), completar("-2,5"), completar("x")),
+            ("150,00".into(), "-2,50".into(), "x".into())
+        );
+    }
+
+    #[test]
+    fn data_enquanto_digita() {
+        assert_eq!(digitar(data, "22122026"), "22/12/2026");
+        assert_eq!(digitar(data, "1/2/2026"), "01/02/2026");
+        assert_eq!(digitar(data, "22/12/2026"), "22/12/2026");
+        assert_eq!(digitar(data, "221220269"), "22/12/2026");
+        assert_eq!(data("22/", "22").0, "22", "apagar a barra");
+        assert_eq!(data("22/12/2026", "0"), ("0".into(), 1), "por cima da data selecionada");
+        assert_eq!(data("", "2026-12-22").0, "2026-12-22", "colada");
+    }
+}

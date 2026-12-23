@@ -1,6 +1,7 @@
 // Tela "Categorias e orçamentos" (#boxCats no notebook): um cartão por categoria com cor, ícone, nome,
 // orçamento por mês, quantas contas usam e o gasto do mês com a barra (amarela a partir de 80%, vermelha ao passar).
 import { LineEdit, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
 import { Botao } from "../comum.slint";
 import { Painel, Acao, Dica, Linha } from "contas.slint";
@@ -36,7 +37,7 @@ export global Cg {
 component Cartao inherits Rectangle {
     in property <LinhaCat> c;
     background: Tema.superficie;
-    border-radius: 18px;
+    border-radius: Tema.raio;
     border-width: 1px;
     border-color: Tema.borda;
     VerticalLayout {
@@ -106,13 +107,13 @@ component Cartao inherits Rectangle {
                     pronto(t) => { Cg.limite(root.c.id, t); }
                 }
             }
-            Text {
-                text: root.c.qtd;
+            TextoIcone {
+                txt: root.c.qtd;
                 color: Tema.apagado;
                 vertical-alignment: center;
             }
         }
-        Text { text: root.c.gasto; color: Tema.apagado; wrap: word-wrap; }
+        TextoIcone { txt: root.c.gasto; color: Tema.apagado; wrap: word-wrap; }
         if root.c.pct >= 0: Rectangle {
             height: 8px;
             border-radius: 4px;
@@ -169,7 +170,7 @@ export component TelaCategorias inherits Rectangle {
                         for c in Cg.linhas: Cartao { c: c; width: root.largura; }
                     }
                     Dica {
-                        text: "No ícone, digite ou cole um emoji (no Windows: tecla Windows + ponto). Com orçamento, o dashboard mostra quanto já foi gasto e avisa ao passar de 80%. O app também aprende: a categoria que você escolhe para uma descrição é sugerida nas próximas (inclusive no extrato).";
+                        txt: "No ícone, digite ou cole um emoji (no Windows: tecla Windows + ponto). Com orçamento, o dashboard mostra quanto já foi gasto e avisa ao passar de 80%. O app também aprende: a categoria que você escolhe para uma descrição é sugerida nas próximas (inclusive no extrato).";
                     }
                 }
             }

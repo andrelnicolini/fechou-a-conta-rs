@@ -1,0 +1,80 @@
+// Ícone de traço (duotone: traço na cor do texto, fundo das formas fechadas a 22% da cor de destaque) a partir de
+// um emoji, e um texto que troca o emoji do começo pelo ícone. Emoji sem ícone continua emoji.
+import { Tema } from "tema.slint";
+
+// as buscas ficam no Rust (src/icones.rs): emoji → ícone, caminhos SVG e o emoji do começo de um texto
+export global Icones {
+    pure callback nome(string) -> string;
+    pure callback traco(string) -> string;
+    pure callback fundo(string) -> string;
+    pure callback ponto(string) -> color;
+    pure callback inicio(string) -> string;
+    pure callback resto(string) -> string;
+}
+
+export component Icone inherits Rectangle {
+    in property <string> emoji;
+    in property <length> lado: 18px;
+    in property <brush> cor: Tema.texto;
+    property <string> nome: Icones.nome(root.emoji);
+    property <color> ponto: Icones.ponto(root.emoji);
+    width: root.lado;
+    height: root.lado;
+    if root.nome != "" && Icones.fundo(root.nome) != "": Path {
+        width: root.lado;
+        height: root.lado;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: Icones.fundo(root.nome);
+        fill: Tema.destaque.with-alpha(0.22);
+    }
+    if root.nome != "": Path {
+        width: root.lado;
+        height: root.lado;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: Icones.traco(root.nome);
+        stroke: root.cor;
+        stroke-width: root.lado / 12;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    if root.ponto != transparent: Rectangle {
+        width: root.lado * 0.62;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.ponto;
+    }
+    if root.nome == "" && root.ponto == transparent: Text {
+        text: root.emoji;
+        font-size: root.lado * 0.8;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Um Text que troca o emoji do começo pelo ícone ("🧾 Lançar conta" → recibo + "Lançar conta") e tira os outros
+// emojis que têm ícone. Quem usa preenche `txt` no lugar de `text`; o resto (quebra, reticências, alinhamento, tamanho)
+// é o do Text: dois espaços largos guardam o lugar do ícone, desenhado por cima.
+export component TextoIcone inherits Text {
+    in property <string> txt;
+    // cor do ícone (padrão: a do texto)
+    in property <brush> cor-icone: root.color;
+    property <string> emoji: Icones.inicio(root.txt);
+    property <length> lado: root.font-size * 1.25;
+    property <length> linha: root.font-size * 1.21;
+    // quantas linhas o texto ocupa, estimado pela largura: o ícone fica sempre na primeira
+    property <int> linhas: root.wrap == TextWrap.no-wrap || root.width <= 0px ? 1 : max(1, ceil(root.preferred-width / root.width));
+    color: Tema.texto;
+    font-size: Tema.tamanho;
+    text: root.emoji == "" ? Icones.resto(root.txt) : "\u{2003}\u{2002}" + Icones.resto(root.txt);
+    if root.emoji != "": Icone {
+        emoji: root.emoji;
+        lado: root.lado;
+        cor: root.cor-icone;
+        x: root.horizontal-alignment == TextHorizontalAlignment.center ? max(0px, (root.width - root.preferred-width) / 2)
+            : root.horizontal-alignment == TextHorizontalAlignment.right ? max(0px, root.width - root.preferred-width) : 0px;
+        // no meio do texto, ou da primeira linha quando ele começa em cima (sem preferred-height: daria laço)
+        y: (root.vertical-alignment == TextVerticalAlignment.center ? max(root.linha, root.height - (root.linhas - 1) * root.linha) : root.linha) / 2 - self.height / 2;
+    }
+}

@@ -1,5 +1,6 @@
 // Tela "Fontes de entrada" (#boxPlats): salário, plataformas, férias… com cor, ícone, nome e dia do lembrete.
 import { LineEdit, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
 import { Botao } from "../comum.slint";
 import { Amostras } from "../aparencia.slint";
@@ -73,11 +74,11 @@ component UmaFonte inherits VerticalLayout {
             accessible-label: "Dia do lembrete mensal de " + root.f.nome;
             pronto(t) => { En.lembrete(root.f.id, t); }
         }
-        Text {
+        TextoIcone {
             horizontal-stretch: 1;
             min-width: 70px;
             preferred-width: 0;
-            text: root.f.qtd;
+            txt: root.f.qtd;
             color: Tema.texto;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -129,7 +130,7 @@ export component TelaEntradas inherits Rectangle {
                     }
                     for f in En.linhas: UmaFonte { f: f; }
                     Dica {
-                        text: "No ícone, digite ou cole um emoji (no Windows: tecla Windows + ponto). Renomear atualiza todas as entradas dessa fonte. Com um dia de lembrete (ex.: Salário dia 5), o dashboard avisa “Lançar Salário de …” enquanto a entrada do mês não for cadastrada — você só digita o valor.";
+                        txt: "No ícone, digite ou cole um emoji (no Windows: tecla Windows + ponto). Renomear atualiza todas as entradas dessa fonte. Com um dia de lembrete (ex.: Salário dia 5), o dashboard avisa “Lançar Salário de …” enquanto a entrada do mês não for cadastrada — você só digita o valor.";
                     }
                 }
             }

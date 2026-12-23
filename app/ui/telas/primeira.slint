@@ -1,6 +1,7 @@
 // "Vamos começar? São 3 passos" (#boasVindas do original): aparece no Dashboard enquanto o perfil não tem banco,
 // conta nem entrada, e nunca no modo demo.
 import { Tema } from "../tema.slint";
+import { TextoIcone } from "../icone.slint";
 import { Botao } from "../comum.slint";
 
 component Passo inherits HorizontalLayout {
@@ -12,11 +13,11 @@ component Passo inherits HorizontalLayout {
     Rectangle {
         width: 28px;
         height: 28px;
-        border-radius: 14px;
+        border-radius: Tema.raio;
         background: Tema.destaque;
-        Text { text: root.numero; color: Tema.sobre-destaque; font-weight: 700; }
+        TextoIcone { txt: root.numero; color: Tema.sobre-destaque; font-weight: 700; }
     }
-    Text { text: root.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+    TextoIcone { txt: root.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
     Botao { texto: root.botao; clicked => { root.clicado(); } }
 }
 
@@ -31,7 +32,7 @@ export component BoasVindas inherits Rectangle {
     caixa := VerticalLayout {
         padding: 22px;
         spacing: 14px;
-        Text { text: "👋 Vamos começar? São 3 passos"; font-size: 18px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+        TextoIcone { txt: "👋 Vamos começar? São 3 passos"; font-size: 18px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
         Passo {
             numero: "1";
             texto: "Cadastre sua conta bancária — para saber quanto tem em cada banco.";

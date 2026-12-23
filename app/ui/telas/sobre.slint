@@ -1,5 +1,6 @@
 // Tela "Sobre, ajuda e desenvolvedor" (`sobreApp` do original). Os valores vêm de src/telas/sobre.rs.
 import { ScrollView, AboutSlint } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { InfoPar } from "cfg-dados.slint";
 import { Painel } from "contas.slint";
@@ -9,14 +10,14 @@ export global Sb {
     in property <[InfoPar]> dev;
 }
 
-component Titulo inherits Text {
+component Titulo inherits TextoIcone {
     color: Tema.texto;
     font-size: Tema.tamanho * 1.25;
     font-weight: 700;
     wrap: word-wrap;
 }
 
-component Paragrafo inherits Text {
+component Paragrafo inherits TextoIcone {
     color: Tema.texto;
     wrap: word-wrap;
 }
@@ -29,8 +30,8 @@ component Pares inherits VerticalLayout {
             padding-top: 8px;
             padding-bottom: 8px;
             spacing: 16px;
-            Text { text: l.a; color: Tema.apagado; font-weight: 700; min-width: 180px; preferred-width: 0; horizontal-stretch: 0; wrap: word-wrap; }
-            Text { text: l.b; color: Tema.texto; min-width: 0; preferred-width: 0; horizontal-stretch: 1; wrap: word-wrap; }
+            TextoIcone { txt: l.a; color: Tema.apagado; font-weight: 700; min-width: 180px; preferred-width: 0; horizontal-stretch: 0; wrap: word-wrap; }
+            TextoIcone { txt: l.b; color: Tema.texto; min-width: 0; preferred-width: 0; horizontal-stretch: 1; wrap: word-wrap; }
         }
         Rectangle { height: 1px; background: Tema.borda; }
     }
@@ -39,7 +40,7 @@ component Pares inherits VerticalLayout {
 component Topico inherits VerticalLayout {
     in property <string> titulo;
     spacing: 6px;
-    Text { text: root.titulo; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+    TextoIcone { txt: root.titulo; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
     @children
 }
 
@@ -54,9 +55,12 @@ export component TelaSobre inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
-                    Titulo { text: "ℹ️ Sobre o app"; }
+                    Titulo { txt: "ℹ️ Sobre o app"; }
                     Paragrafo {
-                        text: "Fechou a Conta! — controle simples de contas a pagar, entradas, bancos, cofrinhos, cartões e notas fiscais. Tudo fica guardado só neste computador, cifrado com a sua senha: nada vai para a internet (a não ser o CEP, quando você pede para buscar o endereço).";
+                        txt: "Suas contas em dia, num lugar só: contas a pagar, entradas, cartões, bancos, cofrinhos, notas fiscais e relatórios. Tudo fica guardado neste computador, cifrado com a sua senha.";
+                    }
+                    Paragrafo {
+                        txt: "O app só usa a internet para buscar o endereço pelo CEP, consultar na SEFAZ a nota do QR Code e ver se há versão nova. Se você ligar a sincronização com o tablet, uma cópia dos dados, sem cifra, vai para a pasta que você escolher.";
                     }
                     Pares { linhas: Sb.app; }
                 }
@@ -65,32 +69,33 @@ export component TelaSobre inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 16px;
-                    Titulo { text: "❓ Ajuda e instruções"; }
+                    Titulo { txt: "❓ Ajuda e instruções"; }
                     Topico {
                         titulo: "Como o menu está organizado";
-                        Paragrafo { text: "• Consultas — ver listas, totais e filtros (contas, entradas, notas, gastos, saldos dos bancos…). Para mudar algo, use ✏️ na linha."; }
-                        Paragrafo { text: "• Movimento — saldos do 1º e do último dia do mês, conciliação com o extrato do banco e fechamento do mês."; }
-                        Paragrafo { text: "• Relatórios — resumo do mês e do ano, projeção e comparação de meses."; }
-                        Paragrafo { text: "• Cadastros — formulários para lançar algo novo."; }
-                        Paragrafo { text: "• ⚙️ Configurações (no fim do menu) — seu perfil, aparência, senha e PIN, backup, sincronização e exportação."; }
+                        Paragrafo { txt: "• Consultas — ver listas, totais e filtros (contas, entradas, cartões, saldos dos bancos…). Para mudar algo, pare o mouse na linha e use o lápis."; }
+                        Paragrafo { txt: "• Movimento — saldos do 1º e do último dia do mês, conciliação com o extrato do banco e fechamento do mês."; }
+                        Paragrafo { txt: "• Relatórios — resumo do mês e do ano, projeção e comparação de meses."; }
+                        Paragrafo { txt: "• Cadastros — formulários para lançar algo novo. O botão verde no alto de cada tela faz o mesmo."; }
+                        Paragrafo { txt: "• Notas fiscais — enviar documentos, ver as notas, os gastos por produto e os estabelecimentos."; }
+                        Paragrafo { txt: "• Configurações (a engrenagem, no canto de cima) — seu perfil, aparência, senha e PIN, backup, sincronização e exportação."; }
                     }
                     Topico {
                         titulo: "Primeiros passos";
-                        Paragrafo { text: "1. Cadastre suas contas bancárias com o saldo do dia em que começa o controle."; }
-                        Paragrafo { text: "2. Lance as contas a pagar do mês (as parceladas de uma vez, com o número de parcelas) e o que vai receber."; }
-                        Paragrafo { text: "3. Ao pagar, use ✅ Pagar: informe o valor pago e, se teve desconto, o motivo."; }
-                        Paragrafo { text: "4. No fim do mês, digite em Movimento › Saldos do mês o saldo que o banco mostra: o app calcula o rendimento."; }
+                        Paragrafo { txt: "1. Cadastre suas contas bancárias com o saldo do dia em que começa o controle."; }
+                        Paragrafo { txt: "2. Lance as contas a pagar do mês (as parceladas de uma vez, com o número de parcelas) e o que vai receber."; }
+                        Paragrafo { txt: "3. Ao pagar, use ✅ Pagar: informe o valor pago e, se teve desconto, o motivo."; }
+                        Paragrafo { txt: "4. No fim do mês, digite em Movimento › Saldos do mês o saldo que o banco mostra: o app calcula o rendimento."; }
                     }
                     Topico {
                         titulo: "Notas fiscais e cupons";
                         Paragrafo {
-                            text: "Em Cadastros › Enviar documentos, escolha um ou vários arquivos (XML, PDF ou foto): NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos. O app descobre o tipo, lê os dados (fotos e PDFs escaneados pelo OCR do próprio Windows, sem internet) e mostra tudo para você conferir e editar antes de salvar; em Consultas › Gastos por produto você vê quanto gastou com cada item.";
+                            txt: "Em Notas fiscais › Enviar documentos, escolha um ou vários arquivos (XML, PDF ou foto): NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos. O app descobre o tipo, lê os dados (fotos e PDFs escaneados pelo OCR do próprio Windows, sem internet) e mostra tudo para você conferir e editar antes de salvar; em Notas fiscais › Gastos por produto você vê quanto gastou com cada item.";
                         }
                     }
                     Topico {
                         titulo: "Segurança e backup";
                         Paragrafo {
-                            text: "O app pede a senha ao abrir. Com um PIN (Configurações › Segurança), ele também trava depois de alguns minutos sem uso. Se esquecer a senha, use “Esqueci a senha” na entrada: responda à pergunta secreta ou use o Windows Hello. O backup automático roda ao abrir e de tempos em tempos (padrão: a cada 6 horas). Atalho: Ctrl+D esconde os valores da tela.";
+                            txt: "O app pede a senha ao abrir. Com um PIN (Configurações › Segurança), ele também trava depois de alguns minutos sem uso. Se esquecer a senha, use “Esqueci a senha” na entrada: responda à pergunta secreta ou use o Windows Hello. O backup automático roda ao abrir e de tempos em tempos (padrão: a cada 6 horas). Atalho: Ctrl+D esconde os valores da tela.";
                         }
                     }
                 }
@@ -99,7 +104,7 @@ export component TelaSobre inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
-                    Titulo { text: "👨‍💻 Desenvolvedor"; }
+                    Titulo { txt: "💻 Desenvolvedor"; }
                     Pares { linhas: Sb.dev; }
                     // a licença royalty-free do Slint pede este selo na tela "Sobre"
                     HorizontalLayout {

@@ -260,12 +260,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             valor: total.to_string().into(),
             detalhe: format!("{} conta(s)", d.bancos.len()).into(),
             dinheiro: true,
+            ..Resumo::default()
         });
         cards.push(Resumo {
             rotulo: "Rendimentos lançados".into(),
             valor: lancados.to_string().into(),
             detalhe: if a_lancar.0 > 0 { format!("{a_lancar} a lançar") } else { "tudo lançado".into() }.into(),
             dinheiro: true,
+            ..Resumo::default()
         });
         if sem_dia > 0 {
             cards.push(Resumo {
@@ -273,6 +275,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 valor: format!("{sem_dia} conta(s)").into(),
                 detalhe: "preencha a coluna “No dia”".into(),
                 dinheiro: false,
+                ..Resumo::default()
             });
         }
     }
@@ -351,10 +354,11 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
                 set(&bc, SharedString::new());
             }
             bc.set_tipo(0);
+            servicos::fechar_form(ui);
             servicos::avisar(ui, "🏦 Conta bancária adicionada");
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 
@@ -374,10 +378,11 @@ fn ao_adicionar_fav(ui: &Principal, e: &mut AppEstado) {
                 set(&bc, SharedString::new());
             }
             bc.set_f_tipo(0);
+            servicos::fechar_form(ui);
             servicos::avisar(ui, &aviso);
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 

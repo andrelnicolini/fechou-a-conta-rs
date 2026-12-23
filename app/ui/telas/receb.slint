@@ -1,7 +1,8 @@
 // Tela "A receber" (renderReceb): cartões do mês, formulário de entrada e a lista com o painel ao lado.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { Icones, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Sit, Etiqueta } from "../comum.slint";
 import { Painel, Acao, Chip, Linha, LinhaPainel, PainelLado } from "contas.slint";
 
 // sit: 0 previsto, 1 recebido, 2 atrasado
@@ -52,14 +53,6 @@ export global Rb {
     callback excluir(string);
 }
 
-component CorSit inherits Text {
-    in property <int> sit;
-    color: root.sit == 1 ? #16a34a : root.sit == 2 ? Tema.negativo : Tema.texto;
-    font-weight: root.sit == 0 ? 400 : 600;
-    vertical-alignment: center;
-    wrap: word-wrap;
-}
-
 // larguras mínimas das colunas, as mesmas no cabeçalho e em todas as linhas
 export struct Larguras { fonte: length, desc: length, banco: length, valor: length }
 
@@ -78,9 +71,8 @@ component Titulos inherits Linha {
 component LinhaUma inherits Rectangle {
     in property <LinhaReceb> l;
     in property <Larguras> w;
-    background: Rb.painel-id == root.l.id ? Tema.destaque.with-alpha(0.10) : toque.has-hover ? Tema.destaque.with-alpha(0.05) : transparent;
-    toque := TouchArea { mouse-cursor: pointer; clicked => { Rb.abrir(root.l.id); } }
-    Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+    Moldura { sobre: toque.has-hover; escolhida: Rb.painel-id == root.l.id; faixa: Sit.cor(root.l.sit); }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { Rb.abrir(root.l.id); }
     Linha {
         padding-top: Tema.linha;
         padding-bottom: Tema.linha;
@@ -90,19 +82,25 @@ component LinhaUma inherits Rectangle {
             VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
         }
         // entrada já recebida fica apagada, como a linha .recebido do original
-        if Rb.ver-desc: Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: root.l.desc; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-        if Rb.ver-prev: Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: root.l.data; color: Tema.apagado; vertical-alignment: center; }
-        if Rb.ver-banco: Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+        if Rb.ver-desc: TextoIcone { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; txt: root.l.desc; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+        if Rb.ver-prev: TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
+        if Rb.ver-banco: TextoIcone { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; txt: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
         VerticalLayout {
             horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0;
             alignment: center;
-            valor := Dinheiro { valor: root.l.valor; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; }
+            valor := Dinheiro { valor: root.l.valor; font-weight: 700; color: root.l.sit == 1 ? Tema.positivo : Tema.texto; }
         }
-        if Rb.ver-sit: CorSit { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; sit: root.l.sit; text: root.l.sit-texto; }
+        if Rb.ver-sit: HorizontalLayout {
+            horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0;
+            alignment: start;
+            VerticalLayout { alignment: center; Etiqueta { texto: Icones.resto(root.l.sit-texto); cor: Sit.cor(root.l.sit); } }
+        }
         if Rb.painel-id == "": HorizontalLayout {
             horizontal-stretch: 0;
             min-width: 130px;
             alignment: end;
+            opacity: toque.has-hover ? 1 : 0;
+            animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
             Acao {
                 texto: root.l.sit == 1 ? "↩️ Desfazer" : "✅ Recebi";
                 descricao: (root.l.sit == 1 ? "Desfazer recebimento de " : "Marcar recebida ") + root.l.desc;
@@ -110,19 +108,16 @@ component LinhaUma inherits Rectangle {
             }
         }
     }
+    }
 }
 
 export component TelaReceb inherits Rectangle {
     in property <string> vis;
-    // ao editar, sobe até o formulário (como o original)
-    property <bool> editando: Rb.editando;
-    changed editando => { if self.editando { rolagem.content-y = 0; } }
-
     property <length> largura-painel: min(380px, root.width * 0.4);
-    m-fonte := Text { visible: false; text: Rb.largo-fonte; font-size: Tema.tamanho * 0.9; }
-    m-desc := Text { visible: false; text: Rb.largo-desc; }
-    m-banco := Text { visible: false; text: Rb.largo-banco; }
-    m-valor := Text { visible: false; text: Rb.largo-valor; }
+    m-fonte := TextoIcone { visible: false; txt: Rb.largo-fonte; font-size: Tema.tamanho * 0.9; }
+    m-desc := TextoIcone { visible: false; txt: Rb.largo-desc; }
+    m-banco := TextoIcone { visible: false; txt: Rb.largo-banco; }
+    m-valor := TextoIcone { visible: false; txt: Rb.largo-valor; }
     property <Larguras> w: {
         fonte: m-fonte.preferred-width + 14px,
         desc: m-desc.preferred-width,
@@ -142,50 +137,11 @@ export component TelaReceb inherits Rectangle {
             Painel {
                 VerticalLayout {
                     padding: 20px;
-                    spacing: 12px;
-                    Text {
-                        text: Rb.editando ? "✏️ Editar entrada" : "Nova entrada a receber";
-                        color: Tema.texto;
-                        font-size: Tema.tamanho * 1.25;
-                        font-weight: 700;
-                    }
-                    Text { text: "De onde vem"; color: Tema.apagado; font-weight: 600; }
-                    Linha {
-                        Campo { rotulo: "Fonte"; ComboBox { model: Rb.fontes; current-index <=> Rb.fonte; } }
-                        Campo {
-                            horizontal-stretch: 2;
-                            rotulo: "Descrição";
-                            LineEdit {
-                                text <=> Rb.desc;
-                                placeholder-text: "Ex.: Salário de novembro";
-                                changed has-focus => { if !self.has-focus { Rb.desc-pronta(); } }
-                                accepted => { Rb.desc-pronta(); }
-                            }
-                        }
-                    }
-                    Text { text: "Valor e data"; color: Tema.apagado; font-weight: 600; }
-                    Linha {
-                        Campo { rotulo: "Valor (R$)"; LineEdit { text <=> Rb.valor; placeholder-text: "0,00"; } }
-                        Campo { rotulo: "Previsão de recebimento"; LineEdit { text <=> Rb.data; placeholder-text: "dd/mm/aaaa"; } }
-                        Campo { rotulo: "Recebe na conta"; ComboBox { model: Rb.bancos; current-index <=> Rb.banco; } }
-                    }
-                    HorizontalLayout {
-                        alignment: start;
-                        spacing: 10px;
-                        Botao { texto: Rb.editando ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Rb.salvar(); } }
-                        if Rb.editando: Botao { texto: "Cancelar"; clicked => { Rb.cancelar(); } }
-                    }
-                }
-            }
-
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
                     spacing: 0;
                     Titulos { w: root.w; }
                     for l in Rb.linhas: LinhaUma { l: l; w: root.w; }
-                    if Rb.vazio != "": Text {
-                        text: Rb.vazio;
+                    if Rb.vazio != "": TextoIcone {
+                        txt: Rb.vazio;
                         color: Tema.apagado;
                         horizontal-alignment: center;
                         wrap: word-wrap;

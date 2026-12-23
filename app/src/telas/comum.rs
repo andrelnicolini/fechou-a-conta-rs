@@ -11,6 +11,11 @@ pub fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
+/// Opções de uma lista de escolha: o `ComboBox` só mostra texto, então os emojis que têm ícone saem.
+pub fn opcoes(v: Vec<SharedString>) -> ModelRc<SharedString> {
+    modelo(v.into_iter().map(|t| crate::icones::separar(&t).1.into()).collect())
+}
+
 pub fn indice<T: PartialEq>(lista: &[T], x: &T) -> i32 {
     lista.iter().position(|y| y == x).and_then(|i| i32::try_from(i).ok()).unwrap_or(0)
 }

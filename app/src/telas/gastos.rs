@@ -8,7 +8,7 @@ use fc_core::regras::categorizacao::sem_acento;
 use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
-use super::comum::{gravar, modelo};
+use super::comum::{gravar, modelo, opcoes};
 use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{CompraProd, Gs, LinhaProd, Principal, Resumo, servicos};
@@ -216,7 +216,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let f = filtro_da_tela(ui, d);
     let tem_itens = |c: &Conta| c.nota.as_ref().is_some_and(|n| n.itens.as_ref().is_some_and(|i| !i.is_empty()));
     let notas = d.contas.iter().filter(|c| tem_itens(c) && f.no_periodo(c)).count();
-    gs.set_lojas(modelo(std::iter::once("Todos".into()).chain(lojas(d).into_iter().map(SharedString::from)).collect()));
+    gs.set_lojas(opcoes(std::iter::once("Todos".into()).chain(lojas(d).into_iter().map(SharedString::from)).collect()));
     let lista = filtrados(d, &f);
     let total: Centavos = lista.iter().map(Produto::valor).sum();
     let mut cards = vec![
@@ -225,12 +225,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             valor: total.to_string().into(),
             detalhe: format!("{notas} nota(s) e cupom(ns)").into(),
             dinheiro: true,
+            ..Resumo::default()
         },
         Resumo {
             rotulo: "Produtos diferentes".into(),
             valor: lista.len().to_string().into(),
             detalhe: SharedString::new(),
             dinheiro: false,
+            ..Resumo::default()
         },
     ];
     let mais_gasto = lista.iter().max_by_key(|p| p.valor());
@@ -242,6 +244,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             valor: nome_prod(&p.desc).into(),
             detalhe: p.valor().to_string().into(),
             dinheiro: false,
+            ..Resumo::default()
         });
     }
     cards.push(Resumo {
@@ -249,6 +252,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         valor: mais_comprado.map_or_else(|| "—".into(), |p| nome_prod(&p.desc)).into(),
         detalhe: mais_comprado.map_or_default(|p| format!("{} compra(s)", p.compras.len())).into(),
         dinheiro: false,
+        ..Resumo::default()
     });
     gs.set_cards(modelo(cards));
     gs.set_vazio(
@@ -283,7 +287,7 @@ fn abrir_painel(ui: &Principal, d: &Dados, k: &str) {
     gs.set_p_nome(nome_prod(&p.desc).into());
     let mut outros: Vec<&Produto> = todos.iter().filter(|x| x.k != k).collect();
     outros.sort_by_key(|x| sem_acento(&x.desc));
-    gs.set_p_juntar(modelo(
+    gs.set_p_juntar(opcoes(
         std::iter::once("— não juntar —".into()).chain(outros.iter().map(|x| nome_prod(&x.desc).into())).collect(),
     ));
     gs.set_p_junto(0);

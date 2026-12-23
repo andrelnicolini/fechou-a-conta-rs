@@ -1,7 +1,9 @@
-// Tela "Configurações" (notebook): seções em abas no topo; embaixo a escolhida com título, descrição e
-// "↺ Voltar ao padrão desta seção". As opções simples vêm da tabela OPC do original (src/telas/config.rs).
+// Tela "Configurações" (notebook): seções no menu lateral, com busca; ao lado a escolhida num só quadro, com
+// "Voltar ao padrão desta seção" no fim. As opções simples vêm da tabela OPC do original (src/telas/config.rs).
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
+import { TextoIcone } from "../icone.slint";
+import { BotaoMenu } from "../menu.slint";
 import { Botao, Marcar } from "../comum.slint";
 import { Bloco, Dica, PainelConforto, PainelCores } from "../aparencia.slint";
 import { Painel } from "contas.slint";
@@ -20,10 +22,13 @@ import { SecaoAjuda } from "cfg-ajuda.slint";
 import { SecaoEu } from "cfg-eu.slint";
 
 // grupo != "": a seção abre um grupo do menu ("Meu perfil", "Visual"…)
-export struct SecaoCf { k: string, nome: string, grupo: string }
+// (num achado da busca, `nome` é o quadro e `grupo` a seção)
+export struct SecaoCf { k: string, icone: string, nome: string, grupo: string }
 // tipo: sim, sel, selCat, selBanco, num, dinheiro, hora ou texto (como no OPC do original)
 export struct Opcao {
     k: string,
+    // seção da opção, só nos resultados da busca
+    sec: string,
     rot: string,
     dica: string,
     tipo: string,
@@ -39,9 +44,12 @@ export global Cf {
     in property <string> secao;
     in property <string> titulo;
     in property <string> desc;
-    // quadros desta seção que ainda não foram portados
+    in property <bool> tem-padrao;
+    in-out property <string> busca;
+    in property <[SecaoCf]> achadas;
     in property <[Opcao]> opcoes;
     callback abrir(string);
+    callback buscar();
     callback mudar(string, string);
     callback escolher(string, int);
     callback padrao();
@@ -49,23 +57,26 @@ export global Cf {
 
 component LinhaOpcao inherits VerticalLayout {
     in property <Opcao> o;
+    in property <bool> ultima;
     HorizontalLayout {
-        padding-top: 12px;
-        padding-bottom: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
         spacing: 24px;
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 3px;
-            Text { text: o.rot; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
-            if o.dica != "": Dica { text: o.dica; }
+            spacing: 2px;
+            if o.sec != "": TextoIcone { txt: o.sec; color: Tema.apagado; font-size: Tema.tamanho * 0.8; }
+            TextoIcone { txt: o.rot; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+            if o.dica != "": Dica { txt: o.dica; }
         }
         VerticalLayout {
-            width: 300px;
+            width: 240px;
             alignment: center;
             if o.tipo == "sim": HorizontalLayout {
                 alignment: end;
                 Marcar {
+                    chave: true;
                     checked: o.ligado;
                     descricao: o.rot;
                     toggled => { Cf.mudar(o.k, self.checked ? "true" : "false"); }
@@ -88,121 +99,137 @@ component LinhaOpcao inherits VerticalLayout {
                         if !self.has-focus { Cf.mudar(o.k, self.text); }
                     }
                 }
-                if o.suf != "": Text { text: o.suf; color: Tema.apagado; vertical-alignment: center; }
+                if o.suf != "": TextoIcone { txt: o.suf; color: Tema.apagado; vertical-alignment: center; }
             }
         }
     }
-    Rectangle { height: 1px; background: Tema.borda; }
+    if !root.ultima: Rectangle { height: 1px; background: Tema.borda; }
 }
 
-component AbaCfg inherits Rectangle {
-    in property <SecaoCf> s;
-    property <bool> ativo: Cf.secao == s.k;
-    height: 32px;
-    width: rotulo.preferred-width + 20px;
-    border-radius: 6px;
-    background: root.ativo ? Tema.destaque.transparentize(80%) : toque.has-hover ? Tema.fundo : transparent;
-    animate background { duration: Tema.menos-anim ? 0 : 120ms; }
-    accessible-role: tab;
-    accessible-label: s.nome;
-    accessible-item-selected: root.ativo;
-    accessible-action-default => { Cf.abrir(s.k); }
-    toque := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { Cf.abrir(s.k); }
+// Menu lateral das Configurações: busca em cima e as seções por grupo, como o menu das outras telas.
+export component MenuConfig inherits Rectangle {
+    width: 250px;
+    background: Tema.menu-fundo;
+    Rectangle { x: parent.width - 1px; width: 1px; background: Tema.menu-texto.with-alpha(0.12); }
+    VerticalLayout {
+        padding: 8px;
+        padding-top: 12px;
+        spacing: 4px;
+        LineEdit {
+            placeholder-text: "Buscar uma opção";
+            accessible-label: "Buscar uma opção nas Configurações";
+            text <=> Cf.busca;
+            edited => { Cf.buscar(); }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 1px;
+                alignment: start;
+                for s in Cf.secoes: VerticalLayout {
+                    if s.grupo != "": HorizontalLayout {
+                        padding-left: 10px;
+                        TextoIcone {
+                            txt: s.grupo.to-uppercase();
+                            font-size: Tema.tamanho * 0.8;
+                            font-weight: 700;
+                            color: Tema.menu-texto.with-alpha(0.58);
+                            height: 26px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    BotaoMenu {
+                        item: { icone: s.icone, rotulo: s.nome };
+                        // as 15 seções cabem na tela cheia sem rolar
+                        alto: 30px;
+                        ativo: Cf.secao == s.k && Cf.busca == "";
+                        clicado => { Cf.abrir(s.k); }
+                    }
+                }
+            }
+        }
     }
-    if root.ativo: Rectangle { y: parent.height - 2px; height: 2px; border-radius: 1px; background: Tema.destaque; }
-    rotulo := Text {
-        text: s.nome;
-        color: Tema.texto;
-        font-weight: root.ativo ? 700 : 400;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+}
+
+// quadro ou seção que a busca achou: clicar abre a seção
+component LinhaAchada inherits Rectangle {
+    in property <SecaoCf> s;
+    height: 44px;
+    border-radius: Tema.raio;
+    background: toque.has-hover ? Tema.destaque.with-alpha(0.08) : transparent;
+    accessible-role: button;
+    accessible-label: s.nome + ", em " + s.grupo;
+    accessible-action-default => { Cf.abrir(s.k); }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { Cf.abrir(s.k); } }
+    HorizontalLayout {
+        padding-right: 10px;
+        spacing: 12px;
+        TextoIcone { horizontal-stretch: 1; txt: s.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; }
+        TextoIcone { txt: s.grupo; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { txt: "▶"; color: Tema.apagado; vertical-alignment: center; }
     }
 }
 
 export component TelaConfig inherits Rectangle {
     in property <string> vis;
-    // outra seção começa do topo
-    property <string> sec: Cf.secao;
+    // outra seção ou outra busca começa do topo
+    property <string> sec: Cf.secao + Cf.busca;
     changed sec => { rolo.content-y = 0; }
-    VerticalLayout {
-        padding: 20px;
-        spacing: 16px;
-        // seções em abas no topo, agrupadas; quebram em mais linhas quando não cabem
-        Painel {
-            FlexboxLayout {
-                padding: 8px;
-                spacing: 2px;
-                for s in Cf.secoes: HorizontalLayout {
-                    spacing: 2px;
-                    if s.grupo != "": Text {
-                        text: s.grupo.to-uppercase();
-                        color: Tema.apagado;
-                        font-weight: 700;
-                        font-size: Tema.tamanho * 0.8;
-                        vertical-alignment: center;
-                        width: self.preferred-width + 16px;
-                        horizontal-alignment: right;
-                    }
-                    AbaCfg { s: s; }
-                }
-            }
-        }
-        rolo := ScrollView {
-            vertical-stretch: 1;
+    rolo := ScrollView {
+        HorizontalLayout {
+            alignment: start;
             VerticalLayout {
-                spacing: 16px;
+                // coluna estreita: a opção fica perto do texto
+                width: min(rolo.visible-width, 900px);
+                padding: 28px;
+                padding-top: 16px;
+                spacing: 14px;
                 alignment: start;
-                padding-right: 8px;
+                VerticalLayout {
+                    spacing: 4px;
+                    TextoIcone { txt: Cf.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.6; font-weight: 800; wrap: word-wrap; }
+                    TextoIcone { txt: Cf.desc; color: Tema.apagado; wrap: word-wrap; }
+                }
                 Painel {
-                    HorizontalLayout {
-                        padding: 18px;
-                        spacing: 16px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 4px;
-                            Text { text: Cf.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; wrap: word-wrap; }
-                            Text { text: Cf.desc; color: Tema.apagado; wrap: word-wrap; }
-                        }
-                        if Cf.secao != "eu": VerticalLayout {
-                            alignment: center;
-                            Botao { texto: "🔄 Voltar ao padrão desta seção"; clicked => { Cf.padrao(); } }
-                        }
-                    }
-                }
-                if Cf.secao == "aparencia": PainelCores { }
-                if Cf.secao == "aparencia": Bloco {
-                    titulo: "🧩 Dashboard";
-                    Dica { text: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só."; }
-                    ListaBlocos { }
-                    HorizontalLayout {
-                        alignment: start;
-                        Botao { texto: "Restaurar dashboard padrão"; clicked => { Pn.blocos-padrao(); } }
-                    }
-                }
-                if Cf.secao == "conforto": PainelConforto { }
-                if Cf.opcoes.length > 0: Painel {
                     VerticalLayout {
                         padding-left: 20px;
                         padding-right: 20px;
-                        padding-top: 6px;
-                        padding-bottom: 6px;
-                        for o in Cf.opcoes: LinhaOpcao { o: o; }
+                        padding-top: 8px;
+                        padding-bottom: 10px;
+                        spacing: 6px;
+                        for s in Cf.achadas: LinhaAchada { s: s; }
+                        if Cf.secao == "aparencia" && Cf.busca == "": PainelCores { }
+                        if Cf.secao == "aparencia" && Cf.busca == "": Bloco {
+                            titulo: "🧩 Dashboard";
+                            Dica { txt: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só."; }
+                            ListaBlocos { }
+                            HorizontalLayout {
+                                alignment: start;
+                                Botao { texto: "Restaurar dashboard padrão"; clicked => { Pn.blocos-padrao(); } }
+                            }
+                        }
+                        if Cf.secao == "conforto" && Cf.busca == "": PainelConforto { }
+                        if Cf.opcoes.length > 0: VerticalLayout {
+                            for o[i] in Cf.opcoes: LinhaOpcao { o: o; ultima: i == Cf.opcoes.length - 1; }
+                        }
+                        if Cf.secao == "seguranca" && Cf.busca == "": SecaoSeguranca { }
+                        if Cf.secao == "dados" && Cf.busca == "": SecaoDados { }
+                        if Cf.secao == "perfil" && Cf.busca == "": SecaoPerfil { }
+                        if Cf.secao == "sync" && Cf.busca == "": SecaoSync { }
+                        if Cf.secao == "lancar" && Cf.busca == "": SecaoLancar { }
+                        if Cf.secao == "listas" && Cf.busca == "": SecaoListas { }
+                        if Cf.secao == "bancos" && Cf.busca == "": SecaoBancos { }
+                        if Cf.secao == "categorias" && Cf.busca == "": SecaoCategorias { }
+                        if Cf.secao == "relatorios" && Cf.busca == "": SecaoRelatorios { }
+                        if Cf.secao == "comportamento" && Cf.busca == "": SecaoAtalhos { }
+                        if Cf.secao == "app" && Cf.busca == "": SecaoAjuda { }
+                        if Cf.secao == "eu" && Cf.busca == "": SecaoEu { }
                     }
                 }
-                if Cf.secao == "seguranca": SecaoSeguranca { }
-                if Cf.secao == "dados": SecaoDados { }
-                if Cf.secao == "perfil": SecaoPerfil { }
-                if Cf.secao == "sync": SecaoSync { }
-                if Cf.secao == "lancar": SecaoLancar { }
-                if Cf.secao == "listas": SecaoListas { }
-                if Cf.secao == "bancos": SecaoBancos { }
-                if Cf.secao == "categorias": SecaoCategorias { }
-                if Cf.secao == "relatorios": SecaoRelatorios { }
-                if Cf.secao == "comportamento": SecaoAtalhos { }
-                if Cf.secao == "app": SecaoAjuda { }
-                if Cf.secao == "eu": SecaoEu { }
+                if Cf.tem-padrao: HorizontalLayout {
+                    alignment: end;
+                    Botao { texto: "🔄 Voltar ao padrão desta seção"; clicked => { Cf.padrao(); } }
+                }
             }
         }
     }

@@ -62,6 +62,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         valor: format!("{x} → {y}").into(),
         detalhe: detalhe.into(),
         dinheiro: true,
+        ..Resumo::default()
     };
     let (cats, lojas) = comparar(&e.dados, a, b);
     let cp = ui.global::<Cp>();

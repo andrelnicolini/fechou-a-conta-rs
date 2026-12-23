@@ -17,7 +17,7 @@ use fc_import::documento::Leitura;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
 
 use super::bancos::fmt_doc;
-use super::comum::{gravar, indice, modelo};
+use super::comum::{gravar, indice, modelo, opcoes};
 use super::contas::{cats_em_ordem, ler_data};
 use super::lojas::acha_loja;
 use super::notas::{MODELOS, atualizar, editar_item, eh_doc, grupo, linhas_itens, mover_item, texto_soma, vazio};
@@ -335,17 +335,17 @@ fn mostrar_lido(ui: &Principal) {
         // combos: categoria da loja (ou sugerida), banco padrão e a conta par
         let cats = cats_em_ordem(d);
         let cat = acha_loja(d, &cnpj, &loja).and_then(|x| x.cat_id.clone()).or_else(|| sugerir_cat(d, &loja));
-        ev.set_cats(modelo(
+        ev.set_cats(opcoes(
             std::iter::once("— sem categoria —".into()).chain(cats.iter().map(|(_, n)| n.into())).collect(),
         ));
         ev.set_cat(pos_mais_um(&cats, cat));
         let bancos: Vec<(Id, String)> = bancos_ativos(d).map(|b| (b.id.clone(), b.nome.clone())).collect();
-        ev.set_bancos(modelo(
+        ev.set_bancos(opcoes(
             std::iter::once("— nenhum —".into()).chain(bancos.iter().map(|(_, n)| n.into())).collect(),
         ));
         ev.set_banco(pos_mais_um(&bancos, banco_padrao(&d.cfg, &d.bancos, None)));
         let contas = opcoes_conta(d, l, e.hoje);
-        ev.set_contas(modelo(contas.iter().map(|(_, r)| r.into()).collect()));
+        ev.set_contas(opcoes(contas.iter().map(|(_, r)| r.into()).collect()));
         ev.set_conta(0);
         // prévia: a foto ou a 1ª página do PDF; XML mostra as tags
         let previa = imagem(&l.previa);

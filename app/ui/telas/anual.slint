@@ -1,5 +1,6 @@
 // Tela "Relatório anual" (`renderAnual`): cartões, gráfico, mês a mês, categorias × meses, fontes e lojas.
 import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo } from "../comum.slint";
 import { Painel } from "contas.slint";
@@ -30,7 +31,7 @@ export component TelaAnual inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 Botao { texto: "◀"; clicked => { An.passo(-1); } }
-                Text { text: An.ano; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
+                TextoIcone { txt: An.ano; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
                 Botao { texto: "▶"; clicked => { An.passo(1); } }
                 Rectangle { width: 8px; }
                 Botao { texto: "📄 Salvar em PDF"; primario: true; clicked => { An.pdf(); } }

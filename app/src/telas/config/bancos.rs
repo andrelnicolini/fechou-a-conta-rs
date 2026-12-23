@@ -9,7 +9,7 @@ use fc_core::regras::cartao::limite_usado;
 use slint::{ComponentHandle, SharedString};
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{cor_hex, gravar, indice, modelo, selo};
+use crate::telas::comum::{cor_hex, gravar, indice, modelo, opcoes, selo};
 use crate::telas::entradas::cores;
 use crate::{Amostra, Bc, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, Principal, servicos};
 
@@ -62,7 +62,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .collect(),
     ));
     let ids = ativos(d);
-    c.set_opcoes(modelo(
+    c.set_opcoes(opcoes(
         std::iter::once(SharedString::from("— nenhum —"))
             .chain(an::bancos_ativos(d).map(|b| b.nome.as_str().into()))
             .collect(),

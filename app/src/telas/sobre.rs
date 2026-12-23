@@ -53,10 +53,14 @@ fn linhas_app(e: &AppEstado) -> Vec<InfoPar> {
 
 fn linhas_dev() -> Vec<InfoPar> {
     vec![
-        par("Desenvolvido por", "andrelnicolini"),
+        par("Desenvolvido por", "André Luiz Nicolini"),
         par("Código", "github.com/andrelnicolini/fechou-a-conta-rs"),
         par("Plano da versão em Rust", "Carlos Guilherme Klein (issue nº 1 do app original)"),
-        par("Feito com", "Rust · Slint (interface) · bibliotecas de código aberto (licenças MIT e Apache 2.0)"),
+        par(
+            "Feito com",
+            "Rust · Slint (interface) · SQLCipher (dados cifrados) · Typst (PDF) · ícones Lucide · Google Fonts",
+        ),
+        par("Licença", "Todos os direitos reservados. Os componentes de terceiros seguem as próprias licenças."),
     ]
 }
 

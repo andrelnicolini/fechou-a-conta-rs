@@ -122,7 +122,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cf.set_resumo(modelo(linhas.into_iter().map(|(a, b)| InfoPar { a: a.into(), b: b.into() }).collect()));
 }
 
-fn backup_agora(ui: &Principal, est: &Estado, aviso: &str) {
+pub(crate) fn backup_agora(ui: &Principal, est: &Estado, aviso: &str) {
     let mut e = est.borrow_mut();
     match fazer(&mut e) {
         Ok(_) => {

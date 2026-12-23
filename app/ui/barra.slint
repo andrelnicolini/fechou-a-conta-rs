@@ -1,12 +1,16 @@
 // Barra fina de cima (o #barra do original, v1.37): logo, abas dos grupos do menu, mês, ocultar valores, perfil e
 // ícones de Buscar, Sobre e Configurações. Janela estreita: as abas descem para uma segunda linha.
+import { BalaoDica } from "comum.slint";
 import { Tema } from "tema.slint";
+import { TextoIcone } from "icone.slint";
 import { GrupoMenu } from "menu.slint";
 import { Ac } from "telas/acesso.slint";
 import { Avatar } from "telas/cfg-eu.slint";
 
 export component BotaoBarra inherits Rectangle {
     in property <string> texto;
+    // o que o botão faz, para quando ele só tem ícone
+    in property <string> dica;
     in property <bool> ativo;
     in property <bool> forte;
     in property <length> largura-min: 34px;
@@ -17,14 +21,17 @@ export component BotaoBarra inherits Rectangle {
     background: root.ativo ? Tema.destaque.with-alpha(0.32) : toque.has-hover ? Tema.menu-texto.with-alpha(0.12) : transparent;
     animate background { duration: Tema.menos-anim ? 0 : 120ms; }
     toque := TouchArea { clicked => { root.clicado(); } mouse-cursor: pointer; }
+    accessible-role: button;
+    accessible-label: root.dica != "" ? root.dica : root.texto;
+    if root.dica != "": Tooltip { BalaoDica { texto: root.dica; } }
     if root.ativo: Rectangle { y: parent.height - 3px; height: 3px; border-radius: 2px; background: Tema.menu-texto; }
-    rotulo := Text {
-        text: root.texto;
+    rotulo := TextoIcone {
+        vertical-alignment: center;
+        txt: root.texto;
         color: Tema.menu-texto.with-alpha(root.ativo || toque.has-hover ? 1 : 0.86);
         font-size: root.forte ? Tema.tamanho * 0.92 : Tema.tamanho * 1.1;
         font-weight: root.forte ? 700 : 400;
         horizontal-alignment: center;
-        vertical-alignment: center;
     }
 }
 
@@ -97,28 +104,28 @@ export component Barra inherits Rectangle {
             HorizontalLayout {
                 spacing: 2px;
                 horizontal-stretch: 0;
-                BotaoBarra { texto: "◀"; clicado => { root.mudar-mes(-1); } }
-                Text {
-                    text: root.mes-rotulo;
+                BotaoBarra { texto: "◀"; dica: "Mês anterior (Alt + ←)"; clicado => { root.mudar-mes(-1); } }
+                TextoIcone {
+                    txt: root.mes-rotulo;
                     color: Tema.menu-texto;
                     font-weight: 600;
                     vertical-alignment: center;
                     horizontal-alignment: center;
                     min-width: self.preferred-width + 12px;
                 }
-                BotaoBarra { texto: "▶"; clicado => { root.mudar-mes(1); } }
+                BotaoBarra { texto: "▶"; dica: "Próximo mês (Alt + →)"; clicado => { root.mudar-mes(1); } }
             }
             HorizontalLayout {
                 spacing: 2px;
                 horizontal-stretch: 0;
-                BotaoBarra { texto: Tema.discreto ? "🙈" : "👁️"; clicado => { root.ocultar(); } }
+                BotaoBarra { texto: Tema.discreto ? "🙈" : "👁️"; dica: "Ocultar ou mostrar os valores (Ctrl + D)"; clicado => { root.ocultar(); } }
                 if Ac.em-demo: Rectangle {
                     border-radius: 6px;
                     background: #fef3c7;
                     width: demo-txt.preferred-width + 20px;
-                    demo-txt := Text { text: "🧪 Dados de exemplo"; color: #92400e; font-weight: 600; }
+                    demo-txt := TextoIcone { txt: "🧪 Dados de exemplo"; color: #92400e; font-weight: 600; horizontal-alignment: center; }
                 }
-                if Ac.tem-pin && !Ac.em-demo: BotaoBarra { texto: "🔒"; clicado => { Ac.bloquear(); } }
+                if Ac.tem-pin && !Ac.em-demo: BotaoBarra { texto: "🔒"; dica: "Bloquear"; clicado => { Ac.bloquear(); } }
                 HorizontalLayout {
                     spacing: 6px;
                     padding-left: 6px;
@@ -130,16 +137,16 @@ export component Barra inherits Rectangle {
                         foto: root.perfil-foto;
                         tem-foto: root.perfil-tem-foto;
                     }
-                    if root.largura >= 1200px && root.perfil-nome != "": Text {
-                        text: root.perfil-nome;
+                    if root.largura >= 1200px && root.perfil-nome != "": TextoIcone {
+                        txt: root.perfil-nome;
                         color: Tema.menu-texto;
                         font-weight: 600;
                         vertical-alignment: center;
                     }
                 }
-                BotaoBarra { texto: "🔎"; clicado => { root.buscar(); } }
-                BotaoBarra { texto: "ℹ️"; ativo: root.tela == "sobre"; clicado => { root.ir-para("sobre", ""); } }
-                BotaoBarra { texto: "⚙️"; ativo: root.tela == "config"; clicado => { root.ir-para("config", ""); } }
+                BotaoBarra { texto: "🔎"; dica: "Buscar em todo o app (Ctrl + K)"; clicado => { root.buscar(); } }
+                BotaoBarra { texto: "ℹ️"; dica: "Sobre e ajuda"; ativo: root.tela == "sobre"; clicado => { root.ir-para("sobre", ""); } }
+                BotaoBarra { texto: "⚙️"; dica: "Configurações"; ativo: root.tela == "config"; clicado => { root.ir-para("config", ""); } }
                 BotaoBarra { texto: Ac.em-demo ? "Sair do exemplo" : "Sair"; forte: true; clicado => { Ac.sair(); } }
             }
         }

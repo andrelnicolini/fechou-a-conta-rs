@@ -1,0 +1,104 @@
+//! Ícones de traço no lugar dos emojis (o `iconizar` do original no notebook): a janela pergunta por aqui qual
+//! ícone tem cada emoji e separa o emoji do começo de um texto. Os dados vêm de `icones_dados.rs` (gerado).
+
+use slint::{Color, ComponentHandle, SharedString};
+
+use crate::icones_dados::{CAMINHOS, MAPA, PONTOS};
+use crate::{Icones, Principal};
+
+const FE0F: char = '\u{fe0f}';
+const ZWJ: char = '\u{200d}';
+
+fn sem_fe0f(e: &str) -> &str {
+    e.trim_end_matches(FE0F)
+}
+
+/// Nome do ícone do emoji ("" se não tem).
+#[must_use]
+pub fn nome(e: &str) -> &'static str {
+    let e = sem_fe0f(e);
+    MAPA.iter().find(|(k, _)| *k == e).map_or("", |(_, n)| n)
+}
+
+/// Cor da bolinha (🔴 🟠 🟡 🟢).
+#[must_use]
+pub fn ponto(e: &str) -> Option<Color> {
+    let hex = PONTOS.iter().find(|(k, _)| *k == sem_fe0f(e))?.1;
+    let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).ok()?;
+    Some(Color::from_argb_encoded(0xff00_0000 | v))
+}
+
+/// Tamanho em bytes do emoji com ícone (ou bolinha) no começo de `t`, contando o U+FE0F; 0 se não tem.
+fn tamanho(t: &str) -> usize {
+    // quase todo texto começa com letra ou número: não percorre o mapa
+    if t.is_empty() || t.starts_with(|c: char| (c as u32) < 0x2000) {
+        return 0;
+    }
+    let k = MAPA.iter().chain(PONTOS).map(|(k, _)| *k).find(|k| t.starts_with(k)).map_or(0, str::len);
+    // "👨‍💻", "🧑‍💼": um emoji composto não se parte
+    if k == 0 || t[k..].trim_start_matches(FE0F).starts_with(ZWJ) {
+        return 0;
+    }
+    k + if t[k..].starts_with(FE0F) { FE0F.len_utf8() } else { 0 }
+}
+
+/// (emoji do começo que tem ícone ou é bolinha, resto do texto sem os outros emojis que têm ícone).
+#[must_use]
+pub fn separar(t: &str) -> (&str, String) {
+    let n = tamanho(t);
+    let (emoji, resto) = t.split_at(n);
+    // só o espaço depois do emoji sai; o recuo de um texto sem emoji fica
+    let mut resto = if n == 0 { resto } else { resto.trim_start_matches(' ') };
+    let mut limpo = String::with_capacity(resto.len());
+    while let Some(c) = resto.chars().next() {
+        let n = if limpo.ends_with(ZWJ) { 0 } else { tamanho(resto) };
+        if n == 0 {
+            limpo.push(c);
+            resto = &resto[c.len_utf8()..];
+        } else {
+            resto = resto[n..].strip_prefix(' ').unwrap_or(&resto[n..]);
+        }
+    }
+    if limpo.len() < t.len() - n && limpo.ends_with(' ') {
+        limpo.truncate(limpo.trim_end_matches(' ').len());
+    }
+    (emoji, limpo)
+}
+
+/// O caminho SVG (24×24) do traço ou do fundo do ícone.
+#[must_use]
+pub fn caminho(n: &str, fundo: bool) -> &'static str {
+    CAMINHOS.iter().find(|(k, _, _)| *k == n).map_or("", |(_, t, f)| if fundo { f } else { t })
+}
+
+pub fn ligar(ui: &Principal) {
+    let ic = ui.global::<Icones>();
+    ic.on_nome(|e| nome(&e).into());
+    ic.on_traco(|n| caminho(&n, false).into());
+    ic.on_fundo(|n| caminho(&n, true).into());
+    ic.on_ponto(|e| ponto(&e).unwrap_or_default());
+    ic.on_inicio(|t| SharedString::from(separar(&t).0));
+    ic.on_resto(|t| SharedString::from(separar(&t).1));
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn emoji_vira_icone_e_sai_do_texto() {
+        assert_eq!(nome("🧾"), "receipt");
+        assert_eq!(nome("⚙️"), "settings");
+        assert_eq!(nome("🙂"), "");
+        assert_eq!(separar("🧾 Lançar conta"), ("🧾", "Lançar conta".into()));
+        assert_eq!(separar("⚙️ Configurações"), ("⚙️", "Configurações".into()));
+        assert_eq!(separar("🙂 oi"), ("", "🙂 oi".into()));
+        assert_eq!(separar("Tudo conciliado 🎉"), ("", "Tudo conciliado".into()));
+        assert_eq!(separar("Abra “💳 Meus cartões” aqui"), ("", "Abra “Meus cartões” aqui".into()));
+        assert_eq!(separar("👨‍💻 Desenvolvedor"), ("", "👨‍💻 Desenvolvedor".into()));
+        assert_eq!(separar("  recuo "), ("", "  recuo ".into()));
+        assert!(ponto("🔴").is_some() && ponto("🧾").is_none());
+        // todo ícone do mapa tem desenho
+        assert!(MAPA.iter().all(|(_, n)| !caminho(n, false).is_empty()), "ícone sem caminho");
+    }
+}

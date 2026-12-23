@@ -1,6 +1,7 @@
 // Configurações › Sincronização: "PC e tablet com os mesmos dados" e o histórico (aba "sync" do original).
 // A lógica fica em src/telas/config/sync.rs.
 import { Tema } from "../tema.slint";
+import { TextoIcone } from "../icone.slint";
 import { Botao } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
@@ -16,7 +17,7 @@ export global CfSync {
     callback desligar();
 }
 
-component Info inherits Text {
+component Info inherits TextoIcone {
     color: Tema.texto;
     wrap: word-wrap;
 }
@@ -25,8 +26,8 @@ export component SecaoSync inherits VerticalLayout {
     spacing: 16px;
     Bloco {
         titulo: "🔄 PC e tablet com os mesmos dados";
-        if !CfSync.com-sessao: Info { text: "Nos dados de exemplo não há sincronização."; }
-        if CfSync.com-sessao: Info { text: CfSync.info; }
+        if !CfSync.com-sessao: Info { txt: "Nos dados de exemplo não há sincronização."; }
+        if CfSync.com-sessao: Info { txt: CfSync.info; }
         if CfSync.com-sessao: HorizontalLayout {
             alignment: start;
             spacing: 10px;
@@ -35,22 +36,22 @@ export component SecaoSync inherits VerticalLayout {
             if CfSync.ligada: Botao { texto: "Desligar"; clicked => { CfSync.desligar(); } }
         }
         Dica {
-            text: "Escolha uma pasta do Google Drive para computador (ex.: G:\\Meu Drive\\Fechou a Conta). O app grava ali minhas-contas-sync.json 3 segundos depois de cada mudança e, ao entrar, avisa se o tablet salvou algo mais novo.";
+            txt: "Escolha uma pasta do Google Drive para computador (ex.: G:\\Meu Drive\\Fechou a Conta). O app grava ali minhas-contas-sync.json 3 segundos depois de cada mudança e, ao entrar, avisa se o tablet salvou algo mais novo.";
         }
-        Dica { text: "⚠️ Esse arquivo não é cifrado (o app do tablet só lê assim). Os comprovantes (fotos e PDFs) ficam só neste computador."; }
+        Dica { txt: "⚠️ Esse arquivo não é cifrado (o app do tablet só lê assim). Os comprovantes (fotos e PDFs) ficam só neste computador."; }
     }
     Bloco {
         titulo: "🕘 Histórico de sincronizações";
-        if CfSync.historico.length == 0: Info { text: "Nenhuma sincronização ainda."; color: Tema.apagado; }
+        if CfSync.historico.length == 0: Info { txt: "Nenhuma sincronização ainda."; color: Tema.apagado; }
         VerticalLayout {
             for h in CfSync.historico: VerticalLayout {
                 HorizontalLayout {
                     padding-top: 9px;
                     padding-bottom: 9px;
                     spacing: 16px;
-                    Text { text: h.quando; color: Tema.apagado; width: 170px; }
-                    Text { text: h.oque; color: Tema.texto; horizontal-stretch: 1; wrap: word-wrap; }
-                    Text { text: h.itens; color: Tema.texto; horizontal-alignment: right; }
+                    TextoIcone { txt: h.quando; color: Tema.apagado; width: 170px; }
+                    TextoIcone { txt: h.oque; color: Tema.texto; horizontal-stretch: 1; wrap: word-wrap; }
+                    TextoIcone { txt: h.itens; color: Tema.texto; horizontal-alignment: right; }
                 }
                 Rectangle { height: 1px; background: Tema.borda; }
             }

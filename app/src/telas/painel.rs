@@ -413,29 +413,33 @@ fn cards(d: &Dados, m: AnoMes) -> Vec<Resumo> {
     let r = an::resumo_mes(d, m);
     let aplic: Centavos = d.aplic.iter().map(super::aplic::saldo).sum();
     let eco = if r.economia.0 > 0 { format!(" · 💰 economizei {}", r.economia) } else { String::new() };
-    let card = |rot: &str, valor: Centavos, det: String| Resumo {
+    // a pagar em vermelho, a receber em verde, saldo negativo em vermelho
+    let card = |rot: &str, valor: Centavos, det: String, tom: i32| Resumo {
         rotulo: rot.into(),
         valor: valor.to_string().into(),
         detalhe: det.into(),
         dinheiro: true,
+        tom: if valor.0 < 0 { 2 } else { tom },
     };
     vec![
-        card("⏳ Falta pagar no mês", r.saidas - r.pago, format!("{} de {} já pago{eco}", r.pago, r.saidas)),
+        card("⏳ Falta pagar no mês", r.saidas - r.pago, format!("{} de {} já pago{eco}", r.pago, r.saidas), 2),
         card(
             "⏳ Falta receber no mês",
             r.entradas - r.recebido,
             format!("{} de {} já recebido", r.recebido, r.entradas),
+            1,
         ),
         if d.cfg.saldo_com_aplic {
             card(
                 "🏦 Saldo total",
                 r.saldo_bancos + aplic,
                 format!("contas {} + cofrinhos e aplicações", r.saldo_bancos),
+                0,
             )
         } else {
-            card("🏦 Saldo nas contas", r.saldo_bancos, format!("{} conta(s) bancária(s)", r.bancos))
+            card("🏦 Saldo nas contas", r.saldo_bancos, format!("{} conta(s) bancária(s)", r.bancos), 0)
         },
-        card("🐷 Cofrinhos e aplicações", aplic, format!("{} cadastrado(s)", r.aplicacoes)),
+        card("🐷 Cofrinhos e aplicações", aplic, format!("{} cadastrado(s)", r.aplicacoes), 0),
     ]
 }
 

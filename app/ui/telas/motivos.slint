@@ -1,5 +1,6 @@
 // Tela "Motivos de desconto" (`boxMotivos` do original). A lógica fica em src/telas/motivos.rs.
 import { ScrollView, LineEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao } from "../comum.slint";
 import { Painel, Dica, Acao } from "contas.slint";
@@ -40,7 +41,7 @@ export component TelaMotivos inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
-                    Text { text: "💰 Motivos de desconto"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+                    TextoIcone { txt: "💰 Motivos de desconto"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
                     HorizontalLayout {
                         spacing: 10px;
                         LineEdit {
@@ -69,12 +70,12 @@ export component TelaMotivos inherits Rectangle {
                                 accessible-label: "Nome do motivo " + m.nome;
                                 salvar(t) => { Mt.renomear(i, t); }
                             }
-                            Text { text: m.contas; color: Tema.texto; width: 80px; horizontal-alignment: right; vertical-alignment: center; }
+                            TextoIcone { txt: m.contas; color: Tema.texto; width: 80px; horizontal-alignment: right; vertical-alignment: center; }
                             Acao { width: 48px; texto: "🗑️"; descricao: "Excluir motivo " + m.nome; clicked => { Mt.excluir(i); } }
                         }
                         Rectangle { height: 1px; background: Tema.borda; }
                     }
-                    Dica { text: "Aparecem como sugestão na hora de pagar uma conta com desconto. As contas já pagas guardam o nome da época."; }
+                    Dica { txt: "Aparecem como sugestão na hora de pagar uma conta com desconto. As contas já pagas guardam o nome da época."; }
                     HorizontalLayout {
                         alignment: start;
                         Botao { texto: "Voltar aos motivos padrão"; clicked => { Mt.padrao(); } }

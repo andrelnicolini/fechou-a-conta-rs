@@ -51,6 +51,7 @@ pub fn cartoes(d: &Dados, m: AnoMes) -> Vec<Resumo> {
         valor: valor.to_string().into(),
         detalhe: detalhe.into(),
         dinheiro: true,
+        ..Resumo::default()
     };
     vec![
         card("Entradas previstas", r.entradas, format!("Recebido: {}", r.recebido)),

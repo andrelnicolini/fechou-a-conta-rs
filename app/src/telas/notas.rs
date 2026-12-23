@@ -12,7 +12,7 @@ use fc_core::regras::lancamentos::{StatusConta, status_conta};
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 use super::bancos::fmt_doc;
-use super::comum::{gravar, modelo};
+use super::comum::{gravar, modelo, opcoes};
 use super::contas::{cats_em_ordem, desfazer_pagamento, economia, ler_data, prazo};
 use super::gastos::{dividir, fmt_qtd, ler_qtd, loja_de, nome_prod, vezes};
 use crate::estado::{AppEstado, Estado};
@@ -149,6 +149,7 @@ pub fn cards(d: &Dados, mes: AnoMes) -> Vec<Resumo> {
         valor: valor.into(),
         detalhe: detalhe.into(),
         dinheiro: false,
+        ..Resumo::default()
     };
     vec![
         card(
@@ -421,11 +422,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .map(|(r, k)| format!("{r} {}", if k.is_empty() { todas.len() } else { conta_chip(k) }).into())
             .collect(),
     ));
-    nt.set_tipos(modelo(
+    nt.set_tipos(opcoes(
         std::iter::once("Todos").chain(MODELOS.iter().map(|(_, r)| *r)).map(SharedString::from).collect(),
     ));
-    nt.set_lojas(modelo(std::iter::once("Todos".into()).chain(lojas(d).iter().map(|l| nome_prod(l).into())).collect()));
-    nt.set_cats(modelo(
+    nt.set_lojas(opcoes(std::iter::once("Todos".into()).chain(lojas(d).iter().map(|l| nome_prod(l).into())).collect()));
+    nt.set_cats(opcoes(
         ["Todas", "Sem categoria"]
             .into_iter()
             .map(SharedString::from)
@@ -541,12 +542,12 @@ fn mostrar_painel(ui: &Principal, d: &Dados, c: &Conta, hoje: NaiveDate) {
     nt.set_p_motivo(c.motivo_desc.clone().unwrap_or_default().into());
     nt.set_p_tem_desconto(eco.0 > 0);
     let cats = cats_em_ordem(d);
-    nt.set_p_cats(modelo(
+    nt.set_p_cats(opcoes(
         std::iter::once("— sem categoria —".into()).chain(cats.iter().map(|(_, n)| n.into())).collect(),
     ));
     nt.set_p_cat(posicao(&cats, c.cat_id.as_ref()));
     let bancos = bancos_do_painel(d, c);
-    nt.set_p_bancos(modelo(std::iter::once("— nenhum —".into()).chain(bancos.iter().map(|(_, n)| n.into())).collect()));
+    nt.set_p_bancos(opcoes(std::iter::once("— nenhum —".into()).chain(bancos.iter().map(|(_, n)| n.into())).collect()));
     nt.set_p_banco(posicao(&bancos, c.banco_id.as_ref()));
     nt.set_p_obs(c.obs.clone().unwrap_or_default().into());
     let itens = linhas_itens(nota.itens.as_deref().unwrap_or_default());

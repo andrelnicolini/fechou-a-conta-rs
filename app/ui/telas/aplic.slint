@@ -1,6 +1,7 @@
 // Tela "Aplicações" e "Cofrinhos" (renderAplic no notebook): cartões, o cadastro e um cartão por aplicação com o
 // anel da meta; "Aportar, resgatar e meta" abre o plano, o movimento, a meta com o prazo e os movimentos.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo, Campo, Dinheiro } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
@@ -71,14 +72,14 @@ component Anel inherits Rectangle {
         stroke-width: 7px;
         stroke-line-cap: round;
     }
-    Text { text: root.centro; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 0.9; horizontal-alignment: center; vertical-alignment: center; }
+    TextoIcone { txt: root.centro; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 0.9; horizontal-alignment: center; vertical-alignment: center; }
 }
 
 component Cofre inherits Rectangle {
     in property <LinhaAplic> a;
     property <bool> aberto: Ap.aberto == root.a.id;
     background: Tema.superficie;
-    border-radius: 18px;
+    border-radius: Tema.raio;
     border-width: root.a.alcancou ? 2px : 1px;
     border-color: root.a.alcancou ? Tema.destaque : Tema.borda;
     VerticalLayout {
@@ -91,8 +92,8 @@ component Cofre inherits Rectangle {
                 horizontal-stretch: 1;
                 alignment: center;
                 spacing: 2px;
-                Text { text: root.a.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-                Text { text: root.a.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+                TextoIcone { txt: root.a.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                TextoIcone { txt: root.a.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
             }
             VerticalLayout {
                 alignment: start;
@@ -100,7 +101,7 @@ component Cofre inherits Rectangle {
             }
         }
         Dinheiro { valor: root.a.saldo; horizontal-alignment: left; font-size: Tema.tamanho * 1.6; font-weight: 700; }
-        Text { text: root.a.meta-txt; color: Tema.apagado; wrap: word-wrap; }
+        TextoIcone { txt: root.a.meta-txt; color: Tema.apagado; wrap: word-wrap; }
         HorizontalLayout {
             alignment: start;
             Acao {
@@ -111,8 +112,8 @@ component Cofre inherits Rectangle {
         }
         if root.aberto: VerticalLayout {
             spacing: 10px;
-            if root.a.plano != "": Text {
-                text: root.a.plano;
+            if root.a.plano != "": TextoIcone {
+                txt: root.a.plano;
                 wrap: word-wrap;
                 color: root.a.plano-nivel == 2 ? Tema.negativo : root.a.plano-nivel == 1 ? Tema.destaque : Tema.texto;
             }
@@ -158,11 +159,11 @@ component Cofre inherits Rectangle {
                     }
                 }
             }
-            Text { text: "Movimentos (" + root.a.movs.length + ")"; color: Tema.apagado; font-weight: 600; }
+            TextoIcone { txt: "Movimentos (" + root.a.movs.length + ")"; color: Tema.apagado; font-weight: 600; }
             for m in root.a.movs: HorizontalLayout {
                 alignment: start;
                 spacing: 6px;
-                Text { text: m.texto; color: Tema.apagado; }
+                TextoIcone { txt: m.texto; color: Tema.apagado; }
                 Dinheiro { valor: m.valor; horizontal-alignment: left; color: m.neg ? Tema.negativo : Tema.destaque; }
             }
         }
@@ -181,29 +182,8 @@ export component TelaAplic inherits Rectangle {
             spacing: 16px;
             alignment: start;
             if Ap.cards.length > 0: Cartoes { itens: Ap.cards; }
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
-                    Text { text: Ap.cofre ? "Novo cofrinho" : "Nova aplicação"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
-                    Linha {
-                        Campo { horizontal-stretch: 2; rotulo: "Nome"; LineEdit { text <=> Ap.nome; placeholder-text: "Ex.: Reserva de emergência"; } }
-                        if !Ap.cofre: Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
-                        Campo { horizontal-stretch: 2; rotulo: "Conta de origem"; ComboBox { model: Ap.bancos; current-index <=> Ap.banco; } }
-                    }
-                    Linha {
-                        Campo { rotulo: "Meta (R$, opcional)"; LineEdit { text <=> Ap.meta; placeholder-text: "0,00"; } }
-                        Campo { rotulo: "Alcançar a meta até (opcional)"; LineEdit { text <=> Ap.prazo; placeholder-text: "mm/aaaa"; } }
-                        Campo { rotulo: "Valor inicial (R$)"; LineEdit { text <=> Ap.inicial; placeholder-text: "0,00"; } }
-                        VerticalLayout {
-                            alignment: end;
-                            Botao { texto: "Adicionar"; primario: true; clicked => { Ap.adicionar(); } }
-                        }
-                    }
-                }
-            }
-            if Ap.linhas.length == 0: Text {
-                text: Ap.cofre ? "Nenhum cofrinho cadastrado." : "Nenhuma aplicação cadastrada.";
+            if Ap.linhas.length == 0: TextoIcone {
+                txt: Ap.cofre ? "Nenhum cofrinho cadastrado." : "Nenhuma aplicação cadastrada.";
                 color: Tema.apagado;
             }
             FlexboxLayout {

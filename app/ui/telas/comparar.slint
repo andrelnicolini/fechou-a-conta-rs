@@ -1,5 +1,6 @@
 // Tela "Comparar meses" (`renderComparar`): dois meses lado a lado, por categoria e por loja.
 import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo } from "../comum.slint";
 import { Painel } from "contas.slint";
@@ -23,9 +24,9 @@ component Mes inherits HorizontalLayout {
     callback passo(int);
     spacing: 6px;
     alignment: start;
-    Text { text: root.rotulo; color: Tema.apagado; font-weight: 600; vertical-alignment: center; }
+    TextoIcone { txt: root.rotulo; color: Tema.apagado; font-weight: 600; vertical-alignment: center; }
     Botao { texto: "◀"; clicked => { root.passo(-1); } }
-    Text { text: root.nome; color: Tema.texto; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
+    TextoIcone { txt: root.nome; color: Tema.texto; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
     Botao { texto: "▶"; clicked => { root.passo(1); } }
 }
 

@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use slint::{ComponentHandle, SharedString};
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, indice, modelo, nome_banco};
+use crate::telas::comum::{gravar, indice, modelo, nome_banco, opcoes};
 use crate::telas::contas::cats_em_ordem;
 use crate::{CfLancar, LinhaBancoCat, LinhaFavLanc, Principal, servicos};
 
@@ -79,7 +79,7 @@ fn bancos(d: &Dados) -> Vec<(Id, String)> {
 }
 
 fn nomes(primeiro: &str, l: &[(Id, String)]) -> slint::ModelRc<SharedString> {
-    modelo(std::iter::once(primeiro.into()).chain(l.iter().map(|(_, n)| n.as_str().into())).collect())
+    opcoes(std::iter::once(primeiro.into()).chain(l.iter().map(|(_, n)| n.as_str().into())).collect())
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {

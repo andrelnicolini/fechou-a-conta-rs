@@ -7,7 +7,7 @@ use fc_core::regras::categorizacao::sem_acento;
 use slint::{ComponentHandle, SharedString};
 
 use super::bancos::fmt_doc;
-use super::comum::{com, gravar, indice, modelo};
+use super::comum::{com, gravar, indice, modelo, opcoes};
 use super::contas::cats_em_ordem;
 use crate::estado::{AppEstado, Estado};
 use crate::{LinhaLoja, Lj, Principal, servicos};
@@ -64,7 +64,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let lj = ui.global::<Lj>();
     let ids = cats(d);
-    lj.set_cats(modelo(
+    lj.set_cats(opcoes(
         std::iter::once(SharedString::from("Sem categoria"))
             .chain(cats_em_ordem(d).into_iter().map(|(_, n)| SharedString::from(n)))
             .collect(),
@@ -97,10 +97,11 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
             lj.set_nome(SharedString::new());
             lj.set_cnpj(SharedString::new());
             lj.set_cat(0);
+            servicos::fechar_form(ui);
             servicos::avisar(ui, "🏪 Estabelecimento adicionado");
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 

@@ -27,7 +27,7 @@ const TOUR: [(&str, &str); 7] = [
     ("Barra de cima", "O mês (◀ ▶ ou Alt + ← / →) e a busca ficam sempre aqui."),
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Indicadores do mês", "Entradas, saídas, sobra e renda comprometida, comparados com o mês anterior."),
-    ("Lançar", "Os botões ⚡ do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
+    ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
     ("Blocos do Dashboard", "Escolha e ordene os quadros do Dashboard no botão de blocos."),
     (
         "Busca e Configurações",

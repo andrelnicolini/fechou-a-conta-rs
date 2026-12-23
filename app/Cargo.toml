@@ -1,6 +1,6 @@
 [package]
 name = "fechou-a-conta"
-description = "Fechou a Conta! — app nativo"
+description = "Controle financeiro pessoal para Windows: contas, cartões, bancos, notas fiscais e relatórios"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -47,3 +47,4 @@ tempfile = { workspace = true }
 
 [build-dependencies]
 slint-build = { workspace = true }
+winresource = "0.1.34"

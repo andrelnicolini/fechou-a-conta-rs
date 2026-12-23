@@ -1,6 +1,7 @@
 // Configurações › Perfis e privacidade: "Perfis" e "Levar as configurações" (painéis da aba "perfil" do original).
 // A lógica fica em src/telas/config/perfil.rs; trocar e criar perfil passam pela tela de entrada (Ac).
 import { Tema } from "../tema.slint";
+import { TextoIcone } from "../icone.slint";
 import { Botao } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 import { Ac } from "acesso.slint";
@@ -13,7 +14,7 @@ export global CfPerfil {
     callback apagar();
 }
 
-component Info inherits Text {
+component Info inherits TextoIcone {
     color: Tema.texto;
     wrap: word-wrap;
 }
@@ -22,15 +23,15 @@ export component SecaoPerfil inherits VerticalLayout {
     spacing: 16px;
     Bloco {
         titulo: "👥 Perfis";
-        Info { text: CfPerfil.info; }
-        Dica { text: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). As cores, o PIN e os backups também são de cada perfil."; }
+        Info { txt: CfPerfil.info; }
+        Dica { txt: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). As cores, o PIN e os backups também são de cada perfil."; }
         if CfPerfil.com-sessao: HorizontalLayout {
             alignment: start;
             spacing: 10px;
             Botao { texto: "🔁 Trocar de perfil"; clicked => { Ac.sair(); } }
             Botao { texto: "➕ Criar outro perfil"; clicked => { Ac.sair(); Ac.vista = "criar"; } }
             Rectangle {
-                border-radius: 8px;
+                border-radius: Tema.raio;
                 border-width: 1px;
                 border-color: #dc2626;
                 background: perigo.has-hover ? #dc262633 : transparent;
@@ -39,20 +40,20 @@ export component SecaoPerfil inherits VerticalLayout {
                 accessible-role: button;
                 accessible-label: "Apagar este perfil";
                 accessible-action-default => { CfPerfil.apagar(); }
-                rotulo := Text { text: "🗑️ Apagar este perfil…"; color: #ef4444; font-weight: 700; }
+                rotulo := TextoIcone { txt: "🗑️ Apagar este perfil…"; color: #ef4444; font-weight: 700; }
                 perigo := TouchArea { mouse-cursor: pointer; clicked => { CfPerfil.apagar(); } }
             }
         }
     }
     Bloco {
         titulo: "📦 Levar as configurações";
-        Info { text: "Salva só as configurações (cores, menu, avisos, preferências), sem nenhum dado, para usar em outro computador ou perfil."; }
+        Info { txt: "Salva só as configurações (cores, menu, avisos, preferências), sem nenhum dado, para usar em outro computador ou perfil."; }
         HorizontalLayout {
             alignment: start;
             spacing: 10px;
             Botao { texto: "⬇️ Exportar configurações"; clicked => { CfPerfil.exportar(); } }
             Botao { texto: "⬆️ Importar configurações"; clicked => { CfPerfil.importar(); } }
         }
-        Dica { text: "Também abre o arquivo de configurações exportado pelo app antigo. A pasta de backup, a sincronização e o PIN ficam como estão neste computador."; }
+        Dica { txt: "Também abre o arquivo de configurações exportado pelo app antigo. A pasta de backup, a sincronização e o PIN ficam como estão neste computador."; }
     }
 }

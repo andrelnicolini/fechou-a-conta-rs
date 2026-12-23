@@ -11,12 +11,15 @@ export global CfAtalhos {
 export component SecaoAtalhos inherits VerticalLayout {
     Bloco {
         titulo: "⌨️ Atalhos de teclado";
-        Dica { text: "Desmarque os que atrapalham (por exemplo, se outro programa usa a mesma tecla)."; }
-        for a[i] in CfAtalhos.lista: Marcar {
-            min-height: 32px;
-            text: a.rotulo;
-            checked: a.ver;
-            toggled => { CfAtalhos.marcar(i, self.checked); }
+        Dica { txt: "Desmarque os que atrapalham (por exemplo, se outro programa usa a mesma tecla)."; }
+        VerticalLayout {
+            for a[i] in CfAtalhos.lista: Marcar {
+                chave: true;
+                min-height: 32px;
+                text: a.rotulo;
+                checked: a.ver;
+                toggled => { CfAtalhos.marcar(i, self.checked); }
+            }
         }
     }
 }

@@ -1,0 +1,347 @@
+// Os formulários de cadastrar e editar, cada um numa janela no meio da tela. Quem abre é `Form.aberto`; quem fecha
+// ao salvar é `servicos::fechar_form`. Enter vai para o próximo campo e, no último, salva.
+import { LineEdit, ComboBox } from "std-widgets.slint";
+import { TextoIcone } from "icone.slint";
+import { Tema } from "tema.slint";
+import { Botao, Campo, CampoTexto, CampoValor, CampoData, Dinheiro, Form, Janela, Segmento } from "comum.slint";
+import { Ct, Linha, Acao, Dica } from "telas/contas.slint";
+import { Rb } from "telas/receb.slint";
+import { Cm } from "telas/comissoes.slint";
+import { Cc } from "telas/cartoes.slint";
+import { Bc, TiposConta } from "telas/bancos.slint";
+import { Ap } from "telas/aplic.slint";
+import { Px } from "telas/pix.slint";
+import { Lj } from "telas/lojas.slint";
+
+component Rodape inherits HorizontalLayout {
+    in property <string> salvar: "Adicionar";
+    callback ok();
+    callback cancelar();
+    alignment: end;
+    spacing: 10px;
+    padding-top: 4px;
+    Botao { texto: "Cancelar"; clicked => { root.cancelar(); } }
+    Botao { texto: root.salvar; primario: true; atalho: "Enter"; clicked => { root.ok(); } }
+}
+
+component UmaConta inherits VerticalLayout {
+    spacing: 12px;
+    Linha {
+        Campo {
+            horizontal-stretch: 2;
+            rotulo: "Descrição";
+            erro-se: "Escreva a descrição";
+            CampoTexto {
+                primeiro: true;
+                text <=> Ct.desc;
+                placeholder-text: "Ex.: Aluguel";
+                changed has-focus => { if !self.has-focus { Ct.desc-pronta(); } }
+            }
+        }
+        Campo {
+            rotulo: "Categoria";
+            erro-se: "Escolha a categoria";
+            ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
+        }
+    }
+    Linha {
+        Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; } }
+        Campo { rotulo: "Vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } }
+        Campo { rotulo: "Pagar pela conta"; erro-se: "Escolha o banco"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.banco; } }
+    }
+    Campo {
+        rotulo: "Linha digitável do boleto (opcional)";
+        CampoTexto {
+            text <=> Ct.boleto;
+            placeholder-text: "Cole aqui a linha do boleto: o valor e o vencimento são preenchidos sozinhos";
+            edited => { Ct.boleto-mudou(); }
+        }
+    }
+    Campo {
+        rotulo: "Observação (opcional)";
+        CampoTexto { text <=> Ct.obs; placeholder-text: "Ex.: pago com PIX, código…"; accepted => { Ct.salvar(); } }
+    }
+    Rodape {
+        salvar: Ct.editando != "" ? "Salvar alteração" : "Adicionar";
+        ok => { Ct.salvar(); }
+        cancelar => { Form.aberto = ""; Ct.cancelar(); }
+    }
+}
+
+component Lote inherits VerticalLayout {
+    spacing: 12px;
+    Linha {
+        Campo {
+            horizontal-stretch: 2;
+            rotulo: "Descrição";
+            erro-se: "Escreva a descrição";
+            CampoTexto {
+                primeiro: true;
+                text <=> Ct.l-desc;
+                placeholder-text: "Ex.: Geladeira";
+                changed has-focus => { if !self.has-focus { Ct.l-desc-pronta(); } }
+            }
+        }
+        Campo { rotulo: "Categoria"; ComboBox { model: Ct.cats-form; current-index <=> Ct.l-cat; } }
+    }
+    Linha {
+        Campo { rotulo: "Valor de cada parcela (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.l-valor; } }
+        Campo { rotulo: "Vencimento da parcela inicial"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.l-venc; } }
+        Campo { rotulo: "Repetição"; ComboBox { model: ["Mensal", "Quinzenal", "Semanal"]; current-index <=> Ct.l-rep; } }
+    }
+    Linha {
+        Campo { rotulo: "Começar na parcela"; erro-se: "A parcela inicial"; CampoTexto { text <=> Ct.l-ini; input-type: number; } }
+        Campo { rotulo: "Total de parcelas"; CampoTexto { text <=> Ct.l-qtd; input-type: number; accepted => { Ct.gerar-previa(); } } }
+        Campo { rotulo: "Pagar pela conta"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.l-banco; } }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 10px;
+        if Ct.previa.length == 0: Botao { texto: "Cancelar"; clicked => { Form.aberto = ""; Ct.cancelar-lote(); } }
+        Botao { texto: "Gerar prévia"; primario: Ct.previa.length == 0; clicked => { Ct.gerar-previa(); } }
+    }
+    if Ct.previa.length > 0: VerticalLayout {
+        spacing: 6px;
+        Text { text: "Confira e ajuste datas e valores antes de criar. Use × para tirar uma parcela."; color: Tema.apagado; wrap: word-wrap; }
+        Linha {
+            Text { width: 32px; text: "#"; color: Tema.apagado; font-weight: 600; }
+            Text { horizontal-stretch: 3; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
+            Text { horizontal-stretch: 1.3; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
+            Text { horizontal-stretch: 1.3; text: "Valor (R$)"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+            Rectangle { width: 40px; }
+        }
+        for p[i] in Ct.previa: Linha {
+            TextoIcone { width: 32px; txt: i + 1; color: Tema.apagado; vertical-alignment: center; }
+            LineEdit {
+                horizontal-stretch: 3;
+                text: p.desc;
+                accessible-label: "Descrição da parcela " + (i + 1);
+                edited(t) => { Ct.previa-mudou(i, "desc", t); }
+            }
+            LineEdit {
+                horizontal-stretch: 1.3;
+                text: p.venc;
+                accessible-label: "Vencimento da parcela " + (i + 1);
+                edited(t) => { Ct.previa-mudou(i, "venc", t); }
+            }
+            LineEdit {
+                horizontal-stretch: 1.3;
+                text: p.valor;
+                horizontal-alignment: right;
+                accessible-label: "Valor da parcela " + (i + 1);
+                edited(t) => { Ct.previa-mudou(i, "valor", t); }
+            }
+            Acao { width: 40px; texto: "×"; letra: Tema.tamanho * 1.5; descricao: "Tirar parcela " + (i + 1); clicked => { Ct.tirar-previa(i); } }
+        }
+        Linha {
+            Text { text: "Total"; color: Tema.texto; font-weight: 700; }
+            Dinheiro { valor: Ct.previa-total; font-weight: 700; }
+            Rectangle { width: 40px; }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Botao { texto: "Cancelar"; clicked => { Form.aberto = ""; Ct.cancelar-lote(); } }
+            Botao { texto: "Criar " + Ct.previa.length + " conta(s)"; primario: true; clicked => { Ct.criar-lote(); } }
+        }
+    }
+}
+
+component FormConta inherits Janela {
+    titulo: Ct.editando != "" ? Ct.editando : "🧾 Lançar conta a pagar";
+    cancelar => { Form.aberto = ""; Ct.cancelar(); }
+    if Ct.editando == "": Segmento {
+        opcoes: ["➕ Uma conta", "📚 Cadastro em lote (parcelas)"];
+        atual: Ct.modo;
+        escolher(i) => { Form.erro = ""; Ct.modo = i; }
+    }
+    if Ct.modo == 1 && Ct.editando == "": Lote { }
+    if Ct.modo == 0 || Ct.editando != "": UmaConta { }
+}
+
+component FormReceb inherits Janela {
+    titulo: Rb.editando ? "✏️ Editar entrada" : "📥 Nova entrada a receber";
+    cancelar => { Form.aberto = ""; Rb.cancelar(); }
+    Linha {
+        Campo { rotulo: "Fonte"; ComboBox { model: Rb.fontes; current-index <=> Rb.fonte; } }
+        Campo {
+            horizontal-stretch: 2;
+            rotulo: "Descrição";
+            CampoTexto {
+                primeiro: true;
+                text <=> Rb.desc;
+                placeholder-text: "Ex.: Salário de novembro";
+                changed has-focus => { if !self.has-focus { Rb.desc-pronta(); } }
+            }
+        }
+    }
+    Linha {
+        Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Rb.valor; } }
+        Campo { rotulo: "Previsão de recebimento"; erro-se: "Escreva a previsão"; CampoData { text <=> Rb.data; accepted => { Rb.salvar(); } } }
+        Campo { rotulo: "Recebe na conta"; erro-se: "Escolha em que conta"; ComboBox { model: Rb.bancos; current-index <=> Rb.banco; } }
+    }
+    Rodape {
+        salvar: Rb.editando ? "Salvar alteração" : "Adicionar";
+        ok => { Rb.salvar(); }
+        cancelar => { root.cancelar(); }
+    }
+}
+
+component FormComissao inherits Janela {
+    titulo: Cm.editando ? "✏️ Editar comissão" : "🤝 Nova comissão";
+    cancelar => { Form.aberto = ""; Cm.cancelar(); }
+    Linha {
+        Campo { rotulo: "Plataforma"; ComboBox { model: Cm.fontes; current-index <=> Cm.fonte; } }
+        Campo {
+            horizontal-stretch: 2;
+            rotulo: "Produto";
+            erro-se: "Escreva o produto";
+            CampoTexto { primeiro: true; text <=> Cm.produto; placeholder-text: "Ex.: Perfume Essencial"; }
+        }
+    }
+    Linha {
+        Campo { rotulo: "Valor da venda (R$)"; CampoValor { text <=> Cm.venda; mudou => { Cm.calcular("venda"); } } }
+        Campo { rotulo: "% de comissão"; erro-se: "Escreva o percentual"; CampoTexto { text <=> Cm.pct; placeholder-text: "Ex.: 30"; edited => { Cm.calcular("pct"); } } }
+        Campo { rotulo: "Comissão (R$)"; erro-se: "Informe a comissão"; CampoValor { text <=> Cm.valor; mudou => { Cm.calcular("valor"); } } }
+    }
+    Linha {
+        Campo { rotulo: "Data (recebimento)"; erro-se: "Escreva a data"; CampoData { text <=> Cm.data; accepted => { Cm.salvar(); } } }
+        Campo { rotulo: "Recebe na conta"; ComboBox { model: Cm.bancos; current-index <=> Cm.banco; } }
+        Campo {
+            rotulo: "Situação";
+            Segmento {
+                opcoes: ["⏳ A receber", "✅ Recebido"];
+                atual: Cm.sit;
+                escolher(i) => { Cm.sit = i; }
+            }
+        }
+    }
+    Dica { txt: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). Cada comissão também entra em “A receber” e nos relatórios."; }
+    Rodape {
+        salvar: Cm.editando ? "Salvar alteração" : "Adicionar";
+        ok => { Cm.salvar(); }
+        cancelar => { root.cancelar(); }
+    }
+}
+
+component FormCompra inherits Janela {
+    titulo: "💳 Nova compra no cartão";
+    cancelar => { Form.aberto = ""; }
+    Linha {
+        Campo { horizontal-stretch: 1; rotulo: "Cartão"; erro-se: "Cadastre um cartão"; ComboBox { model: Cc.cartoes-form; current-index <=> Cc.cartao; } }
+        Campo { horizontal-stretch: 2; rotulo: "Descrição"; erro-se: "Escreva a descrição"; CampoTexto { primeiro: true; text <=> Cc.desc; placeholder-text: "Ex.: Mercado"; } }
+        Campo { horizontal-stretch: 1; rotulo: "Categoria"; ComboBox { model: Cc.cats-form; current-index <=> Cc.cat; } }
+    }
+    Linha {
+        Campo { rotulo: "Valor total (R$)"; erro-se: "Informe o valor"; CampoValor { text <=> Cc.valor; } }
+        Campo { rotulo: "Data da compra"; erro-se: "Escreva a data"; CampoData { text <=> Cc.data; } }
+        Campo { rotulo: "Parcelas"; CampoTexto { text <=> Cc.parcelas; input-type: number; accepted => { Cc.adicionar-compra(); } } }
+    }
+    Dica { txt: "A compra cai na fatura certa pelo dia de fechamento do cartão. Cada fatura vira uma conta a pagar automática (“💳 Fatura …”), com o valor sempre atualizado."; }
+    Rodape { ok => { Cc.adicionar-compra(); } cancelar => { root.cancelar(); } }
+}
+
+component FormCartao inherits Janela {
+    titulo: "💳 Novo cartão";
+    cancelar => { Form.aberto = ""; }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Nome do cartão"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Cc.nome; placeholder-text: "Ex.: Nubank Roxinho"; } }
+        Campo { horizontal-stretch: 1; rotulo: "Limite (R$, opcional)"; erro-se: "Escreva o limite"; CampoValor { text <=> Cc.limite; } }
+    }
+    Linha {
+        Campo { rotulo: "Dia do fechamento"; erro-se: "Dias de fechamento"; CampoTexto { text <=> Cc.fecha; input-type: number; } }
+        Campo { rotulo: "Dia do vencimento"; CampoTexto { text <=> Cc.vence; input-type: number; accepted => { Cc.adicionar-cartao(); } } }
+        Campo { horizontal-stretch: 2; rotulo: "Paga pela conta"; ComboBox { model: Cc.bancos-form; current-index <=> Cc.banco; } }
+    }
+    Rodape { ok => { Cc.adicionar-cartao(); } cancelar => { root.cancelar(); } }
+}
+
+component FormBanco inherits Janela {
+    titulo: "🏦 Nova conta bancária";
+    cancelar => { Form.aberto = ""; }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Banco / apelido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Bc.nome; placeholder-text: "Ex.: Nubank"; } }
+        Campo { rotulo: "Tipo"; ComboBox { model: TiposConta.lista; current-index <=> Bc.tipo; } }
+    }
+    Linha {
+        Campo { rotulo: "Agência"; CampoTexto { text <=> Bc.agencia; } }
+        Campo { rotulo: "Conta"; CampoTexto { text <=> Bc.conta; } }
+        Campo { rotulo: "Saldo inicial (R$)"; erro-se: "Escreva o saldo"; CampoValor { text <=> Bc.inicial; } }
+        Campo { rotulo: "Saldo do dia (início do controle)"; erro-se: "Escreva o dia"; CampoData { text <=> Bc.dia; accepted => { Bc.adicionar(); } } }
+    }
+    Dica { txt: "Saldo atual = saldo inicial + entradas recebidas − contas pagas − valor guardado em aplicações e caixinhas desta conta, contando só a partir do dia do saldo inicial."; }
+    Rodape { ok => { Bc.adicionar(); } cancelar => { root.cancelar(); } }
+}
+
+component FormFavorecido inherits Janela {
+    titulo: "👥 Nova conta de quem eu pago";
+    cancelar => { Form.aberto = ""; }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Bc.f-nome; placeholder-text: "Ex.: João Pintor"; } }
+        Campo { rotulo: "CPF ou CNPJ"; erro-se: "CPF tem 11"; CampoTexto { text <=> Bc.f-doc; } }
+        Campo { rotulo: "Banco"; CampoTexto { text <=> Bc.f-banco; } }
+    }
+    Linha {
+        Campo { rotulo: "Tipo"; ComboBox { model: TiposConta.lista; current-index <=> Bc.f-tipo; } }
+        Campo { rotulo: "Agência"; CampoTexto { text <=> Bc.f-agencia; } }
+        Campo { rotulo: "Conta"; CampoTexto { text <=> Bc.f-conta; accepted => { Bc.adicionar-fav(); } } }
+    }
+    Rodape { ok => { Bc.adicionar-fav(); } cancelar => { root.cancelar(); } }
+}
+
+component FormAplic inherits Janela {
+    titulo: Ap.cofre ? "🐷 Novo cofrinho" : "📈 Nova aplicação";
+    cancelar => { Form.aberto = ""; }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Nome"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Ap.nome; placeholder-text: "Ex.: Reserva de emergência"; } }
+        if !Ap.cofre: Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
+        Campo { horizontal-stretch: 2; rotulo: "Conta de origem"; ComboBox { model: Ap.bancos; current-index <=> Ap.banco; } }
+    }
+    Linha {
+        Campo { rotulo: "Meta (R$, opcional)"; erro-se: "Escreva a meta"; CampoValor { text <=> Ap.meta; } }
+        Campo { rotulo: "Alcançar a meta até (opcional)"; erro-se: "Escreva o prazo"; CampoTexto { text <=> Ap.prazo; placeholder-text: "mm/aaaa"; } }
+        Campo { rotulo: "Valor inicial (R$)"; erro-se: "Escreva o valor inicial"; CampoValor { text <=> Ap.inicial; accepted => { Ap.adicionar(); } } }
+    }
+    Rodape { ok => { Ap.adicionar(); } cancelar => { root.cancelar(); } }
+}
+
+component FormPix inherits Janela {
+    titulo: "⚡ Nova chave PIX";
+    cancelar => { Form.aberto = ""; }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Px.nome; } }
+        Campo { rotulo: "Esta chave é"; ComboBox { model: ["Minha chave", "De terceiros"]; current-index <=> Px.dono; } }
+    }
+    Linha {
+        Campo { rotulo: "Tipo"; ComboBox { model: Px.tipos; current-index <=> Px.tipo; } }
+        Campo { horizontal-stretch: 2; rotulo: "Chave"; erro-se: "Chave inválida"; CampoTexto { text <=> Px.chave; } }
+        Campo { horizontal-stretch: 2; rotulo: "Banco"; CampoTexto { text <=> Px.banco; accepted => { Px.adicionar(); } } }
+    }
+    Dica { txt: "Cadastro só para controle: o app não faz pagamentos."; }
+    Rodape { ok => { Px.adicionar(); } cancelar => { root.cancelar(); } }
+}
+
+component FormLoja inherits Janela {
+    titulo: "🏪 Novo estabelecimento";
+    cancelar => { Form.aberto = ""; }
+    Campo { rotulo: "Nome"; erro-se: "Es"; CampoTexto { primeiro: true; text <=> Lj.nome; placeholder-text: "Ex.: Supermercado Bom Preço"; } }
+    Linha {
+        Campo { rotulo: "CNPJ (opcional)"; erro-se: "O CNPJ"; CampoTexto { text <=> Lj.cnpj; placeholder-text: "00.000.000/0000-00"; accepted => { Lj.adicionar(); } } }
+        Campo { rotulo: "Categoria das compras"; ComboBox { model: Lj.cats; current-index <=> Lj.cat; } }
+    }
+    Dica { txt: "Ao importar uma nota fiscal, o app reconhece o estabelecimento pelo CNPJ, usa o nome daqui e já põe a categoria. Lojas novas das notas entram aqui sozinhas."; }
+    Rodape { ok => { Lj.adicionar(); } cancelar => { root.cancelar(); } }
+}
+
+export component Formularios inherits Rectangle {
+    if Form.aberto == "contas": FormConta { }
+    if Form.aberto == "receb": FormReceb { }
+    if Form.aberto == "comissoes": FormComissao { }
+    if Form.aberto == "cartoes": FormCompra { }
+    if Form.aberto == "cartao": FormCartao { }
+    if Form.aberto == "bancos": FormBanco { }
+    if Form.aberto == "favorecido": FormFavorecido { }
+    if Form.aberto == "aplic": FormAplic { }
+    if Form.aberto == "pix": FormPix { }
+    if Form.aberto == "lojas": FormLoja { }
+}

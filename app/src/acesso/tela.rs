@@ -378,6 +378,7 @@ fn ligar_sessao(ui: &Principal) {
                 ac.set_pin_erro(SharedString::new());
                 ac.set_fase("app".into());
                 ui.invoke_focar();
+                crate::rotina::atender_pedido(&ui, &est);
             }
             ResultadoPin::Errado => ac.set_pin_erro("PIN incorreto.".into()),
             ResultadoPin::Espere(s) => {
@@ -522,6 +523,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     // e, uma vez, o Windows Hello para recuperar a senha
     oferecer_hello(ui, &mut e);
     drop(e);
+    // e o que foi pedido no ícone perto do relógio
+    crate::rotina::atender_pedido(ui, &est);
     // se o tablet gravou algo mais novo na pasta da sincronização, oferece carregar
     crate::telas::config::sync::verificar(ui, &est);
     // e as novidades, na primeira vez numa versão nova
@@ -556,6 +559,7 @@ pub(crate) fn voltar_ao_acesso(ui: &Principal) {
     ac.set_em_demo(false);
     ac.set_tem_pin(false);
     ac.set_boas_vindas(false);
+    servicos::esvaziar_forms(ui);
     // a tela de acesso não é de nenhum perfil: volta à aparência padrão
     crate::tema::atualizar(ui, &fc_core::entidades::Extras::new());
     ac.set_fase("acesso".into());

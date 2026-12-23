@@ -2,6 +2,7 @@
 // comuns (busca Ctrl+K, confirmação, aviso). A lógica fica no Rust (src/main.rs e src/telas/).
 // as 24 fontes de Configurações › Cores e fonte (licenças OFL ao lado de cada arquivo)
 import "../fonts/cinzel.ttf";
+import { TextoIcone } from "icone.slint";
 import "../fonts/comfortaa.ttf";
 import "../fonts/cormorant-garamond.ttf";
 import "../fonts/dm-sans.ttf";
@@ -29,7 +30,9 @@ import { Button, Palette } from "std-widgets.slint";
 import { Tema, Aparencia, TemaPronto, Amostra } from "tema.slint";
 import { Menu, GrupoMenu, ItemMenu } from "menu.slint";
 import { Barra } from "barra.slint";
-import { Aviso, Confirmar, Busca, ResultadoBusca } from "comum.slint";
+import { Icones } from "icone.slint";
+import { Aviso, Confirmar, Busca, ResultadoBusca, Botao, Form, Mascara, Digitado } from "comum.slint";
+import { Formularios } from "formularios.slint";
 import { Conteudo } from "telas.slint";
 import { Acesso, Cadeado, Ac, PerfilAntigo } from "telas/acesso.slint";
 import { BoasVindas } from "telas/primeira.slint";
@@ -51,7 +54,7 @@ import { Sd } from "telas/saldos.slint";
 import { Ex } from "telas/extrato.slint";
 import { Pn, ItemBloco } from "telas/painel.slint";
 import { Rl, LinhaRl } from "telas/relatorio.slint";
-import { Cf, Opcao, SecaoCf } from "telas/config.slint";
+import { Cf, MenuConfig, Opcao, SecaoCf } from "telas/config.slint";
 import { CfSeg } from "telas/cfg-seguranca.slint";
 import { CfDados, InfoPar } from "telas/cfg-dados.slint";
 import { Sb } from "telas/sobre.slint";
@@ -72,7 +75,7 @@ import { CfAjuda } from "telas/cfg-ajuda.slint";
 import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, ListaEuV } from "telas/cfg-eu.slint";
 import { Resumo } from "comum.slint";
 
-export { Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, En, Cg, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Mt, LinhaMotivo, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
+export { Form, Mascara, Digitado, Icones, Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, En, Cg, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Mt, LinhaMotivo, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
 
 export component Principal inherits Window {
     title: "Fechou a Conta!";
@@ -96,6 +99,9 @@ export component Principal inherits Window {
     in property <string> mes-rotulo;
     in property <string> tela: "painel";
     in property <string> vis;
+    // botão de cadastrar ao lado do título ("" = a tela não tem) e o atalho dele
+    in property <string> novo;
+    in property <string> novo-atalho;
     callback ir-para(string, string);
     callback mudar-mes(int);
     // tecla, ctrl, alt → true se virou atalho
@@ -115,6 +121,8 @@ export component Principal inherits Window {
     in-out property <bool> busca-visivel;
     in property <[ResultadoBusca]> resultados;
     callback buscar(string);
+    // menu do ícone perto do relógio: "abrir", "pagar", "aviso" ou "backup"
+    callback bandeja(string);
 
     public function focar() { teclado.focus(); }
     // largura copiada num handler: ler root.width direto numa propriedade faz laço com o layout
@@ -122,6 +130,8 @@ export component Principal inherits Window {
     changed width => { root.largura = self.width; }
 
     teclado := FocusScope {
+        // escondido na entrada e no bloqueio pelo PIN: senão cliques e Tab chegariam às telas de trás
+        visible: Ac.fase == "app";
         key-pressed(e) => {
             if root.tecla(
                 e.text == Key.LeftArrow ? "Left" : e.text == Key.RightArrow ? "Right" : e.text == Key.Escape ? "Esc" : e.text,
@@ -155,18 +165,31 @@ export component Principal inherits Window {
                     vis: root.vis;
                     ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
                 }
+                if root.tela == "config": MenuConfig { }
                 VerticalLayout {
-                    VerticalLayout {
+                    // as Configurações têm o título da própria seção
+                    if root.tela != "config": VerticalLayout {
                         padding-left: 28px;
                         padding-right: 28px;
                         padding-top: 12px;
                         padding-bottom: -8px;
-                        Text {
-                            text: root.titulo;
-                            font-size: Tema.tamanho * 1.6;
-                            font-weight: 800;
-                            color: Tema.texto;
-                            wrap: word-wrap;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            TextoIcone {
+                                horizontal-stretch: 1;
+                                txt: root.titulo;
+                                font-size: Tema.tamanho * 1.6;
+                                font-weight: 800;
+                                color: Tema.texto;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            if root.novo != "": Botao {
+                                texto: root.novo;
+                                atalho: root.novo-atalho;
+                                primario: true;
+                                clicked => { Form.aberto = root.tela; }
+                            }
                         }
                     }
                     if Ac.boas-vindas && root.tela == "painel": VerticalLayout {
@@ -183,8 +206,8 @@ export component Principal inherits Window {
         }
     }
 
-    // lançar uma conta de qualquer tela
-    if root.tela != "contas" || root.vis != "cad": Rectangle {
+    // lançar uma conta; só no Dashboard: nas outras telas cobria o fim das tabelas
+    if root.tela == "painel" && Ac.fase == "app": Rectangle {
         width: 52px;
         height: 52px;
         x: root.width - self.width - 28px;
@@ -198,6 +221,10 @@ export component Principal inherits Window {
         fab := TouchArea { clicked => { root.ir-para("contas", "cad"); teclado.focus(); } mouse-cursor: pointer; }
         Text { text: "+"; color: Tema.sobre-destaque; font-size: 30px; font-weight: 400; horizontal-alignment: center; vertical-alignment: center; }
     }
+
+    if Ac.fase == "app": Formularios { }
+    property <string> formulario: Form.aberto;
+    changed formulario => { if self.formulario == "" { teclado.focus(); } }
 
     if root.busca-visivel: Busca {
         resultados: root.resultados;

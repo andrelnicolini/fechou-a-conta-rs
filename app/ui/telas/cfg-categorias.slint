@@ -1,6 +1,7 @@
 // Configurações › Categorias e entradas: subcategorias, regras aprendidas e entradas fixas (lembrete sem valor).
 // A lógica fica em src/telas/config/categorias.rs.
 import { ComboBox, LineEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Campo } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
@@ -30,7 +31,7 @@ component Linha inherits Rectangle {
 }
 
 // larguras só pelo stretch, para as colunas ficarem iguais em todas as linhas
-component Titulo inherits Text {
+component Titulo inherits TextoIcone {
     min-width: 0;
     preferred-width: 0;
     color: Tema.apagado;
@@ -38,7 +39,7 @@ component Titulo inherits Text {
     vertical-alignment: center;
 }
 
-component Celula inherits Text {
+component Celula inherits TextoIcone {
     min-width: 0;
     preferred-width: 0;
     color: Tema.texto;
@@ -50,12 +51,12 @@ export component SecaoCategorias inherits VerticalLayout {
     spacing: 16px;
     Bloco {
         titulo: "🗂️ Subcategorias";
-        Dica { text: "Escolha o grupo de cada categoria. Ex.: Aluguel e Condomínio dentro de Moradia. Para criar categorias, use Cadastros › Categorias e orçamentos."; }
+        Dica { txt: "Escolha o grupo de cada categoria. Ex.: Aluguel e Condomínio dentro de Moradia. Para criar categorias, use Cadastros › Categorias e orçamentos."; }
         HorizontalLayout {
             spacing: 12px;
-            Titulo { text: "Categoria"; horizontal-stretch: 2; }
-            Titulo { text: "Fica dentro de"; horizontal-stretch: 2; }
-            Titulo { text: "Contas"; horizontal-stretch: 0.6; horizontal-alignment: right; }
+            Titulo { txt: "Categoria"; horizontal-stretch: 2; }
+            Titulo { txt: "Fica dentro de"; horizontal-stretch: 2; }
+            Titulo { txt: "Contas"; horizontal-stretch: 0.6; horizontal-alignment: right; }
         }
         VerticalLayout {
             for s[i] in CfCats.subcats: VerticalLayout {
@@ -63,17 +64,17 @@ export component SecaoCategorias inherits VerticalLayout {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 12px;
-                    Celula { text: s.nome; horizontal-stretch: 2; }
-                    if s.grupo: Celula { text: "Já é um grupo"; color: Tema.apagado; horizontal-stretch: 2; }
+                    Celula { txt: s.nome; horizontal-stretch: 2; }
+                    if s.grupo: Celula { txt: "Já é um grupo"; color: Tema.apagado; horizontal-stretch: 2; }
                     if !s.grupo: ComboBox {
                         horizontal-stretch: 2;
-                        min-width: 160px;
+                        min-width: 0;
                         preferred-width: 0;
                         model: s.opcoes;
                         current-index: s.pai;
                         selected => { CfCats.grupo(i, self.current-index); }
                     }
-                    Celula { text: s.contas; horizontal-stretch: 0.6; horizontal-alignment: right; }
+                    Celula { txt: s.contas; horizontal-stretch: 0.6; horizontal-alignment: right; }
                 }
                 Linha { }
             }
@@ -81,7 +82,7 @@ export component SecaoCategorias inherits VerticalLayout {
     }
     Bloco {
         titulo: "🧠 Regras aprendidas";
-        Dica { text: "Quando você escolhe a categoria de uma descrição, o app aprende e sugere da próxima vez. Corrija ou apague aqui."; }
+        Dica { txt: "Quando você escolhe a categoria de uma descrição, o app aprende e sugere da próxima vez. Corrija ou apague aqui."; }
         HorizontalLayout {
             spacing: 12px;
             Campo {
@@ -104,7 +105,7 @@ export component SecaoCategorias inherits VerticalLayout {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 12px;
-                    Celula { text: r.chave; horizontal-stretch: 2; }
+                    Celula { txt: r.chave; horizontal-stretch: 2; }
                     ComboBox {
                         horizontal-stretch: 2;
                         min-width: 160px;
@@ -121,12 +122,12 @@ export component SecaoCategorias inherits VerticalLayout {
     }
     Bloco {
         titulo: "🔁 Entradas fixas (lembrete sem valor)";
-        Dica { text: "Para entradas que chegam todo mês com valor diferente (salário, comissão): o app lembra de lançar no dia escolhido, sem inventar o valor. Vazio = sem lembrete."; }
+        Dica { txt: "Para entradas que chegam todo mês com valor diferente (salário, comissão): o app lembra de lançar no dia escolhido, sem inventar o valor. Vazio = sem lembrete."; }
         HorizontalLayout {
             spacing: 12px;
-            Titulo { text: "Fonte"; horizontal-stretch: 2; }
-            Titulo { text: "Lembrar todo dia"; horizontal-stretch: 1; }
-            Titulo { text: "Entradas"; horizontal-stretch: 0.6; horizontal-alignment: right; }
+            Titulo { txt: "Fonte"; horizontal-stretch: 2; }
+            Titulo { txt: "Lembrar todo dia"; horizontal-stretch: 1; }
+            Titulo { txt: "Entradas"; horizontal-stretch: 0.6; horizontal-alignment: right; }
         }
         VerticalLayout {
             for f[i] in CfCats.fontes: VerticalLayout {
@@ -134,7 +135,7 @@ export component SecaoCategorias inherits VerticalLayout {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 12px;
-                    Celula { text: f.nome; horizontal-stretch: 2; }
+                    Celula { txt: f.nome; horizontal-stretch: 2; }
                     LineEdit {
                         horizontal-stretch: 1;
                         min-width: 80px;
@@ -148,7 +149,7 @@ export component SecaoCategorias inherits VerticalLayout {
                             if !self.has-focus { CfCats.dia(i, self.text); }
                         }
                     }
-                    Celula { text: f.entradas; horizontal-stretch: 0.6; horizontal-alignment: right; }
+                    Celula { txt: f.entradas; horizontal-stretch: 0.6; horizontal-alignment: right; }
                 }
                 Linha { }
             }

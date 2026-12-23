@@ -2,6 +2,7 @@
 //! o renderizador. O `unsafe` do app fica só aqui (chamadas diretas da API do Windows), cada um com o seu porquê.
 #![allow(unsafe_code)]
 
+mod bandeja;
 pub mod hello;
 
 use std::cell::RefCell;
@@ -179,7 +180,13 @@ thread_local! {
 pub fn mostrar_janela(ui: &Principal) {
     let _ = ui.show();
     ui.window().set_minimized(false);
-    ui.window().set_maximized(true);
+    // só depois que a janela existe: pedido antes, o Windows a marca como maximizada mas a deixa no tamanho comum
+    let fraca = ui.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(1), move || {
+        if let Some(ui) = fraca.upgrade() {
+            ui.window().set_maximized(true);
+        }
+    });
     #[cfg(windows)]
     win::frente();
     BANDEJA.with(|b| b.borrow_mut().take());
@@ -217,42 +224,9 @@ pub fn atender_chamadas(fraca: slint::Weak<Principal>) {
     let _ = fraca;
 }
 
-/// `--minimizado`: ícone perto do relógio com "Abrir" e "Sair"; clicar nele também abre.
+/// `--minimizado`: só o ícone perto do relógio, com o menu; clicar nele abre a janela.
 pub fn iniciar_bandeja(fraca: &slint::Weak<Principal>) -> Result<(), String> {
-    use tray_icon::menu::{Menu, MenuEvent, MenuItem};
-    use tray_icon::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-
-    let img = image::load_from_memory(include_bytes!("../../ui/imagens/icone.png")).map_err(|e| e.to_string())?;
-    let img = image::imageops::thumbnail(&img.to_rgba8(), 32, 32);
-    let icone = tray_icon::Icon::from_rgba(img.into_raw(), 32, 32).map_err(|e| e.to_string())?;
-    let abrir = MenuItem::new("Abrir", true, None);
-    let sair = MenuItem::new("Sair", true, None);
-    let menu = Menu::new();
-    menu.append_items(&[&abrir, &sair]).map_err(|e| e.to_string())?;
-    let (id_abrir, id_sair) = (abrir.id().clone(), sair.id().clone());
-    let f = fraca.clone();
-    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |ev: MenuEvent| {
-        if ev.id == id_abrir {
-            let _ = f.upgrade_in_event_loop(|ui| mostrar_janela(&ui));
-        } else if ev.id == id_sair {
-            let _ = slint::invoke_from_event_loop(|| {
-                let _ = slint::quit_event_loop();
-            });
-        }
-    })));
-    let f = fraca.clone();
-    TrayIconEvent::set_event_handler(Some(move |ev: TrayIconEvent| {
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
-            let _ = f.upgrade_in_event_loop(|ui| mostrar_janela(&ui));
-        }
-    }));
-    let icone = TrayIconBuilder::new()
-        .with_tooltip(NOME)
-        .with_icon(icone)
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(false)
-        .build()
-        .map_err(|e| e.to_string())?;
+    let icone = bandeja::criar(fraca)?;
     BANDEJA.with(|b| *b.borrow_mut() = Some(icone));
     Ok(())
 }

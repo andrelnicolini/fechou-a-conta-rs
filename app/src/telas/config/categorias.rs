@@ -7,7 +7,7 @@ use fc_core::regras::categorizacao::{aprender, chave_desc};
 use slint::{ComponentHandle, SharedString};
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, modelo};
+use crate::telas::comum::{gravar, modelo, opcoes};
 use crate::telas::contas::cats_em_ordem;
 use crate::telas::entradas;
 use crate::{CfCats, LinhaFonteCfg, LinhaRegra, LinhaSubcat, Principal, servicos};
@@ -25,7 +25,7 @@ fn regras_em_ordem(d: &Dados) -> Vec<usize> {
 }
 
 fn nomes(primeiro: Option<&str>, l: impl Iterator<Item = String>) -> slint::ModelRc<SharedString> {
-    modelo(primeiro.map(String::from).into_iter().chain(l).map(SharedString::from).collect())
+    opcoes(primeiro.map(String::from).into_iter().chain(l).map(SharedString::from).collect())
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {

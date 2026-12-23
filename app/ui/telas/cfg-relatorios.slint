@@ -1,8 +1,9 @@
 // Configurações › Relatórios e planilhas: o que vai no PDF, a pasta do relatório automático e "Exportar para Excel".
 // A lógica fica em src/telas/config/relatorios.rs.
 import { LineEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Marcar } from "../comum.slint";
+import { Botao, Campo, Marcar, CampoData } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 import { ColunaVis } from "cfg-listas.slint";
 
@@ -20,26 +21,29 @@ export component SecaoRelatorios inherits VerticalLayout {
     spacing: 16px;
     Bloco {
         titulo: "📄 O que vai no relatório em PDF";
-        for p[i] in CfRel.partes: Marcar {
-            min-height: 32px;
-            text: p.rotulo;
-            checked: p.ver;
-            toggled => { CfRel.parte(i, self.checked); }
+        VerticalLayout {
+            for p[i] in CfRel.partes: Marcar {
+                chave: true;
+                min-height: 32px;
+                text: p.rotulo;
+                checked: p.ver;
+                toggled => { CfRel.parte(i, self.checked); }
+            }
         }
         HorizontalLayout {
             padding-top: 6px;
             spacing: 12px;
             Botao { texto: "📁 Pasta do relatório automático…"; clicked => { CfRel.escolher-pasta(); } }
-            Text { text: CfRel.info-pasta; color: Tema.apagado; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+            TextoIcone { txt: CfRel.info-pasta; color: Tema.apagado; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
         }
     }
     Bloco {
         titulo: "📊 Exportar para Excel";
-        Dica { text: "Gera planilhas (CSV, abrem direto no Excel) para o contador ou a declaração do Imposto de Renda."; }
+        Dica { txt: "Gera planilhas (CSV, abrem direto no Excel) para o contador ou a declaração do Imposto de Renda."; }
         HorizontalLayout {
             spacing: 12px;
-            Campo { rotulo: "De"; LineEdit { text <=> CfRel.de; placeholder-text: "dd/mm/aaaa"; } }
-            Campo { rotulo: "Até"; LineEdit { text <=> CfRel.ate; placeholder-text: "dd/mm/aaaa"; } }
+            Campo { rotulo: "De"; CampoData { text <=> CfRel.de; } }
+            Campo { rotulo: "Até"; CampoData { text <=> CfRel.ate; } }
         }
         HorizontalLayout {
             alignment: start;

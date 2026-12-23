@@ -1,6 +1,7 @@
 // Peças comuns: tela vazia (até o passo dono preencher), aviso (toast), confirmação e busca rápida (Ctrl+K).
 import { Button, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
+import { Icone, TextoIcone } from "icone.slint";
 
 // Botão da casa: o "primary" do Fluent usa a cor de destaque do Windows (azul); aqui segue o Tema.
 export component Botao inherits Rectangle {
@@ -8,21 +9,44 @@ export component Botao inherits Rectangle {
     in property <bool> primario;
     in property <bool> ativo: true;
     callback clicked();
-    min-width: rotulo.preferred-width + 32px;
-    min-height: 38px;
-    border-radius: 8px;
+    // para leitor de tela quando o botão só tem um símbolo
+    in property <string> descricao;
+    accessible-role: button;
+    accessible-label: root.descricao != "" ? root.descricao : root.texto;
+    accessible-enabled: root.ativo;
+    accessible-action-default => { if root.ativo { root.clicked(); } }
+    // atalho do teclado, em letra menor à direita ("Ctrl + N")
+    in property <string> atalho;
+    // ao lado de um texto fica do tamanho do rótulo, sem esticar
+    horizontal-stretch: 0;
+    min-width: rotulo.preferred-width + (root.atalho == "" ? 26px : dica.preferred-width + 36px);
+    min-height: 34px;
+    border-radius: Tema.raio;
     opacity: root.ativo ? 1 : 0.55;
     background: root.primario
         ? (toque.pressed ? Tema.destaque.darker(25%) : toque.has-hover && root.ativo ? Tema.destaque.darker(12%) : Tema.destaque)
         : (toque.pressed ? Tema.borda : toque.has-hover && root.ativo ? Tema.fundo : Tema.superficie);
     border-width: root.primario ? 0 : 1px;
-    border-color: Tema.borda;
-    rotulo := Text {
-        text: root.texto;
-        color: root.primario ? Tema.sobre-destaque : Tema.texto;
+    // excluir: vermelho ao passar o mouse
+    property <bool> lixo: root.texto.starts-with("🗑") && !root.primario && toque.has-hover && root.ativo;
+    border-color: root.lixo ? #dc2626 : Tema.borda;
+    animate background { duration: Tema.menos-anim ? 0ms : 120ms; }
+    rotulo := TextoIcone {
+        x: 0;
+        width: root.atalho == "" ? parent.width : parent.width - dica.preferred-width - 10px;
+        vertical-alignment: center;
+        txt: root.texto;
+        color: root.primario ? Tema.sobre-destaque : root.lixo ? #ef4444 : Tema.texto;
         font-weight: 600;
         horizontal-alignment: center;
-        vertical-alignment: center;
+    }
+    dica := Text {
+        visible: root.atalho != "";
+        x: parent.width - self.width - 13px;
+        text: root.atalho;
+        color: rotulo.color;
+        opacity: 0.75;
+        font-size: Tema.tamanho * 0.8;
     }
     toque := TouchArea {
         enabled: root.ativo;
@@ -37,6 +61,8 @@ export component Marcar inherits Rectangle {
     in property <string> text;
     // para leitor de tela quando a caixa não tem texto ao lado
     in property <string> descricao;
+    // desenha uma chave de liga/desliga em vez da caixa (Configurações)
+    in property <bool> chave;
     callback toggled();
     accessible-role: checkbox;
     accessible-checked: root.checked;
@@ -56,13 +82,22 @@ export component Marcar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 20px;
-                height: 20px;
-                border-radius: 5px;
-                background: root.checked ? Tema.destaque : Tema.superficie;
+                width: root.chave ? 42px : 20px;
+                height: root.chave ? 24px : 20px;
+                border-radius: root.chave ? 12px : 5px;
+                background: root.checked ? Tema.destaque : root.chave ? Tema.apagado.with-alpha(0.35) : Tema.superficie;
+                animate background { duration: Tema.menos-anim ? 0ms : 120ms; }
                 border-width: root.checked ? 0 : (foco.has-focus ? 2px : 1.5px);
                 border-color: foco.has-focus ? Tema.destaque : Tema.apagado;
-                Text { text: "✓"; visible: root.checked; color: Tema.sobre-destaque; font-size: 14px; font-weight: 800; }
+                if root.chave: Rectangle {
+                    x: root.checked ? parent.width - self.width - 3px : 3px;
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 9px;
+                    background: #ffffff;
+                    animate x { duration: Tema.menos-anim ? 0ms : 120ms; }
+                }
+                Text { text: "✓"; visible: root.checked && !root.chave; color: Tema.sobre-destaque; font-size: 14px; font-weight: 800; }
                 foco := FocusScope {
                     focus-on-click: false;
                     key-pressed(e) => {
@@ -75,12 +110,64 @@ export component Marcar inherits Rectangle {
                 }
             }
         }
-        if root.text != "": Text { text: root.text; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+        if root.text != "": TextoIcone { txt: root.text; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
     }
 }
 
 // Cartão de resumo do topo das telas (`cards` do original): rótulo, valor grande e detalhe.
-export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro: bool }
+// tom: 0 normal, 1 verde (recebido, pago), 2 vermelho (a pagar, vencido)
+export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro: bool, tom: int }
+
+// Situação de um lançamento: 0 em aberto, 1 paga ou recebida, 2 vencida ou atrasada, 3 vence hoje.
+export global Sit {
+    public pure function cor(sit: int) -> color {
+        return sit == 1 ? #16a34a : sit == 2 ? #dc2626 : sit == 3 ? #d97706 : #64748b;
+    }
+    public pure function conta(sit: int) -> string {
+        return sit == 1 ? "Paga" : sit == 2 ? "Vencida" : sit == 3 ? "Hoje" : "Em aberto";
+    }
+}
+
+// Etiqueta colorida da situação.
+export component Etiqueta inherits Rectangle {
+    in property <string> texto;
+    in property <color> cor;
+    border-radius: 4px;
+    background: root.cor.with-alpha(0.18);
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        Text { text: root.texto; color: Tema.escuro ? root.cor.mix(#ffffff, 0.5) : root.cor.mix(#000000, 0.8); font-size: Tema.tamanho * 0.88; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+// Moldura de cartão de uma linha de lista: vai dentro do Rectangle da linha, por baixo do conteúdo. Passa 8 px para
+// os lados (o respiro do quadro), assim as colunas continuam alinhadas com o cabeçalho.
+export component Moldura inherits Rectangle {
+    in property <bool> sobre;
+    in property <bool> escolhida;
+    in property <color> faixa: transparent;
+    Rectangle {
+        x: -8px;
+        y: 2px;
+        width: parent.width + 16px;
+        height: parent.height - 4px;
+        border-radius: Tema.raio;
+        border-width: 1px;
+        border-color: root.escolhida ? Tema.destaque : Tema.borda;
+        background: root.escolhida ? Tema.destaque.with-alpha(0.10) : root.sobre ? Tema.destaque.with-alpha(0.06) : transparent;
+        animate background { duration: Tema.menos-anim ? 0ms : 120ms; }
+        Rectangle {
+            x: 0;
+            width: 4px;
+            border-top-left-radius: Tema.raio;
+            border-bottom-left-radius: Tema.raio;
+            background: root.faixa;
+        }
+    }
+}
 
 // selo do banco (`bolinhaBanco`): a sigla do banco conhecido num retângulo arredondado, ou a inicial numa bolinha
 export component Selo inherits Rectangle {
@@ -94,8 +181,8 @@ export component Selo inherits Rectangle {
     background: root.fundo;
     border-width: 1px;
     border-color: #00000014;
-    rot := Text {
-        text: root.texto;
+    rot := TextoIcone {
+        txt: root.texto;
         color: root.letra;
         font-size: Tema.tamanho * (root.sigla ? 0.78 : 0.9);
         font-weight: 800;
@@ -111,18 +198,19 @@ export component Cartoes inherits FlexboxLayout {
     alignment: stretch;
     for c in root.itens: Rectangle {
         horizontal-stretch: 1;
-        min-width: max(190px, valor.preferred-width + 28px);
+        min-width: max(190px, valor.preferred-width + 28px, min(300px, det.preferred-width + 28px));
         preferred-width: self.min-width;
         background: Tema.superficie;
         border-radius: Tema.raio;
         border-width: 1px;
         border-color: Tema.borda;
         VerticalLayout {
-            padding: 14px;
-            spacing: 4px;
-            Text { text: c.rotulo; color: Tema.apagado; wrap: word-wrap; }
-            valor := Text { text: c.dinheiro && Tema.discreto ? "R$ •••" : c.valor; color: Tema.texto; font-size: Tema.tamanho * 1.6; font-weight: 700; }
-            if c.detalhe != "": Text { text: Tema.discreto && c.dinheiro ? "" : c.detalhe; color: Tema.apagado; wrap: word-wrap; }
+            padding: 12px;
+            spacing: 3px;
+            alignment: start;
+            TextoIcone { txt: c.rotulo; color: Tema.apagado; wrap: word-wrap; }
+            valor := TextoIcone { txt: c.dinheiro && Tema.discreto ? "R$ •••" : c.valor; color: c.tom == 0 ? Tema.texto : c.tom == 1 ? Tema.positivo : Tema.negativo; font-size: Tema.tamanho * 1.75; font-weight: 800; }
+            det := TextoIcone { txt: Tema.discreto && c.dinheiro ? "" : c.detalhe; color: Tema.apagado; wrap: word-wrap; }
         }
     }
 }
@@ -137,14 +225,14 @@ export component Segmento inherits HorizontalLayout {
     for o[i] in root.opcoes: Rectangle {
         min-width: rot.preferred-width + 24px;
         min-height: 34px;
-        border-radius: 8px;
+        border-radius: Tema.raio;
         background: i == root.atual ? Tema.destaque : toque.has-hover ? Tema.fundo : transparent;
         border-width: i == root.atual ? 0 : 1px;
         border-color: Tema.borda;
         accessible-role: tab;
         accessible-label: o;
-        rot := Text {
-            text: o;
+        rot := TextoIcone {
+            txt: o;
             color: i == root.atual ? Tema.sobre-destaque : Tema.texto;
             font-weight: 600;
             horizontal-alignment: center;
@@ -154,19 +242,207 @@ export component Segmento inherits HorizontalLayout {
     }
 }
 
+// Formulário aberto numa janela no meio da tela ("contas", "receb"…; vazio = nenhum) e o último erro ao salvar.
+export global Form {
+    in-out property <string> aberto;
+    in-out property <string> erro;
+}
+
+// O que o campo mostra depois de uma tecla, e onde fica o cursor.
+export struct Digitado { texto: string, pos: int }
+
+// Feito em src/mascara.rs.
+export global Mascara {
+    callback valor(string, string) -> Digitado;
+    callback data(string, string) -> Digitado;
+    pure callback completar(string) -> string;
+    // calendário: dia da semana do dia 1 (0 = domingo), quantos dias tem o mês, dia/mês/ano de um texto (ou hoje)
+    pure callback inicio(int, int) -> int;
+    pure callback quantos(int, int) -> int;
+    pure callback parte(string, int) -> int;
+    pure callback texto(int, int, int) -> string;
+    // Enter: vai para o próximo campo
+    callback proximo();
+}
+
 // Rótulo em cima do campo, como os <label> dos formulários do original.
 export component Campo inherits VerticalLayout {
     in property <string> rotulo;
+    // começo da mensagem de erro que é deste campo: ela aparece embaixo dele
+    in property <string> erro-se;
     spacing: 4px;
+    // com o erro de um campo vizinho a linha cresce: este continua do mesmo tamanho
+    alignment: start;
     horizontal-stretch: 1;
-    Text { text: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    TextoIcone { txt: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
     @children
+    if root.erro-se != "" && Form.erro.starts-with(root.erro-se): Text {
+        text: Form.erro;
+        color: Tema.negativo;
+        font-size: Tema.tamanho * 0.92;
+        wrap: word-wrap;
+    }
 }
 
+// Texto de formulário: Enter vai para o próximo campo (no último, a tela troca `accepted` por salvar).
+export component CampoTexto inherits LineEdit {
+    in property <bool> primeiro;
+    accepted => { Mascara.proximo(); }
+    init => { if root.primeiro { self.focus(); } }
+}
+
+// Valor em reais, com os pontos de milhar enquanto se digita. Use `mudou` no lugar de `edited`.
+export component CampoValor inherits LineEdit {
+    property <string> antes;
+    callback mudou();
+    placeholder-text: "0,00";
+    accepted => { Mascara.proximo(); }
+    edited(t) => {
+        let d = Mascara.valor(root.antes, t);
+        root.antes = d.texto;
+        self.text = d.texto;
+        self.set-selection-offsets(d.pos, d.pos);
+        root.mudou();
+    }
+    changed has-focus => {
+        if !self.has-focus { self.text = Mascara.completar(self.text); }
+        root.antes = self.text;
+    }
+}
+
+component Calendario inherits Rectangle {
+    in property <string> texto;
+    callback escolher(string);
+    property <int> dia: Mascara.parte(root.texto, 0);
+    property <int> mes: Mascara.parte(root.texto, 1);
+    property <int> ano: Mascara.parte(root.texto, 2);
+    property <int> hoje-dia: Mascara.parte("", 0);
+    property <int> hoje-mes: Mascara.parte("", 1);
+    property <int> hoje-ano: Mascara.parte("", 2);
+    // mês à mostra
+    property <int> v-mes: self.mes;
+    property <int> v-ano: self.ano;
+    property <int> inicio: Mascara.inicio(self.v-ano, self.v-mes);
+    property <int> quantos: Mascara.quantos(self.v-ano, self.v-mes);
+    property <[string]> meses: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    function andar(d: int) {
+        root.v-mes += d;
+        if root.v-mes < 1 { root.v-mes = 12; root.v-ano -= 1; }
+        if root.v-mes > 12 { root.v-mes = 1; root.v-ano += 1; }
+    }
+    background: Tema.superficie;
+    border-radius: Tema.raio;
+    border-width: 1px;
+    border-color: Tema.borda;
+    drop-shadow-blur: 14px;
+    drop-shadow-color: #0005;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 6px;
+            Botao { texto: "‹"; descricao: "Mês anterior"; clicked => { root.andar(-1); } }
+            Text { horizontal-stretch: 1; text: root.meses[root.v-mes - 1] + " de " + root.v-ano; color: Tema.texto; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            Botao { texto: "›"; descricao: "Próximo mês"; clicked => { root.andar(1); } }
+        }
+        Rectangle {
+            property <length> lado: self.width / 7;
+            for s[i] in ["D", "S", "T", "Q", "Q", "S", "S"]: Text {
+                x: i * parent.lado;
+                y: 0;
+                width: parent.lado;
+                height: 22px;
+                text: s;
+                color: Tema.apagado;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            for i in root.quantos: Rectangle {
+                property <int> casa: root.inicio + i;
+                property <bool> atual: i + 1 == root.dia && root.v-mes == root.mes && root.v-ano == root.ano && root.texto != "";
+                property <bool> hoje: i + 1 == root.hoje-dia && root.v-mes == root.hoje-mes && root.v-ano == root.hoje-ano;
+                x: mod(self.casa, 7) * parent.lado + 1px;
+                y: 24px + floor(self.casa / 7) * 32px;
+                width: parent.lado - 2px;
+                height: 30px;
+                border-radius: Tema.raio;
+                background: self.atual ? Tema.destaque : toque.has-hover ? Tema.destaque.with-alpha(0.15) : transparent;
+                border-width: self.hoje && !self.atual ? 1px : 0;
+                border-color: Tema.destaque;
+                accessible-role: button;
+                accessible-label: Mascara.texto(i + 1, root.v-mes, root.v-ano);
+                Text { text: i + 1; color: parent.atual ? Tema.sobre-destaque : Tema.texto; horizontal-alignment: center; vertical-alignment: center; }
+                toque := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(Mascara.texto(i + 1, root.v-mes, root.v-ano)); } }
+            }
+        }
+        HorizontalLayout {
+            Botao { horizontal-stretch: 1; texto: "Hoje"; clicked => { root.escolher(Mascara.texto(root.hoje-dia, root.hoje-mes, root.hoje-ano)); } }
+        }
+    }
+}
+
+// Data: as barras entram sozinhas e o botão abre o calendário. Use `mudou` no lugar de `edited`.
+export component CampoData inherits Rectangle {
+    in-out property <string> text <=> campo.text;
+    callback mudou();
+    // saiu do campo ou escolheu no calendário
+    callback saiu();
+    callback accepted();
+    property <string> antes;
+    accepted => { Mascara.proximo(); }
+    horizontal-stretch: 1;
+    min-width: 190px;
+    min-height: campo.min-height;
+    forward-focus: campo;
+    HorizontalLayout {
+        spacing: 4px;
+        campo := LineEdit {
+            min-width: 140px;
+            placeholder-text: "dd/mm/aaaa";
+            accepted => { root.accepted(); }
+            edited(t) => {
+                let d = Mascara.data(root.antes, t);
+                root.antes = d.texto;
+                self.text = d.texto;
+                self.set-selection-offsets(d.pos, d.pos);
+                root.mudou();
+            }
+            changed has-focus => {
+                root.antes = self.text;
+                if !self.has-focus { root.saiu(); }
+            }
+        }
+        Rectangle {
+            width: 34px;
+            border-radius: Tema.raio;
+            border-width: 1px;
+            border-color: Tema.borda;
+            background: toque.has-hover ? Tema.destaque.with-alpha(0.12) : Tema.superficie;
+            accessible-role: button;
+            accessible-label: "Abrir o calendário";
+            Icone { emoji: "📅"; lado: 17px; cor: Tema.texto; }
+            toque := TouchArea { mouse-cursor: pointer; clicked => { calendario.show(); } }
+        }
+    }
+    calendario := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: 268px;
+        height: 324px;
+        close-policy: close-on-click-outside;
+        Calendario {
+            texto: campo.text;
+            escolher(t) => { campo.text = t; root.mudou(); root.saiu(); calendario.close(); }
+        }
+    }
+}
+
+
 // Valor em reais que some no modo discreto (Ctrl+D).
-export component Dinheiro inherits Text {
+export component Dinheiro inherits TextoIcone {
     in property <string> valor;
-    text: Tema.discreto ? "R$ •••" : root.valor;
+    txt: Tema.discreto ? "R$ •••" : root.valor;
     color: Tema.texto;
     horizontal-alignment: right;
 }
@@ -185,7 +461,7 @@ export component Aviso inherits Rectangle {
     callback agir();
     width: min(linha.preferred-width, 640px);
     height: linha.preferred-height;
-    border-radius: 10px;
+    border-radius: Tema.raio;
     background: #1f2937;
     drop-shadow-blur: 12px;
     drop-shadow-color: #0004;
@@ -195,11 +471,10 @@ export component Aviso inherits Rectangle {
         padding-top: 12px;
         padding-bottom: 12px;
         spacing: 12px;
-        Text {
-            text: root.texto;
+        TextoIcone {
+            txt: root.texto;
             color: #ffffff;
             wrap: word-wrap;
-            vertical-alignment: center;
         }
         if root.rotulo != "": Rectangle {
             min-width: acao.preferred-width + 20px;
@@ -207,9 +482,22 @@ export component Aviso inherits Rectangle {
             background: toque.has-hover ? #ffffff22 : transparent;
             accessible-role: button;
             accessible-label: root.rotulo;
-            acao := Text { text: root.rotulo; color: #86efac; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
+            acao := TextoIcone { txt: root.rotulo; color: #86efac; font-weight: 700; vertical-alignment: center; horizontal-alignment: center; }
             toque := TouchArea { mouse-cursor: pointer; clicked => { root.agir(); } }
         }
+    }
+}
+
+// Balão que aparece ao parar o mouse (dentro de um `Tooltip`).
+export component BalaoDica inherits Rectangle {
+    in property <string> texto;
+    background: #1f2937;
+    border-radius: 4px;
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 9px;
+        padding-right: 9px;
+        Text { text: root.texto; color: #ffffff; font-size: Tema.tamanho * 0.92; }
     }
 }
 
@@ -219,6 +507,53 @@ export component Cortina inherits Rectangle {
     background: #0007;
     TouchArea { clicked => { root.fechar(); } }
     @children
+}
+
+// Formulário numa janela no meio da tela. Clicar fora não fecha (para não perder o que foi digitado): Esc, o × ou
+// Cancelar fecham.
+export component Janela inherits Cortina {
+    in property <string> titulo;
+    in property <length> largura: 820px;
+    callback cancelar();
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.cancelar();
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            width: min(root.largura, parent.width - 48px);
+            height: min(cabeca.preferred-height + dentro.preferred-height, parent.height - 48px);
+            border-radius: Tema.raio;
+            background: Tema.superficie;
+            border-width: 1px;
+            border-color: Tema.borda;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #0006;
+            VerticalLayout {
+                cabeca := HorizontalLayout {
+                    padding: 20px;
+                    padding-bottom: 0;
+                    spacing: 12px;
+                    TextoIcone { horizontal-stretch: 1; txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 800; vertical-alignment: center; wrap: word-wrap; }
+                    Botao { texto: "❌"; descricao: "Fechar"; clicked => { root.cancelar(); } }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    dentro := VerticalLayout {
+                        padding: 20px;
+                        padding-top: 14px;
+                        spacing: 12px;
+                        alignment: start;
+                        @children
+                    }
+                }
+            }
+        }
+    }
+    init => { Form.erro = ""; }
 }
 
 export component Confirmar inherits Cortina {
@@ -236,7 +571,7 @@ export component Confirmar inherits Cortina {
         caixa := VerticalLayout {
             padding: 24px;
             spacing: 18px;
-            Text { text: root.texto; color: Tema.texto; wrap: word-wrap; font-size: 15px; }
+            TextoIcone { txt: root.texto; color: Tema.texto; wrap: word-wrap; font-size: 15px; }
             HorizontalLayout {
                 alignment: end;
                 spacing: 10px;
@@ -274,14 +609,14 @@ export component Busca inherits Cortina {
                 VerticalLayout {
                     for r in root.resultados: Rectangle {
                         height: 38px;
-                        border-radius: 8px;
+                        border-radius: Tema.raio;
                         background: toque.has-hover ? Tema.fundo : transparent;
                         toque := TouchArea { clicked => { root.escolher(r.tela, r.vis); } }
                         HorizontalLayout {
                             padding-left: 10px;
                             spacing: 10px;
-                            Text { text: r.icone; vertical-alignment: center; }
-                            Text { text: r.rotulo; color: Tema.texto; vertical-alignment: center; overflow: elide; }
+                            TextoIcone { txt: r.icone; vertical-alignment: center; }
+                            TextoIcone { txt: r.rotulo; color: Tema.texto; vertical-alignment: center; overflow: elide; }
                         }
                     }
                 }

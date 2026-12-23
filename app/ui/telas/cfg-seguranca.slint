@@ -1,6 +1,7 @@
 // Configurações › Segurança: "Usuário e senha" e "PIN de acesso" (os painéis fTrocarSenha e fPin do original).
 // A lógica fica em src/telas/config/seguranca.rs; Sair e Bloquear agora são os mesmos da tela de acesso.
 import { LineEdit, ComboBox } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao } from "../comum.slint";
 import { Bloco, Dica, Rotulo } from "../aparencia.slint";
@@ -38,7 +39,7 @@ component Campo inherits VerticalLayout {
     callback ok();
     horizontal-stretch: 1;
     spacing: 6px;
-    Rotulo { text: root.rotulo; }
+    Rotulo { txt: root.rotulo; }
     LineEdit {
         input-type: password;
         text <=> root.texto;
@@ -48,7 +49,7 @@ component Campo inherits VerticalLayout {
     }
 }
 
-component Info inherits Text {
+component Info inherits TextoIcone {
     color: Tema.apagado;
     wrap: word-wrap;
 }
@@ -57,7 +58,7 @@ export component SecaoSeguranca inherits VerticalLayout {
     spacing: 16px;
     Bloco {
         titulo: "👤 Usuário e senha";
-        Info { text: CfSeg.info-acesso; }
+        Info { txt: CfSeg.info-acesso; }
         if CfSeg.com-sessao: HorizontalLayout {
             spacing: 12px;
             Campo { rotulo: "Senha atual"; texto <=> CfSeg.senha-atual; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
@@ -78,7 +79,7 @@ export component SecaoSeguranca inherits VerticalLayout {
     }
     Bloco {
         titulo: "🔒 PIN de acesso";
-        Info { text: CfSeg.info-pin; }
+        Info { txt: CfSeg.info-pin; }
         if CfSeg.com-sessao: HorizontalLayout {
             spacing: 12px;
             if CfSeg.tem-pin: Campo { rotulo: "PIN atual (ou a senha)"; texto <=> CfSeg.pin-atual; ok => { CfSeg.salvar-pin(); } }
@@ -93,13 +94,13 @@ export component SecaoSeguranca inherits VerticalLayout {
             if CfSeg.tem-pin: Botao { texto: "🔒 Bloquear agora"; clicked => { Ac.bloquear(); } }
         }
         Dica {
-            text: "O PIN só trava a tela: os dados já ficam cifrados pela sua senha. Esqueceu o PIN? Digite a senha no campo do PIN atual para trocar ou remover.";
+            txt: "O PIN só trava a tela: os dados já ficam cifrados pela sua senha. Esqueceu o PIN? Digite a senha no campo do PIN atual para trocar ou remover.";
         }
     }
     if CfSeg.com-sessao: Bloco {
         titulo: "🔑 Recuperar o acesso";
-        Info { text: "Se esquecer a senha, a tela de entrada tem \"Esqueci a senha\": você cria uma senha nova respondendo à pergunta secreta ou com o Windows Hello."; }
-        Rotulo { text: "Pergunta secreta (agora: " + (CfSeg.pergunta-texto == "" ? "nenhuma" : CfSeg.pergunta-texto) + ")"; wrap: word-wrap; }
+        Info { txt: "Se esquecer a senha, a tela de entrada tem \"Esqueci a senha\": você cria uma senha nova respondendo à pergunta secreta ou com o Windows Hello."; }
+        Rotulo { txt: "Pergunta secreta (agora: " + (CfSeg.pergunta-texto == "" ? "nenhuma" : CfSeg.pergunta-texto) + ")"; wrap: word-wrap; }
         ComboBox { model: Ac.perguntas; current-index <=> CfSeg.pergunta-atual; }
         HorizontalLayout {
             spacing: 12px;
@@ -114,8 +115,8 @@ export component SecaoSeguranca inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             spacing: 12px;
-            Text {
-                text: !Ac.hello-disponivel
+            TextoIcone {
+                txt: !Ac.hello-disponivel
                     ? "Windows Hello: não está ligado neste Windows. Ligue o PIN em Configurações do Windows › Contas › Opções de entrada e volte aqui."
                     : CfSeg.hello-ligado ? "Windows Hello: ligado neste computador." : "Windows Hello: desligado.";
                 color: Tema.texto;
@@ -126,6 +127,6 @@ export component SecaoSeguranca inherits VerticalLayout {
             if Ac.hello-disponivel && !CfSeg.hello-ligado: Botao { texto: "🔐 Ligar o Windows Hello"; ativo: !CfSeg.ocupado; clicked => { CfSeg.ligar-hello(); } }
             if CfSeg.hello-ligado: Botao { texto: "Desligar"; ativo: !CfSeg.ocupado; clicked => { CfSeg.tirar-hello(); } }
         }
-        Dica { text: "Maiúsculas e acentos da resposta não fazem diferença. O Windows Hello só funciona neste computador; num backup restaurado em outro, use a pergunta. Os backups antigos continuam abrindo com a senha e a pergunta (ou o código) que valiam no dia em que foram feitos."; }
+        Dica { txt: "Maiúsculas e acentos da resposta não fazem diferença. O Windows Hello só funciona neste computador; num backup restaurado em outro, use a pergunta. Os backups antigos continuam abrindo com a senha e a pergunta (ou o código) que valiam no dia em que foram feitos."; }
     }
 }

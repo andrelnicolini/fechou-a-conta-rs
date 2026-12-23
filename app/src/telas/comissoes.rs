@@ -14,7 +14,7 @@ use fc_core::regras::categorizacao::sem_acento;
 use fc_core::regras::lancamentos::{StatusReceb, banco_padrao, status_receb};
 use slint::{ComponentHandle, Model, SharedString};
 
-use super::comum::{self, com, com_id, gravar, indice, modelo, nome_banco, pegar};
+use super::comum::{self, com, com_id, gravar, indice, modelo, nome_banco, opcoes, pegar};
 use super::contas::ler_data;
 use super::receb::rotulo_fonte;
 use crate::estado::{AppEstado, Estado};
@@ -237,9 +237,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let f_fontes: Vec<Option<String>> = std::iter::once(None).chain(fontes.iter().cloned()).collect();
     let bancos: Vec<Option<Id>> = std::iter::once(None).chain(bancos_ativos(d).map(|b| Some(b.id.clone()))).collect();
     let nomes: Vec<SharedString> = d.plats.iter().map(|p| rotulo_fonte(d, Some(&p.nome)).0.into()).collect();
-    cm.set_fontes(modelo(nomes.clone()));
-    cm.set_f_fontes(modelo(std::iter::once(SharedString::from("Todas")).chain(nomes).collect()));
-    cm.set_bancos(modelo(
+    cm.set_fontes(opcoes(nomes.clone()));
+    cm.set_f_fontes(opcoes(std::iter::once(SharedString::from("Todas")).chain(nomes).collect()));
+    cm.set_bancos(opcoes(
         std::iter::once(SharedString::from("— nenhuma —"))
             .chain(bancos_ativos(d).map(|b| SharedString::from(b.nome.as_str())))
             .collect(),
@@ -266,6 +266,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 valor: valor.into(),
                 detalhe: detalhe.into(),
                 dinheiro,
+                ..Resumo::default()
             })
             .collect(),
     ));
@@ -320,7 +321,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     } else if d.receb.iter().any(|r| r.comissao == Some(true)) {
         "Nenhuma comissão com esses filtros."
     } else {
-        "Cadastre acima cada venda com a comissão: plataforma, produto, valor e percentual."
+        "Nenhuma venda ainda. Clique em “Nova comissão” para cadastrar a primeira."
     };
     cm.set_vazio(vazio.into());
 }
@@ -360,11 +361,12 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
     });
     match salvar(&mut e.dados, &f, editando.as_ref(), crate::acesso::novo_id) {
         Ok(aviso) => {
+            servicos::fechar_form(ui);
             servicos::avisar(ui, &aviso);
             limpar_form(ui, e);
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 
@@ -385,6 +387,7 @@ pub fn editar(ui: &Principal, e: &AppEstado, id: Id) {
         l.editando = Some(id);
     });
     cm.set_editando(true);
+    ui.global::<crate::Form>().set_aberto("comissoes".into());
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

@@ -1,6 +1,8 @@
 // Menu lateral (o #menu do notebook no original, v1.37): os itens da aba escolhida na barra de cima.
 import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "icone.slint";
 import { Tema } from "tema.slint";
+import { Icone } from "icone.slint";
 
 export struct ItemMenu {
     tela: string,
@@ -14,11 +16,12 @@ export struct GrupoMenu {
     itens: [ItemMenu],
 }
 
-component BotaoMenu inherits Rectangle {
+export component BotaoMenu inherits Rectangle {
     in property <ItemMenu> item;
     in property <bool> ativo;
+    in property <length> alto: 34px;
     callback clicado();
-    height: max(34px, rotulo.preferred-height + 12px);
+    height: max(root.alto, rotulo.preferred-height + root.alto - 22px);
     border-radius: 6px;
     background: ativo ? #ffffff29 : toque.has-hover ? #ffffff14 : transparent;
     toque := TouchArea { clicked => { root.clicado(); } mouse-cursor: pointer; }
@@ -27,9 +30,9 @@ component BotaoMenu inherits Rectangle {
         padding-left: 12px;
         padding-right: 8px;
         spacing: 10px;
-        Text { text: item.icone; vertical-alignment: center; width: 20px; }
-        rotulo := Text {
-            text: item.rotulo;
+        VerticalLayout { alignment: center; Icone { emoji: item.icone; lado: 18px; cor: Tema.menu-texto; } }
+        rotulo := TextoIcone {
+            txt: item.rotulo;
             color: ativo ? Tema.menu-texto : Tema.menu-texto.with-alpha(0.85);
             font-weight: ativo ? 600 : 400;
             vertical-alignment: center;
@@ -55,8 +58,8 @@ export component Menu inherits Rectangle {
             alignment: start;
             VerticalLayout {
                 padding-left: 10px;
-                Text {
-                    text: root.grupo.titulo.to-uppercase();
+                TextoIcone {
+                    txt: root.grupo.titulo.to-uppercase();
                     font-size: Tema.tamanho * 0.85;
                     font-weight: 700;
                     color: Tema.menu-texto.with-alpha(0.58);

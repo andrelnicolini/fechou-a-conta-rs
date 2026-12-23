@@ -1,7 +1,8 @@
 // Tela "Comissões" (renderComissoes): cartões, formulário que calcula a comissão, filtros e a lista com os totais.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Moldura, CampoData } from "../comum.slint";
 import { Painel, Acao, Chip, Linha, Dica } from "contas.slint";
 
 // sit: 0 a receber, 1 recebido, 2 a receber (atrasada)
@@ -62,7 +63,7 @@ export global Cm {
 
 export struct LargCom { fonte: length, produto: length, banco: length, valor: length }
 
-component Cabecalho inherits Text {
+component Cabecalho inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     preferred-width: 0;
@@ -72,46 +73,46 @@ component Cabecalho inherits Text {
 component Titulos inherits Linha {
     in property <LargCom> w;
     padding-bottom: 6px;
-    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6; text: "Data"; }
-    Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; text: "Plataforma"; }
-    Cabecalho { horizontal-stretch: 2; min-width: root.w.produto; text: "Produto"; }
-    Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; text: "Venda"; horizontal-alignment: right; }
-    Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; text: "%"; horizontal-alignment: right; }
-    Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; text: "Comissão"; horizontal-alignment: right; }
-    Cabecalho { horizontal-stretch: 1; min-width: root.w.banco; text: "Banco"; }
-    Cabecalho { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; text: "Situação"; }
+    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: "Data"; }
+    Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; txt: "Plataforma"; }
+    Cabecalho { horizontal-stretch: 2; min-width: root.w.produto; txt: "Produto"; }
+    Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Venda"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; txt: "%"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Comissão"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 1; min-width: root.w.banco; txt: "Banco"; }
+    Cabecalho { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; txt: "Situação"; }
     Rectangle { horizontal-stretch: 0; min-width: 236px; }
 }
 
 component LinhaUma inherits Rectangle {
     in property <LinhaCom> l;
     in property <LargCom> w;
-    Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+    Moldura { }
     Linha {
         padding-top: Tema.linha;
         padding-bottom: Tema.linha;
-        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: root.l.data; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
         HorizontalLayout {
             horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0;
             alignment: start;
             VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
         }
-        Text { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; text: root.l.produto; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+        TextoIcone { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; txt: root.l.produto; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
         VerticalLayout {
             horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0;
             alignment: center;
             Dinheiro { valor: root.l.venda; color: Tema.apagado; }
         }
-        Text { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; text: root.l.pct; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; txt: root.l.pct; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; }
         VerticalLayout {
             horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0;
             alignment: center;
             Dinheiro { valor: root.l.valor; font-weight: 700; }
         }
-        Text { horizontal-stretch: 1; min-width: root.w.banco; preferred-width: 0; text: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-        Text {
+        TextoIcone { horizontal-stretch: 1; min-width: root.w.banco; preferred-width: 0; txt: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+        TextoIcone {
             horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0;
-            text: root.l.sit-texto;
+            txt: root.l.sit-texto;
             color: root.l.sit == 1 ? #16a34a : root.l.sit == 2 ? Tema.negativo : Tema.texto;
             font-weight: root.l.sit == 0 ? 400 : 600;
             vertical-alignment: center;
@@ -139,10 +140,10 @@ export component TelaComissoes inherits Rectangle {
     property <bool> editando: Cm.editando;
     changed editando => { if self.editando { rolagem.content-y = 0; } }
 
-    m-fonte := Text { visible: false; text: Cm.largo-fonte; font-size: Tema.tamanho * 0.9; }
-    m-produto := Text { visible: false; text: Cm.largo-produto; }
-    m-banco := Text { visible: false; text: Cm.largo-banco; }
-    m-valor := Text { visible: false; text: Cm.largo-valor; font-weight: 700; }
+    m-fonte := TextoIcone { visible: false; txt: Cm.largo-fonte; font-size: Tema.tamanho * 0.9; }
+    m-produto := TextoIcone { visible: false; txt: Cm.largo-produto; }
+    m-banco := TextoIcone { visible: false; txt: Cm.largo-banco; }
+    m-valor := TextoIcone { visible: false; txt: Cm.largo-valor; font-weight: 700; }
     property <LargCom> w: {
         fonte: m-fonte.preferred-width + 14px,
         produto: m-produto.preferred-width,
@@ -160,62 +161,19 @@ export component TelaComissoes inherits Rectangle {
             Painel {
                 VerticalLayout {
                     padding: 20px;
-                    spacing: 12px;
-                    Text {
-                        text: Cm.editando ? "✏️ Editar comissão" : "Nova comissão";
-                        color: Tema.texto;
-                        font-size: Tema.tamanho * 1.25;
-                        font-weight: 700;
-                    }
-                    Linha {
-                        Campo { rotulo: "Plataforma"; ComboBox { model: Cm.fontes; current-index <=> Cm.fonte; } }
-                        Campo { horizontal-stretch: 2; rotulo: "Produto"; LineEdit { text <=> Cm.produto; placeholder-text: "Ex.: Perfume Essencial"; } }
-                    }
-                    Linha {
-                        Campo { rotulo: "Valor da venda (R$)"; LineEdit { text <=> Cm.venda; placeholder-text: "0,00"; edited => { Cm.calcular("venda"); } } }
-                        Campo { rotulo: "% de comissão"; LineEdit { text <=> Cm.pct; placeholder-text: "Ex.: 30"; edited => { Cm.calcular("pct"); } } }
-                        Campo { rotulo: "Comissão (R$)"; LineEdit { text <=> Cm.valor; placeholder-text: "0,00"; edited => { Cm.calcular("valor"); } } }
-                    }
-                    Linha {
-                        Campo { rotulo: "Data (recebimento)"; LineEdit { text <=> Cm.data; placeholder-text: "dd/mm/aaaa"; } }
-                        Campo { rotulo: "Recebe na conta"; ComboBox { model: Cm.bancos; current-index <=> Cm.banco; } }
-                        Campo {
-                            rotulo: "Situação";
-                            Segmento {
-                                opcoes: ["⏳ A receber", "✅ Recebido"];
-                                atual: Cm.sit;
-                                escolher(i) => { Cm.sit = i; }
-                            }
-                        }
-                    }
-                    HorizontalLayout {
-                        alignment: start;
-                        spacing: 10px;
-                        Botao { texto: Cm.editando ? "Salvar alteração" : "Adicionar"; primario: true; clicked => { Cm.salvar(); } }
-                        if Cm.editando: Botao { texto: "Cancelar"; clicked => { Cm.cancelar(); } }
-                    }
-                    Dica {
-                        text: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). Cada comissão também entra em “A receber” e nos relatórios.";
-                    }
-                }
-            }
-
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
                     spacing: 0;
                     Linha {
                         padding-bottom: 14px;
-                        Campo { horizontal-stretch: 2; rotulo: "Buscar produto"; LineEdit { text <=> Cm.busca; placeholder-text: "🔎 Produto"; edited => { Cm.filtrar(); } } }
+                        Campo { horizontal-stretch: 2; rotulo: "Buscar produto"; LineEdit { text <=> Cm.busca; placeholder-text: "Produto"; edited => { Cm.filtrar(); } } }
                         Campo { rotulo: "Plataforma"; ComboBox { model: Cm.f-fontes; current-index <=> Cm.f-fonte; selected => { Cm.filtrar(); } } }
-                        Campo { rotulo: "De"; LineEdit { text <=> Cm.de; placeholder-text: "dd/mm/aaaa"; edited => { Cm.filtrar(); } } }
-                        Campo { rotulo: "Até"; LineEdit { text <=> Cm.ate; placeholder-text: "dd/mm/aaaa"; edited => { Cm.filtrar(); } } }
+                        Campo { rotulo: "De"; CampoData { text <=> Cm.de; mudou => { Cm.filtrar(); } } }
+                        Campo { rotulo: "Até"; CampoData { text <=> Cm.ate; mudou => { Cm.filtrar(); } } }
                         Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Recebidas", "A receber"]; current-index <=> Cm.f-sit; selected => { Cm.filtrar(); } } }
                     }
                     Titulos { w: root.w; }
                     for l in Cm.linhas: LinhaUma { l: l; w: root.w; }
-                    if Cm.vazio != "": Text {
-                        text: Cm.vazio;
+                    if Cm.vazio != "": TextoIcone {
+                        txt: Cm.vazio;
                         color: Tema.apagado;
                         horizontal-alignment: center;
                         wrap: word-wrap;

@@ -4,7 +4,12 @@
 
 mod acesso;
 mod estado;
+#[cfg(debug_assertions)]
+mod fotos;
+mod icones;
+mod icones_dados;
 mod leitura;
+mod mascara;
 mod registro;
 mod rotina;
 mod servicos;
@@ -20,7 +25,7 @@ use fc_core::entidades::Dados;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use estado::{AppEstado, Estado};
-use registro::{Acao, MENU};
+use registro::{ATALHOS, Acao, MENU};
 
 slint::include_modules!();
 
@@ -51,6 +56,10 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ui.set_vis(e.vis.as_str().into());
     ui.set_titulo(registro::tela(e.tela).map_or("", |t| t.titulo).into());
     ui.set_grupo(i32::try_from(registro::grupo(e.tela, &e.vis)).unwrap_or(0));
+    let (novo, atalho) = registro::cadastro(e.tela, &e.vis).unwrap_or_default();
+    let atalho = ATALHOS.iter().find(|a| a.0 == atalho && !e.atalhos_desligados().iter().any(|d| d == a.0));
+    ui.set_novo(novo.into());
+    ui.set_novo_atalho(atalho.map_or("", |a| a.1).into());
     let apelido = e.dados.cfg.extras.get("nome").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
     let perfil = e.sessao.as_ref().map(acesso::Sessao::perfil);
     ui.set_perfil_nome(apelido.or(perfil).unwrap_or(if e.demo { "Exemplo" } else { "" }).into());
@@ -61,7 +70,16 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ui.set_mes_rotulo(e.rotulo_mes().into());
     ui.global::<Tema>().set_discreto(e.discreto);
     ui.global::<Ac>().set_boas_vindas(e.boas_vindas());
+    if e.tela != "config" {
+        ui.global::<Cf>().set_busca("".into());
+    }
     telas::mostrar(ui, e);
+}
+
+/// Nas vistas de cadastro (`cad`), a janela do formulário já abre com a tela.
+fn abrir_cadastro(ui: &Principal, tela: &str, vis: &str) {
+    let abre = vis.ends_with("cad") && registro::cadastro(tela, vis).is_some();
+    ui.global::<Form>().set_aberto(if abre { tela } else { "" }.into());
 }
 
 fn ligar_navegacao(ui: &Principal, estado: &Estado) {
@@ -72,6 +90,7 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
         e.mexeu();
         if e.ir_para(&tela, &vis) {
             mostrar(&ui, &e);
+            abrir_cadastro(&ui, &tela, &vis);
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -115,9 +134,11 @@ fn ligar_atalhos(ui: &Principal, estado: &Estado) {
             }
             Acao::NovaConta => {
                 e.ir_para("contas", "cad");
+                abrir_cadastro(&ui, "contas", "cad");
             }
             Acao::NovaEntrada => {
                 e.ir_para("receb", "cad");
+                abrir_cadastro(&ui, "receb", "cad");
             }
             Acao::MesAnterior => e.mudar_mes(-1),
             Acao::MesProximo => e.mudar_mes(1),
@@ -157,10 +178,13 @@ fn main() -> Result<(), slint::PlatformError> {
     // vazio até a tela de acesso abrir um perfil ou o demo
     let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), chrono::Local::now().date_naive())));
     ui.set_menu(menu());
+    icones::ligar(&ui);
+    mascara::ligar(&ui);
     mostrar(&ui, &estado.borrow());
     servicos::ligar(&ui);
     ligar_navegacao(&ui, &estado);
     ligar_atalhos(&ui, &estado);
+    rotina::ligar_bandeja(&ui, &estado);
     telas::ligar_todas(&ui, &estado);
     tema::ligar(&ui, &estado);
     acesso::tela::ligar(&ui, &estado);
@@ -173,6 +197,10 @@ fn main() -> Result<(), slint::PlatformError> {
             rotina::rodar(&ui, &est);
         }
     });
+    #[cfg(debug_assertions)]
+    if fotos::ligar(&ui) {
+        return slint::run_event_loop_until_quit();
+    }
     // aberto pelo Windows: só o ícone perto do relógio (se ele falhar, abre a janela para não sumir de vez)
     if !abertura.minimizado || sistema::iniciar_bandeja(&ui.as_weak()).is_err() {
         sistema::mostrar_janela(&ui);

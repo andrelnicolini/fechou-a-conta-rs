@@ -1,6 +1,8 @@
 //! A rotina do original (`rotina`): ao entrar e de hora em hora, o aviso do dia e o backup automático.
 //! Nunca nos dados de exemplo, e só com um perfil aberto (sem a senha não há o que avisar).
 
+use std::cell::RefCell;
+
 use chrono::{Local, NaiveDate, Utc};
 use fc_core::entidades::Dados;
 use fc_core::regras::avisos::{em_silencio, texto_aviso};
@@ -8,7 +10,7 @@ use serde_json::Value;
 use slint::ComponentHandle;
 
 use crate::estado::{AppEstado, Estado};
-use crate::{Principal, servicos};
+use crate::{Ac, Principal, servicos};
 
 /// `avisarVencimentos`: é a hora do aviso de hoje? (um por dia, a partir de `horaAviso`, fora do silencioso)
 fn hora_do_aviso(d: &Dados, hoje: NaiveDate, hora: &str) -> bool {
@@ -42,6 +44,39 @@ pub fn avisar(ui: &Principal, e: &mut AppEstado) {
         servicos::avisar(ui, &format!("⚠️ Não consegui mostrar a notificação do Windows: {erro}"));
     }
     servicos::tocar(&e.dados, servicos::Som::Aviso);
+}
+
+thread_local! {
+    /// O que foi pedido no ícone perto do relógio antes de entrar no perfil.
+    static PEDIDO: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// Menu do ícone perto do relógio: abre a janela e faz o que foi pedido, já ou assim que a pessoa entrar.
+pub fn ligar_bandeja(ui: &Principal, est: &Estado) {
+    let (fraca, est) = (ui.as_weak(), est.clone());
+    ui.on_bandeja(move |acao| {
+        let Some(ui) = fraca.upgrade() else { return };
+        crate::sistema::mostrar_janela(&ui);
+        PEDIDO.set(acao.into());
+        // na tela de acesso ou bloqueado pelo PIN, espera a pessoa entrar
+        if ui.global::<Ac>().get_fase() == "app" {
+            atender_pedido(&ui, &est);
+        }
+    });
+}
+
+/// Faz o pedido guardado (chamado também ao entrar num perfil).
+pub fn atender_pedido(ui: &Principal, est: &Estado) {
+    match PEDIDO.take().as_str() {
+        "pagar" => ui.invoke_ir_para("contas".into(), "cad".into()),
+        "aviso" => {
+            let e = est.borrow();
+            let corpo = texto_aviso(&e.dados, Local::now().date_naive(), Utc::now(), e.demo);
+            servicos::avisar(ui, if corpo.is_empty() { "🔔 Nada para avisar hoje" } else { &corpo });
+        }
+        "backup" => crate::telas::config::dados::backup_agora(ui, est, "💾 Backup feito"),
+        _ => {}
+    }
 }
 
 /// De hora em hora: o aviso e o backup automático (se o último tem mais de `backupHoras`).

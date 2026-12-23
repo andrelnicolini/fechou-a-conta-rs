@@ -1,5 +1,6 @@
 // Tela "Fechamento do mês" (`renderFechamento`): os 6 passos, quantos estão em dia e marcar o mês como fechado.
 import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao } from "../comum.slint";
 import { Painel } from "contas.slint";
@@ -30,15 +31,15 @@ export component TelaFechamento inherits Rectangle {
                         spacing: 12px;
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            Text { text: Fc.titulo; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.15; wrap: word-wrap; }
-                            Text { text: Fc.ok + " de " + Fc.passos.length + " passos em dia"; color: Tema.apagado; }
+                            TextoIcone { txt: Fc.titulo; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.15; wrap: word-wrap; }
+                            TextoIcone { txt: Fc.ok + " de " + Fc.passos.length + " passos em dia"; color: Tema.apagado; }
                         }
                         if Fc.fechado: Rectangle {
                             width: tag.preferred-width + 20px;
                             height: 30px;
                             border-radius: 15px;
                             background: #16a34a33;
-                            tag := Text { text: "✅ Mês fechado"; color: #16a34a; font-weight: 700; }
+                            tag := TextoIcone { txt: "✅ Mês fechado"; color: #16a34a; font-weight: 700; }
                         }
                     }
                     Rectangle {
@@ -65,15 +66,15 @@ export component TelaFechamento inherits Rectangle {
                         y: (parent.height - self.height) / 2;
                         border-radius: 17px;
                         background: p.feito ? #16a34a : Tema.borda;
-                        Text { text: p.feito ? "✓" : i + 1; color: p.feito ? white : Tema.texto; font-weight: 700; }
+                        TextoIcone { txt: p.feito ? "✓" : i + 1; color: p.feito ? white : Tema.texto; font-weight: 700; }
                     }
                     VerticalLayout {
                         horizontal-stretch: 1;
                         min-width: 0;
                         alignment: center;
                         spacing: 2px;
-                        Text { text: p.tit; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-                        Text { text: p.det; color: Tema.apagado; wrap: word-wrap; }
+                        TextoIcone { txt: p.tit; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                        TextoIcone { txt: p.det; color: Tema.apagado; wrap: word-wrap; }
                     }
                     FlexboxLayout {
                         horizontal-stretch: 0;

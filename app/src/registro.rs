@@ -131,6 +131,23 @@ pub fn grupo(tela: &str, vis: &str) -> usize {
     achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or(0)
 }
 
+/// Cadastro da tela, no botão ao lado do título: (texto, id do atalho em `ATALHOS`).
+#[must_use]
+pub fn cadastro(tela: &str, vis: &str) -> Option<(&'static str, &'static str)> {
+    Some(match tela {
+        "contas" => ("➕ Lançar conta", "ctrlN"),
+        "receb" => ("➕ Nova entrada", "ctrlE"),
+        "comissoes" => ("➕ Nova comissão", ""),
+        "cartoes" => ("➕ Nova compra", ""),
+        "bancos" => ("➕ Nova conta bancária", ""),
+        "pix" => ("➕ Nova chave", ""),
+        "aplic" if vis.starts_with("cofrinhos") => ("➕ Novo cofrinho", ""),
+        "aplic" => ("➕ Nova aplicação", ""),
+        "lojas" => ("➕ Novo estabelecimento", ""),
+        _ => return None,
+    })
+}
+
 /// Telas que podem abrir o app (`telaInicial`, opções do original).
 pub const TELAS_INICIAIS: [&str; 6] = ["painel", "contas", "receb", "notas", "extrato", "saldos"];
 

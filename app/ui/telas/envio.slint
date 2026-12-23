@@ -1,5 +1,6 @@
 // "Enviar documentos" (fDoc) e a conferência de cada arquivo lido (dlgLer): tudo editável antes de salvar.
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Campo, Dinheiro, Marcar, Cortina } from "../comum.slint";
 import { Painel, Acao, Linha } from "contas.slint";
@@ -58,7 +59,7 @@ export global Ev {
     }
 }
 
-component Secao inherits Text {
+component Secao inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 700;
     font-size: Tema.tamanho * 0.85;
@@ -80,7 +81,7 @@ export component EnviarDocs inherits VerticalLayout {
             Text { text: "Enviar documentos"; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; wrap: word-wrap; }
             Rectangle {
                 min-height: 170px;
-                border-radius: 14px;
+                border-radius: Tema.raio;
                 border-width: 2px;
                 border-color: toque.has-hover && !Ev.lendo ? Tema.destaque : Tema.borda;
                 background: toque.has-hover && !Ev.lendo ? Tema.destaque.with-alpha(0.06) : transparent;
@@ -95,10 +96,10 @@ export component EnviarDocs inherits VerticalLayout {
                     padding: 24px;
                     spacing: 6px;
                     alignment: center;
-                    Text { text: "📤"; font-size: Tema.tamanho * 2.6; horizontal-alignment: center; }
-                    Text { text: Ev.lendo ? "Lendo…" : "Clique para escolher os documentos"; color: Tema.texto; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                    TextoIcone { txt: "📤"; font-size: Tema.tamanho * 2.6; horizontal-alignment: center; }
+                    TextoIcone { txt: Ev.lendo ? "Lendo…" : "Clique para escolher os documentos"; color: Tema.texto; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
                     Text { text: "pode mandar vários de uma vez · XML, PDF ou foto"; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
-                    if Ev.status != "": Text { text: Ev.status; color: Tema.destaque; horizontal-alignment: center; wrap: word-wrap; }
+                    if Ev.status != "": TextoIcone { txt: Ev.status; color: Tema.destaque; horizontal-alignment: center; wrap: word-wrap; }
                 }
             }
             Text {
@@ -112,10 +113,10 @@ export component EnviarDocs inherits VerticalLayout {
 
 component ItensLer inherits VerticalLayout {
     spacing: 8px;
-    Secao { text: "ITENS" + (Ev.itens.length > 0 ? " (" + Ev.itens.length + ")" : ""); }
+    Secao { txt: "ITENS" + (Ev.itens.length > 0 ? " (" + Ev.itens.length + ")" : ""); }
     if Ev.itens.length == 0: Text { text: "Nenhum item. Use “Adicionar item”."; color: Tema.apagado; }
     for it[i] in Ev.itens: Rectangle {
-        border-radius: 12px;
+        border-radius: Tema.raio;
         border-width: 1px;
         border-color: Tema.borda;
         VerticalLayout {
@@ -152,12 +153,12 @@ component ItensLer inherits VerticalLayout {
         Botao { texto: "➕ Adicionar item"; clicked => { Ev.acao-item("novo", -1); } }
     }
     if Ev.soma != "": Rectangle {
-        border-radius: 10px;
+        border-radius: Tema.raio;
         background: Ev.difere ? Tema.negativo.with-alpha(0.1) : #16a34a20;
         VerticalLayout {
             padding: 10px;
             spacing: 8px;
-            Text { text: Ev.soma; color: Tema.texto; wrap: word-wrap; }
+            TextoIcone { txt: Ev.soma; color: Tema.texto; wrap: word-wrap; }
             if Ev.difere: HorizontalLayout {
                 alignment: start;
                 Botao { texto: "Usar a soma como valor"; clicked => { Ev.usar-soma(); } }
@@ -188,9 +189,9 @@ export component ConferirDoc inherits Cortina {
                 spacing: 10px;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    if Ev.passo != "": Text { text: Ev.passo; color: Tema.apagado; font-weight: 600; }
-                    Text { text: "Conferir documento · " + Ev.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
-                    if Ev.origem != "": Text { text: Ev.origem; color: Tema.apagado; }
+                    if Ev.passo != "": TextoIcone { txt: Ev.passo; color: Tema.apagado; font-weight: 600; }
+                    TextoIcone { txt: "Conferir documento · " + Ev.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
+                    if Ev.origem != "": TextoIcone { txt: Ev.origem; color: Tema.apagado; }
                 }
                 Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar sem salvar os que faltam"; clicked => { Ev.fechar(); } }
             }
@@ -201,7 +202,7 @@ export component ConferirDoc inherits Cortina {
                 Rectangle {
                     horizontal-stretch: 2;
                     min-width: 200px;
-                    border-radius: 12px;
+                    border-radius: Tema.raio;
                     border-width: 1px;
                     border-color: Tema.borda;
                     background: Tema.fundo;
@@ -210,7 +211,7 @@ export component ConferirDoc inherits Cortina {
                     if !Ev.tem-previa && Ev.previa-texto != "": ScrollView {
                         VerticalLayout {
                             padding: 12px;
-                            Text { text: Ev.previa-texto; color: Tema.texto; wrap: word-wrap; font-family: "Consolas"; font-size: Tema.tamanho * 0.85; }
+                            TextoIcone { txt: Ev.previa-texto; color: Tema.texto; wrap: word-wrap; font-family: "Consolas"; font-size: Tema.tamanho * 0.85; }
                         }
                     }
                     if !Ev.tem-previa && Ev.previa-texto == "": Text { text: "Sem prévia deste arquivo."; color: Tema.apagado; }
@@ -223,15 +224,15 @@ export component ConferirDoc inherits Cortina {
                         spacing: 12px;
                         alignment: start;
                         if Ev.aviso != "": Rectangle {
-                            border-radius: 10px;
+                            border-radius: Tema.raio;
                             background: Ev.aviso-erro ? Tema.negativo.with-alpha(0.12) : #f59e0b22;
                             VerticalLayout {
                                 padding: 10px;
-                                Text { text: Ev.aviso; color: Tema.texto; wrap: word-wrap; accessible-role: text; }
+                                TextoIcone { txt: Ev.aviso; color: Tema.texto; wrap: word-wrap; accessible-role: text; }
                             }
                         }
                         Linha {
-                            Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["🧾 NFC-e (cupom)", "🧾 NF-e (produto)", "🛠️ NFS-e (serviço)", "📦 CT-e (transporte)", "📄 Fatura (luz, água…)", "💸 Boleto", "🏛️ Guia (DARF, DAS…)", "📝 Recibo", "🧾 Outra nota"]; current-index <=> Ev.tipo; } }
+                            Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["NFC-e (cupom)", "NF-e (produto)", "NFS-e (serviço)", "CT-e (transporte)", "Fatura (luz, água…)", "Boleto", "Guia (DARF, DAS…)", "Recibo", "Outra nota"]; current-index <=> Ev.tipo; } }
                             Campo {
                                 rotulo: "Situação";
                                 Marcar { text: "Já está paga"; checked <=> Ev.paga; min-height: 32px; }

@@ -1,8 +1,9 @@
 // Tela "Notas, cupons e faturas" (renderNotas): documentos presos às contas, com filtros, e o painel lateral
 // (notaPainel) em que tudo é editável e salva sozinho a cada campo. "Enviar documentos" é a vista "cad".
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo } from "contas.slint";
 import { Editavel } from "entradas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
@@ -73,7 +74,7 @@ export global Nt {
     callback excluir();
 }
 
-component Cab inherits Text {
+component Cab inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     preferred-width: 0;
@@ -81,7 +82,7 @@ component Cab inherits Text {
     vertical-alignment: bottom;
 }
 
-component Secao inherits Text {
+component Secao inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 700;
     font-size: Tema.tamanho * 0.85;
@@ -123,18 +124,18 @@ component PainelNota inherits Rectangle {
             HorizontalLayout {
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    Text { text: Nt.p-tipo-rot; color: Tema.apagado; font-weight: 600; }
-                    Text { text: Nt.p-titulo; color: Tema.texto; font-size: Tema.tamanho * 1.35; font-weight: 700; wrap: word-wrap; }
+                    TextoIcone { txt: Nt.p-tipo-rot; color: Tema.apagado; font-weight: 600; }
+                    TextoIcone { txt: Nt.p-titulo; color: Tema.texto; font-size: Tema.tamanho * 1.35; font-weight: 700; wrap: word-wrap; }
                 }
                 Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Nt.fechar(); } }
             }
             Dinheiro { valor: Nt.p-total; horizontal-alignment: left; font-size: Tema.tamanho * 2.2; font-weight: 300; }
-            Prazo { text: Nt.p-sit; urgente: Nt.p-urgente; paga: Nt.p-paga; }
+            Prazo { txt: Nt.p-sit; urgente: Nt.p-urgente; paga: Nt.p-paga; }
 
-            Secao { text: "DOCUMENTO"; }
+            Secao { txt: "DOCUMENTO"; }
             HorizontalLayout {
                 spacing: 10px;
-                Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["🧾 NFC-e (cupom)", "🧾 NF-e (produto)", "🛠️ NFS-e (serviço)", "📦 CT-e (transporte)", "📄 Fatura (luz, água…)", "💸 Boleto", "🏛️ Guia (DARF, DAS…)", "📝 Recibo", "🧾 Outra nota"]; current-index <=> Nt.p-tipo; selected => { Nt.escolher("tipo", self.current-index); } } }
+                Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["NFC-e (cupom)", "NF-e (produto)", "NFS-e (serviço)", "CT-e (transporte)", "Fatura (luz, água…)", "Boleto", "Guia (DARF, DAS…)", "Recibo", "Outra nota"]; current-index <=> Nt.p-tipo; selected => { Nt.escolher("tipo", self.current-index); } } }
                 CampoNp { rotulo: "Loja / estabelecimento"; campo: "loja"; valor <=> Nt.p-loja; dica: "Onde foi a compra"; }
             }
             CampoNp { rotulo: "Descrição da conta"; campo: "desc"; valor <=> Nt.p-desc; }
@@ -145,7 +146,7 @@ component PainelNota inherits Rectangle {
             }
             CampoNp { rotulo: "Número / chave"; campo: "chave"; valor <=> Nt.p-chave; }
 
-            Secao { text: "VALORES E DATAS"; }
+            Secao { txt: "VALORES E DATAS"; }
             HorizontalLayout {
                 spacing: 10px;
                 CampoNp { rotulo: "Emissão"; campo: "emissao"; valor <=> Nt.p-emissao; dica: "dd/mm/aaaa"; }
@@ -173,7 +174,7 @@ component PainelNota inherits Rectangle {
             }
             if !Nt.p-paga: Text { text: "Marque “Paga” para informar a data do pagamento e um desconto."; color: Tema.apagado; wrap: word-wrap; }
 
-            Secao { text: "CLASSIFICAÇÃO"; }
+            Secao { txt: "CLASSIFICAÇÃO"; }
             HorizontalLayout {
                 spacing: 10px;
                 Campo { rotulo: "Categoria"; ComboBox { min-width: 0; model: Nt.p-cats; current-index <=> Nt.p-cat; selected => { Nt.escolher("cat", self.current-index); } } }
@@ -189,10 +190,10 @@ component PainelNota inherits Rectangle {
                 }
             }
 
-            Secao { text: "ITENS" + (Nt.p-itens.length > 0 ? " (" + Nt.p-itens.length + ")" : ""); }
+            Secao { txt: "ITENS" + (Nt.p-itens.length > 0 ? " (" + Nt.p-itens.length + ")" : ""); }
             if Nt.p-itens.length == 0: Text { text: "Nenhum item. Use “Adicionar item”."; color: Tema.apagado; }
             for it[i] in Nt.p-itens: Rectangle {
-                border-radius: 12px;
+                border-radius: Tema.raio;
                 border-width: 1px;
                 border-color: Tema.borda;
                 VerticalLayout {
@@ -230,12 +231,12 @@ component PainelNota inherits Rectangle {
                 Botao { texto: "➕ Adicionar item"; clicked => { Nt.acao-item("novo", -1); } }
             }
             if Nt.p-soma != "": Rectangle {
-                border-radius: 10px;
+                border-radius: Tema.raio;
                 background: Nt.p-difere ? Tema.negativo.with-alpha(0.1) : #16a34a20;
                 VerticalLayout {
                     padding: 10px;
                     spacing: 8px;
-                    Text { text: Nt.p-soma; color: Tema.texto; wrap: word-wrap; }
+                    TextoIcone { txt: Nt.p-soma; color: Tema.texto; wrap: word-wrap; }
                     if Nt.p-difere: HorizontalLayout {
                         alignment: start;
                         Botao { texto: "Usar a soma como valor"; clicked => { Nt.acao-item("usarSoma", -1); } }
@@ -243,11 +244,11 @@ component PainelNota inherits Rectangle {
                 }
             }
 
-            Secao { text: "ARQUIVOS"; }
+            Secao { txt: "ARQUIVOS"; }
             if Nt.p-arqs.length == 0: Text { text: "Nenhum arquivo."; color: Tema.apagado; }
             for a in Nt.p-arqs: HorizontalLayout {
                 spacing: 8px;
-                Text { text: a.icone; vertical-alignment: center; }
+                TextoIcone { txt: a.icone; vertical-alignment: center; }
                 Editavel { horizontal-stretch: 1; min-width: 0; text <=> a.nome; pronto(t) => { Nt.arq-nome(a.id, t); } }
                 Acao { width: 36px; texto: "🗑️"; descricao: "Excluir " + a.nome; clicked => { Nt.arq-tirar(a.id, a.nome); } }
             }
@@ -267,36 +268,36 @@ component Lista inherits VerticalLayout {
     in property <length> w-data;
     in property <length> w-nome;
     spacing: 0;
-    if Nt.linhas.length == 0: Text { text: Nt.vazio; color: Tema.apagado; wrap: word-wrap; }
+    if Nt.linhas.length == 0: TextoIcone { txt: Nt.vazio; color: Tema.apagado; wrap: word-wrap; }
     if Nt.linhas.length > 0: Linha {
         padding-bottom: 6px;
-        Cab { width: root.w-data; text: "Data"; }
-        Cab { horizontal-stretch: 2; min-width: root.w-nome; text: "Estabelecimento / conta"; }
-        Cab { horizontal-stretch: 1.3; text: "Tipo"; }
-        Cab { width: root.w-valor; text: "Total"; horizontal-alignment: right; }
-        Cab { horizontal-stretch: 1; text: "Situação"; }
+        Cab { width: root.w-data; txt: "Data"; }
+        Cab { horizontal-stretch: 2; min-width: root.w-nome; txt: "Estabelecimento / conta"; }
+        Cab { horizontal-stretch: 1.3; min-width: 0; txt: "Tipo"; }
+        Cab { width: root.w-valor; txt: "Total"; horizontal-alignment: right; }
+        Cab { horizontal-stretch: 1; min-width: 0; txt: "Situação"; }
     }
     for n in Nt.linhas: Rectangle {
-        background: Nt.aberto == n.id ? Tema.borda : toque.has-hover ? Tema.fundo : transparent;
-        border-radius: 8px;
+        border-radius: Tema.raio;
         accessible-role: button;
         accessible-label: "Abrir " + n.titulo;
         toque := TouchArea { mouse-cursor: pointer; clicked => { Nt.abrir(n.id); } }
-        Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+        Moldura { sobre: toque.has-hover; escolhida: Nt.aberto == n.id; }
         Linha {
             padding-top: Tema.linha;
             padding-bottom: Tema.linha;
-            Text { width: root.w-data; text: n.data; color: Tema.texto; vertical-alignment: center; }
+            TextoIcone { width: root.w-data; txt: n.data; color: Tema.texto; vertical-alignment: center; }
             VerticalLayout {
                 horizontal-stretch: 2;
                 min-width: root.w-nome;
+                preferred-width: 0;
                 alignment: center;
-                Text { preferred-width: 0; text: n.titulo; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-                if n.itens != "": Text { text: n.itens; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
+                TextoIcone { preferred-width: 0; txt: n.titulo; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                if n.itens != "": TextoIcone { txt: n.itens; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
             }
-            Text { horizontal-stretch: 1.3; preferred-width: 0; text: n.tipo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+            TextoIcone { horizontal-stretch: 1.3; min-width: 0; preferred-width: 0; txt: n.tipo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
             Dinheiro { width: root.w-valor; valor: n.total; font-weight: 700; vertical-alignment: center; }
-            Prazo { horizontal-stretch: 1; preferred-width: 0; text: n.sit; urgente: n.urgente; paga: n.paga; }
+            Prazo { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: n.sit; urgente: n.urgente; paga: n.paga; }
         }
     }
 }
@@ -306,7 +307,7 @@ export component TelaNotas inherits Rectangle {
     property <length> largura-painel: min(460px, root.width * 0.45);
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
-    m-nome := Text { visible: false; text: Nt.largo; font-weight: 700; }
+    m-nome := TextoIcone { visible: false; txt: Nt.largo; font-weight: 700; }
     if root.vis == "cad": ScrollView { EnviarDocs { } }
     if root.vis != "cad": ScrollView {
         VerticalLayout {
@@ -321,7 +322,7 @@ export component TelaNotas inherits Rectangle {
                     Text { text: "Notas fiscais, notas de serviço e faturas"; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; wrap: word-wrap; }
                     LineEdit {
                         text <=> Nt.busca;
-                        placeholder-text: "🔎 Buscar por estabelecimento, item, número ou CNPJ…";
+                        placeholder-text: "Buscar por estabelecimento, item, número ou CNPJ…";
                         edited => { Nt.filtrar(); }
                     }
                     HorizontalLayout {
@@ -339,20 +340,18 @@ export component TelaNotas inherits Rectangle {
                         Linha {
                             Campo {
                                 rotulo: "De";
-                                LineEdit {
+                                CampoData {
                                     text <=> Nt.de;
-                                    placeholder-text: "dd/mm/aaaa";
                                     accepted => { Nt.filtrar(); }
-                                    changed has-focus => { if !self.has-focus { Nt.filtrar(); } }
+                                    saiu => { Nt.filtrar(); }
                                 }
                             }
                             Campo {
                                 rotulo: "Até";
-                                LineEdit {
+                                CampoData {
                                     text <=> Nt.ate;
-                                    placeholder-text: "dd/mm/aaaa";
                                     accepted => { Nt.filtrar(); }
-                                    changed has-focus => { if !self.has-focus { Nt.filtrar(); } }
+                                    saiu => { Nt.filtrar(); }
                                 }
                             }
                             Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Paga", "Em aberto", "Vencida"]; current-index <=> Nt.sit; selected => { Nt.filtrar(); } } }
@@ -362,7 +361,7 @@ export component TelaNotas inherits Rectangle {
                             }
                         }
                     }
-                    Text { text: Nt.resumo; color: Tema.apagado; wrap: word-wrap; }
+                    TextoIcone { txt: Nt.resumo; color: Tema.apagado; wrap: word-wrap; }
                     Lista { w-valor: m-valor.preferred-width; w-data: m-data.preferred-width; w-nome: m-nome.preferred-width; }
                 }
             }

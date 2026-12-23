@@ -23,8 +23,9 @@ use fc_core::regras::analises as an;
 use serde_json::{Map, Value};
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{gravar, modelo};
+use super::comum::{gravar, modelo, opcoes};
 use crate::estado::{AppEstado, Estado};
+use crate::registro::normalizar;
 use crate::{Cf, Opcao, Pn, Principal, SecaoCf, servicos, tema};
 
 /// Seções na ordem do menu do original (`abas-cfg`), com o grupo de cada uma.
@@ -34,6 +35,66 @@ const GRUPOS: [(&str, &[&str]); 4] = [
     ("Uso", &["avisos", "lancar", "listas", "calculos", "bancos", "categorias", "relatorios", "comportamento"]),
     ("Sistema", &["sync", "dados", "app"]),
 ];
+
+/// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
+const QUADROS: [(&str, &str, &str); 34] = [
+    ("eu", "Foto ou avatar", "imagem emoji"),
+    ("eu", "Dados pessoais", "nome cpf cnpj nascimento endereço telefone e-mail contato"),
+    ("perfil", "Perfis", "trocar usuário novo perfil"),
+    ("perfil", "Levar as configurações", "copiar exportar importar"),
+    ("seguranca", "Usuário e senha", "trocar login"),
+    ("seguranca", "PIN de acesso", "código bloquear"),
+    ("seguranca", "Recuperar o acesso", "esqueci pergunta secreta windows hello"),
+    ("aparencia", "Temas prontos", "cores"),
+    ("aparencia", "Tema claro ou escuro", "noturno modo"),
+    ("aparencia", "Fonte", "letra"),
+    ("aparencia", "Cor de destaque e do menu", "cores"),
+    ("aparencia", "O que aparece no Dashboard", "blocos ordem painel"),
+    ("conforto", "Alto contraste", "cores acessibilidade"),
+    ("conforto", "Menos animações", "movimento transições"),
+    ("conforto", "Mostrar as dicas nas telas", "ajuda textos"),
+    ("conforto", "Zoom geral", "tamanho letra fonte"),
+    ("lancar", "Banco padrão por categoria", ""),
+    ("lancar", "Lançamento rápido", "favoritos dashboard"),
+    ("listas", "Colunas visíveis", "esconder mostrar"),
+    ("bancos", "Bancos", "conta saldo encerrado"),
+    ("bancos", "Cartões de crédito", "limite fechamento vencimento"),
+    ("categorias", "Subcategorias", ""),
+    ("categorias", "Regras aprendidas", "categoria automática"),
+    ("categorias", "Entradas fixas", "lembrete fontes salário"),
+    ("relatorios", "O que vai no relatório em PDF", "imprimir"),
+    ("relatorios", "Exportar para Excel", "planilha"),
+    ("comportamento", "Atalhos de teclado", "teclas"),
+    ("sync", "PC e tablet com os mesmos dados", "sincronizar pasta nuvem"),
+    ("sync", "Histórico de sincronizações", ""),
+    ("dados", "Backup", "cópia restaurar salvar"),
+    ("dados", "Modo demonstração", "exemplo teste"),
+    ("dados", "Zona de perigo", "apagar tudo limpar excluir"),
+    ("app", "Abrir com o Windows", "iniciar ligar computador"),
+    ("app", "Ajuda", "versão novidades tour atualizar"),
+];
+
+/// O que a busca acha: seções e quadros (que abrem a seção) e as opções soltas, já prontas para mudar.
+fn procurar(texto: &str) -> (Vec<SecaoCf>, Vec<Opc>) {
+    let q = normalizar(texto.trim());
+    let tem = |s: &str| q.split_whitespace().all(|p| normalizar(s).contains(p));
+    let achado = |k: &str, nome: &str| SecaoCf {
+        k: k.into(),
+        icone: SharedString::new(),
+        nome: nome.into(),
+        grupo: texto_de("SECOES_CFG", k).into(),
+    };
+    let secoes = GRUPOS
+        .iter()
+        .flat_map(|g| g.1)
+        .filter(|k| tem(texto_de("SECOES_CFG", k)))
+        .map(|k| achado(k, texto_de("DESC_CFG", k)));
+    let quadros = QUADROS.iter().filter(|(_, n, p)| tem(&format!("{n} {p}"))).map(|(k, n, _)| achado(k, n));
+    // as de "Conforto e leitura" têm painel próprio e já estão em QUADROS
+    let soltas = opcs()
+        .filter(|o| o.sec != "conforto" && tem(&format!("{} {} {}", o.rot, o.dica, texto_de("SECOES_CFG", o.sec))));
+    (secoes.chain(quadros).collect(), soltas.collect())
+}
 
 /// Uma linha de `OPC`: `[seção, chave, tipo, rótulo, dica, padrão, extra, só]`.
 struct Opc {
@@ -184,13 +245,14 @@ fn opcao(d: &Dados, m: &Map<String, Value>, o: &Opc) -> Opcao {
     };
     Opcao {
         k: o.k.into(),
+        sec: SharedString::new(),
         rot: o.rot.into(),
         dica: o.dica.into(),
         tipo: o.tipo.into(),
         ligado: v.as_bool().unwrap_or(false),
         texto: texto.into(),
         atual: lista.iter().position(|(x, _)| mesmo(x, v)).and_then(|i| i32::try_from(i).ok()).unwrap_or(0),
-        escolhas: modelo(lista.into_iter().map(|(_, t)| SharedString::from(t)).collect()),
+        escolhas: opcoes(lista.into_iter().map(|(_, t)| SharedString::from(t)).collect()),
         suf: o.extra.get("suf").and_then(Value::as_str).unwrap_or("").into(),
     }
 }
@@ -210,6 +272,16 @@ fn aplicar(e: &mut AppEstado, k: &str) {
     }
 }
 
+/// As chaves de uma seção com o valor padrão de cada uma.
+fn chaves_da_secao(sec: &str) -> Vec<(&'static str, Value)> {
+    let extra = CONSTANTES["PADRAO_EXTRA"][sec].as_array().into_iter().flatten().filter_map(Value::as_str);
+    opcs()
+        .filter(|o| o.sec == sec)
+        .map(|o| (o.k, padrao_nativo(o.k, o.padrao)))
+        .chain(extra.map(|k| (k, padrao_legado().get(k).cloned().unwrap_or(Value::Null))))
+        .collect()
+}
+
 /// "↺ Voltar ao padrão desta seção": só as chaves desta seção (e as listas de `PADRAO_EXTRA`).
 fn padrao_secao(d: &mut Dados, sec: &str) -> Result<(), &'static str> {
     if sec == "aparencia" {
@@ -217,10 +289,7 @@ fn padrao_secao(d: &mut Dados, sec: &str) -> Result<(), &'static str> {
         super::painel::blocos_padrao(d);
         return Ok(());
     }
-    let mut chaves: Vec<(&str, Value)> =
-        opcs().filter(|o| o.sec == sec).map(|o| (o.k, padrao_nativo(o.k, o.padrao))).collect();
-    let extra = CONSTANTES["PADRAO_EXTRA"][sec].as_array().into_iter().flatten().filter_map(Value::as_str);
-    chaves.extend(extra.map(|k| (k, padrao_legado().get(k).cloned().unwrap_or(Value::Null))));
+    let chaves = chaves_da_secao(sec);
     if chaves.is_empty() {
         return Err("Esta seção não tem opções para voltar ao padrão.");
     }
@@ -235,9 +304,28 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let sec = secao(&e.vis);
     let cf = ui.global::<Cf>();
     cf.set_secao(sec.into());
+    let m = mapa(&d.cfg);
+    let busca = cf.get_busca();
+    if !busca.trim().is_empty() {
+        let (achadas, soltas) = procurar(&busca);
+        let nada = achadas.is_empty() && soltas.is_empty();
+        cf.set_titulo("🔎 Resultados da busca".into());
+        let desc = if nada {
+            "Nada encontrado. Tente outra palavra."
+        } else {
+            "Mude aqui mesmo ou clique para abrir a seção."
+        };
+        cf.set_desc(desc.into());
+        cf.set_tem_padrao(false);
+        cf.set_achadas(modelo(achadas));
+        let linha = |o: &Opc| Opcao { sec: texto_de("SECOES_CFG", o.sec).into(), ..opcao(d, &m, o) };
+        cf.set_opcoes(modelo(soltas.iter().map(linha).collect()));
+        return;
+    }
+    cf.set_achadas(modelo(Vec::new()));
     cf.set_titulo(texto_de("SECOES_CFG", sec).into());
     cf.set_desc(texto_de("DESC_CFG", sec).into());
-    let m = mapa(&d.cfg);
+    cf.set_tem_padrao(sec == "aparencia" || !chaves_da_secao(sec).is_empty());
     // "Conforto e leitura" usa o painel do 12c (aparencia.slint), que já aplica as opções na hora
     let lista = if sec == "conforto" {
         Vec::new()
@@ -287,10 +375,14 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let secoes: Vec<SecaoCf> = GRUPOS
         .iter()
         .flat_map(|(g, ks)| {
-            ks.iter().enumerate().map(move |(i, k)| SecaoCf {
-                k: (*k).into(),
-                nome: texto_de("SECOES_CFG", k).into(),
-                grupo: if i == 0 { (*g).into() } else { SharedString::new() },
+            ks.iter().enumerate().map(move |(i, k)| {
+                let (icone, nome) = texto_de("SECOES_CFG", k).split_once(' ').unwrap_or_default();
+                SecaoCf {
+                    k: (*k).into(),
+                    icone: icone.into(),
+                    nome: nome.into(),
+                    grupo: if i == 0 { (*g).into() } else { SharedString::new() },
+                }
             })
         })
         .collect();
@@ -315,7 +407,15 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let mut e = est.borrow_mut();
         e.mexeu();
         k.as_str().clone_into(&mut e.vis);
+        ui.global::<Cf>().set_busca("".into());
         crate::mostrar(&ui, &e);
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cf.on_buscar(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        e.mexeu();
+        mostrar(&ui, &e);
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cf.on_mudar(move |k, txt| {
@@ -373,6 +473,17 @@ mod tests {
         assert_eq!(secao("seguranca"), "seguranca");
         assert_eq!(secao(""), "eu");
         assert_eq!(texto_de("SECOES_CFG", "avisos"), "🔔 Avisos e lembretes");
+    }
+
+    #[test]
+    fn busca_acha_secao_quadro_e_opcao() {
+        assert!(QUADROS.iter().all(|q| secao(q.0) == q.0), "todo quadro aponta para uma seção que existe");
+        let (secoes, _) = procurar("esqueci");
+        assert!(secoes.iter().any(|s| s.k == "seguranca" && s.nome == "Recuperar o acesso"));
+        let (_, opcoes) = procurar("VENCIMENTO padrao");
+        assert!(opcoes.iter().any(|o| o.sec == "lancar"), "sem acento, em qualquer ordem e caixa");
+        let (secoes, opcoes) = procurar("xyzabc");
+        assert!(secoes.is_empty() && opcoes.is_empty());
     }
 
     #[test]

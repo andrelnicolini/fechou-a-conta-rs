@@ -30,6 +30,7 @@ fn cartoes(a: &Anual) -> Vec<Resumo> {
         valor: v.to_string().into(),
         detalhe: detalhe.into(),
         dinheiro: true,
+        ..Resumo::default()
     };
     vec![
         card("Entradas no ano", a.entradas, String::new()),

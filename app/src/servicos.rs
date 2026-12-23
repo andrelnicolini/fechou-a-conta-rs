@@ -42,6 +42,52 @@ fn mostrar_aviso(ui: &Principal, texto: &str, ms: u64) {
     });
 }
 
+/// Erro ao salvar um formulário: embaixo do campo (`Campo.erro-se`) e no aviso.
+pub fn erro_form(ui: &Principal, erro: &str) {
+    ui.global::<crate::Form>().set_erro(erro.into());
+    avisar(ui, &format!("⚠️ {erro}"));
+}
+
+/// Saiu do perfil: fecha o formulário e apaga o que ficou digitado, para não aparecer no próximo perfil.
+/// Contas, entradas e comissões já se limpam ao entrar.
+pub fn esvaziar_forms(ui: &Principal) {
+    fechar_form(ui);
+    let cc = ui.global::<crate::Cc>();
+    cc.set_desc("".into());
+    cc.set_valor("".into());
+    cc.set_nome("".into());
+    cc.set_limite("".into());
+    let bc = ui.global::<crate::Bc>();
+    bc.set_nome("".into());
+    bc.set_agencia("".into());
+    bc.set_conta("".into());
+    bc.set_inicial("0,00".into());
+    bc.set_f_nome("".into());
+    bc.set_f_doc("".into());
+    bc.set_f_banco("".into());
+    bc.set_f_agencia("".into());
+    bc.set_f_conta("".into());
+    let ap = ui.global::<crate::Ap>();
+    ap.set_nome("".into());
+    ap.set_meta("".into());
+    ap.set_prazo("".into());
+    ap.set_inicial("".into());
+    let px = ui.global::<crate::Px>();
+    px.set_nome("".into());
+    px.set_chave("".into());
+    px.set_banco("".into());
+    let lj = ui.global::<crate::Lj>();
+    lj.set_nome("".into());
+    lj.set_cnpj("".into());
+}
+
+/// Salvou: fecha a janela do formulário.
+pub fn fechar_form(ui: &Principal) {
+    let f = ui.global::<crate::Form>();
+    f.set_erro("".into());
+    f.set_aberto("".into());
+}
+
 /// Pergunta antes de uma ação; `sim` só roda se a pessoa confirmar.
 pub fn confirmar(ui: &Principal, texto: &str, sim: impl FnOnce() + 'static) {
     AO_CONFIRMAR.with(|c| *c.borrow_mut() = Some(Box::new(sim)));

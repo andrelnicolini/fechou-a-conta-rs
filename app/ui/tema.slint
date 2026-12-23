@@ -11,6 +11,8 @@ export global Tema {
     in-out property <color> menu-fundo: #0d4159;
     in-out property <color> menu-texto: #ffffff;
     in-out property <color> negativo: #c62828;
+    // recebido, pago: mais claro no escuro para dar leitura
+    out property <color> positivo: self.escuro ? #22c55e : #15803d;
     in-out property <string> fonte: "Inter";
     in-out property <length> tamanho: 12px;
     // espaço em cima e embaixo de cada linha das listas (Compacto 3, Normal 6, Confortável 11)
@@ -19,7 +21,7 @@ export global Tema {
     in-out property <bool> menos-anim: false;
     // frases cinzas de explicação embaixo dos formulários e das listas
     in-out property <bool> dicas: true;
-    in-out property <length> raio: 12px;
+    in-out property <length> raio: 6px;
     // valores escondidos (Ctrl+D): as telas mostram "R$ •••"
     in-out property <bool> discreto: false;
 }

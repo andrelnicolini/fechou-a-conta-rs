@@ -1,5 +1,6 @@
 // Configurações › App e ajuda: "🧭 Ajuda". A lógica fica em src/telas/config/ajuda.rs.
 import { Tema } from "../tema.slint";
+import { TextoIcone } from "../icone.slint";
 import { Botao, Marcar } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
@@ -18,11 +19,12 @@ export component SecaoAjuda inherits VerticalLayout {
     Bloco {
         titulo: "🚀 Abrir com o Windows";
         Marcar {
+            chave: true;
             text: "Abrir o app quando o computador ligar";
             checked: CfAjuda.com-windows;
             toggled => { CfAjuda.mudar-com-windows(self.checked); }
         }
-        Dica { text: "Com “Abrir minimizado com o Windows” ligado, o app fica só no ícone perto do relógio: clique nele para abrir."; }
+        Dica { txt: "Com “Abrir minimizado com o Windows” ligado, o app fica só no ícone perto do relógio: clique nele para abrir."; }
     }
     Bloco {
         titulo: "🧭 Ajuda";
@@ -30,18 +32,18 @@ export component SecaoAjuda inherits VerticalLayout {
             alignment: start;
             spacing: 12px;
             Botao { texto: "🔍 Procurar versão nova agora"; clicked => { CfAjuda.procurar-versao(); } }
-            Text { text: CfAjuda.versao; color: Tema.apagado; vertical-alignment: center; }
+            TextoIcone { txt: CfAjuda.versao; color: Tema.apagado; vertical-alignment: center; }
         }
         HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            Botao { texto: "▶️ Fazer o tour guiado"; primario: true; clicked => { CfAjuda.tour(); } }
+            Botao { texto: "🧭 Fazer o tour guiado"; primario: true; clicked => { CfAjuda.tour(); } }
             Botao { texto: "✨ Ver as novidades desta versão"; clicked => { CfAjuda.novidades(); } }
         }
         HorizontalLayout {
             alignment: start;
             Botao { texto: "🔄 Mostrar de novo os avisos dispensados"; clicked => { CfAjuda.reiniciar(); } }
         }
-        Dica { text: "O tour mostra as telas principais em 1 minuto. “Mostrar de novo” volta o resumo da semana, as novidades e o tour para a próxima vez."; }
+        Dica { txt: "O tour mostra as telas principais em 1 minuto. “Mostrar de novo” volta o resumo da semana, as novidades e o tour para a próxima vez."; }
     }
 }

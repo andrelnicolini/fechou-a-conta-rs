@@ -115,10 +115,11 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
             for set in [Px::set_nome, Px::set_chave, Px::set_banco] {
                 set(&px, SharedString::new());
             }
+            servicos::fechar_form(ui);
             servicos::avisar(ui, "⚡ Chave PIX adicionada");
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 

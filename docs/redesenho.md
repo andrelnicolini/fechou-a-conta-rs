@@ -11,9 +11,9 @@ Respostas dadas no app, uma a uma. Serve de lista do que fazer; marcar `(feito)`
 ## Layout e menus
 
 - Barra fina em cima, como no app antigo: logo, abas (Dashboard, Consultas, Movimento, Relatórios, Cadastros | Notas fiscais), mês com ◀ ▶, ocultar valores, foto e nome do perfil, e ícones de Buscar, Sobre e Configurações.
-- Menu lateral estreito, só com as telas da aba escolhida; some no Dashboard, nas Configurações e no Sobre.
-- Configurações: as seções viram abas no topo (sem a segunda lista do lado).
-- Botão redondo flutuante no canto inferior direito para lançar uma conta de qualquer tela.
+- Menu lateral estreito, só com as telas da aba escolhida; some no Dashboard e no Sobre.
+- Configurações: seções no menu lateral, separadas por grupo, com busca em cima (as abas no topo ocupavam 3 linhas e foram trocadas a pedido do André). Dentro da seção: um só quadro, linhas baixas numa coluna estreita e chaves de liga/desliga.
+- Botão redondo flutuante no canto inferior direito para lançar uma conta, só no Dashboard (nas outras telas cobria o fim das tabelas).
 
 ## Ícones
 
@@ -29,7 +29,8 @@ Respostas dadas no app, uma a uma. Serve de lista do que fazer; marcar `(feito)`
 - Valores em dinheiro em negrito e com cor (a pagar vermelho, recebido verde).
 - Listas em cartões separados. Situação das contas com faixa colorida na esquerda e etiqueta (Vencida, Hoje, Paga, Em aberto).
 - Dashboard: fileira de cartões com números grandes em cima.
-- Gráficos em tons da cor de destaque.
+- Gráficos em tons da cor de destaque, menos a rosca de categorias, que usa a cor de cada categoria.
+- O app é usado sempre em tela inteira e abre maximizado; na janela estreita as tabelas largas rolam para o lado.
 - Lista vazia: só uma frase.
 - Avisos rápidos embaixo no centro (atual). Tela de entrada fica como está.
 

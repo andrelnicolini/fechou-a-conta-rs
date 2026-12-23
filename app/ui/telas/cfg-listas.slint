@@ -12,12 +12,15 @@ export global CfListas {
 export component SecaoListas inherits VerticalLayout {
     Bloco {
         titulo: "🧱 Colunas visíveis";
-        Dica { text: "Desmarque as colunas que não quer ver nas listas de contas e de entradas."; }
-        for c[i] in CfListas.cols: Marcar {
-            min-height: 32px;
-            text: c.rotulo;
-            checked: c.ver;
-            toggled => { CfListas.marcar(i, self.checked); }
+        Dica { txt: "Desmarque as colunas que não quer ver nas listas de contas e de entradas."; }
+        VerticalLayout {
+            for c[i] in CfListas.cols: Marcar {
+                chave: true;
+                min-height: 32px;
+                text: c.rotulo;
+                checked: c.ver;
+                toggled => { CfListas.marcar(i, self.checked); }
+            }
         }
     }
 }

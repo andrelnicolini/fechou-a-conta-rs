@@ -1,6 +1,7 @@
 // Tela "Relatório do mês" (renderRelatorio): cartões, entradas por fonte, saídas por categoria com a rosca,
 // todos os lançamentos, lojas e itens das notas. Os botões geram o PDF caprichado e a planilha CSV.
 import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo } from "../comum.slint";
 import { Painel } from "contas.slint";
@@ -33,11 +34,11 @@ export component Tabela inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
         padding-bottom: 6px;
-        for t[i] in root.cab: Text {
+        for t[i] in root.cab: TextoIcone {
             horizontal-stretch: root.larg[i];
             preferred-width: 0;
             min-width: 0;
-            text: t;
+            txt: t;
             color: Tema.apagado;
             font-weight: 600;
             wrap: word-wrap;
@@ -45,8 +46,8 @@ export component Tabela inherits VerticalLayout {
         }
     }
     Rectangle { height: 1px; background: Tema.borda; }
-    if root.linhas.length == 0: Text {
-        text: root.vazio;
+    if root.linhas.length == 0: TextoIcone {
+        txt: root.vazio;
         color: Tema.apagado;
         wrap: word-wrap;
         horizontal-alignment: center;
@@ -58,11 +59,11 @@ export component Tabela inherits VerticalLayout {
             padding-top: 7px;
             padding-bottom: 7px;
             spacing: 10px;
-            for t[i] in l.c: Text {
+            for t[i] in l.c: TextoIcone {
                 horizontal-stretch: root.larg[i];
                 preferred-width: 0;
                 min-width: 0;
-                text: Tema.discreto && root.num[i] && i == root.col-valor ? "•••" : t;
+                txt: Tema.discreto && root.num[i] && i == root.col-valor ? "•••" : t;
                 wrap: word-wrap;
                 font-weight: l.total ? 700 : 400;
                 color: i == root.col-valor ? (l.neg ? Tema.negativo : #16a34a) : i == root.col-sit && l.tom < 0 ? Tema.negativo : Tema.texto;
@@ -79,7 +80,7 @@ export component Secao inherits Painel {
         padding: 18px;
         spacing: 12px;
         alignment: start;
-        Text { text: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.15; font-weight: 700; wrap: word-wrap; }
+        TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.15; font-weight: 700; wrap: word-wrap; }
         @children
     }
 }
@@ -149,7 +150,7 @@ export component TelaRelatorio inherits Rectangle {
                         larg: [2.4, 0.8, 1.2];
                         num: [false, true, true];
                         linhas: Rl.lojas;
-                        vazio: "Sem lojas neste mês: importe notas fiscais ou preencha a loja no 📎 das contas.";
+                        vazio: "Sem lojas neste mês: importe notas fiscais ou preencha a loja no clipe das contas.";
                     }
                 }
                 Secao {
@@ -161,7 +162,7 @@ export component TelaRelatorio inherits Rectangle {
                         larg: [2.2, 1.6, 0.7, 1.1];
                         num: [false, false, true, true];
                         linhas: Rl.itens;
-                        vazio: "Importe o XML das notas fiscais (ou digite os itens no 📎 da conta) para ver o que comprou.";
+                        vazio: "Importe o XML das notas fiscais (ou digite os itens no clipe da conta) para ver o que comprou.";
                     }
                 }
             }

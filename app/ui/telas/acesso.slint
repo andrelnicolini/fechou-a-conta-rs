@@ -1,6 +1,7 @@
 // Tela de acesso (#acesso do original): primeira execução, entrar, criar perfil, esqueci a senha, código de
 // recuperação e importação do app antigo; e o cadeado do PIN (#cadeado). A lógica fica em src/acesso/.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Marcar } from "../comum.slint";
 
@@ -42,8 +43,8 @@ component Link inherits Rectangle {
     callback clicado();
     height: rotulo.preferred-height + 6px;
     width: rotulo.preferred-width;
-    rotulo := Text {
-        text: root.texto;
+    rotulo := TextoIcone {
+        txt: root.texto;
         color: root.ativo ? Tema.destaque : Tema.apagado;
         font-weight: 600;
         vertical-alignment: center;
@@ -59,17 +60,17 @@ component Titulo inherits VerticalLayout {
     in property <string> titulo;
     in property <string> sub;
     spacing: 4px;
-    Text { text: root.titulo; font-size: 24px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
-    if root.sub != "": Text { text: root.sub; color: Tema.apagado; wrap: word-wrap; }
+    TextoIcone { txt: root.titulo; font-size: 24px; font-weight: 700; color: Tema.texto; wrap: word-wrap; }
+    if root.sub != "": TextoIcone { txt: root.sub; color: Tema.apagado; wrap: word-wrap; }
 }
 
-component Rotulo inherits Text {
+component Rotulo inherits TextoIcone {
     color: Tema.texto;
     font-weight: 600;
     font-size: 13px;
 }
 
-component Erro inherits Text {
+component Erro inherits TextoIcone {
     color: Tema.negativo;
     wrap: word-wrap;
 }
@@ -161,12 +162,12 @@ export component Acesso inherits Rectangle {
             if Ac.vista == "inicio": VerticalLayout {
                 spacing: 14px;
                 Titulo { titulo: "Bem-vindo ao Fechou a Conta!"; sub: "Como você quer começar?"; }
-                if Ac.info != "": Text { text: Ac.info; color: Tema.texto; wrap: word-wrap; }
+                if Ac.info != "": TextoIcone { txt: Ac.info; color: Tema.texto; wrap: word-wrap; }
                 Botao { texto: "✨ Criar meu perfil"; primario: true; ativo: !Ac.ocupado; clicked => { root.ir("criar"); } }
                 Botao { texto: "📦 Trazer meus dados do app antigo"; ativo: !Ac.ocupado; clicked => { root.ir("importar"); } }
                 Botao { texto: "👀 Ver com dados de exemplo"; ativo: !Ac.ocupado; clicked => { Ac.demo(); } }
                 Botao { texto: "♻️ Restaurar um backup (.fcbak)"; ativo: !Ac.ocupado; clicked => { Ac.restaurar(); } }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 Text {
                     text: "Os dados de exemplo ficam só na memória: nada é gravado e nada se mistura com os seus dados.";
                     color: Tema.apagado;
@@ -178,16 +179,16 @@ export component Acesso inherits Rectangle {
             if Ac.vista == "entrar": VerticalLayout {
                 spacing: 10px;
                 Titulo { titulo: "Bem-vindo de volta"; sub: "Entre para ver suas contas."; }
-                if Ac.info != "": Text { text: Ac.info; color: Tema.texto; wrap: word-wrap; }
-                Rotulo { text: "Perfil"; }
+                if Ac.info != "": TextoIcone { txt: Ac.info; color: Tema.texto; wrap: word-wrap; }
+                Rotulo { txt: "Perfil"; }
                 ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
-                Rotulo { text: "Senha"; }
+                Rotulo { txt: "Senha"; }
                 senha-entrar := LineEdit {
                     input-type: password;
                     enabled: !Ac.ocupado;
                     accepted => { Ac.entrar(Ac.perfis[Ac.perfil-atual], self.text); }
                 }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Abrindo…" : "Entrar";
                     primario: true;
@@ -216,26 +217,26 @@ export component Acesso inherits Rectangle {
             if Ac.vista == "criar": VerticalLayout {
                 spacing: 10px;
                 Titulo { titulo: "Criar perfil"; sub: "Cada perfil tem os seus próprios dados e a sua senha."; }
-                Rotulo { text: "Nome do perfil (ex.: Casa, Loja)"; }
+                Rotulo { txt: "Nome do perfil (ex.: Casa, Loja)"; }
                 nome-criar := LineEdit { enabled: !Ac.ocupado; }
-                Rotulo { text: "Senha (pelo menos 6 caracteres)"; }
+                Rotulo { txt: "Senha (pelo menos 6 caracteres)"; }
                 senha-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
-                Rotulo { text: "Repita a senha"; }
+                Rotulo { txt: "Repita a senha"; }
                 repete-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
-                Rotulo { text: "Pergunta secreta (para recuperar a senha)"; }
+                Rotulo { txt: "Pergunta secreta (para recuperar a senha)"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
-                Rotulo { text: "Resposta"; }
+                Rotulo { txt: "Resposta"; }
                 resposta-criar := LineEdit {
                     enabled: !Ac.ocupado;
                     accepted => { Ac.criar(nome-criar.text, senha-criar.text, repete-criar.text, Ac.pergunta-atual, self.text); }
                 }
-                Text {
-                    text: "Se esquecer a senha, você entra respondendo à pergunta" + (Ac.hello-disponivel ? " ou com o Windows Hello (PIN, digital ou rosto)." : ".") + " Maiúsculas e acentos da resposta não fazem diferença.";
+                TextoIcone {
+                    txt: "Se esquecer a senha, você entra respondendo à pergunta" + (Ac.hello-disponivel ? " ou com o Windows Hello (PIN, digital ou rosto)." : ".") + " Maiúsculas e acentos da resposta não fazem diferença.";
                     color: Tema.apagado;
                     font-size: 12px;
                     wrap: word-wrap;
                 }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Criando…" : "Criar e entrar";
                     primario: true;
@@ -258,19 +259,19 @@ export component Acesso inherits Rectangle {
                         ? "Este perfil ainda é do código de recuperação: digite o código e crie uma senha nova."
                         : "Crie uma senha nova e responda à pergunta secreta" + (Ac.esqueci-hello ? " ou use o Windows Hello." : ".");
                 }
-                Rotulo { text: "Perfil"; }
+                Rotulo { txt: "Perfil"; }
                 ComboBox {
                     model: Ac.perfis;
                     current-index <=> Ac.perfil-atual;
                     enabled: !Ac.ocupado;
                     selected => { Ac.ver-jeitos(Ac.perfis[Ac.perfil-atual]); }
                 }
-                Rotulo { text: "Nova senha"; }
+                Rotulo { txt: "Nova senha"; }
                 senha-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
-                Rotulo { text: "Repita a nova senha"; }
+                Rotulo { txt: "Repita a nova senha"; }
                 repete-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
                 Rotulo {
-                    text: Ac.esqueci-pergunta != "" ? Ac.esqueci-pergunta : Ac.esqueci-codigo ? "Código de recuperação" : "Resposta";
+                    txt: Ac.esqueci-pergunta != "" ? Ac.esqueci-pergunta : Ac.esqueci-codigo ? "Código de recuperação" : "Resposta";
                     wrap: word-wrap;
                 }
                 resposta-esqueci := LineEdit {
@@ -278,7 +279,7 @@ export component Acesso inherits Rectangle {
                     enabled: !Ac.ocupado;
                     accepted => { Ac.recuperar(Ac.perfis[Ac.perfil-atual], self.text, senha-esqueci.text, repete-esqueci.text); }
                 }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Conferindo…" : "Trocar a senha e entrar";
                     primario: true;
@@ -300,14 +301,14 @@ export component Acesso inherits Rectangle {
                     titulo: "Escolha a pergunta secreta";
                     sub: "O código de recuperação foi aposentado. Agora, se esquecer a senha, você responde a esta pergunta" + (Ac.hello-disponivel ? " ou usa o Windows Hello." : ".") + " O código antigo deixa de valer.";
                 }
-                Rotulo { text: "Pergunta"; }
+                Rotulo { txt: "Pergunta"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
-                Rotulo { text: "Resposta"; }
+                Rotulo { txt: "Resposta"; }
                 resposta-migrar := LineEdit {
                     enabled: !Ac.ocupado;
                     accepted => { Ac.migrar(Ac.pergunta-atual, self.text); }
                 }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Salvando…" : "Salvar e entrar";
                     primario: true;
@@ -322,13 +323,13 @@ export component Acesso inherits Rectangle {
                 Titulo { titulo: "Perfil criado"; sub: "Confira o que veio do app antigo."; }
                 if Ac.relatorio != "": VerticalLayout {
                     spacing: 6px;
-                    Rotulo { text: "O que veio do app antigo"; }
+                    Rotulo { txt: "O que veio do app antigo"; }
                     Rectangle {
                         border-radius: 8px;
                         background: Tema.fundo;
                         height: min(rel.preferred-height + 20px, 200px);
                         ScrollView {
-                            rel := Text { x: 10px; y: 10px; width: parent.width - 20px; text: Ac.relatorio; color: Tema.texto; font-size: 13px; wrap: word-wrap; }
+                            rel := TextoIcone { x: 10px; y: 10px; width: parent.width - 20px; txt: Ac.relatorio; color: Tema.texto; font-size: 13px; wrap: word-wrap; }
                         }
                     }
                 }
@@ -344,14 +345,14 @@ export component Acesso inherits Rectangle {
                     ativo: !Ac.ocupado;
                     clicked => { Ac.procurar-antigos(); }
                 }
-                if Ac.procurou && Ac.antigos.length == 0: Text {
-                    text: "Nenhum backup encontrado em " + Ac.pasta-antiga + ". Confira se o app antigo gravou o backup nessa pasta.";
+                if Ac.procurou && Ac.antigos.length == 0: TextoIcone {
+                    txt: "Nenhum backup encontrado em " + Ac.pasta-antiga + ". Confira se o app antigo gravou o backup nessa pasta.";
                     color: Tema.apagado;
                     wrap: word-wrap;
                 }
                 if Ac.antigos.length > 0: VerticalLayout {
                     spacing: 6px;
-                    Rotulo { text: "Escolha os perfis para trazer"; }
+                    Rotulo { txt: "Escolha os perfis para trazer"; }
                     for a[i] in Ac.antigos: HorizontalLayout {
                         spacing: 8px;
                         Marcar {
@@ -360,12 +361,12 @@ export component Acesso inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: center;
-                            Text { text: a.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
-                            Text { text: a.detalhe; color: Tema.apagado; font-size: 12px; wrap: word-wrap; }
+                            TextoIcone { txt: a.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+                            TextoIcone { txt: a.detalhe; color: Tema.apagado; font-size: 12px; wrap: word-wrap; }
                         }
                     }
                 }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 if Ac.antigos.length > 0: Botao {
                     texto: "Continuar";
                     primario: true;
@@ -382,20 +383,20 @@ export component Acesso inherits Rectangle {
             if Ac.vista == "importar-senha": VerticalLayout {
                 spacing: 10px;
                 Titulo { titulo: Ac.importar-titulo; sub: "As senhas do app antigo não vêm junto: crie uma senha nova para este perfil."; }
-                Rotulo { text: "Nome do perfil"; }
+                Rotulo { txt: "Nome do perfil"; }
                 nome-imp := LineEdit { text: Ac.importar-nome; enabled: !Ac.ocupado; }
-                Rotulo { text: "Senha nova (pelo menos 6 caracteres)"; }
+                Rotulo { txt: "Senha nova (pelo menos 6 caracteres)"; }
                 senha-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
-                Rotulo { text: "Repita a senha"; }
+                Rotulo { txt: "Repita a senha"; }
                 repete-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
-                Rotulo { text: "Pergunta secreta (para recuperar a senha)"; }
+                Rotulo { txt: "Pergunta secreta (para recuperar a senha)"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
-                Rotulo { text: "Resposta"; }
+                Rotulo { txt: "Resposta"; }
                 resposta-imp := LineEdit {
                     enabled: !Ac.ocupado;
                     accepted => { Ac.importar-criar(nome-imp.text, senha-imp.text, repete-imp.text, Ac.pergunta-atual, self.text); }
                 }
-                if Ac.erro != "": Erro { text: Ac.erro; }
+                if Ac.erro != "": Erro { txt: Ac.erro; }
                 Botao {
                     texto: Ac.ocupado ? "Criando…" : "Criar este perfil";
                     primario: true;
@@ -413,15 +414,15 @@ export component Cadeado inherits Rectangle {
     HorizontalLayout {
         Marca { width: clamp(root.width * 0.42, 320px, 560px); }
         Lado {
-            Text { text: "🔒"; font-size: 36px; horizontal-alignment: center; }
+            TextoIcone { txt: "🔒"; font-size: 36px; horizontal-alignment: center; }
             Titulo { titulo: Ac.ola; sub: "Digite seu PIN para continuar de onde parou."; }
-            Rotulo { text: "PIN"; }
+            Rotulo { txt: "PIN"; }
             pin := LineEdit {
                 input-type: password;
                 enabled: !Ac.travado;
                 accepted => { Ac.desbloquear(self.text); self.text = ""; }
             }
-            if Ac.pin-erro != "": Erro { text: Ac.pin-erro; }
+            if Ac.pin-erro != "": Erro { txt: Ac.pin-erro; }
             Botao { texto: "Desbloquear"; primario: true; ativo: !Ac.travado; clicked => { Ac.desbloquear(pin.text); pin.text = ""; } }
             Link { texto: "Esqueci o PIN: entrar com a senha"; clicado => { Ac.sair(); } }
         }

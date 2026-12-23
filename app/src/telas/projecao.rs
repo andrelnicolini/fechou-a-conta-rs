@@ -19,7 +19,7 @@ fn linha(c: Vec<String>, neg: bool, tom: i32) -> LinhaRl {
 }
 
 fn card(rotulo: String, valor: String, detalhe: String) -> Resumo {
-    Resumo { rotulo: rotulo.into(), valor: valor.into(), detalhe: detalhe.into(), dinheiro: true }
+    Resumo { rotulo: rotulo.into(), valor: valor.into(), detalhe: detalhe.into(), dinheiro: true, ..Resumo::default() }
 }
 
 fn cartoes(bancos: Centavos, meses: &[MesProjecao]) -> Vec<Resumo> {
@@ -38,6 +38,7 @@ fn cartoes(bancos: Centavos, meses: &[MesProjecao]) -> Vec<Resumo> {
             valor: nome_mes(p.mes).into(),
             detalhe: format!("o saldo estimado fica em {}", p.saldo).into(),
             dinheiro: false,
+            ..Resumo::default()
         });
     }
     v

@@ -209,6 +209,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             valor: valor.into(),
             detalhe: detalhe.into(),
             dinheiro,
+            ..Resumo::default()
         };
         cards.push(card("Saldo no dia 1", t.ini.to_string(), data_br(m.primeiro_dia(), "%d/%m/%Y"), true));
         cards.push(card("Saldo no último dia", t.fim.to_string(), data_br(ultimo_dia(m), "%d/%m/%Y"), true));

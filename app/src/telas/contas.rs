@@ -18,7 +18,7 @@ use fc_core::regras::relatorios::{MOTIVOS_PADRAO, tem_sufixo_parcela};
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
-use super::comum::{self, gravar, indice, modelo, nome_banco, pegar, rotulo_cat};
+use super::comum::{self, gravar, indice, modelo, nome_banco, opcoes, pegar, rotulo_cat};
 use crate::estado::{AppEstado, Estado};
 use crate::{BlocoConta, Ct, ItemPrevia, LinhaPainel, LinhaProxima, ParcelaConta, Principal, Resumo, servicos};
 
@@ -683,7 +683,18 @@ fn marcada(c: &Conta) -> bool {
     LISTAS.with(|l| l.borrow().sel.contains(&c.id))
 }
 
-fn parcela_ui(c: &Conta) -> ParcelaConta {
+/// Situação para a faixa e a etiqueta (`Sit` em comum.slint): 0 em aberto, 1 paga, 2 vencida, 3 vence hoje.
+#[must_use]
+pub fn situacao(c: &Conta, hoje: NaiveDate) -> i32 {
+    match (c.paga, c.venc.cmp(&hoje)) {
+        (true, _) => 1,
+        (_, std::cmp::Ordering::Less) => 2,
+        (_, std::cmp::Ordering::Equal) => 3,
+        _ => 0,
+    }
+}
+
+fn parcela_ui(c: &Conta, hoje: NaiveDate) -> ParcelaConta {
     let eco = economia(c);
     ParcelaConta {
         id: c.id.as_str().into(),
@@ -692,6 +703,7 @@ fn parcela_ui(c: &Conta) -> ParcelaConta {
         valor: c.valor.to_string().into(),
         economia: if eco.0 > 0 { format!("economizou {eco}").into() } else { SharedString::new() },
         paga: c.paga,
+        sit: situacao(c, hoje),
         marcada: marcada(c),
     }
 }
@@ -729,6 +741,7 @@ fn bloco_ui(d: &Dados, b: &Bloco, hoje: NaiveDate) -> BlocoConta {
         progresso,
         prazo: prazo_txt.into(),
         urgente,
+        sit: situacao(b.prox.unwrap_or(r), hoje),
         paga: r.paga,
         valor: valor.to_string().into(),
         detalhe: if !unica && b.prox.is_some() {
@@ -745,7 +758,7 @@ fn bloco_ui(d: &Dados, b: &Bloco, hoje: NaiveDate) -> BlocoConta {
         editavel: r.cartao_id.is_none(),
         aberto: false,
         marcada: marcada(r),
-        parcelas: modelo(b.contas.iter().map(|c| parcela_ui(c)).collect()),
+        parcelas: modelo(b.contas.iter().map(|c| parcela_ui(c, hoje)).collect()),
     }
 }
 
@@ -780,7 +793,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         .chain(bancos.iter().map(|(id, _)| Escolha::Um(id.clone())))
         .collect();
     let nomes = |primeiros: &[&str], l: &[(Id, String)]| -> ModelRc<SharedString> {
-        modelo(
+        opcoes(
             primeiros
                 .iter()
                 .map(|s| SharedString::from(*s))
@@ -819,11 +832,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ct.set_cards(modelo(
         cards(d, e.mes, e.hoje)
             .into_iter()
-            .map(|(rotulo, valor, detalhe, dinheiro)| Resumo {
+            // falta pagar e vencidas em vermelho, já pago em verde
+            .zip([2, 0, 1, 2, 0])
+            .map(|((rotulo, valor, detalhe, dinheiro), tom)| Resumo {
                 rotulo: rotulo.into(),
                 valor: valor.into(),
                 detalhe: detalhe.into(),
                 dinheiro,
+                tom,
             })
             .collect(),
     ));
@@ -879,6 +895,7 @@ fn mostrar_proximas(ui: &Principal, e: &AppEstado, f: &Filtros) {
                 venc: data_br(c.venc, "%d/%m/%Y").into(),
                 prazo: prazo_txt.into(),
                 urgente,
+                sit: situacao(c, e.hoje),
                 valor: c.valor.to_string().into(),
                 editavel: c.cartao_id.is_none(),
                 marcada: marcada(c),
@@ -978,7 +995,7 @@ fn mostrar_lista(ui: &Principal, e: &AppEstado) {
     ));
     let vazio = match (lista.is_empty(), d.contas.is_empty()) {
         (false, _) => "",
-        (true, true) => "Nenhuma conta ainda. Cadastre acima.",
+        (true, true) => "Nenhuma conta ainda. Clique em “Lançar conta” para cadastrar a primeira.",
         (true, false) => "Nenhuma conta com esses filtros.",
     };
     ct.set_vazio(vazio.into());
@@ -1079,7 +1096,7 @@ fn ao_gerar_previa(ui: &Principal, _e: &mut AppEstado) {
             });
             mostrar_previa(ui);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 
@@ -1090,6 +1107,7 @@ fn ao_criar_lote(ui: &Principal, e: &mut AppEstado) {
     });
     match criar_lote(&mut e.dados, &linhas, cat.as_ref(), banco.as_ref(), crate::acesso::novo_id) {
         Ok((n, venc)) => {
+            servicos::fechar_form(ui);
             servicos::avisar(ui, &format!("✅ {n} conta(s) criada(s)"));
             e.mes = mes_de(&e.dados.cfg, venc);
             LISTAS.with(|l| l.borrow_mut().previa.clear());
@@ -1097,7 +1115,7 @@ fn ao_criar_lote(ui: &Principal, e: &mut AppEstado) {
             limpar_lote(ui, e);
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 
@@ -1121,12 +1139,13 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
     let editando = LISTAS.with(|l| l.borrow().editando.clone());
     match salvar(&mut e.dados, &f, editando.as_ref(), crate::acesso::novo_id) {
         Ok((aviso, venc)) => {
+            servicos::fechar_form(ui);
             servicos::avisar(ui, &aviso);
             e.mes = mes_de(&e.dados.cfg, venc);
             limpar_form(ui, e);
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 
@@ -1217,6 +1236,7 @@ fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
         l.editando = Some(id);
     });
     ct.set_editando(format!("✏️ Editando: {}", c.desc).into());
+    ui.global::<crate::Form>().set_aberto("contas".into());
 }
 
 fn ao_pagar(ui: &Principal, e: &mut AppEstado, id: Id) {

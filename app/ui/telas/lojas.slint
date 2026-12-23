@@ -1,7 +1,8 @@
 // Tela "Estabelecimentos" (renderLojas): cadastro e a lista com a categoria das compras, quantas compras e o total.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Moldura } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // cat: índice em cats (0 = sem categoria)
@@ -18,7 +19,7 @@ export global Lj {
     callback excluir(string);
 }
 
-component Cab inherits Text {
+component Cab inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     preferred-width: 0;
@@ -38,47 +39,28 @@ export component TelaLojas inherits Rectangle {
             Painel {
                 VerticalLayout {
                     padding: 20px;
-                    spacing: 12px;
-                    Text { text: "Novo estabelecimento"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
-                    Linha {
-                        Campo { horizontal-stretch: 2; rotulo: "Nome"; LineEdit { text <=> Lj.nome; placeholder-text: "Ex.: Supermercado Bom Preço"; } }
-                        Campo { horizontal-stretch: 1; rotulo: "CNPJ (opcional)"; LineEdit { text <=> Lj.cnpj; placeholder-text: "00.000.000/0000-00"; } }
-                        Campo { horizontal-stretch: 1; rotulo: "Categoria das compras"; ComboBox { model: Lj.cats; current-index <=> Lj.cat; } }
-                        VerticalLayout {
-                            alignment: end;
-                            Botao { texto: "Adicionar"; primario: true; clicked => { Lj.adicionar(); } }
-                        }
-                    }
-                    Dica {
-                        text: "Ao importar uma nota fiscal, o app reconhece o estabelecimento pelo CNPJ, usa o nome daqui e já põe a categoria. Lojas novas das notas entram aqui sozinhas.";
-                    }
-                }
-            }
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
                     spacing: 0;
                     if Lj.linhas.length == 0: Text {
-                        text: "Nenhum estabelecimento. Cadastre acima ou importe uma nota fiscal.";
+                        text: "Nenhum estabelecimento. Cadastre um ou importe uma nota fiscal.";
                         color: Tema.apagado;
                         wrap: word-wrap;
                     }
                     if Lj.linhas.length > 0: Linha {
                         padding-bottom: 6px;
-                        Cab { horizontal-stretch: 2; text: "Estabelecimento"; }
-                        Cab { width: m-cnpj.preferred-width; text: "CNPJ"; }
-                        Cab { width: Tema.tamanho * 16; text: "Categoria das compras"; }
-                        Cab { width: Tema.tamanho * 6; text: "Compras"; horizontal-alignment: right; }
-                        Cab { width: m-valor.preferred-width; text: "Total gasto"; horizontal-alignment: right; }
+                        Cab { horizontal-stretch: 2; min-width: 0; txt: "Estabelecimento"; }
+                        Cab { width: m-cnpj.preferred-width; txt: "CNPJ"; }
+                        Cab { width: Tema.tamanho * 16; txt: "Categoria das compras"; }
+                        Cab { width: Tema.tamanho * 6; txt: "Compras"; horizontal-alignment: right; }
+                        Cab { width: m-valor.preferred-width; txt: "Total gasto"; horizontal-alignment: right; }
                         Rectangle { width: 44px; }
                     }
                     for l in Lj.linhas: Rectangle {
-                        Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                        Moldura { }
                         Linha {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
-                            Text { horizontal-stretch: 2; preferred-width: 0; text: "🏪 " + l.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-                            Text { width: m-cnpj.preferred-width; text: l.cnpj; color: Tema.apagado; vertical-alignment: center; }
+                            TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: "🏪 " + l.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                            TextoIcone { width: m-cnpj.preferred-width; txt: l.cnpj; color: Tema.apagado; vertical-alignment: center; }
                             ComboBox {
                                 width: Tema.tamanho * 16;
                                 model: Lj.cats;
@@ -86,7 +68,7 @@ export component TelaLojas inherits Rectangle {
                                 accessible-label: "Categoria das compras em " + l.nome;
                                 selected(_) => { Lj.mudar-cat(l.id, self.current-index); }
                             }
-                            Text { width: Tema.tamanho * 6; text: l.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
+                            TextoIcone { width: Tema.tamanho * 6; txt: l.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
                             Dinheiro { width: m-valor.preferred-width; valor: l.total; vertical-alignment: center; }
                             Acao { width: 44px; texto: "🗑️"; descricao: "Excluir " + l.nome; clicked => { Lj.excluir(l.id); } }
                         }

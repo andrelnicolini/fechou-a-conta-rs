@@ -13,7 +13,7 @@ use fc_import::ofx::Extrato;
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{gravar, maior_palavra, modelo, nome_banco};
+use super::comum::{gravar, maior_palavra, modelo, nome_banco, opcoes};
 use crate::estado::{AppEstado, Estado};
 use crate::{Ex, LinhaDif, LinhaExt, Principal, servicos};
 
@@ -212,7 +212,7 @@ fn linha_ext(d: &Dados, i: usize) -> LinhaExt {
         neg: l.valor.0 < 0,
         conc: l.conc.is_some(),
         sit: sit.into(),
-        cands: modelo(cands),
+        cands: opcoes(cands),
         cand: 0,
     }
 }
@@ -221,7 +221,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ex = ui.global::<Ex>();
     let nomes: Vec<SharedString> = bancos_ativos(d).map(|b| b.nome.as_str().into()).collect();
-    ex.set_bancos(modelo(std::iter::once("— escolha a conta —".into()).chain(nomes).collect()));
+    ex.set_bancos(opcoes(std::iter::once("— escolha a conta —".into()).chain(nomes).collect()));
     ex.set_saldos(modelo(d.bancos.iter().map(|b| linha_dif(d, b)).collect()));
     let so_pend = ex.get_so_pend();
     let mut idx: Vec<usize> = (0..d.extrato.len()).filter(|i| !so_pend || d.extrato[*i].conc.is_none()).collect();

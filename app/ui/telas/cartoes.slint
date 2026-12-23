@@ -1,8 +1,9 @@
 // Tela "Faturas dos cartões" (renderCartoes no notebook): os cartões desenhados (clicar filtra), nova compra,
 // as compras nas faturas do mês com o total e "💳 Meus cartões" com o cadastro.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro } from "../comum.slint";
+import { Botao, Form, Campo, Dinheiro, Moldura } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // pct < 0: sem limite cadastrado
@@ -65,7 +66,7 @@ export global Cc {
     callback excluir-cartao(string);
 }
 
-component Cab inherits Text {
+component Cab inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     preferred-width: 0;
@@ -94,7 +95,7 @@ component Desenho inherits Rectangle {
         padding-right: 18px;
         spacing: 3px;
         HorizontalLayout {
-            Text { text: root.c.nome; color: #fff; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
+            TextoIcone { txt: root.c.nome; color: #fff; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
             Rectangle {
                 width: 34px;
                 height: 25px;
@@ -103,9 +104,9 @@ component Desenho inherits Rectangle {
             }
         }
         Rectangle { vertical-stretch: 1; }
-        Text { text: root.c.rotulo; color: #ffffffd9; font-size: Tema.tamanho * 0.88; }
-        Text { text: Tema.discreto ? "R$ •••" : root.c.valor; color: #fff; font-size: Tema.tamanho * 1.6; }
-        Text { text: root.c.venc; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
+        TextoIcone { txt: root.c.rotulo; color: #ffffffd9; font-size: Tema.tamanho * 0.88; }
+        TextoIcone { txt: Tema.discreto ? "R$ •••" : root.c.valor; color: #fff; font-size: Tema.tamanho * 1.6; }
+        TextoIcone { txt: root.c.venc; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
         if root.c.pct >= 0: Rectangle {
             height: 6px;
             border-radius: 3px;
@@ -113,15 +114,15 @@ component Desenho inherits Rectangle {
             clip: true;
             Rectangle { x: 0; width: parent.width * min(1, root.c.pct / 100); border-radius: 3px; background: #fff; }
         }
-        Text { text: root.c.limite; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
+        TextoIcone { txt: root.c.limite; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
     }
 }
 
 export component TelaCartoes inherits Rectangle {
     in property <string> vis;
-    m-cartao := Text { visible: false; text: Cc.largo-cartao; }
-    m-desc := Text { visible: false; text: Cc.largo-desc; }
-    m-cat := Text { visible: false; text: Cc.largo-cat; }
+    m-cartao := TextoIcone { visible: false; txt: Cc.largo-cartao; }
+    m-desc := TextoIcone { visible: false; txt: Cc.largo-desc; }
+    m-cat := TextoIcone { visible: false; txt: Cc.largo-cat; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
     property <length> w-cartao: m-cartao.preferred-width;
@@ -141,52 +142,28 @@ export component TelaCartoes inherits Rectangle {
             Painel {
                 VerticalLayout {
                     padding: 20px;
-                    spacing: 12px;
-                    Text { text: "Nova compra no cartão"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
-                    Linha {
-                        Campo { horizontal-stretch: 1; rotulo: "Cartão"; ComboBox { model: Cc.cartoes-form; current-index <=> Cc.cartao; } }
-                        Campo { horizontal-stretch: 2; rotulo: "Descrição"; LineEdit { text <=> Cc.desc; placeholder-text: "Ex.: Mercado"; } }
-                        Campo { horizontal-stretch: 1; rotulo: "Categoria"; ComboBox { model: Cc.cats-form; current-index <=> Cc.cat; } }
-                    }
-                    Linha {
-                        Campo { rotulo: "Valor total (R$)"; LineEdit { text <=> Cc.valor; placeholder-text: "0,00"; } }
-                        Campo { rotulo: "Data da compra"; LineEdit { text <=> Cc.data; placeholder-text: "dd/mm/aaaa"; } }
-                        Campo { rotulo: "Parcelas"; LineEdit { text <=> Cc.parcelas; input-type: number; } }
-                        VerticalLayout {
-                            alignment: end;
-                            Botao { texto: "Adicionar compra"; primario: true; clicked => { Cc.adicionar-compra(); } }
-                        }
-                    }
-                    Dica {
-                        text: "A compra cai na fatura certa pelo dia de fechamento do cartão. Cada fatura vira uma conta a pagar automática (“💳 Fatura …”), com o valor sempre atualizado.";
-                    }
-                }
-            }
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
                     spacing: 0;
-                    Text { text: Cc.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; wrap: word-wrap; }
+                    TextoIcone { txt: Cc.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; wrap: word-wrap; }
                     Rectangle { height: 12px; }
-                    if Cc.compras.length == 0: Text { text: Cc.vazio; color: Tema.apagado; wrap: word-wrap; }
+                    if Cc.compras.length == 0: TextoIcone { txt: Cc.vazio; color: Tema.apagado; wrap: word-wrap; }
                     if Cc.compras.length > 0: Linha {
                         padding-bottom: 6px;
-                        Cab { width: root.w-data; text: "Data"; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-cartao; text: "Cartão"; }
-                        Cab { horizontal-stretch: 2; min-width: root.w-desc; text: "Descrição"; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-cat; text: "Categoria"; }
-                        Cab { width: Tema.tamanho * 4.5; text: "Parcela"; }
-                        Cab { width: root.w-valor; text: "Valor"; horizontal-alignment: right; }
+                        Cab { width: root.w-data; txt: "Data"; }
+                        Cab { horizontal-stretch: 1; min-width: root.w-cartao; txt: "Cartão"; }
+                        Cab { horizontal-stretch: 2; min-width: root.w-desc; txt: "Descrição"; }
+                        Cab { horizontal-stretch: 1; min-width: root.w-cat; txt: "Categoria"; }
+                        Cab { width: Tema.tamanho * 4.5; txt: "Parcela"; }
+                        Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
                         Rectangle { width: 44px; }
                     }
                     for p in Cc.compras: Rectangle {
-                        Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                        Moldura { }
                         Linha {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
-                            Text { width: root.w-data; text: p.data; color: Tema.apagado; vertical-alignment: center; }
-                            Text { horizontal-stretch: 1; min-width: root.w-cartao; preferred-width: 0; text: p.cartao; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-                            Text { horizontal-stretch: 2; min-width: root.w-desc; preferred-width: 0; text: p.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                            TextoIcone { width: root.w-data; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
+                            TextoIcone { horizontal-stretch: 1; min-width: root.w-cartao; preferred-width: 0; txt: p.cartao; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                            TextoIcone { horizontal-stretch: 2; min-width: root.w-desc; preferred-width: 0; txt: p.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                             HorizontalLayout {
                                 horizontal-stretch: 1;
                                 min-width: root.w-cat;
@@ -196,9 +173,9 @@ export component TelaCartoes inherits Rectangle {
                                     alignment: center;
                                     Rectangle { width: 10px; height: 10px; border-radius: 5px; background: p.cat-cor; }
                                 }
-                                Text { horizontal-stretch: 1; text: p.cat; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                                TextoIcone { horizontal-stretch: 1; txt: p.cat; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                             }
-                            Text { width: Tema.tamanho * 4.5; text: p.parcela; color: Tema.apagado; vertical-alignment: center; }
+                            TextoIcone { width: Tema.tamanho * 4.5; txt: p.parcela; color: Tema.apagado; vertical-alignment: center; }
                             Dinheiro { width: root.w-valor; valor: p.valor; vertical-alignment: center; }
                             Acao { width: 44px; texto: "🗑️"; descricao: "Excluir compra " + p.desc; clicked => { Cc.excluir-compra(p.id); } }
                         }
@@ -215,38 +192,30 @@ export component TelaCartoes inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
-                    Text { text: "💳 Meus cartões"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
-                    Linha {
-                        Campo { horizontal-stretch: 2; rotulo: "Nome do cartão"; LineEdit { text <=> Cc.nome; placeholder-text: "Ex.: Nubank Roxinho"; } }
-                        Campo { horizontal-stretch: 1; rotulo: "Limite (R$, opcional)"; LineEdit { text <=> Cc.limite; placeholder-text: "0,00"; } }
-                    }
-                    Linha {
-                        Campo { rotulo: "Dia do fechamento"; LineEdit { text <=> Cc.fecha; input-type: number; } }
-                        Campo { rotulo: "Dia do vencimento"; LineEdit { text <=> Cc.vence; input-type: number; } }
-                        Campo { horizontal-stretch: 2; rotulo: "Paga pela conta"; ComboBox { model: Cc.bancos-form; current-index <=> Cc.banco; } }
-                        VerticalLayout {
-                            alignment: end;
-                            Botao { texto: "Adicionar cartão"; primario: true; clicked => { Cc.adicionar-cartao(); } }
-                        }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        TextoIcone { horizontal-stretch: 1; txt: "💳 Meus cartões"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; vertical-alignment: center; }
+                        Botao { texto: "➕ Novo cartão"; clicked => { Form.aberto = "cartao"; } }
                     }
                     VerticalLayout {
                         spacing: 0;
                         if Cc.meus.length == 0: Text { text: "Nenhum cartão cadastrado."; color: Tema.apagado; }
                         if Cc.meus.length > 0: Linha {
                             padding-bottom: 6px;
-                            Cab { horizontal-stretch: 2; text: "Cartão"; }
-                            Cab { horizontal-stretch: 1; text: "Fecha / vence"; }
-                            Cab { horizontal-stretch: 1; text: "Fatura em aberto"; horizontal-alignment: right; }
-                            Cab { horizontal-stretch: 1.4; text: "Limite usado"; horizontal-alignment: right; }
+                            Cab { horizontal-stretch: 2; min-width: 0; txt: "Cartão"; }
+                            Cab { horizontal-stretch: 1; min-width: 0; txt: "Fecha / vence"; }
+                            Cab { horizontal-stretch: 1; min-width: 0; txt: "Fatura em aberto"; horizontal-alignment: right; }
+                            Cab { horizontal-stretch: 1.4; min-width: 0; txt: "Limite usado"; horizontal-alignment: right; }
                             Rectangle { width: 44px; }
                         }
                         for c in Cc.meus: Rectangle {
-                            Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                            Moldura { }
                             Linha {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
                                 HorizontalLayout {
                                     horizontal-stretch: 2;
+                                    min-width: 0;
                                     preferred-width: 0;
                                     spacing: 10px;
                                     VerticalLayout {
@@ -256,13 +225,13 @@ export component TelaCartoes inherits Rectangle {
                                     VerticalLayout {
                                         horizontal-stretch: 1;
                                         alignment: center;
-                                        Text { text: c.nome; color: Tema.texto; wrap: word-wrap; }
-                                        Text { text: c.banco; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+                                        TextoIcone { txt: c.nome; color: Tema.texto; wrap: word-wrap; }
+                                        TextoIcone { txt: c.banco; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
                                     }
                                 }
-                                Text { horizontal-stretch: 1; preferred-width: 0; text: c.dias; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                                Dinheiro { horizontal-stretch: 1; preferred-width: 0; valor: c.aberta; vertical-alignment: center; }
-                                Dinheiro { horizontal-stretch: 1.4; preferred-width: 0; valor: c.usado; vertical-alignment: center; wrap: word-wrap; }
+                                TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: c.dias; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                                Dinheiro { horizontal-stretch: 1; min-width: 0; preferred-width: 0; valor: c.aberta; vertical-alignment: center; }
+                                Dinheiro { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; valor: c.usado; vertical-alignment: center; wrap: word-wrap; }
                                 Acao { width: 44px; texto: "🗑️"; descricao: "Excluir cartão " + c.nome; clicked => { Cc.excluir-cartao(c.id); } }
                             }
                         }

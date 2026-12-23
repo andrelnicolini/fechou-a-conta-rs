@@ -8,7 +8,7 @@ use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{com, gravar, modelo, nome_banco};
+use super::comum::{com, gravar, modelo, nome_banco, opcoes};
 use crate::estado::{AppEstado, Estado};
 use crate::{Ap, LinhaAplic, LinhaMov, Principal, Resumo, servicos};
 
@@ -203,6 +203,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         valor: total.to_string().into(),
         detalhe: format!("{} cadastrado(s)", lista.len()).into(),
         dinheiro: true,
+        ..Resumo::default()
     }];
     if !com_meta.is_empty() {
         let feitas = com_meta.iter().filter(|a| a.meta.is_some_and(|m| saldo(a) >= m)).count();
@@ -211,6 +212,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             valor: format!("{feitas} de {} alcançada(s)", com_meta.len()).into(),
             detalhe: SharedString::new(),
             dinheiro: false,
+            ..Resumo::default()
         });
     }
     cards.push(Resumo {
@@ -218,10 +220,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         valor: d.aplic.iter().map(saldo).sum::<Centavos>().to_string().into(),
         detalhe: SharedString::new(),
         dinheiro: true,
+        ..Resumo::default()
     });
     ap.set_cards(modelo(cards));
     ap.set_cofre(cofre);
-    ap.set_bancos(modelo(
+    ap.set_bancos(opcoes(
         std::iter::once("—".into()).chain(bancos_ativos(d).map(|b| b.nome.as_str().into())).collect(),
     ));
     ap.set_linhas(modelo(lista.into_iter().map(|a| linha(d, a, e.hoje)).collect()));
@@ -244,10 +247,11 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
                 set(&ap, SharedString::new());
             }
             ap.set_banco(0);
+            servicos::fechar_form(ui);
             servicos::avisar(ui, aviso);
             gravar(ui, e);
         }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ {erro}")),
+        Err(erro) => servicos::erro_form(ui, &erro),
     }
 }
 

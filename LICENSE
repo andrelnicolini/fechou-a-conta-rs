@@ -71,9 +71,32 @@ Permission requests: open an issue in the project's GitHub repository.
 
 COMPONENTES DE TERCEIROS / THIRD-PARTY COMPONENTS
 
-  - Fontes / Fonts (Google Fonts, @fontsource) SIL Open Font License 1.1
-  - Slint .................................... Royalty-free License 2.0 / GPLv3
-  - SQLCipher ................................ BSD-style License
-  - OpenSSL .................................. Apache License 2.0
-  - Bibliotecas Rust / Rust crates ........... MIT / Apache 2.0 (ver Cargo.lock)
-  - reference/ (app original / original app) . mesma licença acima / same license
+Os direitos reservados acima não se aplicam a estes componentes, que
+pertencem aos seus autores.
+The rights reserved above do not apply to these components, which belong
+to their respective authors.
+
+  - Slint (interface) ........ Slint Royalty-free License 2.0
+                               https://slint.dev/
+  - Lucide (ícones / icons) .. ISC License (parte / portions: MIT, Feather)
+                               https://lucide.dev/license
+  - Google Fonts ............. SIL Open Font License 1.1
+                               (textos em / texts in app/fonts/)
+  - SQLCipher ................ BSD 3-Clause License
+                               https://www.zetetic.net/sqlcipher/license/
+  - SQLite ................... Domínio público / Public domain
+  - OpenSSL .................. Apache License 2.0
+  - Typst (PDF) .............. Apache License 2.0
+  - Bibliotecas Rust / Rust crates (lista em / listed in Cargo.lock):
+      a maioria / most ....... MIT ou / or Apache License 2.0
+      cssparser, dtoa-short, option-ext, selectors
+                               Mozilla Public License 2.0
+      outras / others ........ BSD, ISC, Zlib, Boost (BSL-1.0), Unicode-3.0
+
+O código-fonte dos componentes sob a MPL 2.0, usados sem modificação,
+está em https://crates.io/.
+The source code of the MPL 2.0 components, used unmodified, is available
+at https://crates.io/.
+
+O app original em reference/ segue os mesmos termos desta licença.
+The original app in reference/ is under the same terms as this license.

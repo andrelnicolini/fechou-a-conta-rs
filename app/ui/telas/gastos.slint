@@ -1,8 +1,9 @@
 // Tela "Com o que gastei" (renderGastos): os produtos de todas as notas somados, com filtros; clicar num produto
 // abre o painel (prodPainel) para corrigir o nome, juntar com outro igual ou editar cada compra.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, CampoData } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaProd {
@@ -46,7 +47,7 @@ export global Gs {
     callback excluir-item(string);
 }
 
-component Cab inherits Text {
+component Cab inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 600;
     preferred-width: 0;
@@ -76,16 +77,16 @@ component PainelProd inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     Text { text: "Produto"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
-                    Text { text: Gs.p-titulo; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
+                    TextoIcone { txt: Gs.p-titulo; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
                 }
                 Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Gs.aberto = ""; } }
             }
             Campo { rotulo: "Nome do produto"; LineEdit { text <=> Gs.p-nome; } }
             Campo { rotulo: "Juntar com outro produto"; ComboBox { model: Gs.p-juntar; current-index <=> Gs.p-junto; } }
-            Dica { text: "Ao juntar, as compras passam a usar o nome do produto escolhido e viram uma linha só."; }
-            Text { text: "Compras (" + Gs.p-compras.length + ")"; color: Tema.texto; font-weight: 700; }
+            Dica { txt: "Ao juntar, as compras passam a usar o nome do produto escolhido e viram uma linha só."; }
+            TextoIcone { txt: "Compras (" + Gs.p-compras.length + ")"; color: Tema.texto; font-weight: 700; }
             for c in Gs.p-compras: Rectangle {
-                border-radius: 12px;
+                border-radius: Tema.raio;
                 border-width: 1px;
                 border-color: Tema.borda;
                 VerticalLayout {
@@ -93,8 +94,8 @@ component PainelProd inherits Rectangle {
                     spacing: 8px;
                     HorizontalLayout {
                         spacing: 8px;
-                        Text { text: c.data; color: Tema.texto; font-weight: 700; }
-                        Text { horizontal-stretch: 1; text: c.loja; color: Tema.apagado; wrap: word-wrap; }
+                        TextoIcone { txt: c.data; color: Tema.texto; font-weight: 700; }
+                        TextoIcone { horizontal-stretch: 1; txt: c.loja; color: Tema.apagado; wrap: word-wrap; }
                         Acao { width: 40px; texto: "🗑️"; descricao: "Excluir esta compra"; clicked => { Gs.excluir-item(c.id); } }
                     }
                     HorizontalLayout {
@@ -116,8 +117,8 @@ export component TelaGastos inherits Rectangle {
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     property <length> w-valor: m-valor.preferred-width;
-    m-nome := Text { visible: false; text: Gs.largo-nome; font-weight: 600; }
-    m-onde := Text { visible: false; text: Gs.largo-onde; }
+    m-nome := TextoIcone { visible: false; txt: Gs.largo-nome; font-weight: 600; }
+    m-onde := TextoIcone { visible: false; txt: Gs.largo-onde; }
     property <length> w-nome: m-nome.preferred-width;
     property <length> w-onde: m-onde.preferred-width;
     // o painel abre por cima da lista (como o de A receber): a tabela não cabe espremida ao lado dele
@@ -135,27 +136,25 @@ export component TelaGastos inherits Rectangle {
                         Campo {
                             horizontal-stretch: 2;
                             rotulo: "Buscar produto";
-                            LineEdit { text <=> Gs.busca; placeholder-text: "🔎 Ex.: arroz, leite, pão"; edited => { Gs.filtrar(); } }
+                            LineEdit { text <=> Gs.busca; placeholder-text: "Ex.: arroz, leite, pão"; edited => { Gs.filtrar(); } }
                         }
                         Campo { horizontal-stretch: 2; rotulo: "Estabelecimento"; ComboBox { model: Gs.lojas; current-index <=> Gs.loja; selected => { Gs.filtrar(); } } }
                     }
                     Linha {
                         Campo {
                             rotulo: "De";
-                            LineEdit {
+                            CampoData {
                                 text <=> Gs.de;
-                                placeholder-text: "dd/mm/aaaa";
                                 accepted => { Gs.filtrar(); }
-                                changed has-focus => { if !self.has-focus { Gs.filtrar(); } }
+                                saiu => { Gs.filtrar(); }
                             }
                         }
                         Campo {
                             rotulo: "Até";
-                            LineEdit {
+                            CampoData {
                                 text <=> Gs.ate;
-                                placeholder-text: "dd/mm/aaaa";
                                 accepted => { Gs.filtrar(); }
-                                changed has-focus => { if !self.has-focus { Gs.filtrar(); } }
+                                saiu => { Gs.filtrar(); }
                             }
                         }
                         Campo {
@@ -173,40 +172,39 @@ export component TelaGastos inherits Rectangle {
                         }
                     }
                     Dica {
-                        text: "Soma os produtos de todas as notas e cupons enviados. Clique num produto para corrigir o nome, juntar com outro igual ou editar cada compra.";
+                        txt: "Soma os produtos de todas as notas e cupons enviados. Clique num produto para corrigir o nome, juntar com outro igual ou editar cada compra.";
                     }
                     VerticalLayout {
                         spacing: 0;
-                        if Gs.linhas.length == 0: Text { text: Gs.vazio; color: Tema.apagado; wrap: word-wrap; }
+                        if Gs.linhas.length == 0: TextoIcone { txt: Gs.vazio; color: Tema.apagado; wrap: word-wrap; }
                         if Gs.linhas.length > 0: Linha {
                             padding-bottom: 6px;
-                            Cab { horizontal-stretch: 2; min-width: root.w-nome; text: "Produto"; }
-                            Cab { width: Tema.tamanho * 5; text: "Compras"; horizontal-alignment: right; }
-                            Cab { width: Tema.tamanho * 6; text: "Quantidade"; horizontal-alignment: right; }
-                            Cab { width: root.w-valor; text: "Total gasto"; horizontal-alignment: right; }
-                            Cab { width: root.w-valor; text: "Preço médio"; horizontal-alignment: right; }
-                            Cab { width: root.w-valor; text: "Último preço"; horizontal-alignment: right; }
-                            Cab { width: m-data.preferred-width; text: "Última compra"; }
-                            Cab { horizontal-stretch: 1.5; min-width: root.w-onde; text: "Onde comprei"; }
+                            Cab { horizontal-stretch: 2; min-width: root.w-nome; txt: "Produto"; }
+                            Cab { width: Tema.tamanho * 5; txt: "Compras"; horizontal-alignment: right; }
+                            Cab { width: Tema.tamanho * 6; txt: "Quantidade"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; txt: "Total gasto"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; txt: "Preço médio"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; txt: "Último preço"; horizontal-alignment: right; }
+                            Cab { width: m-data.preferred-width; txt: "Última compra"; }
+                            Cab { horizontal-stretch: 1.5; min-width: root.w-onde; txt: "Onde comprei"; }
                         }
                         for p in Gs.linhas: Rectangle {
-                            background: Gs.aberto == p.k ? Tema.borda : toque.has-hover ? Tema.fundo : transparent;
-                            border-radius: 8px;
+                            border-radius: Tema.raio;
                             accessible-role: button;
                             accessible-label: "Editar " + p.nome;
                             toque := TouchArea { mouse-cursor: pointer; clicked => { Gs.abrir(p.k); } }
-                            Rectangle { y: parent.height - 1px; height: 1px; background: Tema.borda; }
+                            Moldura { sobre: toque.has-hover; escolhida: Gs.aberto == p.k; }
                             Linha {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
-                                Text { horizontal-stretch: 2; min-width: root.w-nome; preferred-width: 0; text: p.nome + "  ✏️"; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
-                                Text { width: Tema.tamanho * 5; text: p.compras; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
-                                Text { width: Tema.tamanho * 6; text: p.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
+                                TextoIcone { horizontal-stretch: 2; min-width: root.w-nome; preferred-width: 0; txt: p.nome + "  ✏️"; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
+                                TextoIcone { width: Tema.tamanho * 5; txt: p.compras; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
+                                TextoIcone { width: Tema.tamanho * 6; txt: p.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
                                 Dinheiro { width: root.w-valor; valor: p.total; font-weight: 700; vertical-alignment: center; }
                                 Dinheiro { width: root.w-valor; valor: p.medio; vertical-alignment: center; }
                                 Dinheiro { width: root.w-valor; valor: p.ultimo; vertical-alignment: center; }
-                                Text { width: m-data.preferred-width; text: p.ultima; color: Tema.apagado; vertical-alignment: center; }
-                                Text { horizontal-stretch: 1.5; min-width: root.w-onde; preferred-width: 0; text: p.onde; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                                TextoIcone { width: m-data.preferred-width; txt: p.ultima; color: Tema.apagado; vertical-alignment: center; }
+                                TextoIcone { horizontal-stretch: 1.5; min-width: root.w-onde; preferred-width: 0; txt: p.onde; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
                             }
                         }
                     }
