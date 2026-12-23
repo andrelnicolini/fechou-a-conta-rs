@@ -17,7 +17,7 @@ jobs:
         run: |
           choco install strawberryperl -y --no-progress
           "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" | Out-File -Append $env:GITHUB_ENV
-      - name: WiX Toolset 3.14 (instalado aqui: as imagens novas do GitHub não trazem)
+      - name: WiX Toolset 3.14 (as imagens novas do GitHub não trazem)
         run: |
           Invoke-WebRequest https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
           Expand-Archive wix.zip -DestinationPath C:\wix314
