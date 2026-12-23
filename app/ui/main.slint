@@ -64,8 +64,7 @@ import { BoasVindas } from "telas/primeira.slint";
 
 import { Ct, BlocoConta, ParcelaConta } from "telas/contas.slint";
 import { Rb } from "telas/receb.slint";
-import { En } from "telas/entradas.slint";
-import { Cg } from "telas/categorias.slint";
+import { Cd, CelCad, ColCad, LinhaCad } from "telas/cadastros.slint";
 import { Cm } from "telas/comissoes.slint";
 import { Bc } from "telas/bancos.slint";
 import { Px } from "telas/pix.slint";
@@ -83,7 +82,6 @@ import { Cf, MenuConfig, Opcao, SecaoCf } from "telas/config.slint";
 import { CfSeg } from "telas/cfg-seguranca.slint";
 import { CfDados, InfoPar } from "telas/cfg-dados.slint";
 import { Sb } from "telas/sobre.slint";
-import { Mt, LinhaMotivo } from "telas/motivos.slint";
 import { Pj } from "telas/projecao.slint";
 import { Cp } from "telas/comparar.slint";
 import { An } from "telas/anual.slint";
@@ -100,7 +98,7 @@ import { CfAjuda } from "telas/cfg-ajuda.slint";
 import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, ListaEuV } from "telas/cfg-eu.slint";
 import { Resumo } from "comum.slint";
 
-export { Form, Mascara, Digitado, Icones, Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, En, Cg, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Mt, LinhaMotivo, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
+export { Form, Mascara, Digitado, Icones, Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
 
 export component Principal inherits Window {
     title: "Fechou a Conta!";
@@ -127,6 +125,7 @@ export component Principal inherits Window {
     // botão de cadastrar ao lado do título ("" = a tela não tem) e o atalho dele
     in property <string> novo;
     in property <string> novo-atalho;
+    in property <string> novo-form;
     callback ir-para(string, string);
     callback mudar-mes(int);
     // tecla, ctrl, alt → true se virou atalho
@@ -213,7 +212,7 @@ export component Principal inherits Window {
                                 texto: root.novo;
                                 atalho: root.novo-atalho;
                                 primario: true;
-                                clicked => { Form.aberto = root.tela; }
+                                clicked => { Form.aberto = root.novo-form; }
                             }
                         }
                     }

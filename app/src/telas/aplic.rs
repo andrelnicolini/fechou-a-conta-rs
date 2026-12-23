@@ -14,14 +14,14 @@ use crate::estado::{AppEstado, Estado};
 use crate::{Ap, LinhaAplic, LinhaMov, Principal, Resumo, servicos};
 
 const CAIXINHA: &str = "Caixinha";
-const TIPOS: [&str; 5] = ["CDB", "Tesouro Direto", "Poupança", "Fundo", "Outro"];
+pub const TIPOS: [&str; 5] = ["CDB", "Tesouro Direto", "Poupança", "Fundo", "Outro"];
 
 #[must_use]
 pub fn saldo(a: &Aplicacao) -> Centavos {
     a.movs.iter().map(|m| m.valor).sum()
 }
 
-fn cofrinho(a: &Aplicacao) -> bool {
+pub fn cofrinho(a: &Aplicacao) -> bool {
     a.tipo.as_deref() == Some(CAIXINHA)
 }
 

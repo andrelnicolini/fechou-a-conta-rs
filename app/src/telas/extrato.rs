@@ -122,6 +122,9 @@ pub fn desconciliar(d: &mut Dados, linha: &Id) {
     } else if let Some(antes) = c.antes {
         if conta {
             if let Some(x) = d.contas.iter_mut().find(|x| x.id == c.id) {
+                if !antes.ok {
+                    x.paga_em = None;
+                }
                 (x.paga, x.banco_id) = (antes.ok, antes.banco_id);
             }
         } else if let Some(x) = d.receb.iter_mut().find(|x| x.id == c.id) {
@@ -139,6 +142,7 @@ pub fn criar_lancamento(d: &mut Dados, linha: &Id, novo: Id) {
         let nome = if desc.is_empty() { "Débito do extrato".to_owned() } else { desc.clone() };
         let mut c = Conta::nova(novo.clone(), nome, valor, data);
         c.paga = true;
+        c.paga_em = Some(data);
         c.banco_id = banco;
         c.cat_id = sugerir_cat(d, &desc);
         d.contas.push(c);

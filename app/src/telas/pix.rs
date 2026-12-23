@@ -8,7 +8,7 @@ use super::comum::{com, gravar, modelo};
 use crate::estado::{AppEstado, Estado};
 use crate::{LinhaPix, Principal, Px, servicos};
 
-const TIPOS: [&str; 5] = ["CPF", "CNPJ", "E-mail", "Telefone", "Aleatória"];
+pub const TIPOS: [&str; 5] = ["CPF", "CNPJ", "E-mail", "Telefone", "Aleatória"];
 
 /// `normalizarPix`: a chave no formato guardado, ou `None` se não serve para o tipo.
 ///
@@ -74,6 +74,33 @@ pub fn adicionar(
         extras: Extras::default(),
     });
     Ok(())
+}
+
+/// Troca a chave; se ela não serve para o tipo atual, o tipo acompanha.
+///
+/// # Errors
+/// Não é uma chave de nenhum tipo.
+pub fn mudar_chave(p: &mut ChavePix, chave: &str) -> Result<bool, String> {
+    let atual = TIPOS.into_iter().filter(|t| p.tipo.as_deref() == Some(*t));
+    let (tipo, chave) = atual
+        .chain(TIPOS)
+        .find_map(|t| normalizar(t, chave).map(|c| (t, c)))
+        .ok_or("Isto não é uma chave PIX: use CPF, CNPJ, e-mail, telefone com DDD ou a chave aleatória.")?;
+    let mudou = p.chave != chave || p.tipo.as_deref() != Some(tipo);
+    (p.tipo, p.chave) = (Some(tipo.to_owned()), chave);
+    Ok(mudou)
+}
+
+/// # Errors
+/// A chave guardada não serve para o tipo novo.
+pub fn mudar_tipo(p: &mut ChavePix, tipo: &str) -> Result<bool, String> {
+    if p.tipo.as_deref() == Some(tipo) {
+        return Ok(false);
+    }
+    p.chave = normalizar(tipo, &p.chave)
+        .ok_or_else(|| format!("Esta chave não é do tipo {tipo}. Mude a chave: o tipo acompanha."))?;
+    p.tipo = Some(tipo.to_owned());
+    Ok(true)
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {

@@ -6,6 +6,7 @@ use crate::estado::Estado;
 pub mod anual;
 pub mod aplic;
 pub mod bancos;
+pub mod cadastros;
 pub mod cartoes;
 pub mod categorias;
 pub mod comissoes;
@@ -21,6 +22,7 @@ pub mod gastos;
 pub mod lojas;
 pub mod motivos;
 pub mod notas;
+pub mod pagas;
 pub mod painel;
 pub mod pix;
 pub mod projecao;
@@ -46,9 +48,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     anual::ligar(ui, estado);
     projecao::ligar(ui, estado);
     comparar::ligar(ui, estado);
-    entradas::ligar(ui, estado);
-    categorias::ligar(ui, estado);
-    motivos::ligar(ui, estado);
+    cadastros::ligar(ui, estado);
     notas::ligar(ui, estado);
     envio::ligar(ui, estado);
     gastos::ligar(ui, estado);
@@ -59,11 +59,10 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
 
 /// Redesenha a tela aberta com o estado atual; chamado pelo `main::mostrar` a cada mudança.
 pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
+    cadastros::mostrar(ui, e);
     match e.tela {
-        "contas" => contas::mostrar(ui, e),
+        "contas" | "pagas" => contas::mostrar(ui, e),
         "receb" => receb::mostrar(ui, e),
-        "entradas" => entradas::mostrar(ui, e),
-        "categorias" => categorias::mostrar(ui, e),
         "comissoes" => comissoes::mostrar(ui, e),
         "bancos" => bancos::mostrar(ui, e),
         "pix" => pix::mostrar(ui, e),
@@ -76,7 +75,6 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "relatorio" => relatorio::mostrar(ui, e),
         "config" => config::mostrar(ui, e),
         "sobre" => sobre::mostrar(ui, e),
-        "motivos" => motivos::mostrar(ui, e),
         "projecao" => projecao::mostrar(ui, e),
         "comparar" => comparar::mostrar(ui, e),
         "anual" => anual::mostrar(ui, e),

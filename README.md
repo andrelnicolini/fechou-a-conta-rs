@@ -14,14 +14,14 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Em fase final de testes (versão 0.1.2).** Todas as telas estão prontas; falta a revisão final. Até lá, o app original continua sendo o oficial. O tablet Android segue com o app original.
+> **Em fase final de testes (versão 0.1.3).** Todas as telas estão prontas; falta a revisão final. Até lá, o app original continua sendo o oficial. O tablet Android segue com o app original.
 
 Todos os prints usam os dados de exemplo do app.
 
 ## O que ele faz
 
 - **Dashboard:** entradas, saídas, sobra do mês, renda comprometida, fluxo dia a dia e próximos vencimentos.
-- **Contas a pagar e a receber:** parcelas agrupadas, cadastro em lote, situação por cor, desconto com motivo e comissões.
+- **Contas a pagar e a receber:** parcelas agrupadas, cadastro em lote, situação por cor, desconto com motivo e comissões. As pagas vão para uma tela própria, com a data do pagamento.
 - **Cartões e bancos:** faturas com limite usado, saldo de cada conta, chaves Pix (só cadastro, o app não faz pagamentos), cofrinhos e aplicações.
 - **Notas fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
 - **Movimento:** saldos do mês, conciliação com o extrato do banco e fechamento do mês.
@@ -43,7 +43,7 @@ Todos os prints usam os dados de exemplo do app.
 
 ## Instalação
 
-Baixe o `FechouAConta-X.Y.Z.msi` mais novo em [Releases](https://github.com/andrelnicolini/fechou-a-conta-rs/releases/latest), para Windows de 64 bits.
+Baixe o `.msi` mais novo em [Releases](https://github.com/andrelnicolini/fechou-a-conta-rs/releases/latest), para Windows de 64 bits.
 
 - Instala só para o seu usuário, sem pedir administrador, com atalhos no Menu Iniciar e na área de trabalho.
 - Sem certificado de assinatura, o Windows pode mostrar o aviso do SmartScreen: **Mais informações › Executar assim mesmo**.

@@ -1,7 +1,6 @@
 //! Tela "Faturas dos cartões" (`renderCartoes`, `cartoesDesenhados`): compras parceladas nas faturas do mês, o
 //! cadastro dos cartões e as faturas como contas a pagar (`sincronizar_faturas`).
 
-use chrono::NaiveDate;
 use fc_core::data::{AnoMes, MESES, MESES_LONGOS, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Cartao, Compra, Dados, Extras};
@@ -11,12 +10,10 @@ use fc_core::regras::cartao::{fatura_de, limite_usado, parcelas, sincronizar_fat
 use fc_core::regras::categorizacao::aprender;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{
-    self, BANDEIRAS, com, cor, cor_conhecida, gravar, imagem, logo_banco, modelo, nome_banco, opcoes, rotulo_cat,
-};
+use super::comum::{self, BANDEIRAS, com, cor, cor_conhecida, gravar, imagem, logo_banco, modelo, opcoes, rotulo_cat};
 use super::contas::{cats_em_ordem, ler_data};
 use crate::estado::{AppEstado, Estado};
-use crate::{BandeiraCc, CartaoDes, Cc, LinhaCartao, LinhaCompra, Principal, servicos};
+use crate::{CartaoDes, Cc, LinhaCompra, Principal, servicos};
 
 fn nome_mes(m: AnoMes) -> String {
     format!("{} de {}", MESES_LONGOS[m.mes as usize - 1], m.ano)
@@ -32,19 +29,19 @@ pub fn cor_cartao(d: &Dados, c: &Cartao) -> u32 {
 }
 
 /// O logo do banco pelo nome do cartão; senão, pelo do banco que paga a fatura.
-fn logo_cartao(d: &Dados, c: &Cartao) -> Option<&'static [u8]> {
+pub fn logo_cartao(d: &Dados, c: &Cartao) -> Option<&'static [u8]> {
     let b = c.banco_id.as_ref().and_then(|id| d.bancos.iter().find(|b| b.id == *id));
     logo_banco(&c.nome).or_else(|| b.and_then(|b| logo_banco(&b.nome)))
 }
 
 /// Posição em `BANDEIRAS` da bandeira escolhida para o cartão.
-fn bandeira(c: &Cartao) -> Option<usize> {
+pub fn bandeira(c: &Cartao) -> Option<usize> {
     let chave = c.extras.get("bandeira")?.as_str()?;
     BANDEIRAS.iter().position(|b| b.0 == chave)
 }
 
 /// Guarda a bandeira (posição em `BANDEIRAS`; `None` tira).
-fn por_bandeira(c: &mut Cartao, qual: Option<usize>) {
+pub fn por_bandeira(c: &mut Cartao, qual: Option<usize>) {
     match qual.and_then(|i| BANDEIRAS.get(i)) {
         Some(b) => c.extras.insert("bandeira".into(), b.0.into()),
         None => c.extras.remove("bandeira"),
@@ -77,8 +74,7 @@ pub fn adicionar_cartao(d: &mut Dados, f: &NovoCartao, id: Id) -> Result<(), Str
     if nome.is_empty() {
         return Err("Escreva o nome do cartão.".into());
     }
-    let dia = |t: &str| t.trim().parse::<u32>().ok().filter(|d| (1..=31).contains(d));
-    let (Some(fecha), Some(vence)) = (dia(&f.fecha), dia(&f.vence)) else {
+    let (Some(fecha), Some(vence)) = (ler_dia(&f.fecha), ler_dia(&f.vence)) else {
         return Err("Dias de fechamento e vencimento vão de 1 a 31.".into());
     };
     let limite = if f.limite.trim().is_empty() {
@@ -101,6 +97,45 @@ pub fn adicionar_cartao(d: &mut Dados, f: &NovoCartao, id: Id) -> Result<(), Str
     Ok(())
 }
 
+fn ler_dia(t: &str) -> Option<u32> {
+    t.trim().parse().ok().filter(|d| (1..=31).contains(d))
+}
+
+/// Muda o dia do fechamento ou do vencimento; quem chama atualiza as faturas.
+///
+/// # Errors
+/// Dia fora de 1 a 31.
+pub fn mudar_dia(d: &mut Dados, id: &Id, fecha: bool, t: &str) -> Result<bool, String> {
+    let dia = ler_dia(t).ok_or("O dia vai de 1 a 31.")?;
+    let Some(c) = d.cartoes.iter_mut().find(|c| c.id == *id) else { return Ok(false) };
+    let alvo = if fecha { &mut c.fecha } else { &mut c.vence };
+    let mudou = *alvo != dia;
+    *alvo = dia;
+    Ok(mudou)
+}
+
+/// Fechar no dia `t` passa alguma compra para outra fatura, num cartão que já tem fatura paga?
+#[must_use]
+pub fn mexe_em_fatura_paga(d: &Dados, id: &Id, t: &str) -> bool {
+    let (Some(fecha), Some(c)) = (ler_dia(t), d.cartoes.iter().find(|c| c.id == *id)) else { return false };
+    let novo = Cartao { fecha, ..c.clone() };
+    d.contas.iter().any(|f| f.paga && f.cartao_id.as_ref() == Some(id))
+        && d.compras.iter().any(|cp| cp.cartao_id == *id && fatura_de(c, cp.data) != fatura_de(&novo, cp.data))
+}
+
+/// Troca a conta que paga a fatura; as faturas em aberto que saíam da antiga acompanham.
+pub fn mudar_banco(d: &mut Dados, id: &Id, banco: Option<&Id>) -> bool {
+    let Some(c) = d.cartoes.iter_mut().find(|c| c.id == *id) else { return false };
+    if c.banco_id.as_ref() == banco {
+        return false;
+    }
+    let antigo = std::mem::replace(&mut c.banco_id, banco.cloned());
+    for f in d.contas.iter_mut().filter(|f| !f.paga && f.cartao_id.as_ref() == Some(id) && f.banco_id == antigo) {
+        f.banco_id = banco.cloned();
+    }
+    true
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct NovaCompra {
     pub cartao_id: Option<Id>,
@@ -117,7 +152,7 @@ pub struct NovaCompra {
 /// Sem cartão, sem descrição, valor ou data ilegíveis.
 pub fn adicionar_compra(d: &mut Dados, f: &NovaCompra, mut novo_id: impl FnMut() -> Id) -> Result<AnoMes, String> {
     let Some(c) = f.cartao_id.as_ref().and_then(|id| d.cartoes.iter().find(|c| c.id == *id)).cloned() else {
-        return Err("Cadastre um cartão primeiro (em “💳 Meus cartões”).".into());
+        return Err("Cadastre um cartão primeiro (em Cadastros › Cartões).".into());
     };
     let desc = f.desc.trim();
     if desc.is_empty() {
@@ -190,37 +225,6 @@ fn desenhos(d: &Dados, m: AnoMes, do_mes: &[(&Compra, u32, Centavos)]) -> Vec<Ca
         .collect()
 }
 
-/// As linhas de "💳 Meus cartões": a fatura em aberto é a de hoje, não a do mês da tela.
-fn meus(d: &Dados, hoje: NaiveDate) -> Vec<LinhaCartao> {
-    d.cartoes
-        .iter()
-        .map(|c| {
-            let aberta = fatura_de(c, hoje);
-            let em_aberto: Centavos = d
-                .compras
-                .iter()
-                .filter(|cp| cp.cartao_id == c.id)
-                .flat_map(|cp| parcelas(cp, &d.cartoes))
-                .filter(|p| p.ym == aberta)
-                .map(|p| p.valor)
-                .sum();
-            let usado = limite_usado(d, c);
-            LinhaCartao {
-                id: c.id.as_str().into(),
-                nome: c.nome.as_str().into(),
-                cor: cor(cor_cartao(d, c)),
-                logo: imagem(logo_cartao(d, c)),
-                bandeira: imagem(bandeira(c).map(|i| BANDEIRAS[i].2)),
-                bandeira_nome: bandeira(c).map_or("", |i| BANDEIRAS[i].1).into(),
-                banco: format!("paga pela conta {}", nome_banco(d, c.banco_id.as_ref())).into(),
-                dias: format!("dia {} / dia {}", c.fecha, c.vence).into(),
-                aberta: em_aberto.to_string().into(),
-                usado: c.limite.map_or_else(|| usado.to_string(), |l| format!("{usado} de {l}")).into(),
-            }
-        })
-        .collect()
-}
-
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (d, m) = (&e.dados, e.mes);
     let cc = ui.global::<Cc>();
@@ -248,7 +252,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     );
     cc.set_vazio(
         if d.cartoes.is_empty() {
-            "Cadastre seu cartão em “💳 Meus cartões”, abaixo."
+            "Cadastre seu cartão em Cadastros › Cartões."
         } else {
             "Nenhuma compra nas faturas deste mês. Use ◀ ▶ para ver outros meses."
         }
@@ -279,7 +283,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cc.set_largo_desc(comum::maior_palavra(filtradas.iter().map(|(cp, ..)| cp.desc.as_str()).chain(["Descrição"])));
     let cats: Vec<String> = filtradas.iter().map(|(cp, ..)| rotulo_cat(d, cp.cat_id.as_ref()).0).collect();
     cc.set_largo_cat(comum::maior_palavra(cats.iter().map(String::as_str).chain(["Categoria"])));
-    cc.set_meus(modelo(meus(d, e.hoje)));
     let nomes = |primeiro: Option<&str>, resto: Vec<String>| {
         opcoes(primeiro.into_iter().map(SharedString::from).chain(resto.into_iter().map(SharedString::from)).collect())
     };
@@ -288,9 +291,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         cc.set_cartao(0);
     }
     cc.set_cats_form(nomes(Some("— sem categoria —"), cats_em_ordem(d).into_iter().map(|(_, n)| n).collect()));
-    cc.set_bandeiras(modelo(
-        BANDEIRAS.iter().map(|b| BandeiraCc { nome: b.1.into(), logo: imagem(Some(b.2)) }).collect(),
-    ));
     cc.set_bandeiras_form(nomes(Some("— escolher —"), BANDEIRAS.iter().map(|b| b.1.to_owned()).collect()));
     cc.set_bancos_form(nomes(Some("— nenhuma —"), bancos_ativos(d).map(|b| b.nome.clone()).collect()));
 }
@@ -353,15 +353,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     cc.on_adicionar_compra(com(ui, estado, ao_adicionar_compra));
     cc.on_adicionar_cartao(com(ui, estado, ao_adicionar_cartao));
     let (fraca, est) = (ui.as_weak(), estado.clone());
-    cc.on_mudar_bandeira(move |id, qual| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        let Some(c) = e.dados.cartoes.iter_mut().find(|c| c.id.as_str() == id.as_str()) else { return };
-        por_bandeira(c, usize::try_from(qual).ok());
-        servicos::avisar(&ui, "💳 Bandeira atualizada");
-        gravar(&ui, &mut e);
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
     cc.on_filtrar(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let cc = ui.global::<Cc>();
@@ -407,6 +398,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     fn d(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()

@@ -55,8 +55,51 @@ pub fn adicionar(d: &mut Dados, nome: &str, cnpj: &str, cat_id: Option<Id>, id: 
     Ok(())
 }
 
+/// Renomeia a loja; as notas ligadas a ela pelo nome acompanham. `Ok(false)`: nada mudou.
+///
+/// # Errors
+/// Nome vazio ou de outra loja.
+pub fn renomear(d: &mut Dados, id: &Id, novo: &str) -> Result<bool, String> {
+    let Some(antigo) = d.lojas.iter().find(|l| l.id == *id).map(|l| l.nome.clone()) else { return Ok(false) };
+    if novo.is_empty() {
+        return Err("O nome não pode ficar vazio.".into());
+    }
+    if novo == antigo {
+        return Ok(false);
+    }
+    if d.lojas.iter().any(|l| l.id != *id && sem_acento(&l.nome) == sem_acento(novo)) {
+        return Err("Já existe um estabelecimento com esse nome.".into());
+    }
+    for n in d.contas.iter_mut().filter_map(|c| c.nota.as_mut()) {
+        if n.loja.as_deref().is_some_and(|l| sem_acento(l) == sem_acento(&antigo)) {
+            n.loja = Some(novo.to_owned());
+        }
+    }
+    if let Some(l) = d.lojas.iter_mut().find(|l| l.id == *id) {
+        novo.clone_into(&mut l.nome);
+    }
+    Ok(true)
+}
+
+/// `cnpj`: só os números, ou vazio.
+///
+/// # Errors
+/// CNPJ de outra loja.
+pub fn mudar_cnpj(d: &mut Dados, id: &Id, cnpj: &str) -> Result<bool, String> {
+    if !cnpj.is_empty() && d.lojas.iter().any(|l| l.id != *id && l.cnpj.as_deref() == Some(cnpj)) {
+        return Err("Este CNPJ já é de outro estabelecimento.".into());
+    }
+    match d.lojas.iter_mut().find(|l| l.id == *id) {
+        Some(l) if l.cnpj.as_deref().unwrap_or("") != cnpj => {
+            l.cnpj = Some(cnpj.to_owned());
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// As categorias do campo, com "Sem categoria" primeiro.
-fn cats(d: &Dados) -> Vec<Option<Id>> {
+pub fn cats(d: &Dados) -> Vec<Option<Id>> {
     std::iter::once(None).chain(cats_em_ordem(d).into_iter().map(|(id, _)| Some(id))).collect()
 }
 
@@ -153,5 +196,11 @@ mod tests {
         adicionar(&mut d, "Padaria", "", None, Id("c".into())).unwrap();
         assert!(adicionar(&mut d, "padária", "", None, Id("d".into())).is_err(), "mesmo nome sem acento");
         assert_eq!(contas_da_loja(&d, &d.lojas[0]).count(), 0);
+
+        let c = Id("c".into());
+        assert!(renomear(&mut d, &c, "supermercado bom preco").is_err(), "nome de outra");
+        assert_eq!(renomear(&mut d, &c, "Padaria Central"), Ok(true));
+        assert!(mudar_cnpj(&mut d, &c, "12345678000199").is_err(), "CNPJ de outra");
+        assert_eq!(mudar_cnpj(&mut d, &c, ""), Ok(false));
     }
 }

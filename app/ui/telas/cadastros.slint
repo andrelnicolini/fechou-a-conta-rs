@@ -1,0 +1,348 @@
+// Cadastros: a mesma tabela compacta para as dez listas (categorias, bancos, cartões…). Clicar no texto edita; sair do
+// campo ou Enter grava, Esc desiste. As colunas e as regras ficam em src/telas/cadastros.rs.
+import { ScrollView } from "std-widgets.slint";
+import { Icone, TextoIcone } from "../icone.slint";
+import { Tema, Amostra } from "../tema.slint";
+import { Botao, Mascara, BalaoDica } from "../comum.slint";
+import { Amostras } from "../aparencia.slint";
+import { Painel, Dica } from "contas.slint";
+
+// alerta: 0 normal, 1 perto do limite, 2 passou
+export struct CelCad { texto: string, cor: color, logo: image, indice: int, alerta: int }
+export struct LinhaCad { id: string, nome: string, celulas: [CelCad] }
+// tipo: 0 só ler, 1 texto, 2 data, 3 mês e ano, 4 lista, 5 cor, 6 valor, 7 valor só para ler
+// largo: as opções, uma por linha, para medir a mais comprida
+export struct ColCad { titulo: string, tipo: int, peso: float, min: float, opcoes: [string], largo: string }
+
+export global Cd {
+    in property <bool> ativo;
+    in property <[ColCad]> colunas;
+    in property <[LinhaCad]> linhas;
+    in property <[Amostra]> cores;
+    in property <string> dica;
+    // coluna que o botão de copiar copia (-1: não tem)
+    in property <int> copiar: -1;
+    in property <bool> padrao;
+    in-out property <string> cor-aberta;
+    // cadastros que só pedem o nome
+    in property <string> novo-titulo;
+    in-out property <string> novo;
+    callback adicionar();
+    // id, coluna, texto, opção escolhida
+    callback mudar(string, int, string, int);
+    callback excluir(string);
+    callback copiada();
+    callback voltar-padrao();
+    // o que está sendo digitado e ainda não foi gravado
+    in-out property <string> pend-id;
+    in-out property <int> pend-coluna;
+    in-out property <string> pend-texto;
+}
+
+component Texto inherits Rectangle {
+    in property <string> linha;
+    in property <string> nome;
+    in property <int> n;
+    in property <ColCad> k;
+    in property <string> salvo;
+    property <string> antes;
+    changed salvo => { campo.text = root.salvo; }
+    function gravar() {
+        Cd.pend-id = "";
+        if campo.text != root.salvo {
+            Cd.mudar(root.linha, root.n, root.k.tipo == 6 ? Mascara.completar(campo.text) : campo.text, 0);
+            // recusado: volta o que estava
+            campo.text = root.salvo;
+        }
+    }
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: campo.has-focus ? Tema.destaque : toque.has-hover ? Tema.apagado.with-alpha(0.5) : transparent;
+    background: campo.has-focus ? Tema.fundo : transparent;
+    toque := TouchArea {
+        mouse-cursor: text;
+        clicked => { campo.focus(); }
+        VerticalLayout {
+            padding-left: 5px;
+            padding-right: 5px;
+            padding-top: 2px;
+            padding-bottom: 2px;
+            campo := TextInput {
+                // quebra em vez de cortar; o Enter grava, não pula linha
+                single-line: false;
+                wrap: root.k.titulo == "Chave" ? char-wrap : word-wrap;
+                text: root.salvo;
+                color: Tema.texto;
+                selection-background-color: Tema.destaque;
+                selection-foreground-color: Tema.sobre-destaque;
+                vertical-alignment: center;
+                horizontal-alignment: root.k.tipo == 6 ? right : left;
+                accessible-label: root.k.titulo + " de " + root.nome;
+                edited => {
+                    if root.k.tipo == 6 || root.k.tipo == 2 || root.k.tipo == 3 {
+                        let d = root.k.tipo == 6 ? Mascara.valor(root.antes, self.text) : Mascara.data(root.antes, self.text, root.k.tipo == 3);
+                        root.antes = d.texto;
+                        self.text = d.texto;
+                        self.set-selection-offsets(d.pos, d.pos);
+                    }
+                    Cd.pend-id = root.linha;
+                    Cd.pend-coluna = root.n;
+                    Cd.pend-texto = self.text;
+                }
+                key-pressed(e) => {
+                    if e.text == Key.Return {
+                        root.gravar();
+                        Mascara.proximo();
+                        return accept;
+                    }
+                    if e.text == Key.Escape {
+                        Cd.pend-id = "";
+                        self.text = root.salvo;
+                        return accept;
+                    }
+                    reject
+                }
+                changed has-focus => {
+                    root.antes = self.text;
+                    if !self.has-focus { root.gravar(); }
+                }
+            }
+        }
+        if campo.text == "" && !campo.has-focus: Text {
+            x: 6px;
+            width: parent.width - 12px;
+            text: "—";
+            color: Tema.apagado;
+            horizontal-alignment: root.k.tipo == 6 ? right : left;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Escolha inherits Rectangle {
+    in property <string> linha;
+    in property <string> nome;
+    in property <int> n;
+    in property <ColCad> k;
+    in property <CelCad> c;
+    property <int> sobre;
+    property <int> visiveis: min(10, root.k.opcoes.length);
+    function abrir() {
+        root.sobre = root.c.indice;
+        lista.show();
+    }
+    function escolher(i: int) {
+        lista.close();
+        if i >= 0 && i != root.c.indice { Cd.mudar(root.linha, root.n, "", i); }
+    }
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: foco.has-focus ? Tema.destaque : toque.has-hover ? Tema.apagado.with-alpha(0.5) : transparent;
+    accessible-role: combobox;
+    accessible-label: root.k.titulo + " de " + root.nome;
+    accessible-value: root.c.texto;
+    accessible-action-expand => { root.abrir(); }
+    // com x e y, a altura dela não conta na linha
+    medida := Text { x: 0; y: 0; visible: false; text: root.k.largo; }
+    foco := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return || e.text == Key.DownArrow {
+                root.abrir();
+                return accept;
+            }
+            reject
+        }
+    }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { foco.focus(); root.abrir(); }
+        HorizontalLayout {
+            padding-left: 5px;
+            padding-right: 4px;
+            padding-top: 2px;
+            padding-bottom: 2px;
+            spacing: 3px;
+            Text { horizontal-stretch: 1; min-width: 0; preferred-width: 0; text: root.c.texto; color: root.c.texto == "—" ? Tema.apagado : Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+            Text { text: "▾"; color: Tema.apagado; opacity: toque.has-hover || foco.has-focus ? 1 : 0.45; vertical-alignment: center; }
+        }
+    }
+    lista := PopupWindow {
+        x: 0;
+        y: root.height;
+        width: max(root.width, medida.preferred-width + 34px);
+        height: root.visiveis * 26px + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: teclas;
+        teclas := FocusScope {
+            key-pressed(e) => {
+                if e.text == Key.DownArrow { root.sobre = min(root.k.opcoes.length - 1, root.sobre + 1); return accept; }
+                if e.text == Key.UpArrow { root.sobre = max(0, root.sobre - 1); return accept; }
+                if e.text == Key.Return || e.text == " " { root.escolher(root.sobre); return accept; }
+                if e.text == Key.Escape { lista.close(); return accept; }
+                reject
+            }
+            Rectangle {
+                background: Tema.superficie;
+                border-radius: Tema.raio;
+                border-width: 1px;
+                border-color: Tema.borda;
+                ScrollView {
+                    x: 1px;
+                    y: 4px;
+                    width: parent.width - 2px;
+                    height: parent.height - 8px;
+                    content-y: -max(0, root.sobre - root.visiveis + 1) * 26px;
+                    VerticalLayout {
+                        alignment: start;
+                        for o[i] in root.k.opcoes: Rectangle {
+                            height: 26px;
+                            background: i == root.sobre ? Tema.destaque.with-alpha(0.22) : item.has-hover ? Tema.destaque.with-alpha(0.10) : transparent;
+                            Text { x: 10px; text: o; color: Tema.texto; font-weight: i == root.c.indice ? 700 : 400; vertical-alignment: center; }
+                            item := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Celula inherits VerticalLayout {
+    in property <string> linha;
+    in property <string> nome;
+    in property <int> n;
+    in property <ColCad> k;
+    in property <CelCad> c;
+    property <bool> marca: root.c.cor != transparent;
+    property <bool> oculto: Tema.discreto && root.k.tipo >= 6;
+    property <bool> edita: !root.oculto && (root.k.tipo == 1 || root.k.tipo == 2 || root.k.tipo == 3 || root.k.tipo == 6);
+    horizontal-stretch: root.k.peso;
+    min-width: Tema.tamanho * root.k.min;
+    preferred-width: 0;
+    if root.marca: Rectangle {
+        Rectangle {
+            width: Tema.tamanho * 1.5;
+            height: self.width;
+            border-radius: root.c.logo.width > 0 ? 4px : self.width / 2;
+            background: root.c.logo.width > 0 ? #ffffff : root.c.cor;
+            border-width: Cd.cor-aberta == root.linha ? 2px : 1px;
+            border-color: Cd.cor-aberta == root.linha ? Tema.texto : root.c.logo.width > 0 ? root.c.cor : Tema.borda;
+            Image { width: parent.width - 4px; height: self.width; source: root.c.logo; image-fit: contain; }
+            if root.k.tipo == 5: TouchArea {
+                accessible-role: button;
+                accessible-label: "Mudar a cor de " + root.nome;
+                mouse-cursor: pointer;
+                clicked => { Cd.cor-aberta = Cd.cor-aberta == root.linha ? "" : root.linha; }
+            }
+        }
+    }
+    if root.edita: Texto { linha: root.linha; nome: root.nome; n: root.n; k: root.k; salvo: root.c.texto; }
+    if root.k.tipo == 4: Escolha { linha: root.linha; nome: root.nome; n: root.n; k: root.k; c: root.c; }
+    if !root.marca && !root.edita && root.k.tipo != 4: HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            text: root.oculto ? "R$ •••" : root.c.texto;
+            color: root.c.alerta == 2 ? Tema.negativo : root.c.alerta == 1 ? #d97706 : Tema.apagado;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component BotaoLinha inherits Rectangle {
+    in property <string> icone;
+    in property <string> descricao;
+    callback clicked();
+    width: 24px;
+    accessible-role: button;
+    accessible-label: root.descricao;
+    accessible-action-default => { root.clicked(); }
+    Icone { emoji: root.icone; lado: 15px; cor: !toque.has-hover ? Tema.apagado : root.icone == "🗑️" ? #ef4444 : Tema.texto; }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Tooltip { BalaoDica { texto: root.descricao; } }
+}
+
+export component TelaCadastros inherits Rectangle {
+    // área de transferência: o Slint copia o que está selecionado num TextInput
+    area := TextInput { visible: false; }
+    function copiar(t: string) {
+        area.text = t;
+        area.select-all();
+        area.copy();
+        Cd.copiada();
+    }
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            padding-top: 20px;
+            spacing: 10px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 10px;
+                    if Cd.linhas.length == 0: Text { text: "Nada cadastrado ainda: use o botão verde lá em cima."; color: Tema.apagado; wrap: word-wrap; }
+                    if Cd.linhas.length > 0: HorizontalLayout {
+                        spacing: 6px;
+                        padding-bottom: 4px;
+                        for k in Cd.colunas: HorizontalLayout {
+                            horizontal-stretch: k.peso;
+                            min-width: Tema.tamanho * k.min;
+                            preferred-width: 0;
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            Text {
+                                horizontal-stretch: 1;
+                                min-width: 0;
+                                preferred-width: 0;
+                                text: k.titulo;
+                                color: Tema.apagado;
+                                font-weight: 600;
+                                font-size: Tema.tamanho * 0.9;
+                                wrap: word-wrap;
+                                vertical-alignment: bottom;
+                                horizontal-alignment: k.titulo == "Cor" ? center : k.tipo == 0 || k.tipo >= 6 ? right : left;
+                            }
+                        }
+                        if Cd.copiar >= 0: Rectangle { width: 24px; }
+                        Rectangle { width: 24px; }
+                    }
+                    for l in Cd.linhas: VerticalLayout {
+                        Rectangle { height: 1px; background: Tema.borda; }
+                        Rectangle {
+                            background: sobre.has-hover ? Tema.destaque.with-alpha(0.06) : transparent;
+                            sobre := TouchArea {
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    for c[i] in l.celulas: Celula { linha: l.id; nome: l.nome; n: i; k: Cd.colunas[i]; c: c; }
+                                    if Cd.copiar >= 0: BotaoLinha { icone: "📋"; descricao: "Copiar a chave de " + l.nome; clicked => { root.copiar(l.celulas[Cd.copiar].texto); } }
+                                    BotaoLinha { icone: "🗑️"; descricao: "Excluir " + l.nome; clicked => { Cd.excluir(l.id); } }
+                                }
+                            }
+                        }
+                        if Cd.cor-aberta == l.id: VerticalLayout {
+                            padding: 6px;
+                            for c[i] in l.celulas: VerticalLayout {
+                                if Cd.colunas[i].tipo == 5: Amostras {
+                                    lista: Cd.cores;
+                                    atual: c.texto;
+                                    escolhida(hex) => { Cd.cor-aberta = ""; Cd.mudar(l.id, i, hex, 0); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Dica { txt: "Clique no que quiser mudar: grava ao sair do campo ou com Enter; Esc desiste. " + Cd.dica; }
+            if Cd.padrao: HorizontalLayout {
+                alignment: start;
+                Botao { texto: "Voltar aos motivos padrão"; clicked => { Cd.voltar-padrao(); } }
+            }
+        }
+    }
+}

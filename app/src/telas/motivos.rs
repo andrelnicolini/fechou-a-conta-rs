@@ -1,27 +1,15 @@
 //! Tela "Motivos de desconto" (`renderMotivos` e companhia do original): a lista em `cfg.motivos`, que aparece como
 //! sugestão ao pagar uma conta com desconto. Sem lista salva, valem os 4 padrão.
 
-use std::cell::Cell;
-
 use fc_core::entidades::Dados;
 use fc_core::regras::categorizacao::sem_acento;
 use serde_json::Value;
 use slint::ComponentHandle;
 
-use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, modelo};
+use crate::estado::Estado;
+use crate::telas::comum::gravar;
 use crate::telas::contas::motivos;
-use crate::{LinhaMotivo, Mt, Principal, servicos};
-
-thread_local! {
-    /// Muda a cada ação desta tela, para os campos voltarem ao nome salvo (troca recusada, linha que mudou de
-    /// lugar). Um redesenho vindo de fora (sincronização) não mexe no que está sendo digitado.
-    static VERSAO: Cell<i32> = const { Cell::new(0) };
-}
-
-fn refazer_campos() {
-    VERSAO.with(|v| v.set(v.get().wrapping_add(1)));
-}
+use crate::{Principal, servicos};
 
 fn existe(l: &[String], nome: &str) -> bool {
     l.iter().any(|m| sem_acento(m) == sem_acento(nome))
@@ -32,7 +20,7 @@ fn guardar(d: &mut Dados, l: Vec<String>) {
 }
 
 /// `fMotivoNovo` (até 40 letras, como o `maxlength`).
-fn adicionar(d: &mut Dados, nome: &str) -> Result<(), &'static str> {
+pub fn adicionar(d: &mut Dados, nome: &str) -> Result<(), &'static str> {
     let nome: String = nome.trim().chars().take(40).collect();
     let mut l = motivos(d);
     if nome.is_empty() {
@@ -47,7 +35,7 @@ fn adicionar(d: &mut Dados, nome: &str) -> Result<(), &'static str> {
 }
 
 /// `Ok(false)`: nada mudou (vazio ou igual).
-fn renomear(d: &mut Dados, i: usize, nome: &str) -> Result<bool, &'static str> {
+pub fn renomear(d: &mut Dados, i: usize, nome: &str) -> Result<bool, &'static str> {
     let nome: String = nome.trim().chars().take(40).collect();
     let mut l = motivos(d);
     let Some(antigo) = l.get(i).cloned() else { return Ok(false) };
@@ -62,88 +50,29 @@ fn renomear(d: &mut Dados, i: usize, nome: &str) -> Result<bool, &'static str> {
     Ok(true)
 }
 
-pub fn mostrar(ui: &Principal, e: &AppEstado) {
-    let d = &e.dados;
-    let lista = fc_core::regras::relatorios::motivos(d)
-        .into_iter()
-        .map(|(m, n)| LinhaMotivo { contas: i32::try_from(n).unwrap_or(i32::MAX), nome: m.into() })
-        .collect();
-    let mt = ui.global::<Mt>();
-    mt.set_lista(modelo(lista));
-    mt.set_versao(VERSAO.with(Cell::get));
+/// `i`: a posição na lista.
+pub fn ao_excluir(ui: &Principal, est: &Estado, i: &str) {
+    let Some(nome) = i.parse::<usize>().ok().and_then(|i| motivos(&est.borrow().dados).get(i).cloned()) else { return };
+    let (fraca, est) = (ui.as_weak(), est.clone());
+    servicos::confirmar(ui, &format!("Excluir o motivo “{nome}”?"), move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        let mut l = motivos(&e.dados);
+        l.retain(|m| *m != nome);
+        guardar(&mut e.dados, l);
+        gravar(&ui, &mut e);
+        servicos::avisar(&ui, "🗑️ Motivo excluído");
+    });
 }
 
-pub fn ligar(ui: &Principal, estado: &Estado) {
-    let mt = ui.global::<Mt>();
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    mt.on_adicionar(move || {
+pub fn voltar_padrao(ui: &Principal, est: &Estado) {
+    let (fraca, est) = (ui.as_weak(), est.clone());
+    servicos::confirmar(ui, "Voltar aos 4 motivos padrão? Os que você criou saem da lista.", move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let nome = ui.global::<Mt>().get_novo();
         let mut e = est.borrow_mut();
-        match adicionar(&mut e.dados, &nome) {
-            Ok(()) => {
-                ui.global::<Mt>().set_novo("".into());
-                refazer_campos();
-                refazer_campos();
-                gravar(&ui, &mut e);
-                servicos::avisar(&ui, "💰 Motivo adicionado");
-            }
-            Err(aviso) => servicos::avisar(&ui, &format!("⚠️ {aviso}")),
-        }
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    mt.on_renomear(move |i, nome| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let Ok(i) = usize::try_from(i) else { return };
-        let mut e = est.borrow_mut();
-        match renomear(&mut e.dados, i, &nome) {
-            Ok(true) => {
-                refazer_campos();
-                refazer_campos();
-                gravar(&ui, &mut e);
-                servicos::avisar(&ui, "💰 Motivo renomeado");
-            }
-            Ok(false) => {
-                refazer_campos();
-                mostrar(&ui, &e);
-            }
-            Err(aviso) => {
-                refazer_campos();
-                mostrar(&ui, &e);
-                servicos::avisar(&ui, &format!("⚠️ {aviso}"));
-            }
-        }
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    mt.on_excluir(move |i| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let Ok(i) = usize::try_from(i) else { return };
-        let l = motivos(&est.borrow().dados);
-        let Some(nome) = l.get(i).cloned() else { return };
-        let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, &format!("Excluir o motivo “{nome}”?"), move || {
-            let Some(ui) = fraca.upgrade() else { return };
-            let mut e = est.borrow_mut();
-            let mut l = motivos(&e.dados);
-            l.retain(|m| *m != nome);
-            guardar(&mut e.dados, l);
-            refazer_campos();
-            gravar(&ui, &mut e);
-            servicos::avisar(&ui, "🗑️ Motivo excluído");
-        });
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    mt.on_padrao(move || {
-        let Some(ui) = fraca.upgrade() else { return };
-        let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Voltar aos 4 motivos padrão? Os que você criou saem da lista.", move || {
-            let Some(ui) = fraca.upgrade() else { return };
-            let mut e = est.borrow_mut();
-            e.dados.cfg.extras.remove("motivos");
-            refazer_campos();
-            gravar(&ui, &mut e);
-            servicos::avisar(&ui, "💰 Motivos padrão de volta");
-        });
+        e.dados.cfg.extras.remove("motivos");
+        gravar(&ui, &mut e);
+        servicos::avisar(&ui, "💰 Motivos padrão de volta");
     });
 }
 

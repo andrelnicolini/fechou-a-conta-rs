@@ -1,6 +1,6 @@
 //! Só no build de depuração: `FC_FOTOS=<pasta>` abre os dados de exemplo sem mostrar a janela, salva uma foto de cada
 //! tela e sai. `FC_FOTOS_LARGURA`/`FC_FOTOS_ALTURA` mudam o tamanho; `FC_FOTOS_SO=contas,config` escolhe as telas;
-//! `FC_FOTOS_CLARO=1` usa o tema claro.
+//! `FC_FOTOS_CLARO=1` usa o tema claro e `FC_FOTOS_MAIUSCULAS=1`, só maiúsculas.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -9,7 +9,7 @@ use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, SharedString, Timer};
 
 use crate::registro::MENU;
-use crate::{Ac, Aparencia, Cf, Ct, Form, Principal};
+use crate::{Ac, Aparencia, Cf, Ct, Principal};
 
 fn numero(nome: &str, padrao: u32) -> u32 {
     std::env::var(nome).ok().and_then(|v| v.parse().ok()).unwrap_or(padrao)
@@ -70,8 +70,6 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
     ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
     match secao.as_str() {
         "" => {}
-        // formulários que não abrem pelo menu, e o que só aparece com mouse e teclado
-        "cartao" | "favorecido" => ui.global::<Form>().set_aberto(secao.as_str().into()),
         "lote" => ui.global::<Ct>().set_modo(1),
         "erro" => {
             ui.global::<Ct>().set_modo(0);
@@ -117,7 +115,7 @@ pub fn ligar(ui: &Principal) -> bool {
     let fraca = ui.as_weak();
     let mut fila: Vec<(String, String, String)> = MENU
         .iter()
-        .flat_map(|(_, itens)| itens.iter())
+        .flat_map(|(_, _, itens)| itens.iter())
         .filter(|i| quer(i.tela))
         .map(|i| (i.tela.to_owned(), i.vis.to_owned(), String::new()))
         .collect();
@@ -129,8 +127,6 @@ pub fn ligar(ui: &Principal) -> bool {
         ("contas", "cad", "lote"),
         ("contas", "con", "mouse"),
         ("receb", "cad", "teclado"),
-        ("cartoes", "con", "cartao"),
-        ("bancos", "con", "favorecido"),
         ("config", "", "busca"),
     ] {
         if quer(tela) {
@@ -143,6 +139,9 @@ pub fn ligar(ui: &Principal) -> bool {
         ui.global::<Ac>().invoke_demo();
         if std::env::var_os("FC_FOTOS_CLARO").is_some() {
             ui.global::<Aparencia>().invoke_mudar("tema".into(), "claro".into());
+        }
+        if std::env::var_os("FC_FOTOS_MAIUSCULAS").is_some() {
+            ui.global::<Aparencia>().invoke_mudar("maiusculas".into(), "true".into());
         }
         if quer("config") {
             use slint::Model;

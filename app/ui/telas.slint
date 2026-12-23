@@ -1,6 +1,7 @@
-// Gerado a partir de src/registro.rs: importa as 23 telas e mostra a tela atual.
+// Gerado a partir de src/registro.rs: importa as 24 telas e mostra a tela atual.
 import { TelaPainel } from "telas/painel.slint";
 import { TelaContas } from "telas/contas.slint";
+import { TelaPagas } from "telas/pagas.slint";
 import { TelaReceb } from "telas/receb.slint";
 import { TelaComissoes } from "telas/comissoes.slint";
 import { TelaCartoes } from "telas/cartoes.slint";
@@ -14,9 +15,7 @@ import { TelaRelatorio } from "telas/relatorio.slint";
 import { TelaAnual } from "telas/anual.slint";
 import { TelaProjecao } from "telas/projecao.slint";
 import { TelaComparar } from "telas/comparar.slint";
-import { TelaEntradas } from "telas/entradas.slint";
-import { TelaCategorias } from "telas/categorias.slint";
-import { TelaMotivos } from "telas/motivos.slint";
+import { TelaCadastros, Cd } from "telas/cadastros.slint";
 import { TelaNotas } from "telas/notas.slint";
 import { TelaGastos } from "telas/gastos.slint";
 import { TelaLojas } from "telas/lojas.slint";
@@ -28,12 +27,13 @@ export component Conteudo inherits Rectangle {
     in property <string> vis;
     if root.tela == "painel": TelaPainel { vis: root.vis; }
     if root.tela == "contas": TelaContas { vis: root.vis; }
+    if root.tela == "pagas": TelaPagas { vis: root.vis; }
     if root.tela == "receb": TelaReceb { vis: root.vis; }
     if root.tela == "comissoes": TelaComissoes { vis: root.vis; }
-    if root.tela == "cartoes": TelaCartoes { vis: root.vis; }
-    if root.tela == "bancos": TelaBancos { vis: root.vis; }
-    if root.tela == "pix": TelaPix { vis: root.vis; }
-    if root.tela == "aplic": TelaAplic { vis: root.vis; }
+    if root.tela == "cartoes" && !Cd.ativo: TelaCartoes { vis: root.vis; }
+    if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; }
+    if root.tela == "pix" && !Cd.ativo: TelaPix { vis: root.vis; }
+    if root.tela == "aplic" && !Cd.ativo: TelaAplic { vis: root.vis; }
     if root.tela == "saldos": TelaSaldos { vis: root.vis; }
     if root.tela == "extrato": TelaExtrato { vis: root.vis; }
     if root.tela == "fechamento": TelaFechamento { vis: root.vis; }
@@ -41,12 +41,11 @@ export component Conteudo inherits Rectangle {
     if root.tela == "anual": TelaAnual { vis: root.vis; }
     if root.tela == "projecao": TelaProjecao { vis: root.vis; }
     if root.tela == "comparar": TelaComparar { vis: root.vis; }
-    if root.tela == "entradas": TelaEntradas { vis: root.vis; }
-    if root.tela == "categorias": TelaCategorias { vis: root.vis; }
-    if root.tela == "motivos": TelaMotivos { vis: root.vis; }
+    // a aba Cadastros: a mesma tabela para todos
+    if Cd.ativo: TelaCadastros { }
     if root.tela == "notas": TelaNotas { vis: root.vis; }
     if root.tela == "gastos": TelaGastos { vis: root.vis; }
-    if root.tela == "lojas": TelaLojas { vis: root.vis; }
+    if root.tela == "lojas" && !Cd.ativo: TelaLojas { vis: root.vis; }
     if root.tela == "sobre": TelaSobre { vis: root.vis; }
     if root.tela == "config": TelaConfig { vis: root.vis; }
 }

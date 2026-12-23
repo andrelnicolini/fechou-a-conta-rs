@@ -1,0 +1,160 @@
+// Tela "Contas pagas": o que saiu de "Contas a pagar", pelo dia do pagamento. Usa o global `Ct`; a lógica fica em
+// src/telas/pagas.rs.
+import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Campo, CampoData, Dinheiro, Moldura, Sit } from "../comum.slint";
+import { Ct, Painel, PainelLado, Linha, Chip, Acao, Dica, CampoBusca, Filtros, LinhaPaga } from "contas.slint";
+
+// largura mínima igual no título e nas linhas: assim as colunas ficam alinhadas
+global Larg {
+    out property <length> conta: Tema.tamanho * 7;
+    out property <length> cat: Tema.tamanho * 8;
+    out property <length> banco: Tema.tamanho * 5.5;
+    out property <length> data: Tema.tamanho * 7;
+    out property <length> valor: Tema.tamanho * 8;
+    out property <length> acoes: 230px;
+    // todas as colunas, os espaços entre elas e as margens do quadro
+    out property <length> tudo: self.conta + self.cat + self.banco + self.data * 2 + self.valor + 160px;
+}
+
+component Titulo inherits Text {
+    min-width: 0;
+    preferred-width: 0;
+    color: Tema.apagado;
+    font-weight: 600;
+}
+
+component Celula inherits TextoIcone {
+    min-width: 0;
+    preferred-width: 0;
+    color: Tema.apagado;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+component LinhaLista inherits Rectangle {
+    in property <LinhaPaga> l;
+    in property <bool> detalhes;
+    in property <bool> acoes;
+    Moldura { sobre: toque.has-hover; escolhida: Ct.painel-id == root.l.id; faixa: Sit.cor(1); }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Ct.abrir(root.l.id); }
+        Linha {
+            padding-top: Tema.linha;
+            padding-bottom: Tema.linha;
+            Celula { horizontal-stretch: 2.1; min-width: Larg.conta; txt: root.l.desc; color: Tema.texto; }
+            if root.detalhes: HorizontalLayout {
+                horizontal-stretch: 1.5; min-width: Larg.cat; preferred-width: 0;
+                alignment: start;
+                VerticalLayout { alignment: center; Chip { texto: root.l.cat; cor: root.l.cat-cor; } }
+            }
+            if root.detalhes: Celula { horizontal-stretch: 1.05; min-width: Larg.banco; txt: root.l.banco; }
+            if root.detalhes: Celula { horizontal-stretch: 1; min-width: Larg.data; txt: root.l.venc; }
+            Celula {
+                horizontal-stretch: 1; min-width: Larg.data;
+                txt: root.l.pago-em != "" ? root.l.pago-em : "sem data";
+                color: root.l.pago-em != "" ? Tema.texto : Tema.apagado;
+                font-weight: root.l.pago-em != "" ? 600 : 400;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1.05; min-width: Larg.valor; preferred-width: 0;
+                alignment: center;
+                valor := Dinheiro { valor: root.l.valor; font-weight: 700; }
+                if root.l.economia != "": TextoIcone { txt: Tema.discreto ? "" : root.l.economia; color: #16a34a; horizontal-alignment: right; wrap: word-wrap; }
+            }
+            if root.acoes: HorizontalLayout {
+                horizontal-stretch: 0;
+                min-width: Larg.acoes;
+                alignment: end;
+                spacing: 2px;
+                opacity: toque.has-hover ? 1 : 0;
+                animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
+                Acao { texto: "↩️ Desfazer"; descricao: "Desfazer pagamento de " + root.l.desc; clicked => { Ct.pagar(root.l.id); } }
+                if root.l.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.l.desc; clicked => { Ct.editar(root.l.id); } }
+                Acao { texto: "🗑️"; descricao: "Excluir " + root.l.desc; clicked => { Ct.excluir(root.l.id); } }
+            }
+        }
+    }
+}
+
+export component TelaPagas inherits Rectangle {
+    in property <string> vis;
+    property <length> largura-painel: min(380px, root.width * 0.4);
+    property <length> largura-lista: Ct.painel-id != "" ? root.width - root.largura-painel : root.width;
+    // sem espaço, somem primeiro os botões da linha e depois os detalhes: os dois também estão no painel que abre no clique
+    property <bool> detalhes: root.largura-lista >= Larg.tudo;
+    property <bool> acoes: Ct.painel-id == "" && root.width >= Larg.tudo + Larg.acoes;
+    ScrollView {
+        width: root.largura-lista;
+        x: 0;
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+
+            Cartoes { itens: Ct.cards; }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    if Ct.painel-id == "": Linha {
+                        CampoBusca { horizontal-stretch: 2; }
+                        Filtros { horizontal-stretch: 3; }
+                    }
+                    if Ct.painel-id != "": VerticalLayout {
+                        spacing: 10px;
+                        CampoBusca { }
+                        Filtros { }
+                    }
+                    Dica { txt: "O que foi pago no mês escolhido no topo; a busca procura em todos os meses. Clique numa conta para corrigir a data do pagamento."; }
+                    if Ct.pagas.length > 0: Linha {
+                        Titulo { horizontal-stretch: 2.1; min-width: Larg.conta; text: "Conta"; }
+                        if root.detalhes: Titulo { horizontal-stretch: 1.5; min-width: Larg.cat; text: "Categoria"; }
+                        if root.detalhes: Titulo { horizontal-stretch: 1.05; min-width: Larg.banco; text: "Banco"; }
+                        if root.detalhes: Titulo { horizontal-stretch: 1; min-width: Larg.data; text: "Vencimento"; }
+                        Titulo { horizontal-stretch: 1; min-width: Larg.data; text: "Pago em"; }
+                        Titulo { horizontal-stretch: 1.05; min-width: Larg.valor; text: "Valor"; horizontal-alignment: right; }
+                        if root.acoes: Rectangle { horizontal-stretch: 0; min-width: Larg.acoes; }
+                    }
+                    VerticalLayout {
+                        for l in Ct.pagas: LinhaLista { l: l; detalhes: root.detalhes; acoes: root.acoes; }
+                    }
+                    if Ct.mais != "": Botao { texto: Ct.mais; clicked => { Ct.mostrar-mais(); } }
+                    if Ct.vazio != "": TextoIcone { txt: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+
+    if Ct.painel-id != "": PainelLado {
+        tipo: Ct.painel-tipo;
+        titulo: Ct.painel-titulo;
+        valor: Ct.painel-valor;
+        sit: Ct.painel-sit;
+        sit-cor: #16a34a;
+        linhas: Ct.painel-linhas;
+        principal-texto: "↩️ Desfazer pagamento";
+        editavel: Ct.painel-editavel;
+        duplicavel: Ct.painel-editavel;
+        principal => { Ct.pagar(Ct.painel-id); }
+        editar => { Ct.editar(Ct.painel-id); }
+        duplicar => { Ct.duplicar(Ct.painel-id); }
+        excluir => { Ct.excluir(Ct.painel-id); }
+        fechar => { Ct.fechar-painel(); }
+        x: root.width - self.width;
+        width: root.largura-painel;
+        height: root.height;
+        Campo {
+            rotulo: "Pago em";
+            CampoData {
+                text <=> Ct.painel-pago-em;
+                // data completa já vale, sem precisar sair do campo
+                mudou => { if self.text.character-count == 10 { Ct.mudar-pago-em(); } }
+                saiu => { Ct.mudar-pago-em(); }
+            }
+        }
+    }
+}

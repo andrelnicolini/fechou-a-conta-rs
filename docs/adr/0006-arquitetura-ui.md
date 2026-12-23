@@ -7,7 +7,7 @@
 **Decisão.**
 
 - **Estado:** `AppEstado` (`app/src/estado.rs`) guarda `Dados` em memória e a navegação (tela, vista, mês, modo discreto, filtros lembrados em `cfg.filtros`). É compartilhado como `Rc<RefCell<…>>` (`Estado`) e só é tocado na thread da interface. Não depende de Slint e é testado sem janela.
-- **Registro:** `app/src/registro.rs` lista as 23 telas (as 22 de `docs/legado/telas.md` e "Aplicações e cofrinhos"), o menu do notebook na ordem do HTML do original (5 grupos; `menuOrdem`, `menuOcultos` e `menuCurto` só valiam no celular), a busca rápida e os atalhos (`ATALHOS`, com `atalhosOff`).
+- **Registro:** `app/src/registro.rs` lista as 24 telas (as 22 de `docs/legado/telas.md`, "Aplicações e cofrinhos" e "Contas pagas"), o menu do notebook na ordem do HTML do original (5 grupos; `menuOrdem`, `menuOcultos` e `menuCurto` só valiam no celular), a busca rápida e os atalhos (`ATALHOS`, com `atalhosOff`).
 - **Uma pasta por tela:** `app/ui/telas/<tela>.slint` (componente `Tela<Nome>` com a propriedade `vis`) e `app/src/telas/<tela>.rs` (`pub fn ligar(ui, estado)`). `ui/telas.slint` e `src/telas/mod.rs` são gerados por `tools/gerar-telas.py` a partir do registro; um passo 13 só edita os dois arquivos da sua tela.
 - **Comandos:** a interface chama callbacks (`ir-para`, `mudar-mes`, `tecla`, `buscar`…), que o Rust trata e devolve como propriedades e `VecModel`.
 - **IO:** trabalho pesado vai por `trabalho::em_segundo_plano(tarefa, depois)`, que roda a tarefa numa thread e devolve o resultado com `slint::invoke_from_event_loop`.

@@ -72,6 +72,10 @@ fn demo_igual_ao_original() {
             n += 1;
             Id(format!("teste{n}"))
         });
+        // diferença de propósito: conciliar guarda o dia do extrato como dia do pagamento (o original só em nota)
+        for c in d.contas.iter_mut().filter(|c| c.nota.is_none()) {
+            c.paga_em = None;
+        }
         let (a, b) = (sem_ids(&d), sem_ids(&esperado));
         for k in a.as_object().expect("objeto").keys() {
             assert_eq!(a[k], b[k], "{data}: coleção {k}");

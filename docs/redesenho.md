@@ -10,8 +10,9 @@ Respostas dadas no app, uma a uma. Serve de lista do que fazer; marcar `(feito)`
 
 ## Layout e menus
 
-- Barra fina em cima, como no app antigo: logo, abas (Dashboard, Consultas, Movimento, Relatórios, Cadastros | Notas fiscais), mês com ◀ ▶, ocultar valores, foto e nome do perfil, e ícones de Buscar, Sobre e Configurações.
+- Barra fina em cima, como no app antigo: logo, abas só com ícone, que abrem o nome ao passar o mouse (Dashboard, A pagar, A receber, Consultas, Movimento, Relatórios | Notas fiscais), mês com ◀ ▶, ocultar valores, foto e nome do perfil, e ícones de Buscar, Cadastros, Sobre e Configurações. Cadastros só tem o que se cadastra uma vez; lançamentos ficam nas abas.
 - Menu lateral estreito, só com as telas da aba escolhida; some no Dashboard e no Sobre.
+- Cadastros: uma tabela só para os dez, o mais compacta possível (a densidade das outras listas não vale aqui). Clicar no texto edita; sair do campo ou Enter grava, Esc desiste. O botão verde abre a janela de cadastrar; a tela abre na lista.
 - Configurações: seções no menu lateral, separadas por grupo, com busca em cima (as abas no topo ocupavam 3 linhas e foram trocadas a pedido do André). Dentro da seção: um só quadro, linhas baixas numa coluna estreita e chaves de liga/desliga.
 - Botão redondo flutuante no canto inferior direito para lançar uma conta, só no Dashboard (nas outras telas cobria o fim das tabelas).
 

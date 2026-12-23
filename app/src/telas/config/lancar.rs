@@ -55,6 +55,7 @@ pub fn lancar_fav(d: &mut Dados, f: &Fav, novo: Id, hoje: chrono::NaiveDate) -> 
     let valor = f.valor?;
     let mut c = Conta::nova(novo.clone(), f.desc.clone(), valor, hoje);
     c.paga = true;
+    c.paga_em = Some(hoje);
     c.cat_id.clone_from(&f.cat);
     c.banco_id = f.banco.clone().or_else(|| id(d.cfg.extras.get("bancoPadrao")));
     d.contas.push(c);

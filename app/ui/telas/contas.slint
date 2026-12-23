@@ -3,9 +3,9 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina, Segmento, Marcar, Moldura, Sit, Etiqueta, CampoValor, BalaoDica } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Cortina, Segmento, Marcar, Moldura, Sit, Etiqueta, CampoValor, CampoData, BalaoDica } from "../comum.slint";
 
-export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, economia: string, paga: bool, sit: int, marcada: bool }
+export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, sit: int, marcada: bool }
 
 export struct ItemPrevia { desc: string, venc: string, valor: string }
 
@@ -30,6 +30,9 @@ export struct LinhaProxima {
     marcada: bool,
 }
 
+// Uma linha de "Contas pagas"; pago-em vazio = sem data.
+export struct LinhaPaga { id: string, desc: string, cat: string, cat-cor: color, banco: string, venc: string, pago-em: string, valor: string, economia: string, editavel: bool }
+
 export struct BlocoConta {
     id: string,
     nome: string,
@@ -41,11 +44,9 @@ export struct BlocoConta {
     urgente: bool,
     // como em Sit
     sit: int,
-    paga: bool,
     valor: string,
     detalhe: string,
     unica: bool,
-    prox-id: string,
     editavel: bool,
     aberto: bool,
     marcada: bool,
@@ -68,6 +69,7 @@ export global Ct {
     in property <int> vista;
     callback mudar-vista(int);
     in property <[LinhaProxima]> proximas;
+    in property <[LinhaPaga]> pagas;
     in property <string> total-proximas;
     in property <string> total-proximas-valor;
     // cadastro em lote
@@ -119,7 +121,8 @@ export global Ct {
     in property <string> painel-sit;
     in property <string> painel-prazo;
     in property <bool> painel-urgente;
-    in property <bool> painel-paga;
+    in-out property <string> painel-pago-em;
+    callback mudar-pago-em();
     in property <bool> painel-editavel;
     in property <[LinhaPainel]> painel-linhas;
     callback abrir(string);
@@ -142,6 +145,7 @@ export global Ct {
     in property <bool> pagar-visivel;
     in property <string> pagar-det;
     in-out property <string> pagar-valor;
+    in-out property <string> pagar-em;
     in-out property <string> pagar-motivo;
     in property <string> pagar-eco;
     in property <[string]> motivos;
@@ -288,7 +292,7 @@ component Bloco inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 1.3; min-width: valor-b.preferred-width; preferred-width: 0;
                     alignment: center;
-                    valor-b := Dinheiro { valor: root.b.valor; font-weight: 700; color: root.b.paga ? Tema.apagado : Tema.negativo; }
+                    valor-b := Dinheiro { valor: root.b.valor; font-weight: 700; color: Tema.negativo; }
                     if root.b.detalhe != "": TextoIcone { txt: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
                 }
                 if Ct.painel-id == "": HorizontalLayout {
@@ -298,11 +302,7 @@ component Bloco inherits Rectangle {
                     spacing: 2px;
                     opacity: toque.has-hover ? 1 : 0;
                     animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
-                    if root.b.prox-id != "": Acao {
-                        texto: root.b.paga ? "↩️ Desfazer" : "✅ Pagar";
-                        descricao: (root.b.paga ? "Desfazer pagamento de " : "Pagar ") + root.b.nome;
-                        clicked => { Ct.pagar(root.b.prox-id); }
-                    }
+                    Acao { texto: "✅ Pagar"; descricao: "Pagar " + root.b.nome; clicked => { Ct.pagar(root.b.id); } }
                     if root.b.unica && root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.b.nome; clicked => { Ct.editar(root.b.id); } }
                     if root.b.unica && root.b.editavel: Acao { texto: "📋"; descricao: "Copiar " + root.b.nome + " para o próximo mês"; clicked => { Ct.duplicar(root.b.id); } }
                     if root.b.unica: Acao { texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Ct.excluir(root.b.id); } }
@@ -325,14 +325,13 @@ component Bloco inherits Rectangle {
                         descricao: "Marcar " + p.rotulo;
                         toggled => { Ct.marcar(p.id, self.checked); }
                     }
-                    TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: p.rotulo; color: p.paga ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                    TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: p.rotulo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                     TextoIcone { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; txt: p.venc; color: Tema.apagado; vertical-alignment: center; }
                     Situacao { horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; sit: p.sit; }
                     VerticalLayout {
                         horizontal-stretch: 1.5; min-width: valor-p.preferred-width; preferred-width: 0;
                         alignment: center;
-                        valor-p := Dinheiro { valor: p.valor; font-weight: 700; color: p.paga ? Tema.apagado : Tema.negativo; }
-                        if p.economia != "": TextoIcone { txt: Tema.discreto ? "" : p.economia; color: #16a34a; horizontal-alignment: right; wrap: word-wrap; }
+                        valor-p := Dinheiro { valor: p.valor; font-weight: 700; color: Tema.negativo; }
                     }
                     if Ct.painel-id == "": HorizontalLayout {
                         horizontal-stretch: 0;
@@ -341,7 +340,7 @@ component Bloco inherits Rectangle {
                         spacing: 2px;
                         opacity: linha-toque.has-hover ? 1 : 0;
                         animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
-                        Acao { texto: p.paga ? "↩️ Desfazer" : "✅ Pagar"; descricao: (p.paga ? "Desfazer pagamento de " : "Pagar ") + p.rotulo; clicked => { Ct.pagar(p.id); } }
+                        Acao { texto: "✅ Pagar"; descricao: "Pagar " + p.rotulo; clicked => { Ct.pagar(p.id); } }
                         if root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + p.rotulo; clicked => { Ct.editar(p.id); } }
                         Acao { texto: "🗑️"; descricao: "Excluir " + p.rotulo; clicked => { Ct.excluir(p.id); } }
                     }
@@ -432,13 +431,13 @@ component Proximas inherits VerticalLayout {
     }
 }
 
-component CampoBusca inherits LineEdit {
+export component CampoBusca inherits LineEdit {
     text <=> Ct.busca;
     placeholder-text: "Buscar conta…";
     edited => { Ct.filtrar(); }
 }
 
-component Filtros inherits HorizontalLayout {
+export component Filtros inherits HorizontalLayout {
     spacing: 12px;
     ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
     ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
@@ -495,6 +494,8 @@ export component PainelLado inherits Rectangle {
             TextoIcone { txt: root.sit; color: root.sit-cor; font-weight: 600; }
             Prazo { txt: root.prazo; urgente: root.urgente; paga: false; }
         }
+        // campos da tela que usa o painel
+        @children
         Rectangle {
             border-radius: Tema.raio;
             background: Tema.fundo;
@@ -503,8 +504,9 @@ export component PainelLado inherits Rectangle {
                 spacing: 8px;
                 for l in root.linhas: HorizontalLayout {
                     spacing: 12px;
-                    TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: l.rotulo; color: Tema.apagado; wrap: word-wrap; }
-                    TextoIcone { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; txt: l.valor; color: Tema.texto; font-weight: 600; horizontal-alignment: right; wrap: word-wrap; }
+                    TextoIcone { horizontal-stretch: 0; txt: l.rotulo; color: Tema.apagado; }
+                    // sem preferred-width: 0, que tira o ícone do lugar no texto à direita
+                    TextoIcone { horizontal-stretch: 1; min-width: 0; txt: l.valor; color: Tema.texto; font-weight: 600; horizontal-alignment: right; wrap: word-wrap; }
                 }
             }
         }
@@ -554,11 +556,11 @@ export component TelaContas inherits Rectangle {
                         Filtros { }
                     }
                     if Ct.vista == 0: Segmento {
-                        opcoes: ["Todas", "Em aberto", "Vencidas", "Pagas"];
+                        opcoes: ["Todas", "Em aberto", "Vencidas"];
                         atual: Ct.f-status;
                         escolher(i) => { Ct.f-status = i; Ct.filtrar(); }
                     }
-                    if Ct.vista == 0: Dica { txt: "Todas as contas, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as parcelas."; }
+                    if Ct.vista == 0: Dica { txt: "Contas em aberto, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as que faltam pagar; as pagas ficam em Contas pagas."; }
                     if Ct.vista == 1: Proximas { }
                     for b[i] in Ct.blocos: Bloco {
                         b: b;
@@ -577,11 +579,11 @@ export component TelaContas inherits Rectangle {
         titulo: Ct.painel-titulo;
         valor: Ct.painel-valor;
         sit: Ct.painel-sit;
-        sit-cor: Ct.painel-paga ? #16a34a : Ct.painel-urgente ? Tema.negativo : Tema.texto;
-        prazo: Ct.painel-paga ? "" : Ct.painel-prazo;
+        sit-cor: Ct.painel-urgente ? Tema.negativo : Tema.texto;
+        prazo: Ct.painel-prazo;
         urgente: Ct.painel-urgente;
         linhas: Ct.painel-linhas;
-        principal-texto: Ct.painel-paga ? "↩️ Desfazer pagamento" : "✅ Pagar";
+        principal-texto: "✅ Pagar";
         editavel: Ct.painel-editavel;
         duplicavel: Ct.painel-editavel;
         principal => { Ct.pagar(Ct.painel-id); }
@@ -639,9 +641,15 @@ export component TelaContas inherits Rectangle {
                 spacing: 14px;
                 TextoIcone { txt: "✅ Pagar conta"; color: Tema.texto; font-size: Tema.tamanho * 1.4; font-weight: 700; }
                 TextoIcone { txt: Ct.pagar-det; color: Tema.apagado; wrap: word-wrap; }
-                Campo {
-                    rotulo: "Valor pago (R$)";
-                    CampoValor { text <=> Ct.pagar-valor; mudou => { Ct.pagar-valor-mudou(); } accepted => { Ct.pagar-ok(); } }
+                Linha {
+                    Campo {
+                        rotulo: "Valor pago (R$)";
+                        CampoValor { text <=> Ct.pagar-valor; mudou => { Ct.pagar-valor-mudou(); } accepted => { Ct.pagar-ok(); } }
+                    }
+                    Campo {
+                        rotulo: "Pago em";
+                        CampoData { text <=> Ct.pagar-em; accepted => { Ct.pagar-ok(); } }
+                    }
                 }
                 Campo {
                     rotulo: "Motivo do desconto";

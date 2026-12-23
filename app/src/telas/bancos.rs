@@ -14,11 +14,11 @@ use super::comum::{self, com, cor_hex, gravar, imagem, logo_banco, modelo, selo}
 use super::contas::ler_data;
 use super::entradas::cores;
 use crate::estado::{AppEstado, Estado};
-use crate::{Amostra, Bc, LinhaBanco, LinhaFav, Principal, Resumo, servicos};
+use crate::{Amostra, Bc, LinhaBanco, Principal, Resumo, servicos};
 
 /// Fonte de entrada dos rendimentos lançados por aqui (`ORIGEM_REND`).
 pub const ORIGEM_REND: &str = "Rendimentos";
-const TIPOS: [&str; 4] = ["Corrente", "Poupança", "Pagamento", "Salário"];
+pub const TIPOS: [&str; 4] = ["Corrente", "Poupança", "Pagamento", "Salário"];
 
 /// `rendLancados`: rendimentos recebidos nesta conta desde o dia do saldo inicial.
 #[must_use]
@@ -322,21 +322,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     bc.set_largo_nome(comum::maior_palavra(d.bancos.iter().map(|b| b.nome.as_str())));
     let ags: Vec<String> = d.bancos.iter().filter_map(|b| agconta(b.agencia.as_deref(), b.conta.as_deref())).collect();
     bc.set_largo_agconta(comum::maior_palavra(ags.iter().map(String::as_str)));
-    let mut favs: Vec<&Favorecido> = d.favs.iter().collect();
-    favs.sort_by_key(|f| f.nome.to_lowercase());
-    bc.set_favs(modelo(
-        favs.into_iter()
-            .map(|f| LinhaFav {
-                id: f.id.as_str().into(),
-                nome: f.nome.as_str().into(),
-                doc: f.doc.as_deref().map_or_else(|| "—".into(), fmt_doc).into(),
-                banco: f.banco.as_deref().unwrap_or("—").into(),
-                agconta: agconta(f.agencia.as_deref(), f.conta.as_deref())
-                    .map_or_else(|| "—".into(), |a| format!("{} · {a}", f.tipo.as_deref().unwrap_or("")))
-                    .into(),
-            })
-            .collect(),
-    ));
 }
 
 fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {

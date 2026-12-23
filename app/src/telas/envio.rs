@@ -172,6 +172,8 @@ pub fn salvar_lido(
     let venc_lido = data_do_form(&f.venc)?;
     let data = data_do_form(&f.data)?.or(venc_lido).unwrap_or(hoje);
     let venc = venc_lido.unwrap_or(data);
+    // cupom: pago na hora da compra; numa fatura não dá para saber o dia (fica sem data)
+    let pago_em = Some(data).filter(|p| *p == venc && *p <= hoje);
     let num = f.numero.trim();
     let num_dig = digitos(num);
     let chave = if chave_valida(&num_dig) {
@@ -197,13 +199,15 @@ pub fn salvar_lido(
         if f.banco.is_some() {
             c.banco_id.clone_from(&f.banco);
         }
-        if f.paga {
+        if f.paga && !c.paga {
             c.paga = true;
+            c.paga_em = pago_em;
         }
         pos
     } else {
         let mut c = Conta::nova(novo_id(), loja.to_owned(), total, venc);
         c.paga = f.paga;
+        c.paga_em = pago_em.filter(|_| f.paga);
         c.cat_id.clone_from(&f.cat);
         c.banco_id.clone_from(&f.banco);
         d.contas.push(c);

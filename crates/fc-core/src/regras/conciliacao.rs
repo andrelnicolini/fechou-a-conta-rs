@@ -93,14 +93,15 @@ pub fn candidatos(d: &Dados, linha: usize) -> Vec<Candidato> {
 
 /// `ligar`: liga a linha do extrato à conta/entrada, guardando como ela estava para poder desfazer.
 pub fn ligar(d: &mut Dados, linha: usize, tipo: Lado, alvo: &Id) {
-    let banco = d.extrato[linha].banco_id.clone();
+    let (banco, data) = (d.extrato[linha].banco_id.clone(), d.extrato[linha].data);
     let marcar = d.cfg.pagar_ao_conciliar;
     let antes = match tipo {
         Lado::Conta => d.contas.iter_mut().find(|i| i.id == *alvo).map(|i| {
             let antes =
                 EstadoAnterior { ok: i.paga, banco_id: i.banco_id.clone(), extras: crate::entidades::Extras::new() };
-            if marcar {
+            if marcar && !i.paga {
                 i.paga = true;
+                i.paga_em = Some(data);
             }
             i.banco_id.clone_from(&banco);
             antes

@@ -15,11 +15,13 @@ const fn t(id: &'static str, titulo: &'static str, icone: &'static str, passo: &
     Tela { id, titulo, icone, passo }
 }
 
-/// As 23 telas: as 22 de `docs/legado/telas.md` e "Aplicações e cofrinhos" (`data-view="aplic cofrinhos"`).
-pub const TELAS: [Tela; 23] = [
+/// As 24 telas: as 22 de `docs/legado/telas.md`, "Aplicações e cofrinhos" (`data-view="aplic cofrinhos"`) e "Contas
+/// pagas", que o original não tem.
+pub const TELAS: [Tela; 24] = [
     t("painel", "Dashboard", "📊", "13e"),
     t("contas", "Contas a pagar", "🧾", "13a"),
-    t("receb", "A receber", "📥", "13a"),
+    t("pagas", "Contas pagas", "✅", "13a"),
+    t("receb", "Contas a receber", "📥", "13a"),
     t("comissoes", "Comissões", "🤝", "13a"),
     t("cartoes", "Cartões", "💳", "13b"),
     t("bancos", "Bancos", "🏦", "13b"),
@@ -60,17 +62,38 @@ const fn i(tela: &'static str, vis: &'static str, icone: &'static str, rotulo: &
     Item { tela, vis, rotulo, icone }
 }
 
+/// Só o que se cadastra uma vez (categorias, bancos, chaves…); lançamentos ficam nas outras abas.
+pub const CADASTROS: &str = "Cadastros";
+
 /// Grupos do menu, na ordem do HTML do original (no notebook `menuOrdem`, `menuOcultos` e `menuCurto` não valem).
-/// Cada grupo com título é uma aba da barra de cima; o menu lateral mostra só os itens da aba atual. O último
-/// grupo, sem título, é Sobre e Configurações (ícones na barra).
-pub const MENU: [(&str, &[Item]); 7] = [
-    ("Dashboard", &[i("painel", "", "📊", "Dashboard")]),
+/// (título, ícone, itens): cada grupo com título é uma aba da barra de cima; o menu lateral mostra só os itens da aba atual. O penúltimo
+/// grupo (Cadastros) e o último, sem título (Sobre e Configurações), são ícones no canto da barra.
+pub const MENU: [(&str, &str, &[Item]); 9] = [
+    ("Dashboard", "📊", &[i("painel", "", "📊", "Dashboard")]),
     (
-        "Consultas",
+        "A pagar",
+        "🧾",
         &[
             i("contas", "con", "🧾", "Contas a pagar"),
-            i("receb", "con", "📥", "A receber"),
+            i("pagas", "", "✅", "Contas pagas"),
+            i("contas", "cad", "➕", "Lançar conta"),
+            i("cartoes", "compra-cad", "➕", "Nova compra no cartão"),
+        ],
+    ),
+    (
+        "A receber",
+        "📥",
+        &[
+            i("receb", "con", "📥", "Contas a receber"),
+            i("receb", "cad", "➕", "Nova entrada"),
             i("comissoes", "con", "🤝", "Comissões"),
+            i("comissoes", "cad", "➕", "Nova comissão"),
+        ],
+    ),
+    (
+        "Consultas",
+        "🏦",
+        &[
             i("cartoes", "con", "💳", "Faturas dos cartões"),
             i("bancos", "con", "🏦", "Saldos dos bancos"),
             i("pix", "con", "⚡", "Chaves PIX"),
@@ -80,6 +103,7 @@ pub const MENU: [(&str, &[Item]); 7] = [
     ),
     (
         "Movimento",
+        "🔁",
         &[
             i("saldos", "", "📒", "Saldos do mês (1º e último dia)"),
             i("extrato", "", "🔗", "Conciliação bancária"),
@@ -88,6 +112,7 @@ pub const MENU: [(&str, &[Item]); 7] = [
     ),
     (
         "Relatórios",
+        "📈",
         &[
             i("relatorio", "", "📑", "Relatório do mês"),
             i("anual", "", "📆", "Relatório anual"),
@@ -96,54 +121,60 @@ pub const MENU: [(&str, &[Item]); 7] = [
         ],
     ),
     (
-        "Cadastros",
-        &[
-            i("contas", "cad", "🧾", "Contas a pagar"),
-            i("receb", "cad", "📥", "A receber"),
-            i("comissoes", "cad", "🤝", "Comissões"),
-            i("cartoes", "cad", "💳", "Cartões e compras no cartão"),
-            i("bancos", "cad", "🏦", "Contas bancárias e de quem eu pago"),
-            i("pix", "cad", "⚡", "Chaves PIX"),
-            i("aplic", "cofrinhos-cad", "🐷", "Cofrinhos"),
-            i("aplic", "cad", "📈", "Aplicações"),
-            i("entradas", "", "💰", "Fontes de entrada"),
-            i("categorias", "", "🏷️", "Categorias e orçamentos"),
-            i("motivos", "", "💸", "Motivos de desconto"),
-        ],
-    ),
-    (
         "Notas fiscais",
+        "🗂️",
         &[
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
             i("notas", "cad", "📤", "Enviar documentos"),
             i("gastos", "", "🛒", "Gastos por produto"),
             i("lojas", "con", "🏪", "Estabelecimentos"),
-            i("lojas", "cad", "➕", "Cadastrar estabelecimento"),
         ],
     ),
-    ("", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor"), i("config", "", "⚙️", "Configurações")]),
+    (
+        CADASTROS,
+        "📋",
+        &[
+            i("categorias", "", "🏷️", "Categorias e orçamentos"),
+            i("bancos", "cad", "🏦", "Contas bancárias"),
+            i("cartoes", "cad", "💳", "Cartões"),
+            i("pix", "cad", "⚡", "Chaves PIX"),
+            i("bancos", "fornecedores-cad", "👥", "Fornecedores (quem eu pago)"),
+            i("lojas", "cad", "🏪", "Estabelecimentos"),
+            i("aplic", "cofrinhos-cad", "🐷", "Cofrinhos"),
+            i("aplic", "cad", "📈", "Aplicações"),
+            i("entradas", "", "💰", "Fontes de entrada"),
+            i("motivos", "", "💸", "Motivos de desconto"),
+        ],
+    ),
+    ("", "", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor"), i("config", "", "⚙️", "Configurações")]),
 ];
 
 /// Aba (grupo do `MENU`) de uma tela: o item com a mesma tela e vista, senão o primeiro com a mesma tela.
 #[must_use]
 pub fn grupo(tela: &str, vis: &str) -> usize {
-    let achar = |f: &dyn Fn(&Item) -> bool| MENU.iter().position(|(_, itens)| itens.iter().any(f));
+    let achar = |f: &dyn Fn(&Item) -> bool| MENU.iter().position(|(_, _, itens)| itens.iter().any(f));
     achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or(0)
 }
 
-/// Cadastro da tela, no botão ao lado do título: (texto, id do atalho em `ATALHOS`).
+/// Cadastro da tela, no botão ao lado do título: (texto, id do atalho em `ATALHOS`, formulário em `Form.aberto`).
 #[must_use]
-pub fn cadastro(tela: &str, vis: &str) -> Option<(&'static str, &'static str)> {
+pub fn cadastro(tela: &str, vis: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match tela {
-        "contas" => ("➕ Lançar conta", "ctrlN"),
-        "receb" => ("➕ Nova entrada", "ctrlE"),
-        "comissoes" => ("➕ Nova comissão", ""),
-        "cartoes" => ("➕ Nova compra", ""),
-        "bancos" => ("➕ Nova conta bancária", ""),
-        "pix" => ("➕ Nova chave", ""),
-        "aplic" if vis.starts_with("cofrinhos") => ("➕ Novo cofrinho", ""),
-        "aplic" => ("➕ Nova aplicação", ""),
-        "lojas" => ("➕ Novo estabelecimento", ""),
+        "contas" => ("➕ Lançar conta", "ctrlN", "contas"),
+        "receb" => ("➕ Nova entrada", "ctrlE", "receb"),
+        "comissoes" => ("➕ Nova comissão", "", "comissoes"),
+        "cartoes" if vis == "cad" => ("➕ Novo cartão", "", "cartao"),
+        "cartoes" => ("➕ Nova compra", "", "cartoes"),
+        "bancos" if vis == "fornecedores-cad" => ("➕ Novo fornecedor", "", "favorecido"),
+        "bancos" => ("➕ Nova conta bancária", "", "bancos"),
+        "pix" => ("➕ Nova chave", "", "pix"),
+        "aplic" if vis.starts_with("cofrinhos") => ("➕ Novo cofrinho", "", "aplic"),
+        "aplic" => ("➕ Nova aplicação", "", "aplic"),
+        "lojas" => ("➕ Novo estabelecimento", "", "lojas"),
+        // só pedem o nome; o resto se preenche na lista
+        "categorias" => ("➕ Nova categoria", "", "nome"),
+        "entradas" => ("➕ Nova fonte de entrada", "", "nome"),
+        "motivos" => ("➕ Novo motivo de desconto", "", "nome"),
         _ => return None,
     })
 }
@@ -167,7 +198,7 @@ pub fn buscar(texto: &str) -> Vec<Item> {
         return Vec::new();
     }
     let mut achados: Vec<Item> = Vec::new();
-    for item in MENU.iter().flat_map(|(_, itens)| itens.iter()) {
+    for item in MENU.iter().flat_map(|(_, _, itens)| itens.iter()) {
         let alvo = normalizar(&format!("{} {}", item.rotulo, tela(item.tela).map_or("", |t| t.titulo)));
         if q.split_whitespace().all(|p| alvo.contains(p))
             && !achados.iter().any(|a| a.tela == item.tela && a.vis == item.vis)
@@ -226,14 +257,15 @@ mod testes {
 
     #[test]
     fn menu_so_aponta_para_telas_que_existem() {
-        for (_, itens) in MENU {
+        for (titulo, icone, itens) in MENU {
+            assert_eq!(titulo.is_empty(), crate::icones::nome(icone).is_empty(), "aba sem ícone: {titulo}");
             for it in itens {
                 assert!(tela(it.tela).is_some(), "{}", it.tela);
             }
         }
         // toda tela aparece no menu
         for t in TELAS {
-            assert!(MENU.iter().any(|(_, itens)| itens.iter().any(|i| i.tela == t.id)), "{} fora do menu", t.id);
+            assert!(MENU.iter().any(|(_, _, itens)| itens.iter().any(|i| i.tela == t.id)), "{} fora do menu", t.id);
         }
         assert!(TELAS_INICIAIS.iter().all(|t| tela(t).is_some()));
     }
@@ -242,10 +274,12 @@ mod testes {
     fn aba_da_tela_pela_vista() {
         assert_eq!(grupo("painel", ""), 0);
         assert_eq!(grupo("contas", "con"), 1);
-        assert_eq!(grupo("contas", "cad"), 4);
+        assert_eq!(grupo("contas", "cad"), 1, "lançar conta não fica em Cadastros");
         assert_eq!(grupo("contas", "outra"), 1);
-        assert_eq!(grupo("notas", "cad"), 5);
-        assert_eq!(grupo("config", ""), 6);
+        assert_eq!(grupo("receb", "cad"), 2);
+        assert_eq!(grupo("notas", "cad"), 6);
+        assert_eq!((MENU[7].0, grupo("bancos", "cad"), grupo("cartoes", "compra-cad")), (CADASTROS, 7, 1));
+        assert_eq!(grupo("config", ""), 8);
     }
 
     #[test]

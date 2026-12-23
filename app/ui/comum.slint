@@ -395,6 +395,13 @@ component Calendario inherits Rectangle {
     }
 }
 
+// campo que grava quando a pessoa sai dele ou tecla Enter (o "change" do original)
+export component Editavel inherits LineEdit {
+    callback pronto(string);
+    accepted => { root.pronto(self.text); }
+    changed has-focus => { if !self.has-focus { root.pronto(self.text); } }
+}
+
 // Data sem o calendário, para os lugares apertados: as barras entram sozinhas. Use `mudou` no lugar de `edited`.
 export component TextoData inherits LineEdit {
     // só mês e ano

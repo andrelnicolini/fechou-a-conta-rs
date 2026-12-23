@@ -23,15 +23,18 @@ const NOVIDADES: [&str; 4] = [
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
 const TOUR: [(&str, &str); 7] = [
-    ("Menu ao lado", "Consultas, Movimento, Relatórios e Cadastros. Clique numa tela para abrir."),
-    ("Barra de cima", "O mês (◀ ▶ ou Alt + ← / →) e a busca ficam sempre aqui."),
+    ("Menu ao lado", "As telas da aba escolhida na barra de cima. Clique numa tela para abrir."),
+    (
+        "Barra de cima",
+        "Cada ícone é uma aba: passe o mouse para ver o nome. O mês (◀ ▶ ou Alt + ← / →) e a busca também ficam aqui.",
+    ),
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Indicadores do mês", "Entradas, saídas, sobra e renda comprometida, comparados com o mês anterior."),
     ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
     ("Blocos do Dashboard", "Escolha e ordene os quadros do Dashboard no botão de blocos."),
     (
         "Busca e Configurações",
-        "Ctrl + K procura em tudo. As Configurações ficam no fim do menu ao lado; este tour fica em Configurações › App e ajuda.",
+        "Ctrl + K procura em tudo. As Configurações ficam na engrenagem da barra de cima; este tour fica em Configurações › App e ajuda.",
     ),
 ];
 

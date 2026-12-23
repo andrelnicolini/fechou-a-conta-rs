@@ -32,8 +32,9 @@ slint::include_modules!();
 fn menu() -> ModelRc<GrupoMenu> {
     let grupos: Vec<GrupoMenu> = MENU
         .iter()
-        .map(|(titulo, itens)| GrupoMenu {
+        .map(|(titulo, icone, itens)| GrupoMenu {
             titulo: (*titulo).into(),
+            icone: (*icone).into(),
             itens: ModelRc::new(VecModel::from(
                 itens
                     .iter()
@@ -54,11 +55,15 @@ fn menu() -> ModelRc<GrupoMenu> {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ui.set_tela(e.tela.into());
     ui.set_vis(e.vis.as_str().into());
-    ui.set_titulo(registro::tela(e.tela).map_or("", |t| t.titulo).into());
-    ui.set_grupo(i32::try_from(registro::grupo(e.tela, &e.vis)).unwrap_or(0));
-    let (novo, atalho) = registro::cadastro(e.tela, &e.vis).unwrap_or_default();
+    let g = registro::grupo(e.tela, &e.vis);
+    ui.set_grupo(i32::try_from(g).unwrap_or(0));
+    // em Cadastros a mesma tela serve a mais de um item: o título é o do item
+    let item = MENU[g].2.iter().find(|i| MENU[g].0 == registro::CADASTROS && i.tela == e.tela && i.vis == e.vis);
+    ui.set_titulo(item.map(|i| i.rotulo).or(registro::tela(e.tela).map(|t| t.titulo)).unwrap_or_default().into());
+    let (novo, atalho, form) = registro::cadastro(e.tela, &e.vis).unwrap_or_default();
     let atalho = ATALHOS.iter().find(|a| a.0 == atalho && !e.atalhos_desligados().iter().any(|d| d == a.0));
     ui.set_novo(novo.into());
+    ui.set_novo_form(form.into());
     ui.set_novo_atalho(atalho.map_or("", |a| a.1).into());
     let apelido = e.dados.cfg.extras.get("nome").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
     let perfil = e.sessao.as_ref().map(acesso::Sessao::perfil);
@@ -76,16 +81,19 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     telas::mostrar(ui, e);
 }
 
-/// Nas vistas de cadastro (`cad`), a janela do formulário já abre com a tela.
+/// Nas vistas de lançar (`cad`), a janela do formulário já abre com a tela; na aba Cadastros, primeiro a lista.
 fn abrir_cadastro(ui: &Principal, tela: &str, vis: &str) {
-    let abre = vis.ends_with("cad") && registro::cadastro(tela, vis).is_some();
-    ui.global::<Form>().set_aberto(if abre { tela } else { "" }.into());
+    let form = registro::cadastro(tela, vis)
+        .filter(|_| vis.ends_with("cad") && MENU[registro::grupo(tela, vis)].0 != registro::CADASTROS)
+        .map_or("", |c| c.2);
+    ui.global::<Form>().set_aberto(form.into());
 }
 
 fn ligar_navegacao(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ui.on_ir_para(move |tela, vis| {
         let Some(ui) = fraca.upgrade() else { return };
+        telas::cadastros::terminar(&ui);
         let mut e = est.borrow_mut();
         e.mexeu();
         if e.ir_para(&tela, &vis) {

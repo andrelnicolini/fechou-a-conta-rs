@@ -1,9 +1,9 @@
 // Tela "Faturas dos cartões" (renderCartoes no notebook): os cartões desenhados (clicar filtra), nova compra,
-// as compras nas faturas do mês com o total e "💳 Meus cartões" com o cadastro.
+// as compras nas faturas do mês com o total. O cadastro dos cartões fica em cadastros.slint.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Form, Campo, Dinheiro, Moldura } from "../comum.slint";
+import { Dinheiro, Moldura } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // pct < 0: sem limite cadastrado
@@ -32,9 +32,6 @@ export struct LinhaCompra {
     valor: string,
 }
 
-export struct BandeiraCc { nome: string, logo: image }
-export struct LinhaCartao { id: string, nome: string, cor: color, logo: image, bandeira: image, bandeira-nome: string, banco: string, dias: string, aberta: string, usado: string }
-
 export global Cc {
     in property <[CartaoDes]> desenhos;
     in-out property <string> filtro;
@@ -43,7 +40,6 @@ export global Cc {
     in property <[LinhaCompra]> compras;
     in property <string> total;
     in property <string> vazio;
-    in property <[LinhaCartao]> meus;
     in property <[string]> cartoes-form;
     in property <[string]> cats-form;
     in property <[string]> bancos-form;
@@ -67,13 +63,8 @@ export global Cc {
     in-out property <int> banco;
     callback adicionar-cartao();
     callback excluir-cartao(string);
-    in property <[BandeiraCc]> bandeiras;
     in property <[string]> bandeiras-form;
     in-out property <int> bandeira;
-    // o cartão com a escolha da bandeira aberta
-    in-out property <string> bandeira-aberta;
-    // id e posição da bandeira (-1 tira)
-    callback mudar-bandeira(string, int);
 }
 
 component LogoBanco inherits Rectangle {
@@ -164,7 +155,6 @@ export component TelaCartoes inherits Rectangle {
     property <length> w-cat: m-cat.preferred-width + 16px;
     property <length> w-data: m-data.preferred-width;
     property <length> w-valor: m-valor.preferred-width;
-    property <length> w-bandeira: Tema.tamanho * 6.5;
     ScrollView {
         VerticalLayout {
             padding: 28px;
@@ -220,88 +210,6 @@ export component TelaCartoes inherits Rectangle {
                         Text { horizontal-stretch: 1; text: "Total"; color: Tema.texto; font-weight: 700; }
                         Dinheiro { width: root.w-valor; valor: Cc.total; font-weight: 700; }
                         Rectangle { width: 44px; }
-                    }
-                }
-            }
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        TextoIcone { horizontal-stretch: 1; txt: "💳 Meus cartões"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; vertical-alignment: center; }
-                        Botao { texto: "➕ Novo cartão"; clicked => { Form.aberto = "cartao"; } }
-                    }
-                    VerticalLayout {
-                        spacing: 0;
-                        if Cc.meus.length == 0: Text { text: "Nenhum cartão cadastrado."; color: Tema.apagado; }
-                        if Cc.meus.length > 0: Linha {
-                            padding-bottom: 6px;
-                            Cab { horizontal-stretch: 2; min-width: 0; txt: "Cartão"; }
-                            Cab { width: root.w-bandeira; txt: "Bandeira"; }
-                            Cab { horizontal-stretch: 1; min-width: 0; txt: "Fecha / vence"; }
-                            Cab { horizontal-stretch: 1; min-width: 0; txt: "Fatura em aberto"; horizontal-alignment: right; }
-                            Cab { horizontal-stretch: 1.4; min-width: 0; txt: "Limite usado"; horizontal-alignment: right; }
-                            Rectangle { width: 44px; }
-                        }
-                        for c in Cc.meus: VerticalLayout {
-                            Rectangle {
-                                Moldura { }
-                                Linha {
-                                    padding-top: Tema.linha;
-                                    padding-bottom: Tema.linha;
-                                    HorizontalLayout {
-                                        horizontal-stretch: 2;
-                                        min-width: 0;
-                                        preferred-width: 0;
-                                        spacing: 10px;
-                                        VerticalLayout {
-                                            alignment: center;
-                                            if c.logo.width > 0: LogoBanco { logo: c.logo; }
-                                            if c.logo.width == 0: Rectangle { width: 30px; height: 20px; border-radius: 4px; background: c.cor; }
-                                        }
-                                        VerticalLayout {
-                                            horizontal-stretch: 1;
-                                            alignment: center;
-                                            TextoIcone { txt: c.nome; color: Tema.texto; wrap: word-wrap; }
-                                            TextoIcone { txt: c.banco; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
-                                        }
-                                    }
-                                    HorizontalLayout {
-                                        width: root.w-bandeira;
-                                        alignment: start;
-                                        if c.bandeira.width > 0: Acao {
-                                            width: 48px;
-                                            descricao: c.bandeira-nome + ": mudar a bandeira";
-                                            clicked => { Cc.bandeira-aberta = Cc.bandeira-aberta == c.id ? "" : c.id; }
-                                            Image { width: 42px; height: 28px; source: c.bandeira; image-fit: contain; }
-                                        }
-                                        if c.bandeira.width == 0: Acao {
-                                            texto: "Escolher";
-                                            descricao: "Escolher a bandeira de " + c.nome;
-                                            clicked => { Cc.bandeira-aberta = Cc.bandeira-aberta == c.id ? "" : c.id; }
-                                        }
-                                    }
-                                    TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: c.dias; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                                    Dinheiro { horizontal-stretch: 1; min-width: 0; preferred-width: 0; valor: c.aberta; vertical-alignment: center; }
-                                    Dinheiro { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; valor: c.usado; vertical-alignment: center; wrap: word-wrap; }
-                                    Acao { width: 44px; texto: "🗑️"; descricao: "Excluir cartão " + c.nome; clicked => { Cc.excluir-cartao(c.id); } }
-                                }
-                            }
-                            if Cc.bandeira-aberta == c.id: FlexboxLayout {
-                                padding-top: 6px;
-                                padding-bottom: 10px;
-                                spacing: 6px;
-                                for b[i] in Cc.bandeiras: Acao {
-                                    width: 62px;
-                                    height: 40px;
-                                    descricao: b.nome;
-                                    clicked => { Cc.bandeira-aberta = ""; Cc.mudar-bandeira(c.id, i); }
-                                    Image { width: 48px; height: 32px; source: b.logo; image-fit: contain; }
-                                }
-                                if c.bandeira.width > 0: Botao { texto: "Sem bandeira"; clicked => { Cc.bandeira-aberta = ""; Cc.mudar-bandeira(c.id, -1); } }
-                            }
-                        }
                     }
                 }
             }

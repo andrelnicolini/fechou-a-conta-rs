@@ -76,6 +76,7 @@ pub fn esvaziar_forms(ui: &Principal) {
     px.set_nome("".into());
     px.set_chave("".into());
     px.set_banco("".into());
+    ui.global::<crate::Cd>().set_novo("".into());
     let lj = ui.global::<crate::Lj>();
     lj.set_nome("".into());
     lj.set_cnpj("".into());

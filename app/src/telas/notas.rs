@@ -233,7 +233,6 @@ pub fn mudar(c: &mut Conta, campo: &str, v: &str, hoje: NaiveDate) -> Result<(),
         "valor" => novo_valor(c, Centavos::ler(v).filter(|n| n.0 > 0).ok_or("Valor inválido.")?),
         "paga" if v.is_empty() => {
             desfazer_pagamento(c);
-            c.paga_em = None;
         }
         "paga" => {
             c.paga = true;

@@ -3,9 +3,8 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
-import { Botao, Form, Cartoes, Resumo, Campo, Dinheiro, Selo, Moldura, TextoData } from "../comum.slint";
+import { Cartoes, Resumo, Campo, Dinheiro, Selo, Moldura, TextoData, Editavel } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
-import { Editavel } from "entradas.slint";
 
 // pend-sinal: 1 rendimento a lançar, -1 falta lançar alguma saída, 0 em dia ou sem saldo do banco
 export struct LinhaBanco {
@@ -28,8 +27,6 @@ export struct LinhaBanco {
     pend-sinal: int,
     lancados: string,
 }
-
-export struct LinhaFav { id: string, nome: string, doc: string, banco: string, agconta: string }
 
 export global Bc {
     in property <[Resumo]> cards;
@@ -58,7 +55,6 @@ export global Bc {
     in-out property <int> f-tipo;
     in-out property <string> f-agencia;
     in-out property <string> f-conta;
-    in property <[LinhaFav]> favs;
     callback adicionar-fav();
     callback excluir-fav(string);
 }
@@ -198,7 +194,7 @@ export component TelaBancos inherits Rectangle {
     m-din := Text { visible: false; text: "R$ 000.000,00"; font-weight: 600; }
     property <length> w-nome: m-nome.preferred-width + Tema.tamanho * 3.6;
     property <length> w-din: m-din.preferred-width;
-    property <length> w-campo: Tema.tamanho * 8;
+    property <length> w-campo: Tema.tamanho * 7.5;
     m-ag := TextoIcone { visible: false; txt: Bc.largo-agconta; }
     property <length> w-ag: max(m-ag.preferred-width, Tema.tamanho * 5);
     ScrollView {
@@ -234,45 +230,6 @@ export component TelaBancos inherits Rectangle {
                     }
                     for b in Bc.linhas: LinhaUma { b: b; w-nome: root.w-nome; w-din: root.w-din; w-campo: root.w-campo; w-ag: root.w-ag; }
                     if Bc.linhas.length > 0: Dica { txt: "Rendimentos: digite o saldo que o banco mostra hoje; a diferença para o saldo calculado é o rendimento do período, que você lança como entrada com um clique."; }
-                }
-            }
-
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
-                    HorizontalLayout {
-                        spacing: 12px;
-                        TextoIcone { horizontal-stretch: 1; txt: "👥 Contas de quem eu pago"; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; vertical-alignment: center; }
-                        Botao { texto: "➕ Novo favorecido"; clicked => { Form.aberto = "favorecido"; } }
-                    }
-                    if Bc.favs.length == 0: Text {
-                        text: "Cadastre aqui quem você paga (pintor, diarista, aluguel…) com o banco, para ter tudo à mão na hora de pagar.";
-                        color: Tema.apagado;
-                        wrap: word-wrap;
-                    }
-                    if Bc.favs.length > 0: VerticalLayout {
-                        Linha {
-                            padding-bottom: 6px;
-                            Cab { horizontal-stretch: 2; min-width: 0; txt: "Favorecido"; }
-                            Cab { horizontal-stretch: 1.4; min-width: Tema.tamanho * 10; txt: "CPF / CNPJ"; }
-                            Cab { horizontal-stretch: 1; min-width: 0; txt: "Banco"; }
-                            Cab { horizontal-stretch: 1.6; min-width: 0; txt: "Agência / conta"; }
-                            Rectangle { width: 44px; }
-                        }
-                        for f in Bc.favs: Rectangle {
-                            Moldura { }
-                            Linha {
-                                padding-top: Tema.linha;
-                                padding-bottom: Tema.linha;
-                                TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: f.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-                                TextoIcone { horizontal-stretch: 1.4; min-width: Tema.tamanho * 10; preferred-width: 0; txt: f.doc; color: Tema.apagado; vertical-alignment: center; }
-                                TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: f.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                                TextoIcone { horizontal-stretch: 1.6; min-width: 0; preferred-width: 0; txt: f.agconta; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                                Acao { width: 44px; texto: "🗑️"; descricao: "Excluir " + f.nome; clicked => { Bc.excluir-fav(f.id); } }
-                            }
-                        }
-                    }
                 }
             }
         }

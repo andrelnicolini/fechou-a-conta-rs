@@ -12,6 +12,7 @@ import { Bc, TiposConta } from "telas/bancos.slint";
 import { Ap } from "telas/aplic.slint";
 import { Px } from "telas/pix.slint";
 import { Lj } from "telas/lojas.slint";
+import { Cd } from "telas/cadastros.slint";
 
 component Rodape inherits HorizontalLayout {
     in property <string> salvar: "Adicionar";
@@ -275,7 +276,7 @@ component FormBanco inherits Janela {
 }
 
 component FormFavorecido inherits Janela {
-    titulo: "👥 Nova conta de quem eu pago";
+    titulo: "👥 Novo fornecedor (quem eu pago)";
     cancelar => { Form.aberto = ""; }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Bc.f-nome; placeholder-text: "Ex.: João Pintor"; } }
@@ -334,6 +335,15 @@ component FormLoja inherits Janela {
     Rodape { ok => { Lj.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
+// categoria, fonte de entrada e motivo de desconto: o resto se preenche na lista
+component FormNome inherits Janela {
+    titulo: Cd.novo-titulo;
+    largura: 460px;
+    cancelar => { Form.aberto = ""; }
+    Campo { rotulo: "Nome"; erro-se: "E"; CampoTexto { primeiro: true; text <=> Cd.novo; accepted => { Cd.adicionar(); } } }
+    Rodape { ok => { Cd.adicionar(); } cancelar => { root.cancelar(); } }
+}
+
 export component Formularios inherits Rectangle {
     if Form.aberto == "contas": FormConta { }
     if Form.aberto == "receb": FormReceb { }
@@ -345,4 +355,5 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "aplic": FormAplic { }
     if Form.aberto == "pix": FormPix { }
     if Form.aberto == "lojas": FormLoja { }
+    if Form.aberto == "nome": FormNome { }
 }
