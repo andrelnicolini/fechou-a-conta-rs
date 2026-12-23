@@ -259,11 +259,14 @@ pub struct Formulario {
     pub obs: String,
 }
 
-/// `dd/mm/aaaa` ou `aaaa-mm-dd`.
+/// `dd/mm/aaaa` ou `aaaa-mm-dd`. Ano com dois dígitos não vale: "26" viraria o ano 26.
 #[must_use]
 pub fn ler_data(t: &str) -> Option<NaiveDate> {
     let t = t.trim();
-    NaiveDate::parse_from_str(t, "%d/%m/%Y").or_else(|_| NaiveDate::parse_from_str(t, "%Y-%m-%d")).ok()
+    NaiveDate::parse_from_str(t, "%d/%m/%Y")
+        .or_else(|_| NaiveDate::parse_from_str(t, "%Y-%m-%d"))
+        .ok()
+        .filter(|d| d.year() >= 1900)
 }
 
 /// `aoEnviar("fConta")`: valida, cria ou altera; devolve o aviso e o vencimento.
@@ -1609,6 +1612,7 @@ mod testes {
         assert_eq!(dados.contas.len(), 1);
         assert_eq!(sem_sufixo("Geladeira (02/12) "), "Geladeira");
         assert_eq!(ler_data("2026-12-10"), Some(d("2026-12-10")));
+        assert_eq!(ler_data("10/12/26"), None, "não é o ano 26");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
-import { Botao, Form, Cartoes, Resumo, Campo, Dinheiro, Selo, Moldura } from "../comum.slint";
+import { Botao, Form, Cartoes, Resumo, Campo, Dinheiro, Selo, Moldura, TextoData } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 import { Editavel } from "entradas.slint";
 
@@ -14,6 +14,7 @@ export struct LinhaBanco {
     selo-fundo: color,
     selo-letra: color,
     selo: string,
+    logo: image,
     hex: string,
     tipo: string,
     agconta: string,
@@ -95,6 +96,7 @@ component LinhaUma inherits VerticalLayout {
                         fundo: root.b.selo-fundo;
                         letra: root.b.selo-letra;
                         texto: root.b.selo;
+                        logo: root.b.logo;
                         accessible-role: button;
                         accessible-label: "Mudar a cor de " + root.b.nome;
                         TouchArea {
@@ -113,10 +115,9 @@ component LinhaUma inherits VerticalLayout {
                 accessible-label: "Saldo inicial de " + root.b.nome;
                 pronto(t) => { Bc.mudar(root.b.id, "inicial", t); }
             }
-            Editavel {
+            TextoData {
                 horizontal-stretch: 1.2; min-width: root.w-campo; preferred-width: 0;
                 text: root.b.dia;
-                placeholder-text: "dd/mm/aaaa";
                 accessible-label: "Dia do saldo inicial de " + root.b.nome;
                 pronto(t) => { Bc.mudar(root.b.id, "dia", t); }
             }

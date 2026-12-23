@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData, TextoData } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo } from "contas.slint";
 import { Editavel } from "entradas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
@@ -103,6 +103,16 @@ component CampoNp inherits Campo {
     }
 }
 
+component DataNp inherits Campo {
+    in property <string> campo;
+    in-out property <string> valor;
+    TextoData {
+        text <=> root.valor;
+        min-width: 0;
+        pronto(t) => { Nt.mudar(root.campo, t); }
+    }
+}
+
 component PainelNota inherits Rectangle {
     background: Tema.superficie;
     border-width: 1px;
@@ -149,8 +159,8 @@ component PainelNota inherits Rectangle {
             Secao { txt: "VALORES E DATAS"; }
             HorizontalLayout {
                 spacing: 10px;
-                CampoNp { rotulo: "Emissão"; campo: "emissao"; valor <=> Nt.p-emissao; dica: "dd/mm/aaaa"; }
-                CampoNp { rotulo: "Vencimento"; campo: "venc"; valor <=> Nt.p-venc; dica: "dd/mm/aaaa"; }
+                DataNp { rotulo: "Emissão"; campo: "emissao"; valor <=> Nt.p-emissao; }
+                DataNp { rotulo: "Vencimento"; campo: "venc"; valor <=> Nt.p-venc; }
             }
             HorizontalLayout {
                 spacing: 10px;
@@ -162,7 +172,7 @@ component PainelNota inherits Rectangle {
             }
             if Nt.p-paga: HorizontalLayout {
                 spacing: 10px;
-                CampoNp { rotulo: "Pago em"; campo: "pagaEm"; valor <=> Nt.p-paga-em; dica: "dd/mm/aaaa"; }
+                DataNp { rotulo: "Pago em"; campo: "pagaEm"; valor <=> Nt.p-paga-em; }
                 CampoNp { rotulo: "Desconto (R$)"; campo: "desconto"; valor <=> Nt.p-desconto; dica: "0,00"; }
             }
             if Nt.p-paga: CampoNp {

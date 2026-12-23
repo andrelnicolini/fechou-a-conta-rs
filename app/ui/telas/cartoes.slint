@@ -12,6 +12,8 @@ export struct CartaoDes {
     nome: string,
     cor: color,
     escura: color,
+    logo: image,
+    bandeira: image,
     rotulo: string,
     valor: string,
     venc: string,
@@ -30,7 +32,8 @@ export struct LinhaCompra {
     valor: string,
 }
 
-export struct LinhaCartao { id: string, nome: string, cor: color, banco: string, dias: string, aberta: string, usado: string }
+export struct BandeiraCc { nome: string, logo: image }
+export struct LinhaCartao { id: string, nome: string, cor: color, logo: image, bandeira: image, bandeira-nome: string, banco: string, dias: string, aberta: string, usado: string }
 
 export global Cc {
     in property <[CartaoDes]> desenhos;
@@ -64,6 +67,24 @@ export global Cc {
     in-out property <int> banco;
     callback adicionar-cartao();
     callback excluir-cartao(string);
+    in property <[BandeiraCc]> bandeiras;
+    in property <[string]> bandeiras-form;
+    in-out property <int> bandeira;
+    // o cartão com a escolha da bandeira aberta
+    in-out property <string> bandeira-aberta;
+    // id e posição da bandeira (-1 tira)
+    callback mudar-bandeira(string, int);
+}
+
+component LogoBanco inherits Rectangle {
+    in property <image> logo;
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    background: #fff;
+    border-width: 1px;
+    border-color: #00000014;
+    Image { width: 27px; height: 27px; source: root.logo; image-fit: contain; }
 }
 
 component Cab inherits TextoIcone {
@@ -95,7 +116,9 @@ component Desenho inherits Rectangle {
         padding-right: 18px;
         spacing: 3px;
         HorizontalLayout {
-            TextoIcone { txt: root.c.nome; color: #fff; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
+            spacing: 8px;
+            if root.c.logo.width > 0: LogoBanco { logo: root.c.logo; }
+            TextoIcone { horizontal-stretch: 1; txt: root.c.nome; color: #fff; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
             Rectangle {
                 width: 34px;
                 height: 25px;
@@ -104,8 +127,19 @@ component Desenho inherits Rectangle {
             }
         }
         Rectangle { vertical-stretch: 1; }
-        TextoIcone { txt: root.c.rotulo; color: #ffffffd9; font-size: Tema.tamanho * 0.88; }
-        TextoIcone { txt: Tema.discreto ? "R$ •••" : root.c.valor; color: #fff; font-size: Tema.tamanho * 1.6; }
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 3px;
+                TextoIcone { txt: root.c.rotulo; color: #ffffffd9; font-size: Tema.tamanho * 0.88; }
+                TextoIcone { txt: Tema.discreto ? "R$ •••" : root.c.valor; color: #fff; font-size: Tema.tamanho * 1.6; }
+            }
+            if root.c.bandeira.width > 0: VerticalLayout {
+                alignment: end;
+                Image { width: 48px; height: 32px; source: root.c.bandeira; image-fit: contain; }
+            }
+        }
         TextoIcone { txt: root.c.venc; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
         if root.c.pct >= 0: Rectangle {
             height: 6px;
@@ -130,6 +164,7 @@ export component TelaCartoes inherits Rectangle {
     property <length> w-cat: m-cat.preferred-width + 16px;
     property <length> w-data: m-data.preferred-width;
     property <length> w-valor: m-valor.preferred-width;
+    property <length> w-bandeira: Tema.tamanho * 6.5;
     ScrollView {
         VerticalLayout {
             padding: 28px;
@@ -152,7 +187,7 @@ export component TelaCartoes inherits Rectangle {
                         Cab { horizontal-stretch: 1; min-width: root.w-cartao; txt: "Cartão"; }
                         Cab { horizontal-stretch: 2; min-width: root.w-desc; txt: "Descrição"; }
                         Cab { horizontal-stretch: 1; min-width: root.w-cat; txt: "Categoria"; }
-                        Cab { width: Tema.tamanho * 4.5; txt: "Parcela"; }
+                        Cab { width: Tema.tamanho * 5.5; txt: "Parcela"; }
                         Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
                         Rectangle { width: 44px; }
                     }
@@ -175,7 +210,7 @@ export component TelaCartoes inherits Rectangle {
                                 }
                                 TextoIcone { horizontal-stretch: 1; txt: p.cat; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                             }
-                            TextoIcone { width: Tema.tamanho * 4.5; txt: p.parcela; color: Tema.apagado; vertical-alignment: center; }
+                            TextoIcone { width: Tema.tamanho * 5.5; txt: p.parcela; color: Tema.apagado; vertical-alignment: center; }
                             Dinheiro { width: root.w-valor; valor: p.valor; vertical-alignment: center; }
                             Acao { width: 44px; texto: "🗑️"; descricao: "Excluir compra " + p.desc; clicked => { Cc.excluir-compra(p.id); } }
                         }
@@ -203,36 +238,68 @@ export component TelaCartoes inherits Rectangle {
                         if Cc.meus.length > 0: Linha {
                             padding-bottom: 6px;
                             Cab { horizontal-stretch: 2; min-width: 0; txt: "Cartão"; }
+                            Cab { width: root.w-bandeira; txt: "Bandeira"; }
                             Cab { horizontal-stretch: 1; min-width: 0; txt: "Fecha / vence"; }
                             Cab { horizontal-stretch: 1; min-width: 0; txt: "Fatura em aberto"; horizontal-alignment: right; }
                             Cab { horizontal-stretch: 1.4; min-width: 0; txt: "Limite usado"; horizontal-alignment: right; }
                             Rectangle { width: 44px; }
                         }
-                        for c in Cc.meus: Rectangle {
-                            Moldura { }
-                            Linha {
-                                padding-top: Tema.linha;
-                                padding-bottom: Tema.linha;
-                                HorizontalLayout {
-                                    horizontal-stretch: 2;
-                                    min-width: 0;
-                                    preferred-width: 0;
-                                    spacing: 10px;
-                                    VerticalLayout {
-                                        alignment: center;
-                                        Rectangle { width: 30px; height: 20px; border-radius: 4px; background: c.cor; }
+                        for c in Cc.meus: VerticalLayout {
+                            Rectangle {
+                                Moldura { }
+                                Linha {
+                                    padding-top: Tema.linha;
+                                    padding-bottom: Tema.linha;
+                                    HorizontalLayout {
+                                        horizontal-stretch: 2;
+                                        min-width: 0;
+                                        preferred-width: 0;
+                                        spacing: 10px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            if c.logo.width > 0: LogoBanco { logo: c.logo; }
+                                            if c.logo.width == 0: Rectangle { width: 30px; height: 20px; border-radius: 4px; background: c.cor; }
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            TextoIcone { txt: c.nome; color: Tema.texto; wrap: word-wrap; }
+                                            TextoIcone { txt: c.banco; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+                                        }
                                     }
-                                    VerticalLayout {
-                                        horizontal-stretch: 1;
-                                        alignment: center;
-                                        TextoIcone { txt: c.nome; color: Tema.texto; wrap: word-wrap; }
-                                        TextoIcone { txt: c.banco; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        width: root.w-bandeira;
+                                        alignment: start;
+                                        if c.bandeira.width > 0: Acao {
+                                            width: 48px;
+                                            descricao: c.bandeira-nome + ": mudar a bandeira";
+                                            clicked => { Cc.bandeira-aberta = Cc.bandeira-aberta == c.id ? "" : c.id; }
+                                            Image { width: 42px; height: 28px; source: c.bandeira; image-fit: contain; }
+                                        }
+                                        if c.bandeira.width == 0: Acao {
+                                            texto: "Escolher";
+                                            descricao: "Escolher a bandeira de " + c.nome;
+                                            clicked => { Cc.bandeira-aberta = Cc.bandeira-aberta == c.id ? "" : c.id; }
+                                        }
                                     }
+                                    TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: c.dias; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                                    Dinheiro { horizontal-stretch: 1; min-width: 0; preferred-width: 0; valor: c.aberta; vertical-alignment: center; }
+                                    Dinheiro { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; valor: c.usado; vertical-alignment: center; wrap: word-wrap; }
+                                    Acao { width: 44px; texto: "🗑️"; descricao: "Excluir cartão " + c.nome; clicked => { Cc.excluir-cartao(c.id); } }
                                 }
-                                TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: c.dias; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                                Dinheiro { horizontal-stretch: 1; min-width: 0; preferred-width: 0; valor: c.aberta; vertical-alignment: center; }
-                                Dinheiro { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; valor: c.usado; vertical-alignment: center; wrap: word-wrap; }
-                                Acao { width: 44px; texto: "🗑️"; descricao: "Excluir cartão " + c.nome; clicked => { Cc.excluir-cartao(c.id); } }
+                            }
+                            if Cc.bandeira-aberta == c.id: FlexboxLayout {
+                                padding-top: 6px;
+                                padding-bottom: 10px;
+                                spacing: 6px;
+                                for b[i] in Cc.bandeiras: Acao {
+                                    width: 62px;
+                                    height: 40px;
+                                    descricao: b.nome;
+                                    clicked => { Cc.bandeira-aberta = ""; Cc.mudar-bandeira(c.id, i); }
+                                    Image { width: 48px; height: 32px; source: b.logo; image-fit: contain; }
+                                }
+                                if c.bandeira.width > 0: Botao { texto: "Sem bandeira"; clicked => { Cc.bandeira-aberta = ""; Cc.mudar-bandeira(c.id, -1); } }
                             }
                         }
                     }

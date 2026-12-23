@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Marcar, Cortina } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData } from "../comum.slint";
 import { Painel, Acao, Linha } from "contas.slint";
 import { Editavel } from "entradas.slint";
 
@@ -63,11 +63,6 @@ component Secao inherits TextoIcone {
     color: Tema.apagado;
     font-weight: 700;
     font-size: Tema.tamanho * 0.85;
-}
-
-component Data inherits LineEdit {
-    placeholder-text: "dd/mm/aaaa";
-    min-width: 0;
 }
 
 export component EnviarDocs inherits VerticalLayout {
@@ -245,8 +240,8 @@ export component ConferirDoc inherits Cortina {
                             Campo { rotulo: "Número / chave"; LineEdit { text <=> Ev.numero; min-width: 0; } }
                         }
                         Linha {
-                            Campo { rotulo: Ev.rot("Emissão", Ev.d-data); Data { text <=> Ev.data; } }
-                            Campo { rotulo: Ev.rot("Vencimento", Ev.d-venc); Data { text <=> Ev.venc; } }
+                            Campo { rotulo: Ev.rot("Emissão", Ev.d-data); TextoData { text <=> Ev.data; min-width: 0; } }
+                            Campo { rotulo: Ev.rot("Vencimento", Ev.d-venc); TextoData { text <=> Ev.venc; min-width: 0; } }
                             Campo {
                                 rotulo: Ev.rot("Valor (R$)", Ev.d-total);
                                 LineEdit {

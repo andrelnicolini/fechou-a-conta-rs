@@ -7,7 +7,7 @@ import { Botao, Marcar, Selo } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 import { Bc } from "bancos.slint";
 
-export struct LinhaBancoCfg { id: string, nome: string, hex: string, selo-fundo: color, selo-letra: color, selo: string, encerrado: bool }
+export struct LinhaBancoCfg { id: string, nome: string, hex: string, selo-fundo: color, selo-letra: color, selo: string, logo: image, encerrado: bool }
 export struct LinhaCartaoCfg { nome: string, banco: int, limite: string, usado: string }
 
 export global CfBancos {
@@ -51,6 +51,7 @@ export component SecaoBancos inherits VerticalLayout {
                             fundo: b.selo-fundo;
                             letra: b.selo-letra;
                             texto: b.selo;
+                            logo: b.logo;
                             accessible-role: button;
                             accessible-label: "Mudar a cor de " + b.nome;
                             TouchArea {

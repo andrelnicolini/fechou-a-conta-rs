@@ -80,6 +80,17 @@ to their respective authors.
                                https://slint.dev/
   - Lucide (ícones / icons) .. ISC License (parte / portions: MIT, Feather)
                                https://lucide.dev/license
+  - Bandeiras de cartão / card brand icons ... Apache License 2.0
+                               (app/ui/imagens/bandeiras/)
+                               https://github.com/aaronfagan/svg-credit-card-payment-icons
+  - Logos dos bancos / bank logos (app/ui/imagens/bancos/)
+                               https://github.com/Tgentil/Bancos-em-SVG
+    Os nomes e logos de bancos e bandeiras são marcas dos seus donos e
+    aparecem só para identificar a conta ou o cartão. O app não tem
+    vínculo com essas empresas nem apoio delas.
+    Bank and card brand names and logos are trademarks of their owners,
+    shown only to identify the account or card. This app is not
+    affiliated with or endorsed by them.
   - Google Fonts ............. SIL Open Font License 1.1
                                (textos em / texts in app/fonts/)
   - SQLCipher ................ BSD 3-Clause License

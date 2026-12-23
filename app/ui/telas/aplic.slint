@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 import { Editavel } from "entradas.slint";
 
@@ -40,8 +40,9 @@ export global Ap {
     in-out property <string> prazo;
     in-out property <string> inicial;
     callback adicionar();
-    // id, valor, 1 aporte ou -1 resgate
-    callback mover(string, string, int);
+    in property <string> hoje;
+    // id, valor, data, 1 aporte ou -1 resgate
+    callback mover(string, string, string, int);
     // id, "meta" ou "prazo", texto
     callback mudar(string, string, string);
     callback excluir(string);
@@ -113,10 +114,13 @@ component Cofre inherits Rectangle {
         if root.aberto: VerticalLayout {
             spacing: 10px;
             if root.a.plano != "": TextoIcone {
+                // com a largura dita, a altura do cartão conta as linhas quebradas
+                width: root.width - 28px;
                 txt: root.a.plano;
                 wrap: word-wrap;
                 color: root.a.plano-nivel == 2 ? Tema.negativo : root.a.plano-nivel == 1 ? Tema.destaque : Tema.texto;
             }
+            Campo { rotulo: "Data do movimento"; data := CampoData { text: Ap.hoje; } }
             HorizontalLayout {
                 spacing: 6px;
                 valor := LineEdit {
@@ -125,8 +129,8 @@ component Cofre inherits Rectangle {
                     placeholder-text: "Valor (R$)";
                     accessible-label: "Valor do movimento";
                 }
-                Acao { texto: "➕ Aportar"; descricao: "Aportar em " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, 1); valor.text = ""; } }
-                Acao { texto: "➖ Resgatar"; descricao: "Resgatar de " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, -1); valor.text = ""; } }
+                Acao { texto: "➕ Aportar"; descricao: "Aportar em " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, data.text, 1); } }
+                Acao { texto: "➖ Resgatar"; descricao: "Resgatar de " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, data.text, -1); } }
             }
             HorizontalLayout {
                 spacing: 8px;
@@ -149,7 +153,8 @@ component Cofre inherits Rectangle {
                     min-width: 0;
                     spacing: 3px;
                     Text { text: "até (mm/aaaa)"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
-                    Editavel {
+                    TextoData {
+                        mes: true;
                         min-width: 0;
                         preferred-width: 0;
                         text: root.a.prazo;

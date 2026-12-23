@@ -169,19 +169,29 @@ export component Moldura inherits Rectangle {
     }
 }
 
-// selo do banco (`bolinhaBanco`): a sigla do banco conhecido num retângulo arredondado, ou a inicial numa bolinha
+// selo do banco (`bolinhaBanco`): o logo do banco conhecido (sem logo, a sigla) num retângulo arredondado, ou a inicial numa bolinha
 export component Selo inherits Rectangle {
     in property <color> fundo;
     in property <color> letra;
     in property <string> texto;
-    property <bool> sigla: root.texto.character-count > 1;
-    height: Tema.tamanho * 1.9;
-    width: max(self.height, rot.preferred-width + Tema.tamanho * 0.8);
+    in property <image> logo;
+    property <bool> com-logo: root.logo.width > 0;
+    property <bool> sigla: root.com-logo || root.texto.character-count > 1;
+    height: Tema.tamanho * (root.com-logo ? 2.3 : 1.9);
+    width: root.com-logo ? self.height : max(self.height, rot.preferred-width + Tema.tamanho * 0.8);
     border-radius: root.sigla ? Tema.tamanho * 0.55 : self.height / 2;
-    background: root.fundo;
+    // os logos oficiais são feitos para fundo branco; a cor escolhida para o banco fica na borda
+    background: root.com-logo ? #ffffff : root.fundo;
     border-width: 1px;
-    border-color: #00000014;
+    border-color: root.com-logo ? root.fundo : #00000014;
+    if root.com-logo: Image {
+        width: parent.width - 5px;
+        height: parent.height - 5px;
+        source: root.logo;
+        image-fit: contain;
+    }
     rot := TextoIcone {
+        visible: !root.com-logo;
         txt: root.texto;
         color: root.letra;
         font-size: Tema.tamanho * (root.sigla ? 0.78 : 0.9);
@@ -254,7 +264,8 @@ export struct Digitado { texto: string, pos: int }
 // Feito em src/mascara.rs.
 export global Mascara {
     callback valor(string, string) -> Digitado;
-    callback data(string, string) -> Digitado;
+    // o último argumento: só mês e ano (mm/aaaa)
+    callback data(string, string, bool) -> Digitado;
     pure callback completar(string) -> string;
     // calendário: dia da semana do dia 1 (0 = domingo), quantos dias tem o mês, dia/mês/ano de um texto (ou hoje)
     pure callback inicio(int, int) -> int;
@@ -346,6 +357,8 @@ component Calendario inherits Rectangle {
             Botao { texto: "›"; descricao: "Próximo mês"; clicked => { root.andar(1); } }
         }
         Rectangle {
+            // cabeçalho e 6 semanas: sem isto o botão "Hoje" cresce por cima dos dias
+            height: 24px + 6 * 32px;
             property <length> lado: self.width / 7;
             for s[i] in ["D", "S", "T", "Q", "Q", "S", "S"]: Text {
                 x: i * parent.lado;
@@ -382,6 +395,29 @@ component Calendario inherits Rectangle {
     }
 }
 
+// Data sem o calendário, para os lugares apertados: as barras entram sozinhas. Use `mudou` no lugar de `edited`.
+export component TextoData inherits LineEdit {
+    // só mês e ano
+    in property <bool> mes;
+    property <string> antes;
+    callback mudou();
+    // saiu do campo ou teclou Enter
+    callback pronto(string);
+    placeholder-text: root.mes ? "mm/aaaa" : "dd/mm/aaaa";
+    accepted => { root.pronto(self.text); }
+    edited(t) => {
+        let d = Mascara.data(root.antes, t, root.mes);
+        root.antes = d.texto;
+        self.text = d.texto;
+        self.set-selection-offsets(d.pos, d.pos);
+        root.mudou();
+    }
+    changed has-focus => {
+        root.antes = self.text;
+        if !self.has-focus { root.pronto(self.text); }
+    }
+}
+
 // Data: as barras entram sozinhas e o botão abre o calendário. Use `mudou` no lugar de `edited`.
 export component CampoData inherits Rectangle {
     in-out property <string> text <=> campo.text;
@@ -389,7 +425,6 @@ export component CampoData inherits Rectangle {
     // saiu do campo ou escolheu no calendário
     callback saiu();
     callback accepted();
-    property <string> antes;
     accepted => { Mascara.proximo(); }
     horizontal-stretch: 1;
     min-width: 190px;
@@ -397,21 +432,11 @@ export component CampoData inherits Rectangle {
     forward-focus: campo;
     HorizontalLayout {
         spacing: 4px;
-        campo := LineEdit {
+        campo := TextoData {
             min-width: 140px;
-            placeholder-text: "dd/mm/aaaa";
             accepted => { root.accepted(); }
-            edited(t) => {
-                let d = Mascara.data(root.antes, t);
-                root.antes = d.texto;
-                self.text = d.texto;
-                self.set-selection-offsets(d.pos, d.pos);
-                root.mudou();
-            }
-            changed has-focus => {
-                root.antes = self.text;
-                if !self.has-focus { root.saiu(); }
-            }
+            mudou => { root.mudou(); }
+            pronto => { root.saiu(); }
         }
         Rectangle {
             width: 34px;

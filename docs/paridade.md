@@ -38,6 +38,9 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Campos de data dos formulários | seletor de data do navegador | texto `dd/mm/aaaa` (também aceita `aaaa-mm-dd`), com aviso se estiver errado | o seletor de data do Slint abre um calendário em janela à parte, mais lento para digitar; pode virar opção depois |
 | Cor do selo do banco | seletor de cor | a mesma paleta de `CORES_CAT`, clicando no selo; banco conhecido mantém a cor original dele | como nas categorias |
 | Prazo da meta (aplicações e cofrinhos) | `<input type="month">` | texto `mm/aaaa` (também aceita `m/aa` e `aaaa-mm`); guardado como `AAAA-MM`, igual ao original | o Slint não tem seletor de mês |
+| Data do aporte e do resgate | sempre o dia de hoje | campo de data, com hoje já preenchido; data depois de hoje não vale | o valor entra no saldo na hora, e nem todo movimento é lançado no dia |
+| Selo do banco e cartões | sigla numa cor | logo do banco, também no cartão desenhado; "next" e bancos desconhecidos seguem com a sigla ou a inicial | pedido do André; as marcas são dos seus donos (aviso na LICENSE) |
+| Bandeira do cartão | não tem | `bandeira` no cartão (`visa`, `mastercard`, `elo`, `amex`, `hipercard`, `hiper`, `diners`), escolhida no cadastro ou em "Meus cartões" | o original guarda o campo sem usar |
 | Tipo na tela Aplicações | lista com "Caixinha" | sem "Caixinha" (caixinha é o que a tela Cofrinhos cadastra) | no notebook o original troca "Caixinha" por "CDB" nessa tela de qualquer jeito |
 | Lançamento rápido (favoritos) | Configurações › Lançamentos e botões no Dashboard | vem com essas telas (13e e 13f), não com Contas a pagar | as duas pontas moram nessas telas |
 | `cfg.pin`, `cfg.pastaSync` e outros de `CFG_LOCAL` | junto das outras configurações | iguais, mas `pin` não migra | ver "Decisões" do plano: senhas e PIN antigos não migram |

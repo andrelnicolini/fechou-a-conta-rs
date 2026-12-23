@@ -32,6 +32,7 @@ fn cursor(t: &str, direita: usize) -> usize {
         return t.len();
     }
     (0..=t.len())
+        .filter(|i| t.is_char_boundary(*i))
         .find(|i| t[*i..].bytes().filter(|c| c.is_ascii_digit() || *c == b',').count() == direita)
         .unwrap_or(t.len())
 }
@@ -86,20 +87,22 @@ fn completar(t: &str) -> String {
     }
 }
 
-/// "22122026" → "22/12/2026"; "1/2" → "01/02/". Apagando, ou com data colada de outro formato, não mexe.
-fn data(antes: &str, novo: &str) -> (String, usize) {
+/// "22122026" → "22/12/2026"; "1/2" → "01/02/"; só o mês (`mes`): "062027" → "06/2027". Apagando, ou com data colada
+/// de outro formato, não mexe.
+fn data(antes: &str, novo: &str, mes: bool) -> (String, usize) {
     let direita = a_direita(antes, novo);
     if novo.len() <= antes.len() || !novo.bytes().all(|c| c.is_ascii_digit() || c == b'/') {
         // ao apagar, o cursor fica onde a pessoa apagou
         let pos = cursor(novo, direita);
         return (novo.to_owned(), pos);
     }
-    let mut partes = [String::new(), String::new(), String::new()];
+    let mut partes = vec![String::new(); if mes { 2 } else { 3 }];
+    let ano = partes.len() - 1;
     let mut i = 0;
     for c in novo.chars() {
-        let cheia = partes[i].len() == if i == 2 { 4 } else { 2 };
+        let cheia = partes[i].len() == if i == ano { 4 } else { 2 };
         if c == '/' {
-            if i < 2 && !partes[i].is_empty() {
+            if i < ano && !partes[i].is_empty() {
                 if partes[i].len() == 1 {
                     partes[i].insert(0, '0');
                 }
@@ -108,21 +111,20 @@ fn data(antes: &str, novo: &str) -> (String, usize) {
             continue;
         }
         if cheia {
-            if i == 2 {
+            if i == ano {
                 break;
             }
             i += 1;
         }
         partes[i].push(c);
     }
-    let [mut r, mes, ano] = partes;
-    if r.len() == 2 {
-        r.push('/');
-        r.push_str(&mes);
-        if mes.len() == 2 {
-            r.push('/');
-            r.push_str(&ano);
+    let mut r = String::new();
+    for (k, p) in partes.iter().enumerate() {
+        r.push_str(p);
+        if k == ano || p.len() < 2 {
+            break;
         }
+        r.push('/');
     }
     let pos = cursor(&r, direita);
     (r, pos)
@@ -140,7 +142,7 @@ pub fn ligar(ui: &Principal) {
     let digitado = |(texto, pos): (String, usize)| Digitado { texto: texto.into(), pos: num(pos) };
     let m = ui.global::<Mascara>();
     m.on_valor(move |antes, novo| digitado(valor(&antes, &novo)));
-    m.on_data(move |antes, novo| digitado(data(&antes, &novo)));
+    m.on_data(move |antes, novo, mes| digitado(data(&antes, &novo, mes)));
     m.on_completar(|t| completar(&t).into());
     m.on_inicio(|a, m| dia_um(a, m).map_or(0, |d| num(d.weekday().num_days_from_sunday())));
     m.on_quantos(|a, m| dia_um(a, m).map_or(30, |d| num(d.num_days_in_month())));
@@ -170,7 +172,7 @@ mod testes {
     use super::*;
 
     /// Digita uma tecla de cada vez no fim do campo.
-    fn digitar(f: fn(&str, &str) -> (String, usize), teclas: &str) -> String {
+    fn digitar(f: impl Fn(&str, &str) -> (String, usize), teclas: &str) -> String {
         teclas.chars().fold(String::new(), |t, c| {
             let (r, pos) = f(&t, &format!("{t}{c}"));
             assert_eq!(pos, r.len(), "cursor no fim: {r}");
@@ -204,6 +206,12 @@ mod testes {
 
     #[test]
     fn data_enquanto_digita() {
+        let data = |a: &str, n: &str| super::data(a, n, false);
+        let mes = |a: &str, n: &str| super::data(a, n, true);
+        assert_eq!(digitar(mes, "062027"), "06/2027");
+        assert_eq!(digitar(mes, "6/27"), "06/27");
+        assert_eq!(mes("06/", "06").0, "06", "apagar a barra");
+        assert_eq!(data("22/12", "é22/12").0, "é22/12", "letra com acento não trava");
         assert_eq!(digitar(data, "22122026"), "22/12/2026");
         assert_eq!(digitar(data, "1/2/2026"), "01/02/2026");
         assert_eq!(digitar(data, "22/12/2026"), "22/12/2026");

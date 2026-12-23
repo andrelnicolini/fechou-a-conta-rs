@@ -9,6 +9,7 @@ use fc_core::regras::analises::bancos_ativos;
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::{com, gravar, modelo, nome_banco, opcoes};
+use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{Ap, LinhaAplic, LinhaMov, Principal, Resumo, servicos};
 
@@ -118,17 +119,30 @@ pub fn adicionar(d: &mut Dados, f: &NovaAplic, hoje: NaiveDate, id: Id) -> Resul
     Ok(if f.tipo == CAIXINHA { "🐷 Cofrinho adicionado" } else { "📈 Aplicação adicionada" })
 }
 
-/// `mover`: aporte (`sinal` 1) ou resgate (-1).
+/// `mover`: aporte (`sinal` 1) ou resgate (-1) no dia `data` (dd/mm/aaaa).
 ///
 /// # Errors
-/// Valor zero ou ilegível, ou resgate maior que o saldo.
-pub fn mover(d: &mut Dados, id: &Id, texto: &str, sinal: i64, hoje: NaiveDate) -> Result<&'static str, String> {
+/// Valor zero ou ilegível, resgate maior que o saldo, ou data ilegível ou no futuro (o valor já entraria no saldo).
+pub fn mover(
+    d: &mut Dados,
+    id: &Id,
+    texto: &str,
+    data: &str,
+    sinal: i64,
+    hoje: NaiveDate,
+) -> Result<&'static str, String> {
     let Some(a) = d.aplic.iter_mut().find(|a| a.id == *id) else { return Err("Aplicação não encontrada.".into()) };
     let v = Centavos::ler(texto).filter(|v| v.0 > 0).ok_or("Informe um valor maior que zero.")?;
     if sinal < 0 && v > saldo(a) {
         return Err("O resgate é maior que o saldo da aplicação.".into());
     }
-    a.movs.push(Movimento { data: hoje, valor: Centavos(sinal * v.0), extras: Extras::default() });
+    let data = ler_data(data).ok_or("Escreva a data do movimento no formato dd/mm/aaaa.")?;
+    if data > hoje {
+        return Err("A data do movimento não pode ser depois de hoje.".into());
+    }
+    // na ordem das datas, para o histórico mostrar os mais novos em cima
+    let pos = a.movs.iter().rposition(|m| m.data <= data).map_or(0, |p| p + 1);
+    a.movs.insert(pos, Movimento { data, valor: Centavos(sinal * v.0), extras: Extras::default() });
     Ok(if sinal > 0 { "➕ Aporte registrado" } else { "➖ Resgate registrado" })
 }
 
@@ -224,6 +238,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     });
     ap.set_cards(modelo(cards));
     ap.set_cofre(cofre);
+    ap.set_hoje(data_br(e.hoje, "%d/%m/%Y").into());
     ap.set_bancos(opcoes(
         std::iter::once("—".into()).chain(bancos_ativos(d).map(|b| b.nome.as_str().into())).collect(),
     ));
@@ -259,11 +274,11 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let ap = ui.global::<Ap>();
     ap.on_adicionar(com(ui, estado, ao_adicionar));
     let (fraca, est) = (ui.as_weak(), estado.clone());
-    ap.on_mover(move |id, texto, sinal| {
+    ap.on_mover(move |id, texto, data, sinal| {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
         let hoje = e.hoje;
-        match mover(&mut e.dados, &Id(id.to_string()), &texto, i64::from(sinal), hoje) {
+        match mover(&mut e.dados, &Id(id.to_string()), &texto, &data, i64::from(sinal), hoje) {
             Ok(aviso) => {
                 servicos::avisar(&ui, aviso);
                 gravar(&ui, &mut e);
@@ -338,11 +353,18 @@ mod tests {
             plano(&dados.aplic[0], hoje).0,
             "Faltam R$\u{a0}1.000,00 · guarde R$\u{a0}166,67 por mês até mai/27 (6 meses)"
         );
-        assert_eq!(mover(&mut dados, &a, "300", -1, hoje).unwrap_err(), "O resgate é maior que o saldo da aplicação.");
-        assert_eq!(mover(&mut dados, &a, "0", 1, hoje).unwrap_err(), "Informe um valor maior que zero.");
-        mover(&mut dados, &a, "1.000,00", 1, hoje).unwrap();
+        assert_eq!(
+            mover(&mut dados, &a, "300", "22/12/2026", -1, hoje).unwrap_err(),
+            "O resgate é maior que o saldo da aplicação."
+        );
+        assert_eq!(mover(&mut dados, &a, "0", "22/12/2026", 1, hoje).unwrap_err(), "Informe um valor maior que zero.");
+        mover(&mut dados, &a, "1.000,00", "22/12/2026", 1, hoje).unwrap();
         assert_eq!(plano(&dados.aplic[0], hoje), ("🎉 Meta alcançada!".into(), 1));
-        mover(&mut dados, &a, "50", -1, hoje).unwrap();
+        for ruim in ["", "10/12/26", "31/02/2026", "23/12/2026"] {
+            assert!(mover(&mut dados, &a, "50", ruim, -1, hoje).is_err(), "{ruim}");
+        }
+        mover(&mut dados, &a, "50", "05/12/2026", -1, hoje).unwrap();
+        assert_eq!(dados.aplic[0].movs[0].data, d("2026-12-05"), "o mais antigo vai para o começo do histórico");
         assert_eq!(saldo(&dados.aplic[0]), Centavos(115_000));
         assert_eq!(mudar(&mut dados, &a, "prazo", "11/2026").unwrap().as_deref(), Some("Viagem"));
         assert_eq!(plano(&dados.aplic[0], hoje), ("O prazo (nov/26) passou: faltam R$\u{a0}50,00.".into(), 2));

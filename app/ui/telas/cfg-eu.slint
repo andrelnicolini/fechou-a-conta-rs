@@ -2,7 +2,7 @@
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { Icone, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao } from "../comum.slint";
+import { Botao, TextoData } from "../comum.slint";
 import { Acao } from "contas.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
@@ -219,7 +219,12 @@ export component SecaoEu inherits VerticalLayout {
         HorizontalLayout {
             spacing: 12px;
             CampoEu { rotulo: CfEu.pj ? "Inscrição estadual" : "RG"; chave: "rg"; valor <=> CfEu.rg; }
-            CampoEu { rotulo: CfEu.pj ? "Data de abertura" : "Data de nascimento"; chave: "nasc"; dica: "dd/mm/aaaa"; valor <=> CfEu.nasc; }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                TextoIcone { txt: CfEu.pj ? "Data de abertura" : "Data de nascimento"; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+                TextoData { text <=> CfEu.nasc; pronto(t) => { CfEu.campo("nasc", t); } }
+            }
         }
         HorizontalLayout {
             spacing: 12px;

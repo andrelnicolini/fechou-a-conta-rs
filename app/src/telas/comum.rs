@@ -1,5 +1,8 @@
 //! Peças que as telas de lançamentos (contas a pagar, a receber…) usam igual.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use fc_core::entidades::Dados;
 use fc_core::id::Id;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -46,25 +49,73 @@ pub fn nome_banco(d: &Dados, id: Option<&Id>) -> String {
     id.and_then(|id| d.bancos.iter().find(|b| b.id == *id)).map_or_else(|| "—".into(), |b| b.nome.clone())
 }
 
-/// `SELOS_BANCO`: quem é o banco pelo nome (já em minúsculas), a cor do selo, a cor da sigla e a sigla.
-type Selo = (fn(&str) -> bool, u32, u32, &'static str);
-const SELOS: [Selo; 16] = [
-    (|n| n.contains("nubank") || n.contains("nu pag"), 0x82_0ad1, 0xff_ffff, "nu"),
-    (|n| n.contains("itau") || n.contains("itaú"), 0xec_7000, 0xff_ffff, "itaú"),
-    (|n| n.contains("bradesco"), 0xcc_092f, 0xff_ffff, "brad"),
-    (|n| n.contains("santander"), 0xec_0000, 0xff_ffff, "sant"),
-    (|n| n.contains("caixa") || n.contains("cef"), 0x00_5ca9, 0xff_ffff, "caixa"),
-    (|n| n.contains("brasil") || palavras(n).any(|p| p == "bb"), 0xfc_f000, 0x00_38a8, "bb"),
-    (|n| palavras(n).any(|p| p.ends_with("inter")), 0xff_7a00, 0xff_ffff, "inter"),
-    (|n| n.contains("sicredi"), 0x3f_a110, 0xff_ffff, "sicr"),
-    (|n| n.contains("sicoob"), 0x00_a091, 0xff_ffff, "scb"),
-    (|n| n.contains("c6"), 0x24_2424, 0xff_ffff, "C6"),
-    (|n| n.contains("picpay"), 0x21_c25e, 0xff_ffff, "pic"),
-    (|n| n.contains("mercado pago") || n.contains("mercadopago"), 0x00_b1ea, 0xff_ffff, "mp"),
-    (|n| n.contains("btg"), 0x0d_2b5e, 0xff_ffff, "btg"),
-    (|n| n.contains("banrisul"), 0x00_64b0, 0xff_ffff, "bnr"),
-    (|n| n.contains("next"), 0x00_c853, 0xff_ffff, "next"),
-    (|n| n.contains("pagbank") || n.contains("pagseguro"), 0x1b_b99a, 0xff_ffff, "pag"),
+/// Desenho .svg de `ui/imagens/`, dentro do executável.
+macro_rules! logo {
+    ($arq:literal) => {
+        include_bytes!(concat!("../../ui/imagens/", $arq, ".svg")).as_slice()
+    };
+}
+
+/// Bandeiras de cartão: a chave guardada em `cartao.bandeira`, o nome e o logo.
+pub const BANDEIRAS: [(&str, &str, &[u8]); 7] = [
+    ("visa", "Visa", logo!("bandeiras/visa")),
+    ("mastercard", "Mastercard", logo!("bandeiras/mastercard")),
+    ("elo", "Elo", logo!("bandeiras/elo")),
+    ("amex", "American Express", logo!("bandeiras/amex")),
+    ("hipercard", "Hipercard", logo!("bandeiras/hipercard")),
+    ("hiper", "Hiper", logo!("bandeiras/hiper")),
+    ("diners", "Diners Club", logo!("bandeiras/diners")),
+];
+
+/// A imagem de um logo; vazia sem logo. Cada .svg é lido uma vez só.
+pub fn imagem(svg: Option<&'static [u8]>) -> slint::Image {
+    thread_local! {
+        static LIDAS: RefCell<HashMap<*const u8, slint::Image>> = RefCell::default();
+    }
+    let Some(svg) = svg else { return slint::Image::default() };
+    LIDAS.with(|l| {
+        let ler = || slint::Image::load_from_svg_data(svg).unwrap_or_default();
+        l.borrow_mut().entry(svg.as_ptr()).or_insert_with(ler).clone()
+    })
+}
+
+/// O logo do banco conhecido por esse nome.
+pub fn logo_banco(nome: &str) -> Option<&'static [u8]> {
+    let n = nome.to_lowercase();
+    SELOS.iter().find(|(e, ..)| e(&n)).and_then(|s| s.4)
+}
+
+/// `SELOS_BANCO`: quem é o banco pelo nome (já em minúsculas), a cor do selo, a cor da sigla, a sigla e o logo (sem
+/// logo, o selo mostra a sigla).
+type Selo = (fn(&str) -> bool, u32, u32, &'static str, Option<&'static [u8]>);
+const SELOS: [Selo; 21] = [
+    (|n| n.contains("nubank") || n.contains("nu pag"), 0x82_0ad1, 0xff_ffff, "nu", Some(logo!("bancos/nubank"))),
+    (|n| n.contains("itau") || n.contains("itaú"), 0xec_7000, 0xff_ffff, "itaú", Some(logo!("bancos/itau"))),
+    (|n| n.contains("bradesco"), 0xcc_092f, 0xff_ffff, "brad", Some(logo!("bancos/bradesco"))),
+    (|n| n.contains("santander"), 0xec_0000, 0xff_ffff, "sant", Some(logo!("bancos/santander"))),
+    (|n| n.contains("caixa") || n.contains("cef"), 0x00_5ca9, 0xff_ffff, "caixa", Some(logo!("bancos/caixa"))),
+    (|n| n.contains("brasil") || palavras(n).any(|p| p == "bb"), 0xfc_f000, 0x00_38a8, "bb", Some(logo!("bancos/bb"))),
+    (|n| palavras(n).any(|p| p.ends_with("inter")), 0xff_7a00, 0xff_ffff, "inter", Some(logo!("bancos/inter"))),
+    (|n| n.contains("sicredi"), 0x3f_a110, 0xff_ffff, "sicr", Some(logo!("bancos/sicredi"))),
+    (|n| n.contains("sicoob"), 0x00_a091, 0xff_ffff, "scb", Some(logo!("bancos/sicoob"))),
+    (|n| n.contains("c6"), 0x24_2424, 0xff_ffff, "C6", Some(logo!("bancos/c6"))),
+    (|n| n.contains("picpay"), 0x21_c25e, 0xff_ffff, "pic", Some(logo!("bancos/picpay"))),
+    (
+        |n| n.contains("mercado pago") || n.contains("mercadopago"),
+        0x00_b1ea,
+        0xff_ffff,
+        "mp",
+        Some(logo!("bancos/mercadopago")),
+    ),
+    (|n| n.contains("btg"), 0x0d_2b5e, 0xff_ffff, "btg", Some(logo!("bancos/btg"))),
+    (|n| n.contains("banrisul"), 0x00_64b0, 0xff_ffff, "bnr", Some(logo!("bancos/banrisul"))),
+    (|n| n.contains("next"), 0x00_c853, 0xff_ffff, "next", None),
+    (|n| n.contains("pagbank") || n.contains("pagseguro"), 0x1b_b99a, 0xff_ffff, "pag", Some(logo!("bancos/pagbank"))),
+    (|n| palavras(n).any(|p| p == "neon"), 0x0f_92ff, 0xff_ffff, "neon", Some(logo!("bancos/neon"))),
+    (|n| palavras(n).any(|p| p == "stone"), 0x00_a868, 0xff_ffff, "stone", Some(logo!("bancos/stone"))),
+    (|n| palavras(n).any(|p| p == "xp"), 0x1a_1a1a, 0xff_ffff, "xp", Some(logo!("bancos/xp"))),
+    (|n| palavras(n).any(|p| p == "safra"), 0x00_003c, 0xff_ffff, "safra", Some(logo!("bancos/safra"))),
+    (|n| n.contains("cresol"), 0x00_5c46, 0xff_ffff, "cresol", Some(logo!("bancos/cresol"))),
 ];
 
 fn palavras(n: &str) -> impl Iterator<Item = &str> {
@@ -83,7 +134,7 @@ pub fn selo(nome: &str, cor_escolhida: Option<&str>) -> (slint::Color, slint::Co
     let n = nome.to_lowercase();
     let escolhida = cor_escolhida.and_then(crate::tema::hex);
     match SELOS.iter().find(|(e, ..)| e(&n)) {
-        Some((_, fundo, letra, sigla)) => (
+        Some((_, fundo, letra, sigla, _)) => (
             cor(escolhida.unwrap_or(*fundo)),
             cor(if escolhida.is_some() { 0xff_ffff } else { *letra }),
             (*sigla).into(),
@@ -156,6 +207,19 @@ mod tests {
         assert_eq!(selo("Internacional", None).2, "I", "inter só como palavra");
         assert_eq!(selo("Itaú", Some("#00b894")), (cor(0x00_b894), cor(0xff_ffff), "itaú".into()));
         assert_eq!(selo("  minha cooperativa", None).2, "M");
+    }
+
+    #[test]
+    fn logos_dos_bancos_e_bandeiras() {
+        use super::{BANDEIRAS, SELOS, logo_banco};
+        // todo desenho embutido abre
+        for svg in SELOS.iter().filter_map(|s| s.4).chain(BANDEIRAS.iter().map(|b| b.2)) {
+            let i = slint::Image::load_from_svg_data(svg).unwrap();
+            assert!(i.size().width > 0 && i.size().height > 0);
+        }
+        assert!(logo_banco("Conta XP").is_some() && logo_banco("Stone").is_some());
+        assert_eq!(logo_banco("Experiência"), None, "xp só como palavra");
+        assert_eq!(logo_banco("Next"), None, "sem logo: fica a sigla");
     }
 
     #[test]

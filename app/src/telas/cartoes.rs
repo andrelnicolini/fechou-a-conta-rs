@@ -11,10 +11,12 @@ use fc_core::regras::cartao::{fatura_de, limite_usado, parcelas, sincronizar_fat
 use fc_core::regras::categorizacao::aprender;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{self, com, cor, cor_conhecida, gravar, modelo, nome_banco, opcoes, rotulo_cat};
+use super::comum::{
+    self, BANDEIRAS, com, cor, cor_conhecida, gravar, imagem, logo_banco, modelo, nome_banco, opcoes, rotulo_cat,
+};
 use super::contas::{cats_em_ordem, ler_data};
 use crate::estado::{AppEstado, Estado};
-use crate::{CartaoDes, Cc, LinhaCartao, LinhaCompra, Principal, servicos};
+use crate::{BandeiraCc, CartaoDes, Cc, LinhaCartao, LinhaCompra, Principal, servicos};
 
 fn nome_mes(m: AnoMes) -> String {
     format!("{} de {}", MESES_LONGOS[m.mes as usize - 1], m.ano)
@@ -27,6 +29,26 @@ pub fn cor_cartao(d: &Dados, c: &Cartao) -> u32 {
     let b = c.banco_id.as_ref().and_then(|id| d.bancos.iter().find(|b| b.id == *id));
     let escolhida = b.and_then(|b| b.cor.as_deref()).and_then(crate::tema::hex);
     escolhida.or_else(|| cor_conhecida(&c.nome)).or_else(|| b.and_then(|b| cor_conhecida(&b.nome))).unwrap_or(0x64_748b)
+}
+
+/// O logo do banco pelo nome do cartão; senão, pelo do banco que paga a fatura.
+fn logo_cartao(d: &Dados, c: &Cartao) -> Option<&'static [u8]> {
+    let b = c.banco_id.as_ref().and_then(|id| d.bancos.iter().find(|b| b.id == *id));
+    logo_banco(&c.nome).or_else(|| b.and_then(|b| logo_banco(&b.nome)))
+}
+
+/// Posição em `BANDEIRAS` da bandeira escolhida para o cartão.
+fn bandeira(c: &Cartao) -> Option<usize> {
+    let chave = c.extras.get("bandeira")?.as_str()?;
+    BANDEIRAS.iter().position(|b| b.0 == chave)
+}
+
+/// Guarda a bandeira (posição em `BANDEIRAS`; `None` tira).
+fn por_bandeira(c: &mut Cartao, qual: Option<usize>) {
+    match qual.and_then(|i| BANDEIRAS.get(i)) {
+        Some(b) => c.extras.insert("bandeira".into(), b.0.into()),
+        None => c.extras.remove("bandeira"),
+    };
 }
 
 /// O fim do degradê do cartão: a cor com 55% dela e o resto de preto (`color-mix` do original).
@@ -42,6 +64,8 @@ pub struct NovoCartao {
     pub fecha: String,
     pub vence: String,
     pub banco_id: Option<Id>,
+    /// Posição em `BANDEIRAS`.
+    pub bandeira: Option<usize>,
 }
 
 /// `aoEnviar("fCartao")`.
@@ -62,7 +86,7 @@ pub fn adicionar_cartao(d: &mut Dados, f: &NovoCartao, id: Id) -> Result<(), Str
     } else {
         Some(Centavos::ler(&f.limite).ok_or("Escreva o limite como valor (ex.: 1.234,56).")?).filter(|v| v.0 > 0)
     };
-    d.cartoes.push(Cartao {
+    let mut c = Cartao {
         id,
         nome: nome.to_owned(),
         fecha,
@@ -71,7 +95,9 @@ pub fn adicionar_cartao(d: &mut Dados, f: &NovoCartao, id: Id) -> Result<(), Str
         banco_id: f.banco_id.clone(),
         cor: None,
         extras: Extras::default(),
-    });
+    };
+    por_bandeira(&mut c, f.bandeira);
+    d.cartoes.push(c);
     Ok(())
 }
 
@@ -148,6 +174,8 @@ fn desenhos(d: &Dados, m: AnoMes, do_mes: &[(&Compra, u32, Centavos)]) -> Vec<Ca
                 nome: c.nome.as_str().into(),
                 cor: cor(rgb),
                 escura: escura(rgb),
+                logo: imagem(logo_cartao(d, c)),
+                bandeira: imagem(bandeira(c).map(|i| BANDEIRAS[i].2)),
                 rotulo: format!("Fatura de {}", MESES[m.mes as usize - 1]).into(),
                 valor: do_cartao(&c.id).to_string().into(),
                 venc: format!("vence {} · fecha dia {}", data_br(venc_fatura(c, m), "%d/%m/%Y"), c.fecha).into(),
@@ -179,8 +207,11 @@ fn meus(d: &Dados, hoje: NaiveDate) -> Vec<LinhaCartao> {
             let usado = limite_usado(d, c);
             LinhaCartao {
                 id: c.id.as_str().into(),
-                nome: format!("💳 {}", c.nome).into(),
+                nome: c.nome.as_str().into(),
                 cor: cor(cor_cartao(d, c)),
+                logo: imagem(logo_cartao(d, c)),
+                bandeira: imagem(bandeira(c).map(|i| BANDEIRAS[i].2)),
+                bandeira_nome: bandeira(c).map_or("", |i| BANDEIRAS[i].1).into(),
                 banco: format!("paga pela conta {}", nome_banco(d, c.banco_id.as_ref())).into(),
                 dias: format!("dia {} / dia {}", c.fecha, c.vence).into(),
                 aberta: em_aberto.to_string().into(),
@@ -257,6 +288,10 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         cc.set_cartao(0);
     }
     cc.set_cats_form(nomes(Some("— sem categoria —"), cats_em_ordem(d).into_iter().map(|(_, n)| n).collect()));
+    cc.set_bandeiras(modelo(
+        BANDEIRAS.iter().map(|b| BandeiraCc { nome: b.1.into(), logo: imagem(Some(b.2)) }).collect(),
+    ));
+    cc.set_bandeiras_form(nomes(Some("— escolher —"), BANDEIRAS.iter().map(|b| b.1.to_owned()).collect()));
     cc.set_bancos_form(nomes(Some("— nenhuma —"), bancos_ativos(d).map(|b| b.nome.clone()).collect()));
 }
 
@@ -296,6 +331,7 @@ fn ao_adicionar_cartao(ui: &Principal, e: &mut AppEstado) {
         fecha: cc.get_fecha().into(),
         vence: cc.get_vence().into(),
         banco_id: banco.checked_sub(1).and_then(|i| bancos_ativos(&e.dados).nth(i)).map(|b| b.id.clone()),
+        bandeira: usize::try_from(cc.get_bandeira()).ok().and_then(|i| i.checked_sub(1)),
     };
     match adicionar_cartao(&mut e.dados, &f, crate::acesso::novo_id()) {
         Ok(()) => {
@@ -303,6 +339,7 @@ fn ao_adicionar_cartao(ui: &Principal, e: &mut AppEstado) {
                 set(&cc, SharedString::new());
             }
             cc.set_banco(0);
+            cc.set_bandeira(0);
             servicos::fechar_form(ui);
             servicos::avisar(ui, "💳 Cartão adicionado");
             gravar(ui, e);
@@ -315,6 +352,15 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let cc = ui.global::<Cc>();
     cc.on_adicionar_compra(com(ui, estado, ao_adicionar_compra));
     cc.on_adicionar_cartao(com(ui, estado, ao_adicionar_cartao));
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cc.on_mudar_bandeira(move |id, qual| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        let Some(c) = e.dados.cartoes.iter_mut().find(|c| c.id.as_str() == id.as_str()) else { return };
+        por_bandeira(c, usize::try_from(qual).ok());
+        servicos::avisar(&ui, "💳 Bandeira atualizada");
+        gravar(&ui, &mut e);
+    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cc.on_filtrar(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
@@ -408,6 +454,29 @@ mod tests {
         excluir_compra(&mut dados, &compra, &mut ids);
         assert_eq!(dados.contas.len(), 0, "as faturas sem compras saem");
         assert_eq!(impedimento_cartao(&dados, &Id("c".into())), None);
+    }
+
+    #[test]
+    fn bandeira_e_logo_do_cartao() {
+        let mut dados = Dados::default();
+        let nc = NovoCartao {
+            nome: "Itaú Black".into(),
+            fecha: "1".into(),
+            vence: "8".into(),
+            bandeira: Some(1),
+            ..NovoCartao::default()
+        };
+        adicionar_cartao(&mut dados, &nc, Id("c".into())).unwrap();
+        // guardada pelo nome, e volta igual do arquivo
+        let json = serde_json::to_value(&dados.cartoes[0]).unwrap();
+        assert_eq!(json["bandeira"], "mastercard");
+        dados.cartoes[0] = serde_json::from_value(json).unwrap();
+        assert_eq!(bandeira(&dados.cartoes[0]), Some(1));
+        por_bandeira(&mut dados.cartoes[0], None);
+        assert_eq!(bandeira(&dados.cartoes[0]), None);
+        assert_eq!(logo_cartao(&dados, &dados.cartoes[0]), logo_banco("Itaú"));
+        dados.cartoes[0].nome = "Black".into();
+        assert_eq!(logo_cartao(&dados, &dados.cartoes[0]), None);
     }
 
     #[test]

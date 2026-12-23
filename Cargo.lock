@@ -2022,7 +2022,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fc-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "fc-import"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "encoding_rs",
@@ -2061,7 +2061,7 @@ dependencies = [
 
 [[package]]
 name = "fc-legacy"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "directories",
@@ -2076,7 +2076,7 @@ dependencies = [
 
 [[package]]
 name = "fc-report"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "fc-core",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "fc-store"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fc-core",
  "rusqlite",
@@ -2105,7 +2105,7 @@ dependencies = [
 
 [[package]]
 name = "fc-sync"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "fc-core",
@@ -2122,7 +2122,7 @@ dependencies = [
 
 [[package]]
 name = "fc-vault"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -2159,7 +2159,7 @@ checksum = "f01f72121f35ff82c86494a151be666e9f76c6614e4b30a98db901247630d908"
 
 [[package]]
 name = "fechou-a-conta"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "argon2",
  "auto-launch",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "fontes"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "wuff",
 ]

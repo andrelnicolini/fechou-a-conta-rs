@@ -10,7 +10,7 @@ use fc_core::regras::conciliacao::saldo_banco;
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{self, com, cor_hex, gravar, modelo, selo};
+use super::comum::{self, com, cor_hex, gravar, imagem, logo_banco, modelo, selo};
 use super::contas::ler_data;
 use super::entradas::cores;
 use crate::estado::{AppEstado, Estado};
@@ -294,6 +294,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     selo_fundo: fundo,
                     selo_letra: letra,
                     selo: sigla.into(),
+                    logo: imagem(logo_banco(&b.nome)),
                     hex: b.cor.as_deref().unwrap_or("").into(),
                     tipo: b.tipo.as_deref().unwrap_or("—").into(),
                     agconta: agconta(b.agencia.as_deref(), b.conta.as_deref()).unwrap_or_else(|| "—".into()).into(),
