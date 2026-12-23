@@ -12,9 +12,9 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 </div>
 
-Esta é a versão nativa em Rust do [Fechou a Conta!](https://github.com/andrelnicolini/fechou-a-conta), sem navegador embutido.
+Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Em fase final de testes (versão 0.1.2).** Todas as telas estão prontas; falta a revisão final. Até lá, o [app original](https://github.com/andrelnicolini/fechou-a-conta) continua sendo o oficial. O tablet Android segue com o app original.
+> **Em fase final de testes (versão 0.1.2).** Todas as telas estão prontas; falta a revisão final. Até lá, o app original continua sendo o oficial. O tablet Android segue com o app original.
 
 Todos os prints usam os dados de exemplo do app.
 
@@ -67,7 +67,7 @@ Baixe o `FechouAConta-X.Y.Z.msi` mais novo em [Releases](https://github.com/andr
 Precisa do Rust (toolchain MSVC), do Visual Studio Build Tools (C++) e do **Strawberry Perl**, que o OpenSSL do SQLCipher usa ao compilar.
 
 ```powershell
-git clone --recurse-submodules https://github.com/andrelnicolini/fechou-a-conta-rs
+git clone https://github.com/andrelnicolini/fechou-a-conta-rs
 cd fechou-a-conta-rs
 cargo test --workspace
 cargo run -p fechou-a-conta
@@ -87,11 +87,11 @@ O `.msi` sai em `target/wix/`. No GitHub, o `ci.yml` confere o código a cada en
 | `app/` | o programa e as telas |
 | `crates/` | regras, cofre, banco, importação, sincronização e relatórios |
 | `docs/` | [decisões de arquitetura](docs/adr/), [diferenças do original](docs/paridade.md) e [visual](docs/redesenho.md) |
-| `reference/` | o app original (submódulo, só leitura), para conferir que as contas batem |
+| `reference/` | o app original (submódulo de um repositório privado), usado para conferir que as contas batem; não é preciso para compilar nem testar |
 
 ## Créditos
 
-Desenvolvido por **André Luiz Nicolini**. O [plano da reescrita em Rust](plans/fechou-a-conta-rust.md) foi proposto por **Carlos Guilherme Klein** na [issue nº 1 do app original](https://github.com/andrelnicolini/fechou-a-conta/issues/1).
+Desenvolvido por **André Luiz Nicolini**. O [plano da reescrita em Rust](plans/fechou-a-conta-rust.md) foi proposto por **Carlos Guilherme Klein** na issue nº 1 do app original.
 
 [![Feito com Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)
 

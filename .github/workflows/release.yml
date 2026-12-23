@@ -12,7 +12,6 @@ jobs:
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v4
-        with: { submodules: true }
       - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
         run: |
           choco install strawberryperl -y --no-progress

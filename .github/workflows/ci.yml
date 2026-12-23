@@ -7,8 +7,8 @@ jobs:
     runs-on: windows-latest
     defaults: { run: { shell: pwsh } }
     steps:
+      # sem o submódulo reference/: o repositório do app original é privado
       - uses: actions/checkout@v4
-        with: { submodules: true }
       - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
         run: |
           choco install strawberryperl -y --no-progress
@@ -19,5 +19,4 @@ jobs:
       - run: cargo test --workspace
       - name: reference/ intocado
         run: |
-          if ((git -C reference rev-parse HEAD) -ne "9c50d09ce12245bf44f6afa33896e2cca2486964") { throw "reference/ mudou de commit" }
-          if (git -C reference status --porcelain) { throw "reference/ foi editado" }
+          if ((git rev-parse HEAD:reference) -ne "9c50d09ce12245bf44f6afa33896e2cca2486964") { throw "reference/ mudou de commit" }
