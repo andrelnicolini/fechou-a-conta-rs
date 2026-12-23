@@ -186,6 +186,7 @@ export component ConferirDoc inherits Cortina {
             padding: 20px;
             spacing: 14px;
             HorizontalLayout {
+                vertical-stretch: 0;
                 spacing: 10px;
                 VerticalLayout {
                     horizontal-stretch: 1;
@@ -266,6 +267,7 @@ export component ConferirDoc inherits Cortina {
                 }
             }
             HorizontalLayout {
+                vertical-stretch: 0; // sem isto os botões dividem a altura com os dados e os itens somem lá embaixo
                 spacing: 10px;
                 Botao { texto: "Pular este"; clicked => { Ev.pular(); } }
                 Rectangle { horizontal-stretch: 1; }

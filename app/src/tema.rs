@@ -37,33 +37,33 @@ const PALETAS: [[&str; 6]; 9] = [
 const CLARO: [&str; 5] = ["#f4f6f8", "#ffffff", "#e2e7ec", "#0f2a3a", "#5f7180"];
 const ESCURO: [&str; 5] = ["#0d1820", "#15232d", "#24363f", "#e6eef3", "#93a5b3"];
 
-/// `[nome no app, família dentro do .ttf]`: nas fontes variáveis o nome da família vem com a instância padrão
+/// `[nome no app, família dentro do .ttf, cópia só com maiúsculas (tools/gerar-maiusculas.py)]`: nas fontes variáveis o nome da família vem com a instância padrão
 /// ("Montserrat Thin"), mas o Slint aplica o peso pedido.
-pub const FONTES: [[&str; 2]; 24] = [
-    ["Manrope", "Manrope ExtraLight"],
-    ["Inter", "Inter"],
-    ["Montserrat", "Montserrat Thin"],
-    ["Raleway", "Raleway Thin"],
-    ["Nunito Sans", "Nunito Sans 12pt ExtraLight 12pt"],
-    ["Plus Jakarta Sans", "Plus Jakarta Sans"],
-    ["DM Sans", "DM Sans 9pt"],
-    ["Outfit", "Outfit Thin"],
-    ["Urbanist", "Urbanist"],
-    ["Sora", "Sora"],
-    ["Lexend", "Lexend"],
-    ["Figtree", "Figtree Light"],
-    ["Work Sans", "Work Sans"],
-    ["Rubik", "Rubik Light"],
-    ["Jost", "Jost"],
-    ["Quicksand", "Quicksand Light"],
-    ["Playfair Display", "Playfair Display"],
-    ["Lora", "Lora"],
-    ["EB Garamond", "EB Garamond"],
-    ["Cormorant Garamond", "Cormorant Garamond Light"],
-    ["Cinzel", "Cinzel"],
-    ["Josefin Sans", "Josefin Sans Thin"],
-    ["Comfortaa", "Comfortaa"],
-    ["Red Hat Display", "Red Hat Display"],
+pub const FONTES: [[&str; 3]; 24] = [
+    ["Manrope", "Manrope ExtraLight", "Caixa Alta 12"],
+    ["Inter", "Inter", "Caixa Alta 07"],
+    ["Montserrat", "Montserrat Thin", "Caixa Alta 13"],
+    ["Raleway", "Raleway Thin", "Caixa Alta 19"],
+    ["Nunito Sans", "Nunito Sans 12pt ExtraLight 12pt", "Caixa Alta 14"],
+    ["Plus Jakarta Sans", "Plus Jakarta Sans", "Caixa Alta 17"],
+    ["DM Sans", "DM Sans 9pt", "Caixa Alta 04"],
+    ["Outfit", "Outfit Thin", "Caixa Alta 15"],
+    ["Urbanist", "Urbanist", "Caixa Alta 23"],
+    ["Sora", "Sora", "Caixa Alta 22"],
+    ["Lexend", "Lexend", "Caixa Alta 10"],
+    ["Figtree", "Figtree Light", "Caixa Alta 06"],
+    ["Work Sans", "Work Sans", "Caixa Alta 24"],
+    ["Rubik", "Rubik Light", "Caixa Alta 21"],
+    ["Jost", "Jost", "Caixa Alta 09"],
+    ["Quicksand", "Quicksand Light", "Caixa Alta 18"],
+    ["Playfair Display", "Playfair Display", "Caixa Alta 16"],
+    ["Lora", "Lora", "Caixa Alta 11"],
+    ["EB Garamond", "EB Garamond", "Caixa Alta 05"],
+    ["Cormorant Garamond", "Cormorant Garamond Light", "Caixa Alta 03"],
+    ["Cinzel", "Cinzel", "Caixa Alta 01"],
+    ["Josefin Sans", "Josefin Sans Thin", "Caixa Alta 08"],
+    ["Comfortaa", "Comfortaa", "Caixa Alta 02"],
+    ["Red Hat Display", "Red Hat Display", "Caixa Alta 20"],
 ];
 /// Tamanhos da letra no notebook (`tamPc`), padrão 12.
 pub const TAMANHOS: [u32; 6] = [10, 11, 12, 13, 14, 16];
@@ -146,6 +146,10 @@ fn texto<'a>(x: &'a Extras, chave: &str) -> Option<&'a str> {
     x.get(chave).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
+fn ligado(x: &Extras, chave: &str) -> bool {
+    x.get(chave).and_then(Value::as_bool).unwrap_or(false)
+}
+
 fn numero(x: &Extras, chave: &str) -> Option<f64> {
     x.get(chave).and_then(|v| v.as_f64().or_else(|| v.as_str()?.parse().ok()))
 }
@@ -172,7 +176,8 @@ pub fn visual(x: &Extras, escuro_sistema: bool) -> Visual {
     let menu_fundo = texto(x, "corMenu").and_then(hex).unwrap_or(0x0d_4159);
     let nome_fonte = texto(x, "fonte")
         .map_or("Inter", |f| if f == "Manrope" && x.get("visualFinal").is_none() { "Inter" } else { f });
-    let fonte = FONTES.iter().find(|f| f[0] == nome_fonte).map_or("Inter", |f| f[1]);
+    let maiusculas = ligado(x, "maiusculas");
+    let fonte = FONTES.iter().find(|f| f[0] == nome_fonte).unwrap_or(&FONTES[1])[1 + usize::from(maiusculas)];
     let tam = numero(x, "tamPc").filter(|t| (8.0..=24.0).contains(t)).unwrap_or(12.0);
     let zoom = numero(x, "zoom").filter(|z| (50.0..=200.0).contains(z)).unwrap_or(100.0);
     #[allow(clippy::cast_possible_truncation, reason = "tamanho de letra pequeno")]
@@ -251,7 +256,7 @@ pub fn mudar(x: &mut Extras, chave: &str, valor: &str) -> bool {
             Ok(n) if (chave == "tamPc" && TAMANHOS.contains(&n)) || (chave == "zoom" && ZOOMS.contains(&n)) => n.into(),
             _ => return false,
         },
-        "contraste" | "menosAnim" | "dicas" => (valor == "true").into(),
+        "contraste" | "menosAnim" | "dicas" | "maiusculas" => (valor == "true").into(),
         _ => return false,
     };
     x.insert(chave.into(), v);
@@ -291,7 +296,7 @@ pub fn atualizar(ui: &Principal, x: &Extras) {
     a.set_destaque_atual(texto(x, "destaque").unwrap_or("#16a34a").into());
     a.set_menu_atual(texto(x, "corMenu").unwrap_or("#0d4159").into());
     let fonte = texto(x, "fonte").unwrap_or("Inter");
-    a.set_fonte_atual(indice(&FONTES, |f| f[1] == v.fonte || f[0] == fonte, 1));
+    a.set_fonte_atual(indice(&FONTES, |f| f[1..].contains(&v.fonte) || f[0] == fonte, 1));
     let tam = numero(x, "tamPc").unwrap_or(12.0);
     a.set_tamanho_atual(indice(&TAMANHOS, |t| (f64::from(*t) - tam).abs() < 0.5, 2));
     a.set_densidade_atual(indice(&DENSIDADES, |d| Some(d[0]) == texto(x, "densidade"), 1));
@@ -299,6 +304,7 @@ pub fn atualizar(ui: &Principal, x: &Extras) {
     a.set_zoom_atual(indice(&ZOOMS, |z| (f64::from(*z) - zoom).abs() < 0.5, 1));
     a.set_contraste(x.get("contraste").and_then(Value::as_bool).unwrap_or(false));
     a.set_menos_anim(v.menos_anim);
+    a.set_maiusculas(ligado(x, "maiusculas"));
     a.set_dicas(v.dicas);
 }
 
@@ -443,6 +449,21 @@ mod testes {
         padrao(&mut x);
         let p = visual(&x, false);
         assert!(!x.contains_key("paleta") && p.destaque == 0x16_a34a && p.fonte == "Inter");
+    }
+
+    #[test]
+    fn maiusculas_trocam_so_a_fonte() {
+        let mut x = cfg(&json!({"fonte": "Lora"}));
+        let normal = visual(&x, false);
+        assert!(mudar(&mut x, "maiusculas", "true"));
+        assert_eq!(visual(&x, false), Visual { fonte: "Caixa Alta 11", ..normal });
+        // cada fonte aponta para a própria cópia: o arquivo existe e tem aquele nome de família dentro
+        for f in FONTES {
+            let arq = f[0].to_lowercase().replace(' ', "-");
+            let b = std::fs::read(format!("{}/fonts/maiusculas/{arq}.ttf", env!("CARGO_MANIFEST_DIR"))).expect(&arq);
+            let nome: Vec<u8> = f[2].encode_utf16().flat_map(u16::to_be_bytes).collect();
+            assert!(b.windows(nome.len()).any(|w| w == nome), "{arq} não é {}", f[2]);
+        }
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // Barra fina de cima (o #barra do original, v1.37): logo, abas dos grupos do menu, mês, ocultar valores, perfil e
 // ícones de Buscar, Sobre e Configurações. Janela estreita: as abas descem para uma segunda linha.
 import { BalaoDica } from "comum.slint";
-import { Tema } from "tema.slint";
+import { Tema, Aparencia } from "tema.slint";
 import { TextoIcone } from "icone.slint";
 import { GrupoMenu } from "menu.slint";
 import { Ac } from "telas/acesso.slint";
@@ -71,7 +71,7 @@ export component Barra inherits Rectangle {
     callback ocultar();
     callback buscar();
     // abas numa segunda linha quando não cabem ao lado do resto
-    property <bool> duas-linhas: root.largura < (Ac.em-demo ? 1290px : 1140px);
+    property <bool> duas-linhas: root.largura < (Ac.em-demo ? 1290px : 1140px) + (Aparencia.maiusculas ? 70px : 0px);
     background: @linear-gradient(90deg, Tema.menu-fundo.mix(Tema.destaque, 0.38) 0%, Tema.menu-fundo 75%);
     VerticalLayout {
         padding-left: 10px;
@@ -88,7 +88,7 @@ export component Barra inherits Rectangle {
                 y: 2px;
                 TouchArea { clicked => { root.ir-para("painel", ""); } mouse-cursor: pointer; }
             }
-            if root.largura >= 1500px: Text {
+            if root.largura >= (Ac.em-demo && Aparencia.maiusculas ? 1600px : 1500px): Text {
                 text: "Fechou a Conta!";
                 color: Tema.menu-texto;
                 font-size: Tema.tamanho * 1.25;

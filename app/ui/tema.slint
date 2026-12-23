@@ -48,9 +48,10 @@ export global Aparencia {
     in-out property <int> zoom-atual: 1;
     in-out property <bool> contraste;
     in-out property <bool> menos-anim;
+    in-out property <bool> maiusculas;
     in-out property <bool> dicas: true;
     callback escolher-tema(string);
-    // chave do cfg e valor (tema, destaque, corMenu, contraste, menosAnim, dicas)
+    // chave do cfg e valor (tema, destaque, corMenu, contraste, menosAnim, maiusculas, dicas)
     callback mudar(string, string);
     // chave do cfg e posição na lista (fonte, tamPc, densidade, zoom)
     callback escolher(string, int);

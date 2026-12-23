@@ -55,8 +55,9 @@ proptest! {
 
     /// PDF de verdade com pedaços trocados: o leitor de PDF não pode derrubar o app.
     #[test]
-    fn pdf_estragado(pos in 0usize..2000, lixo in proptest::collection::vec(any::<u8>(), 1..40)) {
-        let mut b = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/entrada/darf.pdf")).expect("pdf");
+    fn pdf_estragado(qual in 0usize..3, pos in 0usize..5000, lixo in proptest::collection::vec(any::<u8>(), 1..40)) {
+        let arq = ["tests/danfe/coluna.pdf", "tests/fatura/luz.pdf", "../../fixtures/entrada/darf.pdf"][qual];
+        let mut b = std::fs::read(format!("{}/{arq}", env!("CARGO_MANIFEST_DIR"))).expect("pdf");
         let p = pos % b.len();
         let fim = (p + lixo.len()).min(b.len());
         b.splice(p..fim, lixo);

@@ -29,6 +29,7 @@ pub fn tipo_por_texto(t: &str, chave: &str) -> &'static str {
             "55" => "NF-e",
             "65" => "NFC-e",
             "57" | "67" => "CT-e",
+            "62" | "66" => "Fatura", // internet/telefone e energia elétrica
             _ => "Nota",
         };
     }
@@ -44,9 +45,11 @@ pub fn tipo_por_texto(t: &str, chave: &str) -> &'static str {
         "NFC-e"
     } else if tem(regex!(r"danfe|documento auxiliar da nota fiscal eletronica")) {
         "NF-e"
-    } else if tem(regex!(r"\bnfs-?e\b|nota fiscal (eletronica )?de servicos?|prestador (de|dos) servicos?")) {
+    } else if tem(regex!(
+        r"\bnfs-?e\b|nota fiscal (eletronica )?de servicos?\b(?! de (tele)?comunica)|prestador (de|dos) servicos?"
+    )) {
         "NFS-e"
-    } else if tem(regex!(r"\brecibo\b")) {
+    } else if tem(regex!(r"\brecibo\b(?! d[eo] (pagador|sacado))")) {
         "Recibo"
     } else if tem(regex!(r"fatura|conta de (luz|energia|agua|gas)|energia eletrica|saneamento|telefonia|internet|kwh"))
     {
@@ -166,7 +169,7 @@ fn docs_de(t: &str) -> Vec<String> {
 fn ruido_nome(l: &str) -> bool {
     acha(
         regex!(
-            r"(?i)^(danfe|dacte|documento auxiliar|recebemos|identifica|nota fiscal|nf-?e|nfs-?e|ct-?e|consulta|governo|secretaria|prefeitura|chave|protocolo|emiss|data|serie|s[ée]rie|cnpj|cpf|inscri|endere|rua |av\.?|avenida|bairro|cep|fone|tel|p[áa]gina|folha|via|\d)"
+            r"(?i)^(danfe|dacte|documento auxiliar|recebemos|identifica|nota fiscal|nf-?e|nfs-?e|ct-?e|consulta|governo|secretaria|prefeitura|chave|protocolo|emiss|data|serie|s[ée]rie|cnpj|cpf|inscri|endere|rua |av\.?|avenida|bairro|cep|fone|tel(efone)?\b|p[áa]gina|folha|via|\d)"
         ),
         l,
     )
@@ -345,7 +348,11 @@ pub fn dados_do_texto(tipo: &str, texto: &str, hoje: NaiveDate) -> Documento {
                 dinheiro_apos(&ll, regex!(r"(?i)TOTAL A PAGAR|VALOR (DO DOCUMENTO|COBRADO|A PAGAR|TOTAL)"), false),
             );
             // a data impressa vale mais: o fator do código de barras é ambíguo
-            d.venc = Some(ou_s(data_apos(&ll, regex!(r"(?i)VENCIMENTO"), ""), bol_venc));
+            let rot = regex!(r"(?i)VENCIMENTO");
+            let (venc, emissao) = (data_apos(&ll, rot, ""), data_apos(&ll, regex!(r"(?i)EMISS[ÃA]O"), ""));
+            // com os dois rótulos na mesma linha, a primeira data pode ser a da emissão
+            let outra = if venc == emissao { data_apos(&ll, rot, &emissao) } else { String::new() };
+            d.venc = Some(ou_s(if outra > venc { outra } else { venc }, bol_venc));
             if !linha.is_empty() {
                 d.chave = Some(format!("BOL-{linha}"));
                 d.obs = Some(format!("Linha digitável {linha}"));

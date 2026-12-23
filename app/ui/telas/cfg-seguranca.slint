@@ -41,7 +41,7 @@ component Campo inherits VerticalLayout {
     spacing: 6px;
     Rotulo { txt: root.rotulo; }
     LineEdit {
-        input-type: password;
+        input-type: password; font-family: "Inter";
         text <=> root.texto;
         enabled: root.ativo;
         accessible-label: root.rotulo;

@@ -8,6 +8,8 @@ use serde::Serialize;
 
 use crate::comum::{Documento, acha, acha_chave, chave_valida, cnpj_valido, cpf_valido, num, regex, round2, soma};
 use crate::cupom::parse_cupom_texto;
+use crate::danfe::itens_danfe;
+use crate::fatura::itens_fatura;
 use crate::nfce::parse_nfce_html;
 use crate::nfe::{parse_cte, parse_nfe};
 use crate::nfse::parse_nfse;
@@ -264,7 +266,17 @@ pub fn ler_documento(nome: &str, mime: &str, bytes: &[u8], ctx: &Contexto<'_>) -
         }
         r.d = n; // achou a chave, mas a SEFAZ não respondeu: o resto vem do texto, se houver
     }
-    let do_texto = dados_do_texto(&r.tipo, &r.texto, ctx.hoje);
+    let mut do_texto = dados_do_texto(&r.tipo, &r.texto, ctx.hoje);
+    if r.origem == "pdf" {
+        let itens = match r.tipo.as_str() {
+            "NF-e" => itens_danfe(bytes, &r.texto),
+            "Fatura" => itens_fatura(bytes, do_texto.total.unwrap_or_default()),
+            _ => Vec::new(),
+        };
+        if !itens.is_empty() {
+            do_texto.itens = itens;
+        }
+    }
     r.d = sobrepor(do_texto, std::mem::take(&mut r.d));
     if valida {
         if !cheio(r.d.cnpj.as_ref()) {

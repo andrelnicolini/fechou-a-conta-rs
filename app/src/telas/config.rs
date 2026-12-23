@@ -37,7 +37,7 @@ const GRUPOS: [(&str, &[&str]); 4] = [
 ];
 
 /// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
-const QUADROS: [(&str, &str, &str); 34] = [
+const QUADROS: [(&str, &str, &str); 35] = [
     ("eu", "Foto ou avatar", "imagem emoji"),
     ("eu", "Dados pessoais", "nome cpf cnpj nascimento endereço telefone e-mail contato"),
     ("perfil", "Perfis", "trocar usuário novo perfil"),
@@ -48,6 +48,7 @@ const QUADROS: [(&str, &str, &str); 34] = [
     ("aparencia", "Temas prontos", "cores"),
     ("aparencia", "Tema claro ou escuro", "noturno modo"),
     ("aparencia", "Fonte", "letra"),
+    ("aparencia", "Tudo em maiúsculas", "letra caixa alta"),
     ("aparencia", "Cor de destaque e do menu", "cores"),
     ("aparencia", "O que aparece no Dashboard", "blocos ordem painel"),
     ("conforto", "Alto contraste", "cores acessibilidade"),

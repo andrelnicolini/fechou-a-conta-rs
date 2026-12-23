@@ -184,7 +184,7 @@ export component Acesso inherits Rectangle {
                 ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Senha"; }
                 senha-entrar := LineEdit {
-                    input-type: password;
+                    input-type: password; font-family: "Inter";
                     enabled: !Ac.ocupado;
                     accepted => { Ac.entrar(Ac.perfis[Ac.perfil-atual], self.text); }
                 }
@@ -220,9 +220,9 @@ export component Acesso inherits Rectangle {
                 Rotulo { txt: "Nome do perfil (ex.: Casa, Loja)"; }
                 nome-criar := LineEdit { enabled: !Ac.ocupado; }
                 Rotulo { txt: "Senha (pelo menos 6 caracteres)"; }
-                senha-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                senha-criar := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Repita a senha"; }
-                repete-criar := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                repete-criar := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Pergunta secreta (para recuperar a senha)"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Resposta"; }
@@ -267,9 +267,9 @@ export component Acesso inherits Rectangle {
                     selected => { Ac.ver-jeitos(Ac.perfis[Ac.perfil-atual]); }
                 }
                 Rotulo { txt: "Nova senha"; }
-                senha-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                senha-esqueci := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Repita a nova senha"; }
-                repete-esqueci := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                repete-esqueci := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
                 Rotulo {
                     txt: Ac.esqueci-pergunta != "" ? Ac.esqueci-pergunta : Ac.esqueci-codigo ? "Código de recuperação" : "Resposta";
                     wrap: word-wrap;
@@ -386,9 +386,9 @@ export component Acesso inherits Rectangle {
                 Rotulo { txt: "Nome do perfil"; }
                 nome-imp := LineEdit { text: Ac.importar-nome; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Senha nova (pelo menos 6 caracteres)"; }
-                senha-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                senha-imp := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Repita a senha"; }
-                repete-imp := LineEdit { input-type: password; enabled: !Ac.ocupado; }
+                repete-imp := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Pergunta secreta (para recuperar a senha)"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Resposta"; }
@@ -418,7 +418,7 @@ export component Cadeado inherits Rectangle {
             Titulo { titulo: Ac.ola; sub: "Digite seu PIN para continuar de onde parou."; }
             Rotulo { txt: "PIN"; }
             pin := LineEdit {
-                input-type: password;
+                input-type: password; font-family: "Inter";
                 enabled: !Ac.travado;
                 accepted => { Ac.desbloquear(self.text); self.text = ""; }
             }

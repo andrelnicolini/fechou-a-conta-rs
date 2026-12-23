@@ -7,7 +7,7 @@ fn val(s: &str) -> f64 {
 }
 
 /// Quantidade tem 3 casas ("0,515" kg): ponto de milhar sai, vírgula vira ponto.
-fn qtd(s: &str) -> f64 {
+pub(crate) fn qtd(s: &str) -> f64 {
     let sem_milhar = regex!(r"\.(?=\d{3}(\D|$))").replace_all(s, "");
     ou(num(&sem_milhar.replacen(',', ".", 1)), 0.0)
 }

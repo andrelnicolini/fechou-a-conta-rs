@@ -276,6 +276,20 @@ fn pos_mais_um<T: PartialEq>(lista: &[(T, String)], x: Option<T>) -> i32 {
     x.and_then(|x| lista.iter().position(|(y, _)| *y == x)).map_or(0, |p| i32::try_from(p + 1).unwrap_or(0))
 }
 
+/// Nota de produto ou fatura em que a leitura não achou nenhum item: sem o aviso, ela parecia completa.
+fn sem_produtos(l: &Leitura) -> Option<&'static str> {
+    if l.erro.is_some() || !l.d.itens.is_empty() {
+        return None;
+    }
+    match l.tipo.as_str() {
+        "NF-e" | "NFC-e" => {
+            Some("Não achei os produtos nesta nota. Envie o XML dela, que traz todos, ou adicione abaixo.")
+        }
+        "Fatura" => Some("Não achei os gastos desta fatura. Se quiser, adicione abaixo."),
+        _ => None,
+    }
+}
+
 /// Abre a conferência no documento da vez (`mostrarLido`); sem mais nenhum, fecha.
 fn mostrar_lido(ui: &Principal) {
     let est = estado();
@@ -301,6 +315,7 @@ fn mostrar_lido(ui: &Principal) {
             let ocr = if l.origem == "ocr" { ": o OCR pode trocar números parecidos" } else { "" };
             avisos.push(format!("Confira os campos marcados{ocr}."));
         }
+        avisos.extend(sem_produtos(l).map(str::to_owned));
         ev.set_passo(
             if total_docs > 1 { format!("Documento {} de {total_docs}", i + 1) } else { String::new() }.into(),
         );
@@ -662,6 +677,15 @@ mod tests {
 
     fn hoje() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 15).expect("data")
+    }
+
+    #[test]
+    fn avisa_nota_sem_produtos() {
+        let mut l = Leitura { tipo: "NF-e".into(), ..Leitura::default() };
+        assert!(sem_produtos(&l).is_some());
+        l.d.itens.push(Item { desc: "Arroz".into(), qtd: 1.0, un: None, valor: Centavos(100) });
+        assert!(sem_produtos(&l).is_none());
+        assert!(sem_produtos(&Leitura { tipo: "Boleto".into(), ..Leitura::default() }).is_none());
     }
 
     #[test]
