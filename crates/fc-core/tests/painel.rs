@@ -8,8 +8,8 @@ use chrono::NaiveDate;
 use fc_core::data::data_br;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises::{
-    cada_100, entradas_por_fonte, fluxo_diario, gastos_por_loja, indicadores, maiores_do_mes, mes_de, proximos,
-    resumo_mes, saidas_por_categoria, to_fixed0,
+    cada_100, entradas_por_fonte, gastos_por_loja, indicadores, maiores_do_mes, mes_de, proximos, resumo_mes,
+    saidas_por_categoria, to_fixed0,
 };
 use serde_json::Value;
 
@@ -98,15 +98,6 @@ fn painel_igual_ao_original() {
         let med = bloco("medidor");
         let linhas: Vec<String> = cada_100(&d, m).iter().map(|(k, _, p)| format!("{k}\nR$ {p}")).collect();
         assert!(med.ends_with(&linhas.join("\n")), "{data} medidor: {linhas:?} x {med:?}");
-
-        let fluxo = fluxo_diario(&d, m);
-        let fim = fluxo.last().expect("dias").1;
-        let neg = fluxo.iter().any(|x| x.1.0 < 0);
-        tem(
-            "fluxo",
-            &bloco("fluxo"),
-            &format!("Fecha o mês em {fim}{}", if neg { " · ⚠️ fica negativo" } else { "." }),
-        );
 
         let bi = bloco("bi");
         let ind = indicadores(&d, m);

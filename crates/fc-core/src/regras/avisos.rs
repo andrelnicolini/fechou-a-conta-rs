@@ -50,7 +50,9 @@ pub fn lembrete_saldos(d: &Dados, hoje: NaiveDate) -> Option<LembreteSaldos> {
         return None;
     };
     let tem_fim = |id: &crate::id::Id| d.saldos.iter().any(|s| s.referencia == *id && s.mes == alvo && s.fim.is_some());
-    let faltam = bancos_ativos(d).map(|b| &b.id).chain(d.aplic.iter().map(|a| &a.id)).filter(|id| !tem_fim(id)).count();
+    // a aplicação aberta depois desse mês não tem saldo a digitar
+    let aplic = d.aplic.iter().filter(|a| a.abertura().is_none_or(|x| AnoMes::de(x) <= alvo)).map(|a| &a.id);
+    let faltam = bancos_ativos(d).map(|b| &b.id).chain(aplic).filter(|id| !tem_fim(id)).count();
     (faltam > 0).then_some(LembreteSaldos { mes: alvo, faltam })
 }
 

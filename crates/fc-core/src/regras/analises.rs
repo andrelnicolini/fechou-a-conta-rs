@@ -7,7 +7,7 @@ use crate::data::{AnoMes, add_dias, add_meses};
 use crate::dinheiro::Centavos;
 use crate::entidades::{Banco, Categoria, Conta, Dados, Recebimento};
 use crate::regras::cartao::{Parcela, parcelas};
-use crate::regras::conciliacao::saldo_banco;
+use crate::regras::conciliacao::{saldo_banco, saldo_real};
 
 /// `toFixed(0)` do JS: o inteiro mais perto; no empate, o maior.
 #[must_use]
@@ -138,7 +138,7 @@ pub fn previsao_negativa(d: &Dados, hoje: NaiveDate) -> Vec<SaldoNegativo<'_>> {
             )
             .collect();
         ev.sort_by(|a, z| a.0.cmp(&z.0).then(z.1.cmp(&a.1)));
-        let mut saldo = saldo_banco(d, b, Some(hoje));
+        let mut saldo = saldo_real(d, b, hoje, hoje);
         for (data, v) in ev {
             saldo += v;
             if saldo < d.cfg.limite_neg {
@@ -413,29 +413,6 @@ pub fn cada_100(d: &Dados, m: AnoMes) -> Vec<(String, Centavos, f64)> {
     }
     let base = if base.0 == 0 { Centavos(100) } else { base };
     top.into_iter().map(|(k, v)| (k, v, (v.reais() / base.reais() * 100.0).round())).collect()
-}
-
-/// `fluxoDiario`: saldo acumulado previsto do mês, dia a dia (no dia, acumulado).
-#[must_use]
-pub fn fluxo_diario(d: &Dados, m: AnoMes) -> Vec<(Centavos, Centavos)> {
-    let mut dia = vec![Centavos::ZERO; m.dias() as usize];
-    for r in receb_do_mes(d, m) {
-        if let Some(x) = dia.get_mut(r.data.day0() as usize) {
-            *x += r.valor;
-        }
-    }
-    for c in contas_do_mes(d, m) {
-        if let Some(x) = dia.get_mut(c.venc.day0() as usize) {
-            *x -= c.valor;
-        }
-    }
-    let mut acc = Centavos::ZERO;
-    dia.into_iter()
-        .map(|v| {
-            acc += v;
-            (v, acc)
-        })
-        .collect()
 }
 
 /// Item de "Próximos vencimentos": contas em aberto (valor negativo) e entradas a receber, por data.

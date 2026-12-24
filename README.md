@@ -14,17 +14,17 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Em fase final de testes (versão 0.1.4).** Todas as telas estão prontas; falta a revisão final. Até lá, o app original continua sendo o oficial. O tablet Android segue com o app original.
+> **Em fase final de testes (versão 0.1.5).** Todas as telas estão prontas; falta a revisão final. Até lá, o app original continua sendo o oficial. O tablet Android segue com o app original.
 
 Todos os prints usam os dados de exemplo do app.
 
 ## O que ele faz
 
-- **Dashboard:** entradas, saídas, sobra do mês, renda comprometida, fluxo dia a dia e próximos vencimentos.
+- **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês, o saldo dia a dia e os próximos vencimentos.
 - **Contas a pagar e a receber:** parcelas agrupadas, cadastro em lote, situação por cor, desconto com motivo e comissões. As pagas vão para uma tela própria, com a data do pagamento.
-- **Cartões e bancos:** faturas com limite usado, saldo de cada conta, chaves Pix (só cadastro, o app não faz pagamentos), cofrinhos e aplicações.
+- **Cartões e bancos:** faturas com limite usado, saldo de cada conta, chaves Pix (só cadastro, o app não faz pagamentos), aplicações e cofrinhos com o rendimento.
 - **Notas fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
-- **Movimento:** saldos do mês, conciliação com o extrato do banco e fechamento do mês.
+- **Movimento:** saldos do mês (se cada conta bate com o banco), extratos das contas (CSV ou OFX), conciliação e fechamento do mês.
 - **Relatórios:** do mês e do ano, projeção de 3 meses, comparação entre meses, PDF e planilha CSV.
 - **Do seu jeito:** tema claro, escuro ou automático, 9 temas prontos, 24 fontes, avisos, metas e orçamentos.
 

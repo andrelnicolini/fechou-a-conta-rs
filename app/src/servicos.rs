@@ -71,6 +71,7 @@ pub fn esvaziar_forms(ui: &Principal) {
     ap.set_nome("".into());
     ap.set_meta("".into());
     ap.set_prazo("".into());
+    ap.set_abertura("".into());
     ap.set_inicial("".into());
     let px = ui.global::<crate::Px>();
     px.set_nome("".into());

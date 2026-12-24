@@ -27,7 +27,7 @@ fn passos(f: &Fechamento) -> Vec<PassoFech> {
     vec![
         p(
             falta.is_empty(),
-            "📒 Saldos do 1º e do último dia",
+            "📒 Saldos do último dia",
             if falta.is_empty() {
                 "Todos os saldos digitados.".into()
             } else {

@@ -14,7 +14,8 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão (a primeira em Rust).
-const NOVIDADES: [&str; 4] = [
+const NOVIDADES: [&str; 5] = [
+    "💰 O Dashboard começa pelo dinheiro que você tem. Saldos do mês mostra se cada conta bate com o banco, os extratos têm tela própria e, do dia 1º ao 5, o app pede os saldos do mês que acabou.",
     "🦀 O Fechou a Conta! foi reescrito em Rust: agora é um programa só, sem navegador embutido por dentro.",
     "🔐 Os dados ficam cifrados no computador e só abrem com a sua senha. Esqueceu? Responda à pergunta secreta ou use o Windows Hello.",
     "💾 Os backups .fcbak também são cifrados e restauram com a senha (ou a pergunta secreta) do dia do backup.",

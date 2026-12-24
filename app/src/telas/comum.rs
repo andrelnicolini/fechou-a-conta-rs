@@ -5,13 +5,34 @@ use std::collections::HashMap;
 
 use fc_core::entidades::Dados;
 use fc_core::id::Id;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::estado::{AppEstado, Estado};
 use crate::{Principal, servicos};
 
 pub fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
+}
+
+/// As linhas novas de uma lista. Se são as mesmas (pela `chave`), só o conteúdo delas muda: recriá-las tiraria o
+/// cursor do campo em que a pessoa acabou de clicar.
+pub fn atualizar<T: Clone + PartialEq + 'static>(
+    atual: &ModelRc<T>,
+    novas: Vec<T>,
+    chave: fn(&T) -> &SharedString,
+) -> ModelRc<T> {
+    let mesmas = !novas.is_empty()
+        && atual.row_count() == novas.len()
+        && atual.iter().zip(&novas).all(|(a, b)| chave(&a) == chave(b));
+    if !mesmas {
+        return modelo(novas);
+    }
+    for (i, n) in novas.into_iter().enumerate() {
+        if atual.row_data(i).as_ref() != Some(&n) {
+            atual.set_row_data(i, n);
+        }
+    }
+    atual.clone()
 }
 
 /// Opções de uma lista de escolha: o `ComboBox` só mostra texto, então os emojis que têm ícone saem.
@@ -220,6 +241,16 @@ mod tests {
         assert!(logo_banco("Conta XP").is_some() && logo_banco("Stone").is_some());
         assert_eq!(logo_banco("Experiência"), None, "xp só como palavra");
         assert_eq!(logo_banco("Next"), None, "sem logo: fica a sigla");
+    }
+
+    #[test]
+    fn mesmas_linhas_continuam_no_mesmo_modelo() {
+        use slint::{Model, SharedString};
+        let l = |v: &[(&str, i32)]| v.iter().map(|(t, n)| (SharedString::from(*t), *n)).collect::<Vec<_>>();
+        let a = super::modelo(l(&[("a", 1), ("b", 2)]));
+        let b = super::atualizar(&a, l(&[("a", 1), ("b", 3)]), |x| &x.0);
+        assert!(a == b && a.row_data(1).unwrap().1 == 3);
+        assert!(a != super::atualizar(&a, l(&[("b", 3)]), |x| &x.0), "saiu uma linha: refaz");
     }
 
     #[test]

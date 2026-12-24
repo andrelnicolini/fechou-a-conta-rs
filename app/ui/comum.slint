@@ -151,9 +151,9 @@ export component Moldura inherits Rectangle {
     in property <color> faixa: transparent;
     Rectangle {
         x: -8px;
-        y: 2px;
+        y: 0.5px;
         width: parent.width + 16px;
-        height: parent.height - 4px;
+        height: parent.height - 1px;
         border-radius: Tema.raio;
         border-width: 1px;
         border-color: root.escolhida ? Tema.destaque : Tema.borda;
@@ -208,7 +208,7 @@ export component Cartoes inherits FlexboxLayout {
     alignment: stretch;
     for c in root.itens: Rectangle {
         horizontal-stretch: 1;
-        min-width: max(190px, valor.preferred-width + 28px, min(300px, det.preferred-width + 28px));
+        min-width: max(190px, valor.preferred-width + 28px, min(Tema.tamanho * 30, det.preferred-width + 28px));
         preferred-width: self.min-width;
         background: Tema.superficie;
         border-radius: Tema.raio;
@@ -400,6 +400,67 @@ export component Editavel inherits LineEdit {
     callback pronto(string);
     accepted => { root.pronto(self.text); }
     changed has-focus => { if !self.has-focus { root.pronto(self.text); } }
+}
+
+// Valor em reais dentro de uma linha de lista, compacto. Grava ao sair do campo ou com Enter; Esc desiste. O texto
+// segue `salvo`: recusado, volta o que estava.
+export component ValorLinha inherits Rectangle {
+    in property <string> salvo;
+    in property <string> dica;
+    in property <string> descricao;
+    callback pronto(string);
+    property <string> antes;
+    changed salvo => { campo.text = root.salvo; }
+    function gravar() {
+        let t = Mascara.completar(campo.text);
+        if t != root.salvo { root.pronto(t); }
+        campo.text = root.salvo;
+    }
+    height: Tema.tamanho * 2;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: campo.has-focus ? Tema.destaque : toque.has-hover ? Tema.apagado : Tema.borda;
+    background: Tema.fundo;
+    clip: true;
+    if campo.text == "" && !campo.has-focus: Text {
+        x: 6px;
+        width: parent.width - 12px;
+        text: root.dica;
+        color: Tema.apagado;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    toque := TouchArea { mouse-cursor: text; clicked => { campo.focus(); } }
+    campo := TextInput {
+        x: 6px;
+        width: parent.width - 12px;
+        height: 100%;
+        text: root.salvo;
+        color: Tema.texto;
+        selection-background-color: Tema.destaque;
+        selection-foreground-color: Tema.sobre-destaque;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        accessible-label: root.descricao;
+        edited => {
+            let d = Mascara.valor(root.antes, self.text);
+            root.antes = d.texto;
+            self.text = d.texto;
+            self.set-selection-offsets(d.pos, d.pos);
+        }
+        accepted => { Mascara.proximo(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                self.text = root.salvo;
+                return accept;
+            }
+            reject
+        }
+        changed has-focus => {
+            root.antes = self.text;
+            if self.has-focus { self.select-all(); } else { root.gravar(); }
+        }
+    }
 }
 
 // Data sem o calendário, para os lugares apertados: as barras entram sozinhas. Use `mudou` no lugar de `edited`.

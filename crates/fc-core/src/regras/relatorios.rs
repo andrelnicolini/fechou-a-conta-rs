@@ -401,7 +401,13 @@ pub fn fechamento(d: &Dados, m: AnoMes) -> Fechamento {
     let falta_saldo = bancos_ativos(d)
         .filter(|b| !tem_fim(&b.id))
         .map(|b| b.nome.clone())
-        .chain(d.aplic.iter().filter(|a| !tem_fim(&a.id)).map(|a| a.nome.clone()))
+        .chain(
+            // a aplicação aberta depois do mês não tem saldo nele
+            d.aplic
+                .iter()
+                .filter(|a| !tem_fim(&a.id) && a.abertura().is_none_or(|x| AnoMes::de(x) <= m))
+                .map(|a| a.nome.clone()),
+        )
         .collect();
     let no_mes = |x: NaiveDate| AnoMes::de(x) == m;
     let abertas: Vec<_> = contas_do_mes(d, m).into_iter().filter(|c| !c.paga).collect();

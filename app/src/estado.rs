@@ -39,6 +39,13 @@ pub struct AppEstado {
     assinatura: u64,
 }
 
+/// O dia de hoje. Só no build de depuração, `FC_HOJE=aaaa-mm-dd` finge outro dia.
+#[must_use]
+pub fn hoje() -> NaiveDate {
+    let teste = cfg!(debug_assertions).then(|| std::env::var("FC_HOJE").ok()).flatten();
+    teste.and_then(|t| t.parse().ok()).unwrap_or_else(|| chrono::Local::now().date_naive())
+}
+
 /// Como o original (`salvar`): só mudança fora do `cfg` conta como "mudou desde a sincronização".
 fn assinatura(d: &Dados) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -79,6 +86,8 @@ impl AppEstado {
         *self = Self { sessao, demo, ..Self::novo(dados, self.hoje) };
         // como o original ao abrir: as faturas dos cartões acompanham as compras (grava na próxima mudança)
         fc_core::regras::cartao::sincronizar_faturas(&mut self.dados, &mut crate::acesso::novo_id);
+        crate::telas::saldos::separar_parciais(&mut self.dados, self.hoje);
+        crate::telas::categorias::categorizar_aportes(&mut self.dados);
         if let Some(s) = &self.sessao {
             // não impede abrir: no pior caso o arquivo sem dono fica para a próxima vez
             let _ = s.apagar_anexos_orfaos(&self.dados);

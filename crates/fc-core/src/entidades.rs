@@ -185,6 +185,16 @@ pub struct Aplicacao {
     pub extras: Extras,
 }
 
+impl Aplicacao {
+    /// Dia da abertura (`extras.abertura`, que o original não tem); sem ele, ou se há movimento mais antigo, o do
+    /// primeiro movimento.
+    #[must_use]
+    pub fn abertura(&self) -> Option<NaiveDate> {
+        let informada = self.extras.get("abertura").and_then(|v| v.as_str()).and_then(|t| t.parse().ok());
+        self.movs.iter().map(|m| m.data).chain(informada).min()
+    }
+}
+
 /// Depósito (positivo) ou resgate (negativo).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Movimento {
@@ -192,6 +202,15 @@ pub struct Movimento {
     pub valor: Centavos,
     #[serde(flatten)]
     pub extras: Extras,
+}
+
+impl Movimento {
+    /// Rendimento (ou perda) lançado ao corrigir o saldo (`extras.rend`, que o original não tem): muda o saldo da
+    /// aplicação, mas não saiu da conta do banco.
+    #[must_use]
+    pub fn rendimento(&self) -> bool {
+        self.extras.get("rend").and_then(serde_json::Value::as_bool) == Some(true)
+    }
 }
 
 #[skip_serializing_none]
@@ -381,6 +400,15 @@ pub struct SaldoMes {
     pub fim: Option<Centavos>,
     #[serde(flatten)]
     pub extras: Extras,
+}
+
+impl SaldoMes {
+    /// O saldo digitado com o mês ainda em andamento (`extras.parcial`) e o dia em que foi (`extras.em`).
+    #[must_use]
+    pub fn parcial(&self) -> Option<(Centavos, NaiveDate)> {
+        let em = self.extras.get("em")?.as_str()?.parse().ok()?;
+        Some((serde_json::from_value(self.extras.get("parcial")?.clone()).ok()?, em))
+    }
 }
 
 /// "Meu perfil" (coleção `eu`, com um item só): dados pessoais, endereços e contatos ficam em `extras`.

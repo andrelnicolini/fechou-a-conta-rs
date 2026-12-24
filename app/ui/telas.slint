@@ -1,4 +1,4 @@
-// Gerado a partir de src/registro.rs: importa as 24 telas e mostra a tela atual.
+// Gerado a partir de src/registro.rs: importa as 25 telas e mostra a tela atual.
 import { TelaPainel } from "telas/painel.slint";
 import { TelaContas } from "telas/contas.slint";
 import { TelaPagas } from "telas/pagas.slint";
@@ -9,6 +9,7 @@ import { TelaBancos } from "telas/bancos.slint";
 import { TelaPix } from "telas/pix.slint";
 import { TelaAplic } from "telas/aplic.slint";
 import { TelaSaldos } from "telas/saldos.slint";
+import { TelaExtratos } from "telas/extratos.slint";
 import { TelaExtrato } from "telas/extrato.slint";
 import { TelaFechamento } from "telas/fechamento.slint";
 import { TelaRelatorio } from "telas/relatorio.slint";
@@ -35,6 +36,7 @@ export component Conteudo inherits Rectangle {
     if root.tela == "pix" && !Cd.ativo: TelaPix { vis: root.vis; }
     if root.tela == "aplic" && !Cd.ativo: TelaAplic { vis: root.vis; }
     if root.tela == "saldos": TelaSaldos { vis: root.vis; }
+    if root.tela == "extratos": TelaExtratos { vis: root.vis; }
     if root.tela == "extrato": TelaExtrato { vis: root.vis; }
     if root.tela == "fechamento": TelaFechamento { vis: root.vis; }
     if root.tela == "relatorio": TelaRelatorio { vis: root.vis; }

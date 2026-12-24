@@ -85,7 +85,7 @@ fn escrever(ui: &Principal, est: &Estado, trocar: Option<&str>) -> bool {
 
 fn qtd(c: &Contagem) -> String {
     format!(
-        "{} contas, {} entradas, {} bancos, {} compras no cartão, {} cofrinhos/aplicações, {} itens do extrato",
+        "{} contas, {} entradas, {} bancos, {} compras no cartão, {} aplicações, {} itens do extrato",
         c.contas, c.receb, c.bancos, c.compras, c.aplic, c.extrato
     )
 }

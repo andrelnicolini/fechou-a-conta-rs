@@ -1,4 +1,4 @@
-//! Cadastros: uma tabela só para categorias, bancos, cartões, chaves PIX, fornecedores, lojas, cofrinhos, aplicações,
+//! Cadastros: uma tabela só para categorias, bancos, cartões, chaves PIX, fornecedores, lojas, aplicações,
 //! fontes de entrada e motivos. Cada campo se edita na própria linha. As regras de cada coleção (criar, excluir, o que
 //! é válido) ficam no módulo da tela dela; aqui ficam as colunas, a leitura do que foi digitado e o desenho.
 
@@ -26,7 +26,6 @@ pub enum Cad {
     Pix,
     Fornecedores,
     Lojas,
-    Cofrinhos,
     Aplicacoes,
     Fontes,
     Motivos,
@@ -43,7 +42,6 @@ impl Cad {
             ("cartoes", "cad") => Self::Cartoes,
             ("pix", "cad") => Self::Pix,
             ("lojas", "cad") => Self::Lojas,
-            ("aplic", "cofrinhos-cad") => Self::Cofrinhos,
             ("aplic", "cad") => Self::Aplicacoes,
             ("entradas", _) => Self::Fontes,
             ("motivos", _) => Self::Motivos,
@@ -67,7 +65,9 @@ impl Cad {
             Self::Lojas => {
                 "As notas fiscais reconhecem a loja pelo CNPJ e já entram com esta categoria. Lojas novas das notas aparecem aqui sozinhas."
             }
-            Self::Cofrinhos | Self::Aplicacoes => "Aportes e resgates ficam em Consultas.",
+            Self::Aplicacoes => {
+                "Mudou o saldo aqui? A diferença entra no histórico como rendimento de hoje e a conta do banco não muda. Aportes e resgates, que saem e voltam para a conta, ficam em Consultas › Aplicações."
+            }
             Self::Fontes => {
                 "Renomear atualiza todas as entradas da fonte. Com um dia de lembrete, o Dashboard avisa enquanto a entrada do mês não for lançada."
             }
@@ -185,19 +185,15 @@ fn colunas(c: Cad, d: &Dados) -> Vec<Col> {
             col("Compras", Ler, 0.4, 5.5),
             col("Total gasto", LerValor, 1.0, 8.0),
         ],
-        Cad::Cofrinhos | Cad::Aplicacoes => {
-            let mut l = vec![nome()];
-            if c == Cad::Aplicacoes {
-                l.push(lista("Tipo", 1.2, 9.5, textos(&aplic::TIPOS)));
-            }
-            l.extend([
-                conta("Conta de origem"),
-                col("Meta", Valor, 1.0, 8.0),
-                col("Alcançar até", Mes, 0.8, 7.0),
-                col("Saldo", LerValor, 1.0, 8.0),
-            ]);
-            l
-        }
+        Cad::Aplicacoes => vec![
+            nome(),
+            lista("Tipo", 1.2, 9.5, textos(&aplic::TIPOS.map(aplic::rotulo))),
+            conta("Conta de origem"),
+            col("Abertura", Data, 0.8, 7.0),
+            col("Meta", Valor, 1.0, 8.0),
+            col("Alcançar até", Mes, 0.8, 7.0),
+            col("Saldo", Valor, 1.0, 8.0),
+        ],
         Cad::Fontes => vec![
             col("Cor", Cor, 0.0, 3.2),
             col("Ícone", Texto, 0.0, 4.0),
@@ -383,21 +379,19 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                 })
                 .collect()
         }
-        Cad::Cofrinhos | Cad::Aplicacoes => d
+        Cad::Aplicacoes => d
             .aplic
             .iter()
-            .filter(|a| aplic::cofrinho(a) == (c == Cad::Cofrinhos))
             .map(|a| {
-                let mut l = vec![txt(&a.nome)];
-                if c == Cad::Aplicacoes {
-                    l.push(entre(&aplic::TIPOS, a.tipo.as_deref()));
-                }
-                l.extend([
+                let l = vec![
+                    txt(&a.nome),
+                    entre(&aplic::TIPOS.map(aplic::rotulo), a.tipo.as_deref().map(aplic::rotulo)),
                     banco_cel(d, a.banco_id.as_ref()),
+                    txt(a.abertura().map_or_default(|x| data_br(x, "%d/%m/%Y"))),
                     valor(a.meta),
                     txt(a.prazo.map_or_default(|p| format!("{:02}/{}", p.mes, p.ano))),
-                    txt(aplic::saldo(a).to_string()),
-                ]);
+                    valor(Some(aplic::saldo(a))),
+                ];
                 linha(&a.id, &a.nome, l)
             })
             .collect(),
@@ -568,13 +562,15 @@ fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: N
                 Ok(trocar(&mut d.lojas.iter_mut().find(|l| l.id == *id).ok_or(SUMIU)?.cat_id, cat))
             }
         },
-        Cad::Cofrinhos | Cad::Aplicacoes => {
+        Cad::Aplicacoes => {
             let a = d.aplic.iter_mut().find(|a| a.id == *id).ok_or(SUMIU)?;
             Ok(match campo {
                 "Nome" => obrigatorio(&mut a.nome, t)?,
                 "Tipo" => trocar(&mut a.tipo, tipo(&aplic::TIPOS)),
                 "Conta de origem" => trocar(&mut a.banco_id, banco),
                 "Meta" => trocar(&mut a.meta, dinheiro(t)?),
+                "Abertura" => aplic::mudar_abertura(a, t, hoje)?,
+                "Saldo" => aplic::mudar_saldo(a, t, hoje)?,
                 _ => {
                     let prazo = if t.is_empty() {
                         None
@@ -754,7 +750,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             Some(Cad::Cartoes) => ui.global::<Cc>().invoke_excluir_cartao(id),
             Some(Cad::Pix) => ui.global::<Px>().invoke_excluir(id),
             Some(Cad::Lojas) => ui.global::<Lj>().invoke_excluir(id),
-            Some(Cad::Cofrinhos | Cad::Aplicacoes) => ui.global::<Ap>().invoke_excluir(id),
+            Some(Cad::Aplicacoes) => ui.global::<Ap>().invoke_excluir(id),
             None => {}
         }
     });
@@ -776,14 +772,13 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
 mod testes {
     use super::*;
 
-    const TODOS: [Cad; 10] = [
+    const TODOS: [Cad; 9] = [
         Cad::Categorias,
         Cad::Bancos,
         Cad::Cartoes,
         Cad::Pix,
         Cad::Fornecedores,
         Cad::Lojas,
-        Cad::Cofrinhos,
         Cad::Aplicacoes,
         Cad::Fontes,
         Cad::Motivos,
@@ -887,12 +882,16 @@ mod testes {
         assert_eq!(m(Cad::Cartoes, "k", "Bandeira", "", 1), Ok(true));
         assert!(m(Cad::Cartoes, "k", "Vence no dia", "32", 0).is_err());
         assert!(m(Cad::Cartoes, "k", "Limite", "abc", 0).is_err());
-        assert_eq!(m(Cad::Cofrinhos, "a0", "Meta", "1.500,00", 0), Ok(true));
-        assert_eq!(m(Cad::Cofrinhos, "a0", "Conta de origem", "", 1), Ok(true));
+        assert_eq!(m(Cad::Aplicacoes, "a0", "Meta", "1.500,00", 0), Ok(true));
+        assert_eq!(m(Cad::Aplicacoes, "a0", "Conta de origem", "", 1), Ok(true));
+        assert_eq!(m(Cad::Aplicacoes, "a0", "Abertura", "01/10/2026", 0), Ok(true));
+        assert_eq!(m(Cad::Aplicacoes, "a0", "Saldo", "50,00", 0), Ok(true));
+        assert_eq!(m(Cad::Aplicacoes, "a1", "Tipo", "", 0), Ok(true), "CDB vira cofrinho");
         assert_eq!(m(Cad::Pix, "p", "Chave", "eu@casa.com", 0), Ok(true), "o tipo acompanha a chave");
         assert_eq!(d.pix[0].tipo.as_deref(), Some("E-mail"));
         assert_eq!((d.bancos[0].nome.as_str(), d.bancos[0].tipo.as_deref()), ("Inter", Some("Poupança")));
         assert_eq!(d.favs[0].doc.as_deref(), Some("12345678909"));
+        assert_eq!((aplic::saldo(&d.aplic[0]), d.aplic[1].tipo.as_deref()), (Centavos(5_000), Some("Caixinha")));
         assert_eq!((d.aplic[0].meta, d.aplic[0].banco_id.as_ref()), (Some(Centavos(150_000)), Some(&Id("b".into()))));
         assert_eq!(cartoes::bandeira(&d.cartoes[0]), Some(0));
     }

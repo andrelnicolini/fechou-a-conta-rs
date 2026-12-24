@@ -29,7 +29,10 @@ Respostas dadas no app, uma a uma. Serve de lista do que fazer; marcar `(feito)`
 - Títulos de telas e quadros mais fortes. Animações suaves e rápidas.
 - Valores em dinheiro em negrito e com cor (a pagar vermelho, recebido verde).
 - Listas em cartões separados. Situação das contas com faixa colorida na esquerda e etiqueta (Vencida, Hoje, Paga, Em aberto).
-- Dashboard: fileira de cartões com números grandes em cima.
+- Dashboard: fileira de cartões com números grandes em cima, a partir do dinheiro que há nas contas (Tenho hoje, Falta pagar, Falta receber, Fecho o mês com). Embaixo, menor, "No mês": entradas, saídas, sobra e renda comprometida, comparadas em reais. O gráfico começa no saldo do dia 1º e só avisa quando o dinheiro acaba de verdade. Próximos vencimentos: 30 dias, com total.
+- Listas com as linhas bem juntas; Contas pagas tem o total no fim da lista.
+- Saldos do mês: conferência em dois quadros (contas e aplicações). Só se digita um saldo por mês; não bateu, o botão "Ver o extrato" leva ao extrato da conta.
+- Do dia 1º ao 5, uma janela pede os saldos do fim do mês; pode ficar para depois.
 - Gráficos em tons da cor de destaque, menos a rosca de categorias, que usa a cor de cada categoria.
 - O app é usado sempre em tela inteira e abre maximizado; na janela estreita as tabelas largas rolam para o lado.
 - Lista vazia: só uma frase.

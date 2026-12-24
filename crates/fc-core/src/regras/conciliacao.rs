@@ -1,8 +1,8 @@
 //! Regras de `conciliacao`: extrato × contas e entradas.
 
-use crate::data::{data_br, dias};
+use crate::data::{add_dias, data_br, dias};
 use crate::dinheiro::Centavos;
-use crate::entidades::{Banco, Conciliacao, Dados, EstadoAnterior};
+use crate::entidades::{Banco, Conciliacao, Conta, Dados, EstadoAnterior};
 use crate::id::Id;
 use chrono::NaiveDate;
 use serde::Serialize;
@@ -152,24 +152,63 @@ pub fn auto_conciliar(d: &mut Dados) -> usize {
     n
 }
 
-/// `saldoBanco`: saldo inicial + recebidos − pagas − aplicações até `ate`, sem o que é anterior a `data_saldo`
-/// (já está dentro do saldo inicial).
-#[must_use]
-pub fn saldo_banco(d: &Dados, b: &Banco, ate: Option<NaiveDate>) -> Centavos {
-    let ok = |x: NaiveDate| ate.is_none_or(|a| x <= a) && b.data_saldo.is_none_or(|ds| x >= ds);
+/// O que entrou (positivo) e saiu (negativo) da conta pelo app: recebidos, contas pagas, aportes e resgates, sem o que
+/// é anterior a `data_saldo` (já está dentro do saldo inicial). `dia` diz a data de uma conta paga.
+pub fn lancamentos_banco<'a>(
+    d: &'a Dados,
+    b: &'a Banco,
+    dia: fn(&Conta) -> NaiveDate,
+) -> impl Iterator<Item = (NaiveDate, Centavos)> + 'a {
+    let ok = |x: NaiveDate| b.data_saldo.is_none_or(|ds| x >= ds);
     let meu = |id: &Option<Id>| id.as_ref() == Some(&b.id);
-    let recebidos: Centavos =
-        d.receb.iter().filter(|r| r.recebido && meu(&r.banco_id) && ok(r.data)).map(|r| r.valor).sum();
-    let pagas: Centavos = d.contas.iter().filter(|c| c.paga && meu(&c.banco_id) && ok(c.venc)).map(|c| c.valor).sum();
-    let aplicado: Centavos = d
+    let recebidos =
+        d.receb.iter().filter(move |r| r.recebido && meu(&r.banco_id) && ok(r.data)).map(|r| (r.data, r.valor));
+    let pagas =
+        d.contas.iter().filter(move |c| c.paga && meu(&c.banco_id) && ok(c.venc)).map(move |c| (dia(c), -c.valor));
+    let aplicado = d
         .aplic
         .iter()
-        .filter(|a| meu(&a.banco_id))
+        .filter(move |a| meu(&a.banco_id))
         .flat_map(|a| a.movs.iter())
-        .filter(|m| ok(m.data))
-        .map(|m| m.valor)
-        .sum();
-    b.saldo_inicial + recebidos - pagas - aplicado
+        .filter(move |m| !m.rendimento() && ok(m.data))
+        .map(|m| (m.data, -m.valor));
+    recebidos.chain(pagas).chain(aplicado)
+}
+
+/// O dia em que a conta saiu do banco: o do pagamento ou, sem ele, o vencimento.
+#[must_use]
+pub fn dia_pago(c: &Conta) -> NaiveDate {
+    c.paga_em.unwrap_or(c.venc)
+}
+
+/// O dinheiro que há mesmo na conta no fim do dia `ate`: o último saldo digitado em "Saldos do mês" mais o que o app
+/// lançou depois dele; sem nenhum, parte do saldo inicial. O que já foi pago ou recebido com data depois de `hoje`
+/// conta como hoje.
+#[must_use]
+pub fn saldo_real(d: &Dados, b: &Banco, ate: NaiveDate, hoje: NaiveDate) -> Centavos {
+    // no mesmo dia, o fim de um mês vale mais que o começo digitado do outro
+    let digitado = d
+        .saldos
+        .iter()
+        .filter(|s| s.referencia == b.id)
+        .flat_map(|s| {
+            let fim = add_dias(s.mes.somar(1).primeiro_dia(), -1);
+            let inicio = s.inicio.map(|v| (add_dias(s.mes.primeiro_dia(), -1), 0, v));
+            [inicio, s.fim.map(|v| (fim, 1, v)), s.parcial().map(|(v, em)| (em, 1, v))]
+        })
+        .flatten()
+        .filter(|x| x.0 <= ate)
+        .max_by_key(|x| (x.0, x.1));
+    let depois = |x: NaiveDate| x <= ate && digitado.is_none_or(|s| x > s.0);
+    digitado.map_or(b.saldo_inicial, |s| s.2)
+        + lancamentos_banco(d, b, dia_pago).filter(|x| depois(x.0.min(hoje))).map(|x| x.1).sum()
+}
+
+/// `saldoBanco`: saldo inicial + recebidos − pagas − aplicações até `ate`.
+#[must_use]
+pub fn saldo_banco(d: &Dados, b: &Banco, ate: Option<NaiveDate>) -> Centavos {
+    let ate_o_dia = |x: &(NaiveDate, Centavos)| ate.is_none_or(|a| x.0 <= a);
+    b.saldo_inicial + lancamentos_banco(d, b, |c| c.venc).filter(ate_o_dia).map(|x| x.1).sum()
 }
 
 #[cfg(test)]

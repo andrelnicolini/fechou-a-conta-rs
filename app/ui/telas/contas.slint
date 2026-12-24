@@ -70,6 +70,9 @@ export global Ct {
     callback mudar-vista(int);
     in property <[LinhaProxima]> proximas;
     in property <[LinhaPaga]> pagas;
+    // quantas são e quanto somam, com as que ainda estão atrás de "Mostrar mais"
+    in property <int> pagas-n;
+    in property <string> pagas-total;
     in property <string> total-proximas;
     in property <string> total-proximas-valor;
     // cadastro em lote
@@ -173,8 +176,8 @@ export component Acao inherits Rectangle {
     in property <string> descricao;
     in property <length> letra: Tema.tamanho;
     callback clicked();
-    min-width: rot.preferred-width + 16px;
-    min-height: 32px;
+    min-width: rot.preferred-width + 14px;
+    min-height: Tema.tamanho * 1.6;
     border-radius: 6px;
     background: toque.pressed ? Tema.borda : toque.has-hover ? Tema.fundo : transparent;
     accessible-role: button;
@@ -201,8 +204,8 @@ export component Chip inherits Rectangle {
     HorizontalLayout {
         padding-left: 7px;
         padding-right: 7px;
-        padding-top: 3px;
-        padding-bottom: 3px;
+        padding-top: 1px;
+        padding-bottom: 1px;
         TextoIcone { txt: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; wrap: word-wrap; vertical-alignment: center; }
     }
 }
@@ -226,7 +229,6 @@ export component Situacao inherits VerticalLayout {
     in property <string> prazo;
     in property <bool> urgente;
     alignment: center;
-    spacing: 2px;
     HorizontalLayout { alignment: start; Etiqueta { texto: Sit.conta(root.sit); cor: Sit.cor(root.sit); } }
     if root.prazo != "" && root.sit != 1 && root.sit != 3: Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
 }
@@ -248,11 +250,12 @@ component Bloco inherits Rectangle {
                 if root.b.unica { Ct.abrir(root.b.id); } else { root.alternar(); }
             }
             Linha {
-                padding: 8px;
+                padding: 3px;
                 padding-left: 14px;
+                padding-right: 8px;
                 VerticalLayout {
                     horizontal-stretch: 2.6; min-width: 0; preferred-width: 0;
-                    spacing: 4px;
+                    spacing: 1px;
                     alignment: center;
                     HorizontalLayout {
                         spacing: 6px;
@@ -562,9 +565,12 @@ export component TelaContas inherits Rectangle {
                     }
                     if Ct.vista == 0: Dica { txt: "Contas em aberto, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as que faltam pagar; as pagas ficam em Contas pagas."; }
                     if Ct.vista == 1: Proximas { }
-                    for b[i] in Ct.blocos: Bloco {
-                        b: b;
-                        alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
+                    VerticalLayout {
+                        spacing: 3px;
+                        for b[i] in Ct.blocos: Bloco {
+                            b: b;
+                            alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
+                        }
                     }
                     if Ct.mais != "": Botao { texto: Ct.mais; clicked => { Ct.mostrar-mais(); } }
                     if Ct.vazio != "": TextoIcone { txt: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }

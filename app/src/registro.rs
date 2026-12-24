@@ -15,9 +15,9 @@ const fn t(id: &'static str, titulo: &'static str, icone: &'static str, passo: &
     Tela { id, titulo, icone, passo }
 }
 
-/// As 24 telas: as 22 de `docs/legado/telas.md`, "Aplicações e cofrinhos" (`data-view="aplic cofrinhos"`) e "Contas
-/// pagas", que o original não tem.
-pub const TELAS: [Tela; 24] = [
+/// As 25 telas: as 22 de `docs/legado/telas.md`, "Aplicações" (`data-view="aplic cofrinhos"`) e "Contas pagas" e
+/// "Extratos das contas", que o original não tem.
+pub const TELAS: [Tela; 25] = [
     t("painel", "Dashboard", "📊", "13e"),
     t("contas", "Contas a pagar", "🧾", "13a"),
     t("pagas", "Contas pagas", "✅", "13a"),
@@ -26,8 +26,9 @@ pub const TELAS: [Tela; 24] = [
     t("cartoes", "Cartões", "💳", "13b"),
     t("bancos", "Bancos", "🏦", "13b"),
     t("pix", "Chaves PIX", "⚡", "13b"),
-    t("aplic", "Aplicações e cofrinhos", "📈", "13b"),
-    t("saldos", "Saldos do mês (1º e último dia)", "📒", "13d"),
+    t("aplic", "Aplicações", "📈", "13b"),
+    t("saldos", "Saldos do mês", "📒", "13d"),
+    t("extratos", "Extratos das contas", "📑", "13d"),
     t("extrato", "Conciliação bancária", "🔗", "13d"),
     t("fechamento", "Fechamento do mês", "✅", "13g"),
     t("relatorio", "Relatório do mês", "📑", "13e"),
@@ -97,7 +98,6 @@ pub const MENU: [(&str, &str, &[Item]); 9] = [
             i("cartoes", "con", "💳", "Faturas dos cartões"),
             i("bancos", "con", "🏦", "Saldos dos bancos"),
             i("pix", "con", "⚡", "Chaves PIX"),
-            i("aplic", "cofrinhos", "🐷", "Cofrinhos"),
             i("aplic", "con", "📈", "Aplicações"),
         ],
     ),
@@ -105,7 +105,8 @@ pub const MENU: [(&str, &str, &[Item]); 9] = [
         "Movimento",
         "🔁",
         &[
-            i("saldos", "", "📒", "Saldos do mês (1º e último dia)"),
+            i("saldos", "", "📒", "Saldos do mês"),
+            i("extratos", "", "📑", "Extratos das contas"),
             i("extrato", "", "🔗", "Conciliação bancária"),
             i("fechamento", "", "✅", "Fechamento do mês"),
         ],
@@ -140,7 +141,6 @@ pub const MENU: [(&str, &str, &[Item]); 9] = [
             i("pix", "cad", "⚡", "Chaves PIX"),
             i("bancos", "fornecedores-cad", "👥", "Fornecedores (quem eu pago)"),
             i("lojas", "cad", "🏪", "Estabelecimentos"),
-            i("aplic", "cofrinhos-cad", "🐷", "Cofrinhos"),
             i("aplic", "cad", "📈", "Aplicações"),
             i("entradas", "", "💰", "Fontes de entrada"),
             i("motivos", "", "💸", "Motivos de desconto"),
@@ -168,7 +168,6 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<(&'static str, &'static str, &'
         "bancos" if vis == "fornecedores-cad" => ("➕ Novo fornecedor", "", "favorecido"),
         "bancos" => ("➕ Nova conta bancária", "", "bancos"),
         "pix" => ("➕ Nova chave", "", "pix"),
-        "aplic" if vis.starts_with("cofrinhos") => ("➕ Novo cofrinho", "", "aplic"),
         "aplic" => ("➕ Nova aplicação", "", "aplic"),
         "lojas" => ("➕ Novo estabelecimento", "", "lojas"),
         // só pedem o nome; o resto se preenche na lista

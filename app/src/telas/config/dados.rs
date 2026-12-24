@@ -115,7 +115,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         ("Notas e documentos", d.contas.iter().filter(|c| eh_doc(c)).count().to_string()),
         ("Comprovantes anexados", s.and_then(Sessao::qtd_anexos).map_or_else(|| "—".into(), |n| n.to_string())),
         ("Extrato importado", format!("{} lançamento(s)", d.extrato.len())),
-        ("Cofrinhos e aplicações", d.aplic.len().to_string()),
+        ("Aplicações", d.aplic.len().to_string()),
         ("Tamanho dos dados (cifrados)", s.and_then(Sessao::tamanho).map_or_else(|| "—".into(), tamanho)),
         ("Perfil", s.map_or_else(|| "Dados de exemplo".into(), |s| s.perfil().to_owned())),
     ];

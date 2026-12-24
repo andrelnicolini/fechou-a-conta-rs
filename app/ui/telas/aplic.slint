@@ -1,12 +1,13 @@
-// Tela "Aplicações" e "Cofrinhos" (renderAplic no notebook): cartões, o cadastro e um cartão por aplicação com o
-// anel da meta; "Aportar, resgatar e meta" abre o plano, o movimento, a meta com o prazo e os movimentos.
+// Tela "Aplicações" (renderAplic no notebook), com os cofrinhos: um cartão por aplicação com o anel da meta;
+// "Movimentar e editar" abre o plano, o movimento, o saldo, a abertura, a meta com o prazo e os movimentos.
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData, Editavel } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData, Editavel, ValorLinha } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
-export struct LinhaMov { texto: string, valor: string, neg: bool }
+// i: a posição em `movs`
+export struct LinhaMov { i: int, texto: string, valor: string, neg: bool }
 
 // arco: comandos do Path do anel ("" sem meta); plano-nivel: 0 normal, 1 alcançada, 2 prazo vencido
 export struct LinhaAplic {
@@ -14,6 +15,9 @@ export struct LinhaAplic {
     nome: string,
     sub: string,
     saldo: string,
+    // sem o "R$", para editar
+    saldo-num: string,
+    abertura: string,
     meta-txt: string,
     alcancou: bool,
     arco: string,
@@ -27,7 +31,6 @@ export struct LinhaAplic {
 
 export global Ap {
     in property <[Resumo]> cards;
-    in property <bool> cofre;
     in property <[string]> bancos;
     in property <[LinhaAplic]> linhas;
     in-out property <string> aberto;
@@ -37,15 +40,18 @@ export global Ap {
     in-out property <int> banco;
     in-out property <string> meta;
     in-out property <string> prazo;
+    in-out property <string> abertura;
     in-out property <string> inicial;
     callback adicionar();
     in property <string> hoje;
     // id, valor, data, 1 aporte ou -1 resgate
     callback mover(string, string, string, int);
-    // id, "meta" ou "prazo", texto
+    // id, "saldo", "abertura", "meta" ou "prazo", texto
     callback mudar(string, string, string);
+    // id, posição do movimento
+    callback excluir-mov(string, int);
     callback excluir(string);
-    out property <[string]> tipos: ["CDB", "Tesouro Direto", "Poupança", "Fundo", "Outro"];
+    in property <[string]> tipos;
 }
 
 component Anel inherits Rectangle {
@@ -105,8 +111,8 @@ component Cofre inherits Rectangle {
         HorizontalLayout {
             alignment: start;
             Acao {
-                texto: (root.aberto ? "▼ " : "▶ ") + "Aportar, resgatar e meta";
-                descricao: "Aportar, resgatar e meta de " + root.a.nome;
+                texto: (root.aberto ? "▼ " : "▶ ") + "Movimentar e editar";
+                descricao: "Movimentar e editar " + root.a.nome;
                 clicked => { Ap.aberto = root.aberto ? "" : root.a.id; }
             }
         }
@@ -132,6 +138,33 @@ component Cofre inherits Rectangle {
                     }
                     Acao { texto: "➕ Aportar"; descricao: "Aportar em " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, data.text, 1); } }
                     Acao { texto: "➖ Resgatar"; descricao: "Resgatar de " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, data.text, -1); } }
+                }
+            }
+            if !Tema.discreto: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    spacing: 3px;
+                    Text { text: "Saldo de hoje"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
+                    ValorLinha {
+                        salvo: root.a.saldo-num;
+                        descricao: "Saldo de hoje de " + root.a.nome;
+                        pronto(t) => { Ap.mudar(root.a.id, "saldo", t); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0;
+                    spacing: 3px;
+                    Text { text: "Abertura"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
+                    TextoData {
+                        min-width: 0;
+                        preferred-width: 0;
+                        text: root.a.abertura;
+                        accessible-label: "Data de abertura de " + root.a.nome;
+                        pronto(t) => { Ap.mudar(root.a.id, "abertura", t); }
+                    }
                 }
             }
             HorizontalLayout {
@@ -168,10 +201,10 @@ component Cofre inherits Rectangle {
             }
             TextoIcone { txt: "Movimentos (" + root.a.movs.length + ")"; color: Tema.apagado; font-weight: 600; }
             for m in root.a.movs: HorizontalLayout {
-                alignment: start;
                 spacing: 6px;
-                TextoIcone { txt: m.texto; color: Tema.apagado; }
-                Dinheiro { valor: m.valor; horizontal-alignment: left; color: m.neg ? Tema.negativo : Tema.destaque; }
+                TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: m.texto; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+                Dinheiro { valor: m.valor; vertical-alignment: center; color: m.neg ? Tema.negativo : Tema.destaque; }
+                Acao { width: 34px; texto: "🗑️"; descricao: "Excluir o movimento de " + m.texto; clicked => { Ap.excluir-mov(root.a.id, m.i); } }
             }
         }
     }
@@ -190,7 +223,7 @@ export component TelaAplic inherits Rectangle {
             alignment: start;
             if Ap.cards.length > 0: Cartoes { itens: Ap.cards; }
             if Ap.linhas.length == 0: TextoIcone {
-                txt: Ap.cofre ? "Nenhum cofrinho cadastrado." : "Nenhuma aplicação cadastrada.";
+                txt: "Nenhuma aplicação nem cofrinho cadastrado.";
                 color: Tema.apagado;
             }
             FlexboxLayout {

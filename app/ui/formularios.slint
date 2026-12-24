@@ -13,6 +13,7 @@ import { Ap } from "telas/aplic.slint";
 import { Px } from "telas/pix.slint";
 import { Lj } from "telas/lojas.slint";
 import { Cd } from "telas/cadastros.slint";
+import { Sd } from "telas/saldos.slint";
 
 component Rodape inherits HorizontalLayout {
     in property <string> salvar: "Adicionar";
@@ -292,18 +293,22 @@ component FormFavorecido inherits Janela {
 }
 
 component FormAplic inherits Janela {
-    titulo: Ap.cofre ? "🐷 Novo cofrinho" : "📈 Nova aplicação";
+    titulo: "📈 Nova aplicação";
     cancelar => { Form.aberto = ""; }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Ap.nome; placeholder-text: "Ex.: Reserva de emergência"; } }
-        if !Ap.cofre: Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
+        Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
         Campo { horizontal-stretch: 2; rotulo: "Conta de origem"; ComboBox { model: Ap.bancos; current-index <=> Ap.banco; } }
     }
     Linha {
-        Campo { rotulo: "Meta (R$, opcional)"; erro-se: "Escreva a meta"; CampoValor { text <=> Ap.meta; } }
-        Campo { rotulo: "Alcançar a meta até (opcional)"; erro-se: "Escreva o prazo"; TextoData { mes: true; text <=> Ap.prazo; accepted => { Mascara.proximo(); } } }
-        Campo { rotulo: "Valor inicial (R$)"; erro-se: "Escreva o valor inicial"; CampoValor { text <=> Ap.inicial; accepted => { Ap.adicionar(); } } }
+        Campo { rotulo: "Data de abertura"; erro-se: "A abertura"; CampoData { text <=> Ap.abertura; } }
+        Campo { rotulo: "Valor na abertura (R$)"; erro-se: "Escreva o valor inicial"; CampoValor { text <=> Ap.inicial; } }
     }
+    Linha {
+        Campo { rotulo: "Meta (R$, opcional)"; erro-se: "Escreva a meta"; CampoValor { text <=> Ap.meta; } }
+        Campo { rotulo: "Alcançar a meta até (opcional)"; erro-se: "Escreva o prazo"; TextoData { mes: true; text <=> Ap.prazo; accepted => { Ap.adicionar(); } } }
+    }
+    Dica { txt: "O valor da abertura sai da conta de origem nesse dia (se for antes do dia do saldo inicial da conta, já está descontado nele). Depois, o saldo se corrige em Cadastros › Aplicações."; }
     Rodape { ok => { Ap.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
@@ -344,6 +349,37 @@ component FormNome inherits Janela {
     Rodape { ok => { Cd.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
+// abre sozinha do dia 1º ao dia 5 (saldos::perguntar)
+component FormSaldos inherits Janela {
+    titulo: "📒 Saldos do fim de " + Sd.fins-mes;
+    largura: 640px;
+    cancelar => { Form.aberto = ""; }
+    Dica { txt: "Digite quanto cada conta e aplicação tinha em " + Sd.fins-dia + ". O que ficar em branco o app pede de novo quando você voltar, até o dia 5. Nas aplicações, a diferença entra como rendimento."; }
+    if Form.erro != "": TextoIcone { txt: Form.erro; color: Tema.negativo; wrap: word-wrap; }
+    for s[i] in Sd.fins: Linha {
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            alignment: center;
+            TextoIcone { txt: s.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+            TextoIcone { txt: s.tipo + " · no app: " + (Tema.discreto ? "R$ •••" : s.app); color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
+        }
+        CampoValor {
+            width: 170px;
+            text <=> s.texto;
+            accessible-label: "Saldo de " + s.nome + " em " + Sd.fins-dia;
+            init => { if i == 0 { self.focus(); } }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 10px;
+        Botao { texto: "Deixar para depois"; clicked => { root.cancelar(); } }
+        Botao { texto: "Salvar"; primario: true; clicked => { Sd.salvar-fins(); } }
+    }
+}
+
 export component Formularios inherits Rectangle {
     if Form.aberto == "contas": FormConta { }
     if Form.aberto == "receb": FormReceb { }
@@ -356,4 +392,5 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "pix": FormPix { }
     if Form.aberto == "lojas": FormLoja { }
     if Form.aberto == "nome": FormNome { }
+    if Form.aberto == "saldos": FormSaldos { }
 }

@@ -2,9 +2,10 @@
 //! contas da categoria ficam "Sem categoria").
 
 use fc_core::data::MESES;
-use fc_core::entidades::{Categoria, Dados, Extras};
+use fc_core::entidades::{Categoria, Conta, Dados, Extras};
 use fc_core::id::Id;
 use fc_core::regras::analises::gasto_cat;
+use fc_core::regras::categorizacao::{eh_aporte, sem_acento, sugerir_cat};
 use slint::ComponentHandle;
 
 use super::comum::gravar;
@@ -36,6 +37,40 @@ pub fn adicionar(d: &mut Dados, nome: &str, id: Id) -> Result<(), String> {
         extras: Extras::default(),
     });
     Ok(())
+}
+
+/// Categoria que o app cria para o dinheiro que sai do banco para uma aplicação.
+const APORTE: &str = "Aporte de aplicação";
+
+/// Conta paga sem categoria que é aporte, pela descrição dela ou pela do extrato ligado a ela, ganha a que a pessoa já
+/// usa para isso ou "Aporte de aplicação". Vale também para as que entraram antes de o app fazer isso.
+pub fn categorizar_aportes(d: &mut Dados) {
+    let do_extrato: Vec<Id> = d
+        .extrato
+        .iter()
+        .filter(|l| eh_aporte(&l.desc))
+        .filter_map(|l| l.conc.as_ref().filter(|c| c.tipo == "conta").map(|c| c.id.clone()))
+        .collect();
+    let e_aporte = |c: &Conta| c.paga && c.cat_id.is_none() && (eh_aporte(&c.desc) || do_extrato.contains(&c.id));
+    let achadas: Vec<usize> = (0..d.contas.len()).filter(|i| e_aporte(&d.contas[*i])).collect();
+    for i in achadas {
+        let cat = sugerir_cat(d, &d.contas[i].desc).unwrap_or_else(|| cat_aporte(d));
+        d.contas[i].cat_id = Some(cat);
+    }
+}
+
+/// "Aporte de aplicação", criada na primeira vez.
+fn cat_aporte(d: &mut Dados) -> Id {
+    if let Some(c) = d.cats.iter().find(|c| sem_acento(&c.nome) == sem_acento(APORTE)) {
+        return c.id.clone();
+    }
+    let id = crate::acesso::novo_id();
+    if adicionar(d, APORTE, id.clone()).is_ok()
+        && let Some(c) = d.cats.last_mut()
+    {
+        c.icone = Some("📈".into());
+    }
+    id
 }
 
 /// `excluirCat` depois do "sim": as contas da categoria ficam sem categoria.
@@ -83,6 +118,28 @@ pub fn ao_excluir(ui: &Principal, est: &Estado, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aporte_sem_categoria_ganha_a_dele() {
+        let mut d = Dados::default();
+        let venc = "2026-12-10".parse().unwrap();
+        for (i, desc) in ["APLICACAO CDB", "Transferência", "Padaria", "Aplicação futura"].iter().enumerate() {
+            let mut c = Conta::nova(Id(i.to_string()), (*desc).into(), fc_core::dinheiro::Centavos(100), venc);
+            c.paga = i != 3;
+            d.contas.push(c);
+        }
+        // a transferência é aporte pelo que o banco escreveu no extrato
+        d.extrato.push(
+            serde_json::from_value(serde_json::json!({ "id": "l", "data": "2026-12-10", "desc": "APLIC PORQUINHO",
+                "valor": -1, "conc": { "tipo": "conta", "id": "1" } }))
+            .unwrap(),
+        );
+        categorizar_aportes(&mut d);
+        categorizar_aportes(&mut d);
+        assert_eq!((d.cats.len(), d.cats[0].nome.as_str()), (1, APORTE), "cria uma vez só");
+        let com: Vec<_> = d.contas.iter().map(|c| c.cat_id.is_some()).collect();
+        assert_eq!(com, [true, true, false, false]);
+    }
 
     #[test]
     fn categorias_criar_e_excluir() {

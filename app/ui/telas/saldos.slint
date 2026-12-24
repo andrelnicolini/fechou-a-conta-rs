@@ -1,31 +1,50 @@
-// Tela "Saldos do mês (1º e último dia)" (renderSaldos): digita o saldo do banco no dia 1 e no último dia; o app
-// mostra a variação, o que entrou e saiu pelo app e o rendimento (ou a diferença).
+// Tela "Saldos do mês" (renderSaldos, refeita) em dois quadros: nas contas bancárias, se o app bate com o banco; nas
+// aplicações, quanto rendeu. A lógica fica em src/telas/saldos.rs.
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro, Moldura, Editavel } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, ValorLinha } from "../comum.slint";
 import { Painel, Linha, Dica } from "contas.slint";
 
-// nivel: 0 banco, 1 cofrinho ou investimento, 2 título de grupo; sinal do rendimento: 1, -1 ou 0
+// livre: o começo do mês pode ser digitado (inicio vazio = vale inicio-app); fechado: o mês não começou
+// tom: 1 bate ou rendeu, -1 não bate ou perdeu, 0 falta digitar
 export struct LinhaSaldo {
     id: string,
     nome: string,
     tipo: string,
-    nivel: int,
     inicio: string,
-    dica: string,
-    fim: string,
-    variacao: string,
-    mov: string,
-    rend: string,
-    sinal: int,
+    inicio-app: string,
+    livre: bool,
+    entrou: string,
+    saiu: string,
+    deveria: string,
+    saldo: string,
+    em: string,
+    fechado: bool,
+    sit: string,
+    tom: int,
 }
+
+// uma linha da janela do dia 1º; app: o saldo pelas contas do app
+export struct LinhaFim { id: string, nome: string, tipo: string, app: string, texto: string }
 
 export global Sd {
     in property <[Resumo]> cards;
-    in property <[LinhaSaldo]> linhas;
+    in property <[LinhaSaldo]> contas;
+    in property <[LinhaSaldo]> aplics;
     in property <string> largo;
+    // "No banco hoje" ou "No banco em 31/12"
+    in property <string> titulo-saldo;
+    // dd/mm do saldo pedido: outro dia na linha quer dizer que foi digitado antes
+    in property <string> hoje;
+    // id, "inicio" ou "saldo", texto
     callback mudar(string, string, string);
+    callback extrato(string);
+    // a janela do dia 1º
+    in property <string> fins-mes;
+    in property <string> fins-dia;
+    in property <[LinhaFim]> fins;
+    callback salvar-fins();
 }
 
 component Cab inherits TextoIcone {
@@ -36,96 +55,127 @@ component Cab inherits TextoIcone {
     vertical-alignment: bottom;
 }
 
+component Quadro inherits Painel {
+    in property <string> titulo;
+    in property <string> dica;
+    in property <bool> aplic;
+    in property <[LinhaSaldo]> linhas;
+    m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
+    m-nome := TextoIcone { visible: false; txt: Sd.largo; font-weight: 700; }
+    property <length> w-valor: m-valor.preferred-width;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 6px;
+        TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.15; font-weight: 700; }
+        Dica { txt: root.dica; }
+        VerticalLayout {
+            Linha {
+                padding-top: 6px;
+                padding-bottom: 4px;
+                Cab { horizontal-stretch: 2; min-width: max(m-nome.preferred-width, Tema.tamanho * 8); txt: root.aplic ? "Aplicação" : "Conta"; }
+                Cab { width: root.w-valor; txt: "Começou com"; horizontal-alignment: right; }
+                Cab { width: root.w-valor; txt: root.aplic ? "Aportes" : "Entrou"; horizontal-alignment: right; }
+                Cab { width: root.w-valor; txt: root.aplic ? "Resgates" : "Saiu"; horizontal-alignment: right; }
+                if !root.aplic: Cab { width: root.w-valor; txt: "Deveria ter"; horizontal-alignment: right; }
+                Cab { width: root.w-valor; txt: root.aplic ? "Saldo" : Sd.titulo-saldo; horizontal-alignment: right; }
+                Cab { horizontal-stretch: root.aplic ? 1 : 2; min-width: Tema.tamanho * (root.aplic ? 8 : 14); txt: root.aplic ? "Rendeu" : "Situação"; horizontal-alignment: root.aplic ? right : left; }
+            }
+            for s in root.linhas: VerticalLayout {
+                Rectangle { height: 1px; background: Tema.borda; }
+                Linha {
+                    padding-top: Tema.linha;
+                    padding-bottom: Tema.linha;
+                    VerticalLayout {
+                        horizontal-stretch: 2;
+                        min-width: max(m-nome.preferred-width, Tema.tamanho * 8);
+                        preferred-width: 0;
+                        alignment: center;
+                        TextoIcone { txt: s.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                        TextoIcone { txt: s.tipo; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
+                    }
+                    VerticalLayout {
+                        width: root.w-valor;
+                        alignment: center;
+                        if s.livre && !Tema.discreto: ValorLinha {
+                            salvo: s.inicio;
+                            dica: s.inicio-app;
+                            descricao: "Saldo no começo do mês de " + s.nome;
+                            pronto(t) => { Sd.mudar(s.id, "inicio", t); }
+                        }
+                        if !s.livre || Tema.discreto: Dinheiro { valor: "R$ " + s.inicio-app; }
+                    }
+                    Dinheiro { width: root.w-valor; valor: s.entrou; vertical-alignment: center; }
+                    Dinheiro { width: root.w-valor; valor: s.saiu; vertical-alignment: center; }
+                    if !root.aplic: Dinheiro { width: root.w-valor; valor: s.deveria; font-weight: 700; vertical-alignment: center; }
+                    VerticalLayout {
+                        width: root.w-valor;
+                        alignment: center;
+                        if !s.fechado && !Tema.discreto: ValorLinha {
+                            salvo: s.saldo;
+                            dica: "digite";
+                            descricao: "Saldo de " + s.nome;
+                            pronto(t) => { Sd.mudar(s.id, "saldo", t); }
+                        }
+                        if s.fechado || Tema.discreto: Dinheiro { valor: s.saldo == "" ? "—" : "R$ " + s.saldo; }
+                        if s.saldo != "" && s.em != Sd.hoje: Text { text: "em " + s.em; color: Tema.apagado; font-size: Tema.tamanho * 0.85; horizontal-alignment: right; }
+                    }
+                    if root.aplic: Dinheiro {
+                        horizontal-stretch: 1;
+                        min-width: Tema.tamanho * 8;
+                        valor: s.sit;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        color: s.tom > 0 ? #16a34a : s.tom < 0 ? Tema.negativo : Tema.texto;
+                    }
+                    if !root.aplic: HorizontalLayout {
+                        horizontal-stretch: 2;
+                        min-width: Tema.tamanho * 14;
+                        preferred-width: 0;
+                        spacing: 8px;
+                        TextoIcone {
+                            horizontal-stretch: 1;
+                            min-width: 0;
+                            preferred-width: 0;
+                            txt: Tema.discreto && s.tom < 0 ? "Não bate" : s.sit;
+                            color: s.tom > 0 ? #16a34a : s.tom < 0 ? Tema.negativo : Tema.apagado;
+                            font-weight: s.tom == 0 ? 400 : 700;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if s.tom < 0: VerticalLayout {
+                            alignment: center;
+                            Botao { texto: "Ver o extrato"; descricao: "Ver o extrato de " + s.nome; clicked => { Sd.extrato(s.id); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component TelaSaldos inherits Rectangle {
     in property <string> vis;
-    m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
-    m-nome := TextoIcone { visible: false; txt: "      " + Sd.largo; font-weight: 700; }
-    m-campo := Text { visible: false; text: "00.000,00 (mês anterior)"; }
-    property <length> w-valor: m-valor.preferred-width;
-    property <length> w-campo: m-campo.preferred-width + 28px;
     ScrollView {
         VerticalLayout {
             padding: 28px;
             spacing: 16px;
             alignment: start;
-            Cartoes { itens: Sd.cards; }
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 12px;
-                    Dica {
-                        txt: "Digite o saldo que o banco mostra no primeiro e no último dia do mês escolhido no topo. Se o dia 1 ficar vazio, vale o último dia do mês anterior. Rendimento = saldo final − saldo inicial − o que entrou e saiu pelo app no mês (nos investimentos: aportes e resgates).";
-                    }
-                    if Sd.linhas.length == 0: Text {
-                        text: "Cadastre suas contas bancárias primeiro (Cadastros › Contas bancárias).";
-                        color: Tema.apagado;
-                        wrap: word-wrap;
-                    }
-                    if Sd.linhas.length > 0: VerticalLayout {
-                        spacing: 0;
-                        Linha {
-                            padding-bottom: 6px;
-                            Cab { horizontal-stretch: 2; min-width: m-nome.preferred-width; txt: "Banco / aplicação"; }
-                            Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 8; txt: "Tipo"; }
-                            Cab { width: root.w-campo; txt: "Saldo no dia 1"; }
-                            Cab { width: root.w-campo; txt: "Saldo no último dia"; }
-                            Cab { width: root.w-valor; txt: "Variação"; horizontal-alignment: right; }
-                            Cab { width: root.w-valor; txt: "Movimento no app"; horizontal-alignment: right; }
-                            Cab { width: root.w-valor; txt: "Rendimento / diferença"; horizontal-alignment: right; }
-                        }
-                        for s in Sd.linhas: Rectangle {
-                            Moldura { }
-                            VerticalLayout {
-                            if s.nivel == 2: TextoIcone {
-                                txt: s.nome;
-                                color: Tema.texto;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                                min-height: 32px;
-                            }
-                            if s.nivel != 2: Linha {
-                                padding-top: Tema.linha;
-                                padding-bottom: Tema.linha;
-                                TextoIcone {
-                                    horizontal-stretch: 2;
-                                    min-width: m-nome.preferred-width;
-                                    preferred-width: 0;
-                                    // cofrinho e investimento recuados embaixo do banco
-                                    txt: (s.nivel == 1 ? "      " : "") + s.nome;
-                                    color: s.nivel == 1 ? Tema.apagado : Tema.texto;
-                                    font-weight: s.nivel == 0 ? 700 : 400;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
-                                }
-                                TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 8; preferred-width: 0; txt: s.tipo; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-                                Editavel {
-                                    width: root.w-campo;
-                                    text <=> s.inicio;
-                                    placeholder-text: s.dica;
-                                    accessible-label: "Saldo no dia 1 de " + s.nome;
-                                    pronto(t) => { Sd.mudar(s.id, "inicio", t); }
-                                }
-                                Editavel {
-                                    width: root.w-campo;
-                                    text <=> s.fim;
-                                    placeholder-text: "R$";
-                                    accessible-label: "Saldo no último dia de " + s.nome;
-                                    pronto(t) => { Sd.mudar(s.id, "fim", t); }
-                                }
-                                Dinheiro { width: root.w-valor; valor: s.variacao; vertical-alignment: center; }
-                                Dinheiro { width: root.w-valor; valor: s.mov; vertical-alignment: center; }
-                                Dinheiro {
-                                    width: root.w-valor;
-                                    valor: s.rend;
-                                    font-weight: 700;
-                                    vertical-alignment: center;
-                                    color: s.sinal > 0 ? #16a34a : s.sinal < 0 ? Tema.negativo : Tema.texto;
-                                }
-                            }
-                            }
-                        }
-                    }
-                }
+            if Sd.cards.length > 0: Cartoes { itens: Sd.cards; }
+            if Sd.contas.length == 0 && Sd.aplics.length == 0: TextoIcone {
+                txt: "Cadastre suas contas bancárias primeiro (Cadastros › Contas bancárias).";
+                color: Tema.apagado;
+                wrap: word-wrap;
+            }
+            if Sd.contas.length > 0: Quadro {
+                titulo: "🏦 Contas bancárias: o app bate com o banco?";
+                dica: "Digite o saldo que o banco mostra. “Deveria ter” é o começo do mês, mais o que entrou, menos o que saiu pelos lançamentos do app. Se não bater, faltou lançar alguma coisa.";
+                linhas: Sd.contas;
+            }
+            if Sd.aplics.length > 0: Quadro {
+                titulo: "📈 Aplicações e cofrinhos: quanto rendeu?";
+                dica: "Digite o saldo que a aplicação mostra. O que passar dos aportes e resgates entra como rendimento, sem mexer na conta do banco.";
+                aplic: true;
+                linhas: Sd.aplics;
             }
         }
     }

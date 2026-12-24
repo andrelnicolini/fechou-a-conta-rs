@@ -123,6 +123,20 @@ export component TelaPagas inherits Rectangle {
                         for l in Ct.pagas: LinhaLista { l: l; detalhes: root.detalhes; acoes: root.acoes; }
                     }
                     if Ct.mais != "": Botao { texto: Ct.mais; clicked => { Ct.mostrar-mais(); } }
+                    if Ct.pagas.length > 0: VerticalLayout {
+                        spacing: 6px;
+                        Rectangle { height: 2px; background: Tema.borda; }
+                        // as mesmas colunas da lista, para o total cair embaixo dos valores
+                        Linha {
+                            Celula { horizontal-stretch: 2.1; min-width: Larg.conta; txt: "Total pago (" + Ct.pagas-n + ")"; color: Tema.texto; font-weight: 700; }
+                            if root.detalhes: Titulo { horizontal-stretch: 1.5; min-width: Larg.cat; }
+                            if root.detalhes: Titulo { horizontal-stretch: 1.05; min-width: Larg.banco; }
+                            if root.detalhes: Titulo { horizontal-stretch: 1; min-width: Larg.data; }
+                            Titulo { horizontal-stretch: 1; min-width: Larg.data; }
+                            Dinheiro { horizontal-stretch: 1.05; min-width: Larg.valor; preferred-width: 0; valor: Ct.pagas-total; font-weight: 800; font-size: Tema.tamanho * 1.15; vertical-alignment: center; }
+                            if root.acoes: Rectangle { horizontal-stretch: 0; min-width: Larg.acoes; }
+                        }
+                    }
                     if Ct.vazio != "": TextoIcone { txt: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
                 }
             }

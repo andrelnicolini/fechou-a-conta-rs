@@ -9,23 +9,16 @@ import { Avatar } from "cfg-eu.slint";
 
 // acao: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
 export struct AvisoPn { icone: string, texto: string, botao: string, acao: string }
-// tom: 1 bom, -1 ruim, 0 neutro; spark: caminho na caixa 120 × 34 e (px, py) o ponto final em frações;
-// medida: % da renda comprometida (-1 = sem medida), com as marcas lim e lim2
+// tom: 1 bom, -1 ruim, 0 neutro
 export struct Tile {
     rot: string,
     valor: string,
+    dinheiro: bool,
     neg: bool,
     var: string,
     tom: int,
-    spark: string,
-    cor: color,
-    px: float,
-    py: float,
     extra: string,
     extra-tom: int,
-    medida: float,
-    lim: float,
-    lim2: float,
 }
 // pos: fração (0 = topo ou esquerda, 1 = base ou direita)
 export struct Marca { pos: float, texto: string }
@@ -51,7 +44,6 @@ export global Pn {
     in-out property <int> aba;
     in-out property <bool> avisos-abertos;
     in property <VerPn> ver;
-    in property <bool> bi-primeiro: true;
     in property <[string]> detalhes;
     in property <[AvisoPn]> avisos;
     in property <[Tile]> tiles;
@@ -64,13 +56,15 @@ export global Pn {
     in property <float> fluxo-hoje: -1;
     in property <string> fluxo-fim;
     in property <bool> fluxo-fim-neg;
-    in property <bool> fluxo-neg;
+    in property <string> fluxo-aviso;
     in property <bool> fluxo-vazio: true;
     in property <bool> rosca-vazia;
     in property <string> rosca-aviso;
     in property <[Fatia]> fatias;
     in property <[Prox]> proximos;
     in property <int> prox-mais;
+    in property <string> prox-pagar;
+    in property <string> prox-receber;
     in property <[Coluna]> meses;
     in property <[Marca]> meses-eixo;
     in property <[Barra]> categorias;
@@ -121,103 +115,47 @@ component LinhaAviso inherits HorizontalLayout {
     if a.botao != "": Acao { texto: a.botao; descricao: a.botao + ": " + a.texto; clicked => { Pn.acao(a.acao); } }
 }
 
-// notebook: uma faixa com o aviso mais urgente; o resto abre num clique
+// os três avisos mais urgentes; o resto abre num clique
 component BlocoAvisos inherits Painel {
     property <int> n: Pn.avisos.length;
     VerticalLayout {
-        padding: 12px;
-        spacing: 6px;
-        if root.n > 0: LinhaAviso { a: Pn.avisos[0]; }
-        if Pn.avisos-abertos: VerticalLayout {
-            spacing: 6px;
-            for a[i] in Pn.avisos: VerticalLayout {
-                if i > 0: LinhaAviso { a: a; }
-            }
+        padding: 10px;
+        for a[i] in Pn.avisos: VerticalLayout {
+            if i < 3 || Pn.avisos-abertos: LinhaAviso { a: a; }
         }
-        if root.n > 1: HorizontalLayout {
+        if root.n > 3: HorizontalLayout {
             alignment: start;
             Acao {
-                texto: Pn.avisos-abertos ? "Fechar ▲" : "+" + (root.n - 1) + " aviso(s) ▼";
+                texto: Pn.avisos-abertos ? "Fechar ▲" : "+" + (root.n - 3) + " aviso(s) ▼";
                 clicked => { Pn.avisos-abertos = !Pn.avisos-abertos; }
             }
         }
     }
 }
 
-component TileBi inherits Painel {
-    in property <Tile> t;
-    min-width: 200px;
-    horizontal-stretch: 1;
-    VerticalLayout {
-        padding: 14px;
-        spacing: 6px;
-        TextoIcone { txt: t.rot; color: Tema.apagado; wrap: word-wrap; }
-        HorizontalLayout {
-            spacing: 8px;
-            TextoIcone {
-                txt: Tema.discreto && t.medida < 0 && t.spark != "" ? "R$ •••" : t.valor;
-                font-size: Tema.tamanho * 1.5;
-                font-weight: 700;
-                color: t.neg ? Tema.negativo : Tema.texto;
-                vertical-alignment: center;
-            }
-            if t.spark != "": Rectangle {
-                width: 96px;
-                height: 34px;
-                Path {
-                    width: parent.width;
-                    height: parent.height;
-                    viewbox-width: 120;
-                    viewbox-height: 34;
-                    fit: fill;
-                    commands: t.spark;
-                    stroke: t.cor;
-                    stroke-width: 2px;
-                }
-                Rectangle {
-                    x: t.px * parent.width - 4px;
-                    y: t.py * parent.height - 4px;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: t.cor;
-                }
-            }
-        }
-        if t.medida >= 0: Rectangle {
-            height: 10px;
-            border-radius: 5px;
-            background: Tema.borda;
-            Rectangle {
-                x: 0;
-                width: parent.width * t.medida / 100;
-                border-radius: 5px;
-                background: t.extra-tom > 0 ? #16a34a : t.extra-tom < 0 ? Tema.negativo : #f59e0b;
-            }
-            Rectangle { x: parent.width * t.lim / 100; width: 2px; background: Tema.texto; }
-            Rectangle { x: parent.width * t.lim2 / 100; width: 2px; background: Tema.texto; }
-        }
-        TextoIcone {
-            txt: t.var;
-            color: t.tom > 0 ? #16a34a : t.tom < 0 ? Tema.negativo : Tema.apagado;
-            wrap: word-wrap;
-        }
-        if t.extra != "": TextoIcone {
-            txt: t.extra;
-            color: t.extra-tom > 0 ? #16a34a : t.extra-tom < 0 ? Tema.negativo : Tema.texto;
-            wrap: word-wrap;
+// uma linha só, menor que os cartões de cima: o que entrou e saiu no mês
+component BlocoBi inherits Painel {
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 16px;
+        TextoIcone { txt: "No mês"; color: Tema.texto; font-weight: 700; }
+        for t in Pn.tiles: VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: Tema.tamanho * 12;
+            preferred-width: 0;
+            alignment: start;
+            spacing: 1px;
+            TextoIcone { txt: t.rot; color: Tema.apagado; wrap: word-wrap; }
+            TextoIcone { txt: t.dinheiro && Tema.discreto ? "R$ •••" : t.valor; font-size: Tema.tamanho * 1.2; font-weight: 700; color: t.neg ? Tema.negativo : Tema.texto; }
+            if t.var != "" && !Tema.discreto: TextoIcone { txt: t.var; color: t.tom > 0 ? #16a34a : t.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; }
+            if t.extra != "" && !(t.dinheiro && Tema.discreto): TextoIcone { txt: t.extra; color: t.extra-tom > 0 ? #16a34a : t.extra-tom < 0 ? Tema.negativo : Tema.texto; wrap: word-wrap; }
         }
     }
 }
 
-component BlocoBi inherits HorizontalLayout {
-    spacing: 12px;
-    for t in Pn.tiles: TileBi { t: t; }
-}
-
 component GraficoFluxo inherits Quadro {
-    titulo: "Fluxo do mês — saldo acumulado previsto (entradas − saídas, dia a dia)";
-    if Pn.fluxo-vazio: Vazio { txt: "Sem contas nem entradas neste mês."; }
+    titulo: "Saldo dia a dia: o que tenho e, depois de hoje, o que devo ter";
+    if Pn.fluxo-vazio: Vazio { txt: "Sem saldo nas contas, contas a pagar nem entradas neste mês."; }
     if !Pn.fluxo-vazio: VerticalLayout {
         spacing: 8px;
         HorizontalLayout {
@@ -293,8 +231,8 @@ component GraficoFluxo inherits Quadro {
             Text { text: "Fecha o mês em"; color: Tema.apagado; }
             TextoIcone { txt: Tema.discreto ? "R$ •••" : Pn.fluxo-fim; font-weight: 700; color: Pn.fluxo-fim-neg ? Tema.negativo : #16a34a; }
         }
-        if Pn.fluxo-neg: TextoIcone {
-            txt: "⚠️ Fica negativo em algum momento: veja os dias abaixo da linha zero.";
+        if Pn.fluxo-aviso != "": TextoIcone {
+            txt: Tema.discreto ? "⚠️ O dinheiro não chega até o fim." : Pn.fluxo-aviso;
             color: Tema.negativo;
             wrap: word-wrap;
         }
@@ -302,18 +240,33 @@ component GraficoFluxo inherits Quadro {
 }
 
 component BlocoProximos inherits Quadro {
-    titulo: "Próximos vencimentos";
-    if Pn.proximos.length == 0: Vazio { txt: "Nada pendente. 🎉"; }
-    for p in Pn.proximos: HorizontalLayout {
-        spacing: 10px;
-        TextoIcone { width: 84px; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
-        TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: p.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-        Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : #16a34a; vertical-alignment: center; }
-        TextoIcone { width: 118px; txt: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+    titulo: "Próximos 30 dias";
+    if Pn.proximos.length == 0: Vazio { txt: "Nada pendente nos próximos 30 dias. 🎉"; }
+    if Pn.proximos.length > 0: VerticalLayout {
+        for p in Pn.proximos: HorizontalLayout {
+            spacing: 10px;
+            padding-top: Tema.linha / 2;
+            padding-bottom: Tema.linha / 2;
+            TextoIcone { width: Tema.tamanho * 6; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
+            TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: p.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+            Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : #16a34a; vertical-alignment: center; }
+            TextoIcone { width: Tema.tamanho * 8.5; txt: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+        }
+        Rectangle { height: 6px; }
+        Rectangle { height: 1px; background: Tema.borda; }
+        HorizontalLayout {
+            padding-top: 6px;
+            spacing: 6px;
+            Text { text: "Total a pagar"; color: Tema.apagado; vertical-alignment: center; }
+            Dinheiro { valor: Pn.prox-pagar; font-weight: 700; color: Tema.negativo; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: "A receber"; color: Tema.apagado; vertical-alignment: center; }
+            Dinheiro { valor: Pn.prox-receber; font-weight: 700; color: #16a34a; vertical-alignment: center; }
+        }
     }
     if Pn.prox-mais > 0: HorizontalLayout {
         alignment: start;
-        Acao { texto: "+ " + Pn.prox-mais + " — ver todas"; clicked => { Pn.ir("contas", "con"); } }
+        Acao { texto: "+ " + Pn.prox-mais + " depois disso — ver todas"; clicked => { Pn.ir("contas", "con"); } }
     }
 }
 
@@ -596,9 +549,8 @@ export component TelaPainel inherits Rectangle {
             if Pn.aba == 0: VerticalLayout {
                 spacing: 16px;
                 if Pn.ver.alertas: BlocoAvisos { }
-                if Pn.ver.bi && Pn.bi-primeiro: BlocoBi { }
                 if Pn.ver.cards: Cartoes { itens: Pn.cards; }
-                if Pn.ver.bi && !Pn.bi-primeiro: BlocoBi { }
+                if Pn.ver.bi: BlocoBi { }
                 if Pn.ver.fluxo || Pn.ver.proximos: HorizontalLayout {
                     spacing: 16px;
                     if Pn.ver.fluxo: GraficoFluxo { horizontal-stretch: 3; min-width: 420px; }

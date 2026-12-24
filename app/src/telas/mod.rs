@@ -17,6 +17,7 @@ pub mod contas;
 pub mod entradas;
 pub mod envio;
 pub mod extrato;
+pub mod extratos;
 pub mod fechamento;
 pub mod gastos;
 pub mod lojas;
@@ -42,6 +43,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     pix::ligar(ui, estado);
     aplic::ligar(ui, estado);
     saldos::ligar(ui, estado);
+    extratos::ligar(ui, estado);
     extrato::ligar(ui, estado);
     fechamento::ligar(ui, estado);
     relatorio::ligar(ui, estado);
@@ -80,6 +82,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "anual" => anual::mostrar(ui, e),
         "fechamento" => fechamento::mostrar(ui, e),
         "saldos" => saldos::mostrar(ui, e),
+        "extratos" => extratos::mostrar(ui, e),
         "extrato" => extrato::mostrar(ui, e),
         _ => {}
     }

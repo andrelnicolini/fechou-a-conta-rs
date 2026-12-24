@@ -324,8 +324,8 @@ fn aplicar(ui: &Principal, v: &Visual) {
     t.set_escuro(v.escuro);
     t.set_fonte(v.fonte.into());
     t.set_tamanho(v.tamanho);
-    // +2: a moldura de cartão das linhas ocupa 2 px em cima e embaixo
-    t.set_linha(v.linha + 2.0);
+    // metade do original (pedido do André: textos mais juntos)
+    t.set_linha(v.linha / 2.0);
     t.set_menos_anim(v.menos_anim);
     t.set_dicas(v.dicas);
 }

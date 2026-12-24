@@ -406,12 +406,27 @@ fn ligar_sessao(ui: &Principal) {
             if ui.global::<Ac>().get_fase() == "app" && estado().borrow().deve_bloquear(Instant::now()) {
                 bloquear(&ui);
             }
+            virou_o_dia(&ui);
             // e o backup automático no intervalo escolhido (o original confere de hora em hora)
             if ui.global::<Ac>().get_fase() == "app" {
                 crate::telas::config::dados::automatico(&ui, &mut estado().borrow_mut());
             }
         });
     });
+}
+
+/// O app ficou aberto de um dia para o outro: as telas passam a contar de hoje e, no dia 1º, pede os saldos. Com um
+/// formulário aberto espera, para não mexer no que está sendo digitado.
+fn virou_o_dia(ui: &Principal) {
+    let (est, hoje) = (estado(), crate::estado::hoje());
+    if est.borrow().hoje == hoje || !ui.global::<crate::Form>().get_aberto().is_empty() {
+        return;
+    }
+    est.borrow_mut().hoje = hoje;
+    if ui.global::<Ac>().get_fase() == "app" {
+        crate::mostrar(ui, &est.borrow());
+        crate::telas::saldos::perguntar(ui, &est);
+    }
 }
 
 /// Roda `tarefa` em outra thread com a tela em "ocupado"; o erro volta como texto na tela de acesso.
@@ -532,6 +547,8 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     // e se há versão nova (uma vez por dia)
     crate::telas::config::ajuda::checar_versao(ui, &est.borrow(), false);
     ui.invoke_focar();
+    // nos primeiros dias do mês, a janela para digitar os saldos do mês que acabou
+    crate::telas::saldos::perguntar(ui, &est);
 }
 
 fn bloquear(ui: &Principal) {

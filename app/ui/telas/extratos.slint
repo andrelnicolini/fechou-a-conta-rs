@@ -1,0 +1,93 @@
+// Tela "Extratos das contas": a conta, o mês do topo, o botão de importar e os lançamentos do banco com o saldo.
+import { ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Dinheiro, Campo } from "../comum.slint";
+import { Painel, Linha, Dica } from "contas.slint";
+
+export struct LinhaEt { data: string, desc: string, valor: string, neg: bool, saldo: string }
+
+export global Et {
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    in property <[LinhaEt]> linhas;
+    in property <string> largo;
+    in property <string> vazio;
+    in property <string> entrou;
+    in property <string> saiu;
+    callback filtrar();
+    callback importar();
+}
+
+component Cab inherits TextoIcone {
+    color: Tema.apagado;
+    font-weight: 600;
+    vertical-alignment: bottom;
+}
+
+export component TelaExtratos inherits Rectangle {
+    in property <string> vis;
+    m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
+    m-data := Text { visible: false; text: "00/00/0000"; }
+    m-desc := TextoIcone { visible: false; txt: Et.largo; }
+    property <length> w-valor: m-valor.preferred-width;
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Painel {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    if Et.bancos.length > 0: Linha {
+                        alignment: start;
+                        Campo {
+                            horizontal-stretch: 0;
+                            min-width: Tema.tamanho * 18;
+                            rotulo: "Conta bancária";
+                            ComboBox { model: Et.bancos; current-index <=> Et.banco; selected => { Et.filtrar(); } }
+                        }
+                        VerticalLayout {
+                            alignment: end;
+                            Botao { texto: "📥 Importar o arquivo do banco (.csv ou .ofx)…"; primario: true; clicked => { Et.importar(); } }
+                        }
+                    }
+                    if Et.linhas.length == 0: TextoIcone { txt: Et.vazio; color: Tema.apagado; wrap: word-wrap; }
+                    if Et.linhas.length > 0: VerticalLayout {
+                        Linha {
+                            padding-bottom: 4px;
+                            Cab { width: m-data.preferred-width; txt: "Data"; }
+                            Cab { horizontal-stretch: 1; preferred-width: 0; min-width: m-desc.preferred-width; txt: "Descrição"; }
+                            Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
+                            Cab { width: root.w-valor; txt: "Saldo"; horizontal-alignment: right; }
+                        }
+                        for l in Et.linhas: VerticalLayout {
+                            Rectangle { height: 1px; background: Tema.borda; }
+                            Linha {
+                                padding-top: Tema.linha;
+                                padding-bottom: Tema.linha;
+                                Text { width: m-data.preferred-width; text: l.data; color: Tema.apagado; vertical-alignment: center; }
+                                TextoIcone { horizontal-stretch: 1; preferred-width: 0; min-width: m-desc.preferred-width; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+                                Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : #16a34a; }
+                                Dinheiro { width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
+                            }
+                        }
+                        Rectangle { height: 2px; background: Tema.borda; }
+                        Linha {
+                            padding-top: 6px;
+                            alignment: end;
+                            Text { text: "Entrou"; color: Tema.apagado; vertical-alignment: center; }
+                            Dinheiro { valor: Et.entrou; font-weight: 700; color: #16a34a; vertical-alignment: center; }
+                            Text { text: "Saiu"; color: Tema.apagado; vertical-alignment: center; }
+                            Dinheiro { valor: Et.saiu; font-weight: 700; color: Tema.negativo; vertical-alignment: center; }
+                        }
+                    }
+                    Dica {
+                        txt: "Baixe o extrato em CSV ou OFX no app ou site do banco. O que já foi importado não entra duas vezes. O saldo aparece quando o arquivo traz o saldo; se ele passar do último dia do mês, esse saldo já preenche Saldos do mês. Para ligar os lançamentos às contas do app, use Conciliação bancária.";
+                    }
+                }
+            }
+        }
+    }
+}

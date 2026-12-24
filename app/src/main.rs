@@ -184,7 +184,7 @@ fn main() -> Result<(), slint::PlatformError> {
     sistema::preparar_desenho()?;
     let ui = Principal::new()?;
     // vazio até a tela de acesso abrir um perfil ou o demo
-    let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), chrono::Local::now().date_naive())));
+    let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), estado::hoje())));
     ui.set_menu(menu());
     icones::ligar(&ui);
     mascara::ligar(&ui);

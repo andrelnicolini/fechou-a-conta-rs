@@ -71,9 +71,49 @@ pub fn sugerir_cat(d: &crate::entidades::Dados, desc: &str) -> Option<crate::id:
     achadas.first().map(|r| r.cat_id.clone())
 }
 
+/// A descrição é de dinheiro que foi do banco para uma aplicação ou cofrinho ("APLICACAO CDB", "Aplicação Porquinho",
+/// "APL APLIC AUT MAIS", "Dinheiro reservado"). Resgate, rendimento, imposto e tarifa da aplicação não são aporte.
+#[must_use]
+pub fn eh_aporte(desc: &str) -> bool {
+    const SIM: [&str; 15] = [
+        "aplicacao",
+        "aplicacoes",
+        "aplic",
+        "aporte",
+        "aportes",
+        "investimento",
+        "investimentos",
+        "invest",
+        "cofrinho",
+        "porquinho",
+        "caixinha",
+        "cdb",
+        "rdb",
+        "lci",
+        "lca",
+    ];
+    const NAO: [&str; 10] =
+        ["resgate", "resg", "rendimento", "rendimentos", "rend", "ir", "irrf", "iof", "imposto", "tarifa"];
+    let k = chave_desc(desc);
+    let tem = |l: &[&str]| k.split(' ').any(|p| l.contains(&p));
+    let frase = ["dinheiro guardado", "dinheiro reservado", "valor guardado", "valor reservado"];
+    !tem(&NAO) && (tem(&SIM) || frase.iter().any(|f| k.contains(f)))
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn aporte_pela_descricao_do_banco() {
+        for sim in ["APLICACAO CDB 123", "Aplicação: Porquinho", "APL APLIC AUT MAIS", "Dinheiro reservado - Viagem"]
+        {
+            assert!(eh_aporte(sim), "{sim}");
+        }
+        for nao in ["RESGATE CDB", "IOF S/ APLICACAO", "REND APLIC AUT", "Uber aplicativo", "PIX MARIA", ""] {
+            assert!(!eh_aporte(nao), "{nao}");
+        }
+    }
 
     #[test]
     fn chave_igual_ao_original() {

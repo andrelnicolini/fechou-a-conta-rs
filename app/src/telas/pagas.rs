@@ -107,6 +107,8 @@ pub fn mostrar_lista(ui: &Principal, e: &AppEstado, f: &Filtros) {
         n => n.min(l.len()),
     };
     ct.set_mais(if n < l.len() { format!("Mostrar mais ({})", l.len() - n) } else { String::new() }.into());
+    ct.set_pagas_n(i32::try_from(l.len()).unwrap_or(i32::MAX));
+    ct.set_pagas_total(l.iter().map(|c| c.valor).sum::<Centavos>().to_string().into());
     ct.set_pagas(modelo(
         l[..n]
             .iter()
