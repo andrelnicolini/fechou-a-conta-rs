@@ -35,11 +35,12 @@ pub enum ErroFormato {
 /// # Errors
 /// Se não for um objeto ou se alguma coleção tiver um campo com tipo errado.
 pub fn dados_de_legado(v: Value) -> Result<Dados, ErroFormato> {
-    de_legado_contando(v).map(|(d, _)| d)
+    de_legado_contando(v, None).map(|(d, _)| d)
 }
 
-/// Como `dados_de_legado`, contando os valores com mais de 2 casas que foram arredondados ao virar centavos.
-pub(crate) fn de_legado_contando(v: Value) -> Result<(Dados, usize), ErroFormato> {
+/// Como `dados_de_legado`, contando os valores com mais de 2 casas que foram arredondados ao virar centavos. Com
+/// `ruins`, um registro que não dá para ler fica de fora e é descrito ali, em vez de impedir todo o resto.
+pub(crate) fn de_legado_contando(v: Value, mut ruins: Option<&mut Vec<String>>) -> Result<(Dados, usize), ErroFormato> {
     let Value::Object(mut m) = v else { return Err(ErroFormato::NaoEhObjeto) };
     let arredondados = std::cell::Cell::new(0);
     converter_dinheiro(&mut m, |v| match v {
@@ -65,7 +66,15 @@ pub(crate) fn de_legado_contando(v: Value) -> Result<(Dados, usize), ErroFormato
         macro_rules! ler {
             ($($c:ident),*) => {
                 match colecao.as_str() {
-                    $(stringify!($c) => d.$c = serde_json::from_value(valor).map_err(erro)?,)*
+                    $(stringify!($c) => {
+                        d.$c = match serde_json::from_value(valor.clone()) {
+                            Ok(lista) => lista,
+                            Err(e) => match (&mut ruins, valor) {
+                                (Some(ruins), Value::Array(itens)) => um_a_um(&colecao, itens, ruins),
+                                _ => return Err(erro(e)),
+                            },
+                        };
+                    })*
                     "cfg" => d.cfg = fc_core::config::com_padrao(valor).map_err(erro)?,
                     _ => {}
                 }
@@ -77,6 +86,24 @@ pub(crate) fn de_legado_contando(v: Value) -> Result<(Dados, usize), ErroFormato
         );
     }
     Ok((d, arredondados.get()))
+}
+
+/// Os registros que dá para ler; os outros são descritos em `ruins`.
+fn um_a_um<T: serde::de::DeserializeOwned>(colecao: &str, itens: Vec<Value>, ruins: &mut Vec<String>) -> Vec<T> {
+    let nome = |v: &Value| {
+        ["desc", "nome", "origem", "id"].iter().find_map(|k| v.get(k)?.as_str()).unwrap_or("sem nome").to_owned()
+    };
+    itens
+        .into_iter()
+        .filter_map(|v| {
+            let nome = nome(&v);
+            let lido = serde_json::from_value(v).ok();
+            if lido.is_none() {
+                ruins.push(format!("⚠️ Um registro de {colecao} não deu para ler e ficou de fora: “{nome}”"));
+            }
+            lido
+        })
+        .collect()
 }
 
 /// `Dados` → JSON das 17 coleções como o original grava (reais; número inteiro sem ".0").

@@ -13,14 +13,14 @@ use fc_core::regras::conciliacao::saldo_esperado;
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{com, gravar, modelo, selo};
+use super::comum::{self, com, gravar, modelo, selo};
 use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{Bc, CardBanco, LinhaDaConta, Principal, Resumo, servicos};
 
 /// Fonte de entrada dos rendimentos lançados por aqui (`ORIGEM_REND`).
 pub const ORIGEM_REND: &str = "Rendimentos";
-pub const TIPOS: [&str; 5] = ["Corrente", "Poupança", "Pagamento", "Salário", "Vale-refeição"];
+pub const TIPOS: [&str; 5] = ["Corrente", "Pagamento", "Poupança", "Salário", "Vale-refeição"];
 
 /// `rendPendente`: o saldo que o banco mostra menos o que os lançamentos do app explicam no mesmo dia (zero sem o saldo
 /// do banco).
@@ -274,7 +274,7 @@ fn da_conta(d: &Dados, b: Option<&Banco>, m: AnoMes, hoje: NaiveDate) -> Vec<Lin
     let cartoes = d.cartoes.iter().filter(|c| e_dela(c.banco_id.as_ref())).map(|c| LinhaDaConta {
         tela: "cartoes".into(),
         texto: format!("💳 {}", c.nome).into(),
-        detalhe: format!("fatura vence {}", data_br(venc_fatura(c, m), "%d/%m/%Y")).into(),
+        detalhe: format!("fatura vence {}", comum::dia(venc_fatura(c, m))).into(),
         valor: faturas
             .iter()
             .find(|((id, ym), _)| *id == c.id && *ym == m)
@@ -343,7 +343,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         dinheiro: true,
         ..Resumo::default()
     };
-    let em = format!("em {}", data_br(ate, "%d/%m/%Y"));
+    let em = format!("em {}", comum::dia(ate));
     bc.set_cards(modelo(vec![
         r("Nas contas", contas, em.clone()),
         r("Em aplicações", guardado, em.clone()),

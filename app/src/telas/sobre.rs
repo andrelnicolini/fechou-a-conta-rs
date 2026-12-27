@@ -19,7 +19,7 @@ fn ultimo_backup(d: &Dados) -> String {
         .and_then(|u| u.get("quando"))
         .and_then(Value::as_str)
         .and_then(|q| chrono::DateTime::parse_from_rfc3339(q).ok())
-        .map_or_else(|| "nenhum ainda".into(), |q| q.with_timezone(&chrono::Local).format("%d/%m/%Y %H:%M").to_string())
+        .map_or_else(|| "nenhum ainda".into(), |q| super::comum::dia_e_hora(&q.with_timezone(&chrono::Local)))
 }
 
 fn pasta_backups(d: &Dados) -> String {

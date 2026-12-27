@@ -17,7 +17,7 @@ use fc_core::regras::pagamento::{Diferenca, pagar as pagar_conta};
 use serde_json::Value;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{cor, cor_hex, gravar, modelo};
+use super::comum::{self, cor, cor_hex, gravar, modelo};
 use super::{pagar, saldos};
 use crate::estado::{AppEstado, Estado};
 use crate::{
@@ -176,6 +176,14 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
         let soma: Centavos = atras.iter().map(|r| r.valor).sum();
         it.push(aviso("🟡", format!("{} entrada(s) atrasada(s) — {soma}", atras.len()), "Ver", "ir:receb/con"));
     }
+    let dobro = super::transferir::aviso_repetidas(d);
+    if !dobro.is_empty() {
+        it.push(aviso("🔁", dobro, "Ver", "ir:receb/con"));
+    }
+    let dobro = super::aplic::aviso_dobradas(d);
+    if !dobro.is_empty() {
+        it.push(aviso("📈", dobro, "Ver", "ir:aplic/con"));
+    }
     let pend = d.extrato.iter().filter(|l| l.conc.is_none()).count();
     if pend > 0 {
         it.push(aviso(
@@ -214,12 +222,8 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
         let piso = d.cfg.limite_neg;
         for p in an::previsao_negativa(d, hoje) {
             let fica = if piso.0 == 0 { "negativo".to_owned() } else { format!("abaixo de {piso}") };
-            let t = format!(
-                "{} fica {fica} em {} ({}), pelas contas previstas",
-                p.banco.nome,
-                data_br(p.data, "%d/%m/%Y"),
-                p.saldo
-            );
+            let t =
+                format!("{} fica {fica} em {} ({}), pelas contas previstas", p.banco.nome, comum::dia(p.data), p.saldo);
             it.push(aviso("🔴", t, "Ver", "ir:bancos/con"));
         }
     }
@@ -612,7 +616,7 @@ fn proximos(d: &Dados, hoje: NaiveDate) -> (Vec<Prox>, [Centavos; 2], usize) {
                 (format!("{} {}", s.icone(), s.rotulo()), 0)
             };
             Prox {
-                data: data_br(p.data, "%d/%m/%Y").into(),
+                data: comum::dia_curto(p.data).into(),
                 texto: p.texto.as_str().into(),
                 valor: p.valor.to_string().into(),
                 neg: p.valor.0 < 0,
@@ -674,7 +678,7 @@ fn detalhes(d: &Dados, m: AnoMes) -> Detalhes {
     let maiores = an::maiores_do_mes(d, m)
         .into_iter()
         .map(|c| {
-            let det = format!("{} · vence {}", an::nome_cat(d, c.cat_id.as_ref()), data_br(c.venc, "%d/%m/%Y"));
+            let det = format!("{} · vence {}", an::nome_cat(d, c.cat_id.as_ref()), comum::dia(c.venc));
             (c.desc.clone(), c.valor, det, None)
         })
         .collect();

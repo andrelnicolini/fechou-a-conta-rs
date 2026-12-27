@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     defaults: { run: { shell: pwsh } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
         run: |
           choco install strawberryperl -y --no-progress
@@ -19,8 +19,9 @@ jobs:
       - name: WiX Toolset 3.14 (as imagens novas do GitHub não trazem)
         run: |
           Invoke-WebRequest https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
+          if ((Get-FileHash wix.zip -Algorithm SHA256).Hash -ne "6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31") { throw "wix.zip não é o esperado" }
           Expand-Archive wix.zip -DestinationPath C:\wix314
-          cargo install cargo-wix --locked
+          cargo install cargo-wix --version 0.3.9 --locked
       - name: Tag igual à versão
         run: |
           $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq "fechou-a-conta" | ForEach-Object version

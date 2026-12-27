@@ -43,8 +43,8 @@ struct Lista {
 }
 
 const UFS: [&str; 28] = [
-    "—", "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI",
-    "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+    "—", "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR",
+    "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO",
 ];
 
 const LISTAS: [Lista; 4] = [
@@ -56,7 +56,7 @@ const LISTAS: [Lista; 4] = [
         novo: "Novo endereço",
         botao: "Adicionar endereço",
         campos: &[
-            sel("tipo", "Tipo", &["Casa", "Trabalho", "Cobrança", "Outro"]),
+            sel("tipo", "Tipo", &["Casa", "Cobrança", "Outro", "Trabalho"]),
             c("cep", "CEP", "00000-000", false),
             c("numero", "Número", "", false),
             c("rua", "Rua / avenida", "", true),
@@ -74,7 +74,7 @@ const LISTAS: [Lista; 4] = [
         novo: "Novo telefone ou e-mail",
         botao: "Adicionar contato",
         campos: &[
-            sel("tipo", "Tipo", &["Celular", "WhatsApp", "Fixo", "Trabalho", "E-mail"]),
+            sel("tipo", "Tipo", &["Celular", "E-mail", "Fixo", "Trabalho", "WhatsApp"]),
             c("valor", "Número ou e-mail", "(11) 98765-4321", true),
         ],
     },
@@ -102,7 +102,7 @@ const LISTAS: [Lista; 4] = [
             sel(
                 "tipo",
                 "Rede",
-                &["Instagram", "Facebook", "LinkedIn", "TikTok", "X (Twitter)", "YouTube", "Site", "Outro"],
+                &["Facebook", "Instagram", "LinkedIn", "Outro", "Site", "TikTok", "X (Twitter)", "YouTube"],
             ),
             c("valor", "Usuário ou endereço", "@seuusuario ou https://…", true),
         ],

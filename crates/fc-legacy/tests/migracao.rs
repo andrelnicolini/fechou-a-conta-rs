@@ -104,6 +104,17 @@ fn correcoes_do_carregar() {
 }
 
 #[test]
+fn uma_linha_ruim_nao_impede_as_outras() {
+    let conta = |id: &str, valor: Value| json!({ "id": id, "desc": id, "valor": valor, "venc": "2026-12-10" });
+    let v = json!({ "versao": 4, "contas": [conta("Luz", 100.into()), conta("Torta", json!({})), conta("Gás", 50.into())] });
+    let (d, rel, _) = importar(v.clone(), &mut ids()).unwrap();
+    assert_eq!(d.contas.iter().map(|c| c.desc.as_str()).collect::<Vec<_>>(), ["Luz", "Gás"]);
+    assert!(rel.correcoes[0].contains("Torta"), "{:?}", rel.correcoes);
+    // na troca com o tablet, perder um registro calado seria pior: ali continua sendo erro
+    assert!(fc_legacy::formato::dados_de_legado(v).is_err());
+}
+
+#[test]
 fn backups_agrupados_por_perfil() {
     let dir = tempfile::tempdir().unwrap();
     let grava = |nome: &str, v: Value| std::fs::write(dir.path().join(nome), v.to_string()).unwrap();

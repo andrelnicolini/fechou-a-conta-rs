@@ -16,7 +16,7 @@ use fc_import::documento::Leitura;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
 
 use super::bancos::fmt_doc;
-use super::comum::{gravar, indice, modelo, opcoes};
+use super::comum::{self, gravar, indice, modelo, opcoes};
 use super::contas::{cats_em_ordem, ler_data};
 use super::lojas::acha_loja;
 use super::notas::{
@@ -106,14 +106,14 @@ pub fn opcoes_conta(d: &Dados, l: &Leitura, hoje: NaiveDate) -> Vec<(Option<Id>,
     cs.sort_by_key(|c| std::cmp::Reverse(c.venc));
     let mut v: Vec<(Option<Id>, String)> = par
         .map(|p| {
-            (Some(p.id.clone()), format!("🔗 {} — {} (já lançada em {})", p.desc, p.valor, data_br(p.venc, "%d/%m/%Y")))
+            (Some(p.id.clone()), format!("🔗 {} — {} (já lançada em {})", p.desc, p.valor, comum::dia_curto(p.venc)))
         })
         .into_iter()
         .collect();
     v.push((None, "➕ Criar conta nova".into()));
     v.extend(cs.into_iter().map(|c| {
         let paga = if c.paga { " (paga)" } else { "" };
-        (Some(c.id.clone()), format!("{} — {} — {}{paga}", data_br(c.venc, "%d/%m/%Y"), c.desc, c.valor))
+        (Some(c.id.clone()), format!("{} — {} — {}{paga}", comum::dia_curto(c.venc), c.desc, c.valor))
     }));
     v
 }

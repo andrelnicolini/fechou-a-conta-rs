@@ -10,29 +10,51 @@ use crate::estado::Estado;
 use crate::{Amostra, Aparencia, Palette, Principal, TemaPronto, servicos};
 
 /// Tema pronto: `[id, nome, tema, destaque, corMenu]` (o `TEMAS` do original).
-pub const TEMAS: [[&str; 5]; 9] = [
-    ["floresta", "Verde floresta", "claro", "#16a34a", "#14532d"],
-    ["oceano", "Oceano", "claro", "#0284c7", "#0c4a6e"],
-    ["vinho", "Vinho elegante", "claro", "#9f1239", "#4c0519"],
-    ["noite", "Noite azul", "escuro", "#3b82f6", "#0f172a"],
-    ["grafite", "Grafite e âmbar", "escuro", "#f59e0b", "#18181b"],
+pub const TEMAS: [[&str; 5]; 20] = [
+    ["ameixa", "Ameixa", "escuro", "#c084fc", "#1f1030"],
     ["areia", "Areia e oliva", "claro", "#65772d", "#3f4a1c"],
-    ["oled", "Preto total (OLED)", "escuro", "#34d399", "#000000"],
-    ["lavanda", "Lavanda", "claro", "#7c3aed", "#3b2a63"],
     ["corporativo", "Azul corporativo", "claro", "#1d4ed8", "#0b1f44"],
+    ["cafe", "Café com leite", "claro", "#8b5e34", "#3e2723"],
+    ["ceu", "Céu claro", "claro", "#0ea5e9", "#075985"],
+    ["neutro", "Cinza neutro", "claro", "#475569", "#1f2937"],
+    ["cobre", "Cobre escuro", "escuro", "#fb923c", "#231308"],
+    ["floresta-noite", "Floresta à noite", "escuro", "#22c55e", "#0a1f14"],
+    ["grafite", "Grafite e âmbar", "escuro", "#f59e0b", "#18181b"],
+    ["lavanda", "Lavanda", "claro", "#7c3aed", "#3b2a63"],
+    ["menta", "Menta", "claro", "#0d9488", "#134e4a"],
+    ["noite", "Noite azul", "escuro", "#3b82f6", "#0f172a"],
+    ["oceano", "Oceano", "claro", "#0284c7", "#0c4a6e"],
+    ["petroleo", "Petróleo", "escuro", "#2dd4bf", "#06262b"],
+    ["oled", "Preto total (OLED)", "escuro", "#34d399", "#000000"],
+    ["rosa", "Rosa chá", "claro", "#db2777", "#831843"],
+    ["terracota", "Terracota", "claro", "#c2410c", "#7c2d12"],
+    ["floresta", "Verde floresta", "claro", "#16a34a", "#14532d"],
+    ["vinho-noite", "Vinho à noite", "escuro", "#fb7185", "#2a0a12"],
+    ["vinho", "Vinho elegante", "claro", "#9f1239", "#4c0519"],
 ];
 
 /// Fundo de cada tema pronto: `[id, fundo, superfície, borda, texto, apagado]` (`[data-paleta]` do CSS original).
-const PALETAS: [[&str; 6]; 9] = [
-    ["floresta", "#eef5f0", "#ffffff", "#d5e5da", "#12301f", "#557062"],
-    ["oceano", "#ecf3fa", "#ffffff", "#d3e2f0", "#0f2a44", "#536b82"],
-    ["vinho", "#f7f1ee", "#fffcfa", "#e9dcd5", "#3b1f24", "#7c5c62"],
-    ["noite", "#0b1220", "#131c2e", "#22304a", "#e5ecf6", "#94a3b8"],
-    ["grafite", "#121212", "#1c1c1e", "#2e2e31", "#ececec", "#a1a1aa"],
+const PALETAS: [[&str; 6]; 20] = [
+    ["ameixa", "#140d1c", "#1e1529", "#352645", "#ede6f5", "#a898b8"],
     ["areia", "#f6f2e7", "#fffdf7", "#e6dfcb", "#2e321d", "#6f6c55"],
-    ["oled", "#000000", "#0a0a0a", "#1f1f1f", "#f2f2f2", "#9a9a9a"],
-    ["lavanda", "#f4f2fb", "#fdfcff", "#e2ddf2", "#251d3d", "#6b6485"],
+    ["cafe", "#f7f3ee", "#fffdfa", "#e6dbce", "#33231a", "#73604f"],
+    ["ceu", "#f0f8fd", "#ffffff", "#d3e8f4", "#0c2d42", "#50697a"],
+    ["cobre", "#15100c", "#201914", "#3a2e25", "#f1e8e1", "#ad9c8e"],
     ["corporativo", "#f1f4f9", "#ffffff", "#dbe2ec", "#0b1f44", "#5a6880"],
+    ["floresta", "#eef5f0", "#ffffff", "#d5e5da", "#12301f", "#557062"],
+    ["floresta-noite", "#0c1510", "#142019", "#26382d", "#e3efe7", "#93ab9c"],
+    ["grafite", "#121212", "#1c1c1e", "#2e2e31", "#ececec", "#a1a1aa"],
+    ["lavanda", "#f4f2fb", "#fdfcff", "#e2ddf2", "#251d3d", "#6b6485"],
+    ["menta", "#edf7f5", "#ffffff", "#cfe6e1", "#10302c", "#4f6f6a"],
+    ["neutro", "#f3f4f6", "#ffffff", "#dfe3e8", "#1f2937", "#5b6573"],
+    ["noite", "#0b1220", "#131c2e", "#22304a", "#e5ecf6", "#94a3b8"],
+    ["oceano", "#ecf3fa", "#ffffff", "#d3e2f0", "#0f2a44", "#536b82"],
+    ["oled", "#000000", "#0a0a0a", "#1f1f1f", "#f2f2f2", "#9a9a9a"],
+    ["petroleo", "#0a1719", "#112326", "#22393d", "#e1eff0", "#8fa9ac"],
+    ["rosa", "#fbf1f5", "#ffffff", "#f0d9e3", "#3d1226", "#7d5567"],
+    ["terracota", "#f9f2ec", "#fffdfb", "#ecdccd", "#3b2013", "#7a5d4c"],
+    ["vinho", "#f7f1ee", "#fffcfa", "#e9dcd5", "#3b1f24", "#7c5c62"],
+    ["vinho-noite", "#170d10", "#221418", "#3d262c", "#f3e6e9", "#b3979d"],
 ];
 const CLARO: [&str; 5] = ["#f4f6f8", "#ffffff", "#e2e7ec", "#0f2a3a", "#5f7180"];
 const ESCURO: [&str; 5] = ["#0d1820", "#15232d", "#24363f", "#e6eef3", "#93a5b3"];
@@ -40,31 +62,33 @@ const ESCURO: [&str; 5] = ["#0d1820", "#15232d", "#24363f", "#e6eef3", "#93a5b3"
 /// `[nome no app, família dentro do .ttf, cópia só com maiúsculas (tools/gerar-maiusculas.py)]`: nas fontes variáveis o nome da família vem com a instância padrão
 /// ("Montserrat Thin"), mas o Slint aplica o peso pedido.
 pub const FONTES: [[&str; 3]; 24] = [
-    ["Manrope", "Manrope ExtraLight", "Caixa Alta 12"],
-    ["Inter", "Inter", "Caixa Alta 07"],
-    ["Montserrat", "Montserrat Thin", "Caixa Alta 13"],
-    ["Raleway", "Raleway Thin", "Caixa Alta 19"],
-    ["Nunito Sans", "Nunito Sans 12pt ExtraLight 12pt", "Caixa Alta 14"],
-    ["Plus Jakarta Sans", "Plus Jakarta Sans", "Caixa Alta 17"],
-    ["DM Sans", "DM Sans 9pt", "Caixa Alta 04"],
-    ["Outfit", "Outfit Thin", "Caixa Alta 15"],
-    ["Urbanist", "Urbanist", "Caixa Alta 23"],
-    ["Sora", "Sora", "Caixa Alta 22"],
-    ["Lexend", "Lexend", "Caixa Alta 10"],
-    ["Figtree", "Figtree Light", "Caixa Alta 06"],
-    ["Work Sans", "Work Sans", "Caixa Alta 24"],
-    ["Rubik", "Rubik Light", "Caixa Alta 21"],
-    ["Jost", "Jost", "Caixa Alta 09"],
-    ["Quicksand", "Quicksand Light", "Caixa Alta 18"],
-    ["Playfair Display", "Playfair Display", "Caixa Alta 16"],
-    ["Lora", "Lora", "Caixa Alta 11"],
-    ["EB Garamond", "EB Garamond", "Caixa Alta 05"],
-    ["Cormorant Garamond", "Cormorant Garamond Light", "Caixa Alta 03"],
     ["Cinzel", "Cinzel", "Caixa Alta 01"],
-    ["Josefin Sans", "Josefin Sans Thin", "Caixa Alta 08"],
     ["Comfortaa", "Comfortaa", "Caixa Alta 02"],
+    ["Cormorant Garamond", "Cormorant Garamond Light", "Caixa Alta 03"],
+    ["DM Sans", "DM Sans 9pt", "Caixa Alta 04"],
+    ["EB Garamond", "EB Garamond", "Caixa Alta 05"],
+    ["Figtree", "Figtree Light", "Caixa Alta 06"],
+    ["Inter", "Inter", "Caixa Alta 07"],
+    ["Josefin Sans", "Josefin Sans Thin", "Caixa Alta 08"],
+    ["Jost", "Jost", "Caixa Alta 09"],
+    ["Lexend", "Lexend", "Caixa Alta 10"],
+    ["Lora", "Lora", "Caixa Alta 11"],
+    ["Manrope", "Manrope ExtraLight", "Caixa Alta 12"],
+    ["Montserrat", "Montserrat Thin", "Caixa Alta 13"],
+    ["Nunito Sans", "Nunito Sans 12pt ExtraLight 12pt", "Caixa Alta 14"],
+    ["Outfit", "Outfit Thin", "Caixa Alta 15"],
+    ["Playfair Display", "Playfair Display", "Caixa Alta 16"],
+    ["Plus Jakarta Sans", "Plus Jakarta Sans", "Caixa Alta 17"],
+    ["Quicksand", "Quicksand Light", "Caixa Alta 18"],
+    ["Raleway", "Raleway Thin", "Caixa Alta 19"],
     ["Red Hat Display", "Red Hat Display", "Caixa Alta 20"],
+    ["Rubik", "Rubik Light", "Caixa Alta 21"],
+    ["Sora", "Sora", "Caixa Alta 22"],
+    ["Urbanist", "Urbanist", "Caixa Alta 23"],
+    ["Work Sans", "Work Sans", "Caixa Alta 24"],
 ];
+/// A fonte padrão em `FONTES`.
+const INTER: usize = 6;
 /// Tamanhos da letra no notebook (`tamPc`), padrão 12.
 pub const TAMANHOS: [u32; 6] = [10, 11, 12, 13, 14, 16];
 pub const DENSIDADES: [[&str; 2]; 3] = [
@@ -159,7 +183,7 @@ fn numero(x: &Extras, chave: &str) -> Option<f64> {
 pub fn visual(x: &Extras, escuro_sistema: bool) -> Visual {
     let paleta = texto(x, "paleta").and_then(|p| PALETAS.iter().find(|q| q[0] == p));
     let escuro = match paleta {
-        Some(p) => matches!(p[0], "noite" | "grafite" | "oled"),
+        Some(p) => TEMAS.iter().any(|t| t[0] == p[0] && t[2] == "escuro"),
         None => match texto(x, "tema") {
             Some("escuro") => true,
             Some("claro") => false,
@@ -177,7 +201,7 @@ pub fn visual(x: &Extras, escuro_sistema: bool) -> Visual {
     let nome_fonte = texto(x, "fonte")
         .map_or("Inter", |f| if f == "Manrope" && x.get("visualFinal").is_none() { "Inter" } else { f });
     let maiusculas = ligado(x, "maiusculas");
-    let fonte = FONTES.iter().find(|f| f[0] == nome_fonte).unwrap_or(&FONTES[1])[1 + usize::from(maiusculas)];
+    let fonte = FONTES.iter().find(|f| f[0] == nome_fonte).unwrap_or(&FONTES[INTER])[1 + usize::from(maiusculas)];
     let tam = numero(x, "tamPc").filter(|t| (8.0..=24.0).contains(t)).unwrap_or(12.0);
     let zoom = numero(x, "zoom").filter(|z| (50.0..=200.0).contains(z)).unwrap_or(100.0);
     #[allow(clippy::cast_possible_truncation, reason = "tamanho de letra pequeno")]
@@ -296,7 +320,7 @@ pub fn atualizar(ui: &Principal, x: &Extras) {
     a.set_destaque_atual(texto(x, "destaque").unwrap_or("#16a34a").into());
     a.set_menu_atual(texto(x, "corMenu").unwrap_or("#0d4159").into());
     let fonte = texto(x, "fonte").unwrap_or("Inter");
-    a.set_fonte_atual(indice(&FONTES, |f| f[1..].contains(&v.fonte) || f[0] == fonte, 1));
+    a.set_fonte_atual(indice(&FONTES, |f| f[1..].contains(&v.fonte) || f[0] == fonte, 0));
     let tam = numero(x, "tamPc").unwrap_or(12.0);
     a.set_tamanho_atual(indice(&TAMANHOS, |t| (f64::from(*t) - tam).abs() < 0.5, 2));
     a.set_densidade_atual(indice(&DENSIDADES, |d| Some(d[0]) == texto(x, "densidade"), 1));
@@ -323,7 +347,7 @@ fn aplicar(ui: &Principal, v: &Visual) {
     t.set_menu_texto(cor(v.menu_texto));
     t.set_escuro(v.escuro);
     t.set_fonte(v.fonte.into());
-    t.set_fonte_caixa(FONTES.iter().find(|f| f[1..].contains(&v.fonte)).unwrap_or(&FONTES[1])[2].into());
+    t.set_fonte_caixa(FONTES.iter().find(|f| f[1..].contains(&v.fonte)).unwrap_or(&FONTES[INTER])[2].into());
     t.set_tamanho(v.tamanho);
     // metade do original (pedido do André: textos mais juntos)
     t.set_linha(v.linha / 2.0);
@@ -463,6 +487,29 @@ mod testes {
             let b = std::fs::read(format!("{}/fonts/maiusculas/{arq}.ttf", env!("CARGO_MANIFEST_DIR"))).expect(&arq);
             let nome: Vec<u8> = f[2].encode_utf16().flat_map(u16::to_be_bytes).collect();
             assert!(b.windows(nome.len()).any(|w| w == nome), "{arq} não é {}", f[2]);
+        }
+    }
+
+    #[test]
+    fn temas_prontos_dao_para_ler() {
+        let luz = |c: u32| {
+            let canal = |d: u32| {
+                let v = f64::from((c >> d) & 0xff) / 255.0;
+                if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * canal(16) + 0.7152 * canal(8) + 0.0722 * canal(0)
+        };
+        let contraste = |a: u32, b: u32| (luz(a).max(luz(b)) + 0.05) / (luz(a).min(luz(b)) + 0.05);
+        assert_eq!(FONTES[INTER][0], "Inter");
+        for t in TEMAS {
+            let v = visual(&cfg(&json!({ "paleta": t[0], "destaque": t[3], "corMenu": t[4] })), false);
+            assert_eq!(v.escuro, t[2] == "escuro", "{}", t[1]);
+            for fundo in [v.fundo, v.superficie] {
+                assert!(contraste(v.texto, fundo) >= 7.0, "{}: texto", t[1]);
+                assert!(contraste(v.apagado, fundo) >= 4.5, "{}: apagado {}", t[1], contraste(v.apagado, fundo));
+            }
+            assert!(contraste(v.menu_texto, v.menu_fundo) >= 4.5, "{}: menu", t[1]);
+            assert!(contraste(v.sobre_destaque, v.destaque) >= 3.0, "{}: botão", t[1]);
         }
     }
 

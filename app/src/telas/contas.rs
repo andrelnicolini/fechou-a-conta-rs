@@ -401,7 +401,7 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
     let loja = c.nota.as_ref().and_then(|n| n.loja.as_deref()).filter(|l| !l.is_empty() && *l != c.desc);
     let eco = economia(c);
     let linhas = [
-        ("Vencimento", Some(data_br(c.venc, "%d/%m/%Y"))),
+        ("Vencimento", Some(comum::dia(c.venc))),
         ("Categoria", Some(rotulo_cat(d, c.cat_id.as_ref()).0)),
         (
             if c.paga { "Paga pela conta" } else { "Pagar pela conta" },
@@ -548,7 +548,7 @@ pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Semana<'a
             _ => grupos.push((k, vec![c])),
         }
     }
-    let br = |x: NaiveDate| data_br(x, "%d/%m/%Y");
+    let br = |x: NaiveDate| comum::dia(x);
     grupos
         .into_iter()
         .map(|(k, contas)| {
@@ -686,7 +686,7 @@ fn parcela_ui(c: &Conta, hoje: NaiveDate, alerta: u32) -> ParcelaConta {
     ParcelaConta {
         id: c.id.as_str().into(),
         rotulo: rotulo_parcela(c).into(),
-        venc: data_br(c.venc, "%d/%m/%Y").into(),
+        venc: comum::dia_curto(c.venc).into(),
         valor: c.valor.to_string().into(),
         sit: situacao(c, hoje, alerta),
         marcada: marcada(c),
@@ -703,7 +703,7 @@ fn bloco_ui(d: &Dados, b: &Bloco, hoje: NaiveDate) -> BlocoConta {
     };
     let pagas = b.contas.len() - b.abertas();
     let info = if unica { nome_banco(d, r.banco_id.as_ref()) } else { format!("{pagas} de {} pagas", b.contas.len()) };
-    let info = format!("{info} · próxima {}", data_br(r.venc, "%d/%m/%Y"));
+    let info = format!("{info} · próxima {}", comum::dia(r.venc));
     let (prazo_txt, urgente) = prazo(r, hoje);
     let falta = Centavos(b.contas.iter().filter(|c| !c.paga).map(|c| c.valor.0).sum());
     let (cat, cat_cor) = rotulo_cat(d, r.cat_id.as_ref());
@@ -857,7 +857,7 @@ fn mostrar_linhas(ui: &Principal, e: &AppEstado, semanas: &[Semana], (rotulo, to
         for c in ver {
             let (cat, cat_cor) = rotulo_cat(d, c.cat_id.as_ref());
             let (prazo_txt, urgente) = match (c.paga, c.paga_em) {
-                (true, Some(p)) => (format!("em {}", data_br(p, "%d/%m/%Y")), false),
+                (true, Some(p)) => (format!("em {}", comum::dia_curto(p)), false),
                 (true, None) => ("sem a data".into(), false),
                 _ => prazo(c, e.hoje),
             };
@@ -868,7 +868,7 @@ fn mostrar_linhas(ui: &Principal, e: &AppEstado, semanas: &[Semana], (rotulo, to
                 cat: cat.into(),
                 cat_cor,
                 banco: banco_ou_dinheiro(d, c.banco_id.as_ref(), &c.extras).unwrap_or_else(|| sem_lugar.into()).into(),
-                venc: data_br(c.venc, "%d/%m/%Y").into(),
+                venc: comum::dia_curto(c.venc).into(),
                 prazo: prazo_txt.into(),
                 urgente,
                 sit: situacao(c, e.hoje, d.cfg.alerta),
@@ -1209,6 +1209,13 @@ fn ao_colar_boleto(ui: &Principal, e: &mut AppEstado) {
     let ct = ui.global::<Ct>();
     let txt = ct.get_boleto();
     let Some(b) = fc_import::boleto::ler_boleto(&txt, e.hoje) else { return };
+    if !fc_import::boleto::confere(&txt) {
+        // uma guia (começa com 8) tem 48 números: com 47, ainda falta um
+        if !txt.trim_start().starts_with('8') || txt.chars().filter(char::is_ascii_digit).count() == 48 {
+            servicos::avisar(ui, "⚠️ Um número da linha do boleto está errado. Confira com o papel ou cole de novo.");
+        }
+        return;
+    }
     if let Some(v) = b.valor {
         ct.set_valor(v.numero().into());
     }
@@ -1220,7 +1227,7 @@ fn ao_colar_boleto(ui: &Principal, e: &mut AppEstado) {
         ct.set_obs(format!("Boleto: {}", txt.chars().filter(char::is_ascii_digit).collect::<String>()).into());
     }
     let valor = b.valor.map_or_else(|| "valor não informado".to_owned(), |v| v.to_string());
-    let quando = venc.map_or_else(String::new, |v| format!(" · vence {}", data_br(v, "%d/%m/%Y")));
+    let quando = venc.map_or_else(String::new, |v| format!(" · vence {}", comum::dia(v)));
     servicos::avisar(ui, &format!("🧾 Boleto lido: {valor}{quando}"));
 }
 
@@ -1393,10 +1400,11 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     ct.on_editar(com_id(ao_editar));
     ct.on_duplicar(com_id(|ui, e, id| {
         if let Some(venc) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
-            servicos::avisar(ui, &format!("📋 Copiada para {} — ajuste o valor se mudar", data_br(venc, "%d/%m/%Y")));
+            servicos::avisar(ui, &format!("📋 Copiada para {} — ajuste o valor se mudar", comum::dia(venc)));
             gravar(ui, e);
         }
     }));
+    ct.on_transferencia(com_id(|ui, e, id| super::transferir::abrir_no_lugar(ui, e, &id)));
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ct.on_abrir_arquivo(move |id| {
         if let Some(ui) = fraca.upgrade() {

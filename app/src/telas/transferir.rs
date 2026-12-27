@@ -6,18 +6,24 @@ use fc_core::data::data_br;
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::id::Id;
-use fc_core::regras::conciliacao::{auto_conciliar, saldo_real, transferir as entre_contas};
+use fc_core::regras::categorizacao::sem_acento;
+use fc_core::regras::conciliacao::{
+    Lado, auto_conciliar, feita_a_mao, ligar as ligar_linha, saldo_real, transferir as entre_contas,
+};
+use fc_core::regras::transferencia::{Certeza, Repetida, recusar, repetidas, unir, virar_transferencia};
 use slint::ComponentHandle;
 use std::cell::RefCell;
 
 use super::aplic;
-use super::comum::{gravar, indice, nome_banco, opcoes, pegar};
+use super::comum::{self, com_desfazer, gravar, indice, nome_banco, opcoes, pegar};
 use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{Form, Principal, Tf, servicos};
 
 thread_local! {
     static LUGARES: RefCell<Vec<Option<Id>>> = const { RefCell::new(Vec::new()) };
+    /// O gasto ou a entrada que na verdade é esta transferência.
+    static TROCAR: RefCell<Option<Id>> = const { RefCell::new(None) };
 }
 
 fn nome(d: &Dados, id: &Id) -> String {
@@ -89,19 +95,135 @@ pub fn transferir(
     Ok(format!("🔁 {v} transferidos. {sai}: {} · {entra}: {}.{nota}", saldo(d, de, hoje), saldo(d, para, hoje)))
 }
 
+/// Como `transferir`, no lugar do gasto ou da entrada `lancamento`, que some. A linha do extrato dele vira a ponta da
+/// transferência. Com erro, nada muda.
+///
+/// # Errors
+/// Ver `transferir`.
+pub fn trocar(
+    d: &mut Dados,
+    lancamento: &Id,
+    (de, para): (&Id, &Id),
+    (valor, data): (&str, &str),
+    hoje: NaiveDate,
+    novo_id: &mut dyn FnMut() -> Id,
+) -> Result<String, String> {
+    let mut c = d.clone();
+    c.contas.retain(|x| x.id != *lancamento);
+    c.receb.retain(|x| x.id != *lancamento);
+    let mut linha = None;
+    for l in c.extrato.iter_mut().filter(|l| l.conc.as_ref().is_some_and(|x| x.id == *lancamento)) {
+        l.conc = None;
+        linha = Some(l.id.clone());
+    }
+    let ja = c.extrato.len();
+    let aviso = transferir(&mut c, (de, para), valor, data, hoje, novo_id)?;
+    if let Some(i) = c.extrato.iter().position(|l| Some(&l.id) == linha.as_ref() && l.conc.is_none()) {
+        let l = c.extrato[i].clone();
+        // a ponta que o app acabou de fazer nesta mesma conta: a do banco fica no lugar
+        let feita = c.extrato[ja..]
+            .iter()
+            .find(|o| feita_a_mao(o) && o.banco_id == l.banco_id && o.valor == l.valor)
+            .and_then(|o| Some((o.id.clone(), o.conc.as_ref()?.id.clone())));
+        if let Some((feita, outra)) = feita {
+            c.extrato.retain(|o| o.id != feita);
+            unir(&mut c, &l.id, &outra);
+        } else if let Some(a) = [de, para].into_iter().find(|x| c.aplic.iter().any(|a| a.id == **x)) {
+            ligar_linha(&mut c, i, Lado::Aplic, a);
+        }
+    }
+    *d = c;
+    Ok(aviso)
+}
+
+/// "🔁 3 entradas parecem…", para a tela Recebidos e o Dashboard; vazio se não há nenhuma.
+pub fn aviso_repetidas(d: &Dados) -> String {
+    match repetidas(d).len() {
+        0 => String::new(),
+        1 => "1 entrada parece ser só dinheiro passando entre as suas contas".into(),
+        n => format!("{n} entradas parecem ser só dinheiro passando entre as suas contas"),
+    }
+}
+
+/// Pergunta se são mesmo transferências: as que têm certeza todas juntas, as outras uma a uma.
+pub fn conferir(ui: &Principal, estado: &Estado) {
+    const CABEM: usize = 10;
+    let (vez, texto) = {
+        let e = estado.borrow();
+        let todas = repetidas(&e.dados);
+        let mut vez: Vec<Repetida> = todas.iter().filter(|r| r.certeza == Certeza::Certa).cloned().collect();
+        if vez.is_empty() {
+            vez.extend(todas.into_iter().next());
+        }
+        if vez.is_empty() {
+            return;
+        }
+        let banco = |id: &Id| nome_banco(&e.dados, Some(id));
+        let mut linhas: Vec<String> = vez
+            .iter()
+            .take(CABEM)
+            .map(|r| {
+                let valor = if e.discreto { String::new() } else { format!(" · {}", r.valor) };
+                format!(
+                    "• {}{valor} · {} → {}",
+                    comum::dia_curto(r.entra.dia),
+                    banco(&r.sai.banco),
+                    banco(&r.entra.banco)
+                )
+            })
+            .collect();
+        if vez.len() > CABEM {
+            linhas.push(format!("• e mais {}", vez.len() - CABEM));
+        }
+        if let [r] = &vez[..] {
+            linhas.push(format!("\nSaiu como “{}” e entrou como “{}”.", r.sai.texto, r.entra.texto));
+        }
+        let texto = format!(
+            "É dinheiro que só passou de uma conta sua para outra?\n\n{}\n\nSe for, deixa de contar como gasto e como entrada no mês. Os saldos das contas não mudam.",
+            linhas.join("\n")
+        );
+        (vez, texto)
+    };
+    let (nao, fraca, est) = (vez.clone(), ui.as_weak(), estado.clone());
+    let (fraca2, est2) = (ui.as_weak(), estado.clone());
+    servicos::escolher(
+        ui,
+        &texto,
+        ("Sim, é transferência", move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            com_desfazer(&ui, &est, |d, _| {
+                for r in &vez {
+                    virar_transferencia(d, r, &mut crate::acesso::novo_id);
+                }
+                Some(format!("🔁 {} transferência(s): não conta(m) mais como gasto nem entrada", vez.len()))
+            });
+        }),
+        ("Não é", move || {
+            let Some(ui) = fraca2.upgrade() else { return };
+            com_desfazer(&ui, &est2, |d, _| {
+                for r in &nao {
+                    recusar(d, r);
+                }
+                Some("Ficou como estava. Não pergunto mais por essa(s).".into())
+            });
+        }),
+    );
+}
+
 /// Atualiza as duas listas, sem perder o que estava escolhido.
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (tf, d) = (ui.global::<Tf>(), &e.dados);
     let (de, para) = LUGARES.with_borrow(|l| (pegar(l, tf.get_de()), pegar(l, tf.get_para())));
-    let contas = d.bancos.iter().filter(|b| b.encerrado != Some(true)).map(|b| (&b.id, "🏦"));
-    let ids: Vec<(&Id, &str)> = contas.chain(d.aplic.iter().map(|a| (&a.id, "📈"))).collect();
-    let textos = ids.iter().map(|(id, _)| {
+    let contas = d.bancos.iter().filter(|b| b.encerrado != Some(true)).map(|b| &b.id);
+    let mut ids: Vec<&Id> = contas.chain(d.aplic.iter().map(|a| &a.id)).collect();
+    ids.sort_by_cached_key(|id| sem_acento(&nome(d, id)));
+    let textos = ids.iter().map(|id| {
         let nome = nome(d, id);
         // com os valores escondidos, só o nome
         if e.discreto { nome.into() } else { format!("{nome} · {}", saldo(d, id, e.hoje)).into() }
     });
     tf.set_lugares(opcoes(std::iter::once("Escolha…".into()).chain(textos).collect()));
-    let ids: Vec<Option<Id>> = std::iter::once(None).chain(ids.into_iter().map(|(id, _)| Some(id.clone()))).collect();
+    let ids: Vec<Option<Id>> = std::iter::once(None).chain(ids.into_iter().map(|id| Some(id.clone()))).collect();
     tf.set_de(indice(&ids, &de).max(0));
     tf.set_para(indice(&ids, &para).max(0));
     LUGARES.set(ids);
@@ -118,7 +240,30 @@ pub fn abrir(ui: &Principal, de: Option<&Id>, e: &AppEstado) {
     ui.global::<Form>().set_aberto("transferir".into());
 }
 
+/// Abre a janela com o que já se sabe deste gasto ou entrada: falta dizer a outra conta.
+pub fn abrir_no_lugar(ui: &Principal, e: &AppEstado, id: &Id) {
+    let conta = e.dados.contas.iter().find(|c| c.id == *id);
+    let entrada = e.dados.receb.iter().find(|r| r.id == *id);
+    let (banco, valor, dia) = match (conta, entrada) {
+        (Some(c), _) => (&c.banco_id, c.valor, c.paga_em.unwrap_or(c.venc)),
+        (_, Some(r)) => (&r.banco_id, r.valor, r.recebido_em().unwrap_or(r.data)),
+        _ => return,
+    };
+    abrir(ui, None, e);
+    let tf = ui.global::<Tf>();
+    let i = LUGARES.with_borrow(|l| indice(l, banco)).max(0);
+    if conta.is_some() {
+        tf.set_de(i);
+    } else {
+        tf.set_para(i);
+    }
+    tf.set_valor(valor.numero().into());
+    tf.set_dia(data_br(dia, "%d/%m/%Y").into());
+    TROCAR.set(Some(id.clone()));
+}
+
 pub fn limpar(ui: &Principal) {
+    TROCAR.set(None);
     let tf = ui.global::<Tf>();
     tf.set_de(0);
     tf.set_para(0);
@@ -140,12 +285,19 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let mut e = est.borrow_mut();
         let hoje = e.hoje;
         let (valor, dia) = (tf.get_valor(), tf.get_dia());
-        match transferir(&mut e.dados, (&de, &para), &valor, &dia, hoje, &mut crate::acesso::novo_id) {
+        let mut novo_id = crate::acesso::novo_id;
+        let feito = match TROCAR.with_borrow(Clone::clone) {
+            Some(id) => trocar(&mut e.dados, &id, (&de, &para), (&valor, &dia), hoje, &mut novo_id),
+            None => transferir(&mut e.dados, (&de, &para), &valor, &dia, hoje, &mut novo_id),
+        };
+        match feito {
             Ok(aviso) => {
                 servicos::fechar_form(&ui);
                 limpar(&ui);
                 gravar(&ui, &mut e);
                 servicos::avisar(&ui, &aviso);
+                drop(e);
+                aplic::conferir(&ui, &est);
             }
             Err(erro) => servicos::erro_form(&ui, &erro),
         }
@@ -204,7 +356,24 @@ mod tests {
         assert_eq!(aplic::rendeu_em(&d.aplic[0], "2026-12-31".parse().unwrap()), Centavos(500));
         assert_eq!(["b", "n", "r"].map(|x| saldo(&d, &i(x), jan).0), [80_000, 3_000, 14_500]);
 
+        // uma entrada que era transferência: a linha do banco vira a ponta dela
+        d.receb = from_value(json!([{ "id": "x", "desc": "PIX JOSE", "valor": 4_000, "data": "2026-12-10",
+            "recebido": true, "bancoId": "n" }]))
+        .unwrap();
+        d.extrato.push(
+            from_value(json!({ "id": "lx", "bancoId": "n", "data": "2026-12-10", "desc": "PIX JOSE", "valor": 4_000,
+                "conc": { "tipo": "receb", "id": "x", "criado": true } }))
+            .unwrap(),
+        );
+        let (tinha, linhas) = (saldos(&d), d.extrato.len());
+        trocar(&mut d, &i("x"), (&i("b"), &i("n")), ("40,00", "10/12/2026"), hoje, &mut id).unwrap();
+        assert_eq!((d.receb.len(), d.extrato.len()), (0, linhas + 1));
+        assert_eq!(saldos(&d), [tinha[0] - 4_000, tinha[1], tinha[2], tinha[3]]);
+
         // com erro, nada muda
+        let mut passar = |d: &mut Dados, de: &str, para: &str, v: &str| {
+            transferir(d, (&i(de), &i(para)), v, "10/12/2026", hoje, &mut id)
+        };
         let antes = d.clone();
         assert!(passar(&mut d, "r", "b", "999,00").is_err(), "resgate maior que o saldo");
         assert!(passar(&mut d, "r", "r", "1,00").is_err() && passar(&mut d, "b", "r", "x").is_err());

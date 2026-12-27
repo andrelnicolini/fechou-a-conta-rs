@@ -1,10 +1,10 @@
 // Configurações › Meu perfil: foto ou avatar e dados pessoais. A lógica fica em src/telas/config/eu.rs.
 import { ComboBox, LineEdit } from "std-widgets.slint";
-import { Icone, TextoIcone } from "../icone.slint";
+import { Icone, TextoIcone, Icones } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, TextoData } from "../comum.slint";
 import { Acao } from "contas.slint";
-import { Bloco, Dica } from "../aparencia.slint";
+import { Bloco, Dica, GradeIcones } from "../aparencia.slint";
 
 export global CfEu {
     in property <[string]> emojis;
@@ -73,7 +73,9 @@ export component Avatar inherits Rectangle {
     background: Tema.borda;
     if root.tem-foto: Image { width: root.lado; height: root.lado; source: root.foto; image-fit: cover; }
     if !root.tem-foto && root.emoji == "": Icone { emoji: "👤"; lado: root.lado * 0.6; cor: Tema.apagado; }
-    if !root.tem-foto && root.emoji != "": Text {
+    if !root.tem-foto && root.emoji != "" && Icones.nome(root.emoji) != "": Icone { emoji: root.emoji; lado: root.lado * 0.62; cor: Tema.texto; }
+    // emoji sem desenho, escolhido em versões antigas
+    if !root.tem-foto && root.emoji != "" && Icones.nome(root.emoji) == "": Text {
         text: root.emoji;
         font-size: root.lado * 0.55;
         horizontal-alignment: center;
@@ -176,16 +178,7 @@ export component SecaoEu inherits VerticalLayout {
                 spacing: 8px;
                 alignment: center;
                 horizontal-stretch: 1;
-                // quebra a linha quando não cabe (12 emojis passam da largura da página)
-                FlexboxLayout {
-                    spacing: 4px;
-                    // aqui o emoji é o próprio avatar: não vira ícone
-                    for x in CfEu.emojis: Botao {
-                        min-width: 46px;
-                        clicked => { CfEu.emoji(x); }
-                        Text { text: x; font-size: Tema.tamanho * 1.4; }
-                    }
-                }
+                GradeIcones { lista: CfEu.emojis; atual: CfEu.avatar-emoji; escolhido(x) => { CfEu.emoji(x); } }
                 HorizontalLayout {
                     alignment: start;
                     spacing: 10px;
@@ -204,9 +197,9 @@ export component SecaoEu inherits VerticalLayout {
                 horizontal-stretch: 1;
                 Text { text: "Tipo"; color: Tema.texto; font-weight: 600; }
                 ComboBox {
-                    model: ["Pessoa física (CPF)", "Empresa (CNPJ)"];
-                    current-index: CfEu.pj ? 1 : 0;
-                    selected => { CfEu.tipo(self.current-index == 1); }
+                    model: ["Empresa (CNPJ)", "Pessoa física (CPF)"];
+                    current-index: CfEu.pj ? 0 : 1;
+                    selected => { CfEu.tipo(self.current-index == 0); }
                 }
             }
             CampoEu { rotulo: CfEu.pj ? "Razão social" : "Nome completo"; chave: "nomeCompleto"; valor <=> CfEu.nome-completo; }

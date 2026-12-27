@@ -12,7 +12,7 @@ pub mod categorias;
 pub mod comissoes;
 pub mod comparar;
 pub mod comprovante;
-mod comum;
+pub mod comum;
 pub mod config;
 pub mod contas;
 pub mod entradas;

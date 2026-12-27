@@ -9,17 +9,17 @@ export struct LinhaPix { id: string, nome: string, tipo: string, chave: string, 
 
 export global Px {
     in-out property <string> nome;
-    in-out property <int> tipo;
+    in-out property <int> tipo: 2;
     in-out property <string> chave;
     in-out property <string> banco;
-    in-out property <int> dono;
+    in-out property <int> dono: 1;
     in property <[LinhaPix]> minhas;
     in property <[LinhaPix]> terceiros;
     callback adicionar();
     callback excluir(string);
     // a tela copia (TextInput escondido) e avisa
     callback copiada();
-    out property <[string]> tipos: ["CPF", "CNPJ", "E-mail", "Telefone", "Aleatória"];
+    out property <[string]> tipos: ["Aleatória", "CNPJ", "CPF", "E-mail", "Telefone"];
 }
 
 component Cab inherits TextoIcone {

@@ -5,7 +5,7 @@ use chrono::NaiveDate;
 use fancy_regex::Regex;
 use fc_core::regras::categorizacao::sem_acento;
 
-use crate::boleto::{ler_boleto, linha_digitavel};
+use crate::boleto::{confere, ler_boleto, linha_digitavel};
 use crate::comum::{
     Documento, Item, acha, acha_chave, captura, centavos, cnpj_valido, cpf_valido, fatia, num, ou, parse_valor, regex,
     round2, so_digitos,
@@ -237,7 +237,8 @@ pub fn dados_do_texto(tipo: &str, texto: &str, hoje: NaiveDate) -> Documento {
         d.numero = Some(num(&chave[25..34]).to_string());
     }
     let linha = linha_digitavel(&t);
-    let bol = if linha.is_empty() { None } else { ler_boleto(&linha, hoje) };
+    // com um número lido errado, o valor e a data da linha também sairiam errados: valem os impressos
+    let bol = if confere(&linha) { ler_boleto(&linha, hoje) } else { None };
     let bol_valor = bol.as_ref().and_then(|b| b.valor).map_or(0.0, fc_core::dinheiro::Centavos::reais);
     let bol_venc = bol.as_ref().and_then(|b| b.venc.clone()).unwrap_or_default();
     let ou_s = |a: String, b: String| if a.is_empty() { b } else { a };

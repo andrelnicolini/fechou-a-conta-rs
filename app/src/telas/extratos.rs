@@ -12,12 +12,12 @@ use fc_core::entidades::{Banco, Conta, Dados, Extras, LinhaExtrato, Recebimento}
 use fc_core::id::Id;
 use fc_core::regras::categorizacao::{aprender, sugerir_cat};
 use fc_core::regras::conciliacao::{
-    Origem, Procura, auto_conciliar, comeca_no_meio, feita_a_mao, movimentos, saldo_real,
+    Origem, Procura, auto_conciliar, comeca_no_meio, feita_a_mao, movimentos, sacar, saldo_real,
 };
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{bancos_para, gravar, indice, maior_palavra, modelo, opcoes, pegar, rotulo_cat};
+use super::comum::{self, bancos_para, gravar, indice, maior_palavra, modelo, opcoes, pegar, rotulo_cat};
 use super::contas::{cats_em_ordem, ler_data};
 use super::extrato;
 use crate::estado::{AppEstado, Estado};
@@ -55,7 +55,7 @@ pub fn do_mes<'a>(d: &'a Dados, b: &'a Banco, m: AnoMes, hoje: NaiveDate) -> (Ce
                     let id = x.extras.get("linha").and_then(Value::as_str);
                     do_banco().find(|l| Some(l.id.as_str()) == id)
                 }
-                Origem::Transf(l) => (!feita_a_mao(l)).then_some(l),
+                Origem::Linha(l) => (!feita_a_mao(l)).then_some(l),
             };
             Linha { dia, valor, de: Some(de), linha, saldo: None }
         })
@@ -112,8 +112,10 @@ pub fn digitar(
         (c.paga, c.paga_em, c.banco_id) = (true, Some(dia), Some(banco.clone()));
         d.contas.push(c);
         "✅ Gasto lançado · também está em Minhas Contas"
+    } else if f.fonte.as_deref().is_some_and(|x| x.to_lowercase().contains("comiss")) {
+        sacar(d, banco, (valor, dia), &desc, novo_id());
+        "🤝 Saque de comissões lançado: entra no saldo e não conta de novo no mês"
     } else {
-        let comissao = f.fonte.as_deref().is_some_and(|x| x.to_lowercase().contains("comiss"));
         let mut r = Recebimento {
             id: novo_id(),
             desc: Some(desc),
@@ -124,7 +126,7 @@ pub fn digitar(
             banco_id: Some(banco.clone()),
             cat_id: None,
             obs: None,
-            comissao: comissao.then_some(true),
+            comissao: None,
             produto: None,
             venda: None,
             pct: None,
@@ -132,11 +134,7 @@ pub fn digitar(
         };
         r.marcar(Some(dia));
         d.receb.push(r);
-        if comissao {
-            "✅ Comissão lançada · também está em Comissões"
-        } else {
-            "✅ Entrada lançada · também está em Recebidos"
-        }
+        "✅ Entrada lançada · também está em Recebidos"
     };
     // pode ser justamente a linha do banco que estava pendente
     auto_conciliar(d);
@@ -167,18 +165,18 @@ fn textos(d: &Dados, l: &Linha) -> (&'static str, String, String, String) {
         Some(Origem::Conta(c)) => ("conta", c.id.0.clone(), c.desc.clone(), rotulo_cat(d, c.cat_id.as_ref()).0),
         Some(Origem::Receb(r)) => {
             let desc = r.desc.clone().filter(|s| !s.is_empty()).or_else(|| r.origem.clone()).unwrap_or_default();
-            let onde = if r.comissao == Some(true) {
-                "🤝 Comissão".into()
-            } else {
-                super::receb::rotulo_fonte(d, r.origem.as_deref()).0
-            };
+            let onde = super::receb::rotulo_fonte(d, r.origem.as_deref()).0;
             ("receb", r.id.0.clone(), desc, onde)
         }
         Some(Origem::Aplic(a, m)) => {
             let que = if m.valor.0 > 0 { "Guardado em" } else { "Resgatado de" };
             ("aplic", a.id.0.clone(), format!("{que} {}", a.nome), "📈 Aplicação".into())
         }
-        Some(Origem::Transf(l)) => ("linha", l.id.0.clone(), l.desc.clone(), "🔁 Entre minhas contas".into()),
+        Some(Origem::Linha(l)) => {
+            let saque = l.conc.as_ref().is_some_and(|c| c.tipo == "saque");
+            let onde = if saque { "🤝 Saque de comissões" } else { "🔁 Entre minhas contas" };
+            ("linha", l.id.0.clone(), l.desc.clone(), onde.into())
+        }
         None => {
             let (id, desc) = l.linha.map_or_else(Default::default, |x| (x.id.0.clone(), x.desc.clone()));
             ("linha", id, desc, String::new())
@@ -199,7 +197,7 @@ fn linha_et(d: &Dados, p: &Procura, l: &Linha) -> LinhaEt {
     LinhaEt {
         id: id.into(),
         tipo: tipo.into(),
-        data: data_br(l.dia, "%d/%m/%Y").into(),
+        data: comum::dia_curto(l.dia).into(),
         desc: desc.into(),
         no_banco: no_banco.unwrap_or("").into(),
         onde: onde.into(),
@@ -222,7 +220,7 @@ fn conferencia(d: &Dados, b: &Banco, hoje: NaiveDate) -> (String, i32) {
     let (Some(s), Some((app, pend, dif))) = (b.saldo_extrato.as_ref(), extrato::dif_saldo(d, b, hoje)) else {
         return ("Importe o arquivo do banco para conferir o saldo.".into(), 0);
     };
-    let em = data_br(s.data, "%d/%m/%Y");
+    let em = comum::dia(s.data);
     if dif.0 == 0 && pend.0 == 0 {
         (format!("✅ Em {em} o banco e o app têm o mesmo saldo: {}.", s.valor), 1)
     } else if dif.0 == 0 {
@@ -264,7 +262,10 @@ fn mostrar_listas(et: &Et, d: &Dados, banco: &Id) {
     ));
     et.set_cat(indice(&l.cats, &cat));
     et.set_fontes(opcoes(d.plats.iter().map(|p| super::receb::rotulo_fonte(d, Some(&p.nome)).0.into()).collect()));
-    et.set_fonte(indice(&l.fontes, &fonte).max(0));
+    et.set_fonte(match indice(&l.fontes, &fonte) {
+        -1 => super::receb::fonte_de_costume(d, false),
+        i => i,
+    });
     LISTAS.set(l);
 }
 
@@ -281,6 +282,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     if et.get_dia().is_empty() {
         et.set_dia(data_br(e.hoje, "%d/%m/%Y").into());
     }
+    et.set_da_para_desfazer(extrato::ultima_importacao(d, &b.id).is_some());
     let (comeco, linhas, fim) = do_mes(d, b, e.mes, e.hoje);
     et.set_vazio(format!("Nada nesta conta em {}. Digite acima ou importe o arquivo do banco.", e.rotulo_mes()).into());
     et.set_comeco(comeco.to_string().into());
@@ -347,12 +349,7 @@ fn ao_editar(ui: &Principal, estado: &Estado, tipo: &str, id: &str) {
     match tipo {
         "conta" => super::contas::ao_editar(ui, &mut estado.borrow_mut(), id),
         "receb" => {
-            let e = &mut *estado.borrow_mut();
-            if e.dados.receb.iter().any(|r| r.id == id && r.comissao == Some(true)) {
-                super::comissoes::editar(ui, e, id);
-            } else {
-                super::receb::ao_editar(ui, e, id);
-            }
+            super::receb::ao_editar(ui, &mut estado.borrow_mut(), id);
         }
         "aplic" => ui.invoke_ir_para("aplic".into(), "con".into()),
         _ => {}
@@ -389,6 +386,14 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let Some(ui) = fraca.upgrade() else { return };
         let banco = banco_escolhido(&est.borrow().dados).map(|b| b.id.clone());
         extrato::escolher_e_importar(&ui, &est, banco);
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    et.on_desfazer_importacao(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let banco = banco_escolhido(&est.borrow().dados).map(|b| b.id.clone());
+        if let Some(banco) = banco {
+            extrato::perguntar_desfazer(&ui, &est, banco);
+        }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     et.on_lancar(move || {
@@ -459,10 +464,10 @@ mod tests {
         let mut id = crate::acesso::novo_id;
         digitar(&mut d, &b, &f(0, "Padaria", "50,00"), hoje, &mut id).expect("gasto");
         let com = Digitado { fonte: Some("Comissão".into()), ..f(1, "Afiliados", "200,00") };
-        digitar(&mut d, &b, &com, hoje, &mut id).expect("comissão");
+        digitar(&mut d, &b, &com, hoje, &mut id).expect("saque");
         crate::telas::transferir::transferir(&mut d, (&b, &Id("n".into())), "100,00", "10/12/2026", hoje, &mut id)
             .expect("transferência");
-        assert!(d.contas[0].paga && d.receb[0].recebido && d.receb[0].comissao == Some(true));
+        assert!(d.contas[0].paga && d.receb.is_empty(), "o saque não é uma entrada nova");
         let m = AnoMes::new(2026, 12);
         let (comeco, l, fim) = do_mes(&d, &d.bancos[0], m, hoje);
         assert_eq!((comeco.0, fim.0), (100_000, 105_000));
@@ -477,7 +482,7 @@ mod tests {
         {
             assert!(digitar(&mut d, &b, &ruim, hoje, &mut id).is_err());
         }
-        assert_eq!((d.contas.len(), d.extrato.len()), (1, 2));
+        assert_eq!((d.contas.len(), d.extrato.len()), (1, 3));
     }
 
     #[test]

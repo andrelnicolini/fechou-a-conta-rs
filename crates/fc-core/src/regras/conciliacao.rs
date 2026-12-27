@@ -1,6 +1,6 @@
 //! Regras de `conciliacao`: extrato × contas e entradas.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::data::{AnoMes, add_dias, data_br, dias};
 use crate::dinheiro::Centavos;
@@ -10,6 +10,7 @@ use crate::entidades::{
 use crate::id::Id;
 use crate::regras::categorizacao::{chave_desc, eh_aporte, sem_acento};
 use crate::regras::pagamento::{Diferenca, Lugar, guardar_lugar, pagar};
+use crate::regras::transferencia::{self, Certeza};
 use chrono::NaiveDate;
 use serde::Serialize;
 use serde_json::{Value, from_value, json};
@@ -34,6 +35,9 @@ pub enum Lado {
     Aplic,
     /// Dinheiro que só mudou de conta: a outra ponta é a linha `id`, no extrato da outra conta.
     Transf,
+    /// O dinheiro das comissões já lançadas caindo na conta: mexe no saldo e não conta de novo no mês (`id` é a própria
+    /// linha).
+    Saque,
 }
 
 impl Lado {
@@ -44,6 +48,7 @@ impl Lado {
             Self::Receb => "receb",
             Self::Aplic => "aplic",
             Self::Transf => "transf",
+            Self::Saque => "saque",
         }
     }
 }
@@ -134,7 +139,7 @@ const COMUNS: [&str; 62] = [
     "resto",
 ];
 
-fn palavras(t: &str) -> Vec<String> {
+pub(super) fn palavras(t: &str) -> Vec<String> {
     sem_acento(t)
         .split(|c: char| !c.is_alphanumeric())
         .filter(|p| p.chars().count() >= 3 && p.chars().any(char::is_alphabetic) && !COMUNS.contains(p))
@@ -143,7 +148,7 @@ fn palavras(t: &str) -> Vec<String> {
 }
 
 /// Alguma palavra é a mesma; o banco corta as compridas ("SUPERMERC"), então o começo basta.
-fn em_comum(a: &[String], b: &[String]) -> bool {
+pub(super) fn em_comum(a: &[String], b: &[String]) -> bool {
     let igual = |x: &String, y: &String| {
         x == y || (x.len().min(y.len()) >= 4 && (x.starts_with(y.as_str()) || y.starts_with(x.as_str())))
     };
@@ -179,13 +184,17 @@ pub struct Procura<'a> {
     soltos: Vec<Solto<'a>>,
     /// (o que o banco escreveu, o nome no app) das ligações já feitas: mês que vem não precisa perguntar de novo.
     aprendido: HashSet<(String, String)>,
+    /// O que o banco escreve nas transferências entre as contas da pessoa.
+    transferencias: HashSet<String>,
+    /// O que o banco escreve quando as comissões caem (`true`) e o que a pessoa disse que é outra entrada (`false`).
+    saques: HashMap<String, bool>,
 }
 
 fn nome_receb(r: &Recebimento) -> String {
     r.desc.clone().filter(|s| !s.is_empty()).or_else(|| r.origem.clone()).unwrap_or_default()
 }
 
-fn em_dinheiro(e: &Extras) -> bool {
+pub(super) fn em_dinheiro(e: &Extras) -> bool {
     e.get("dinheiro") == Some(&Value::Bool(true))
 }
 
@@ -205,7 +214,8 @@ impl<'a> Procura<'a> {
             em_dinheiro: c.paga && em_dinheiro(&c.extras),
             flexivel: !c.paga && c.cartao_id.is_none(),
         });
-        let receb = d.receb.iter().filter(|r| !usados.contains(&r.id)).map(|r| Solto {
+        // comissão não passa pelo banco: o que cai lá é o saque
+        let receb = d.receb.iter().filter(|r| r.comissao != Some(true) && !usados.contains(&r.id)).map(|r| Solto {
             tipo: Lado::Receb,
             id: &r.id,
             saida: false,
@@ -243,7 +253,7 @@ impl<'a> Procura<'a> {
             .filter_map(|l| Some((chave_desc(&l.desc), chave_desc(&nome_de(l.conc.as_ref()?)?))))
             .filter(|p| !p.0.is_empty())
             .collect();
-        Self { d, soltos, aprendido }
+        Self { d, soltos, aprendido, transferencias: transferencia::conhecidas(d), saques: saques_conhecidos(d) }
     }
 
     /// `candidatos`: o que esta linha pode ser, a mais perto primeiro. Com o mesmo valor, qualquer uma a até
@@ -282,6 +292,18 @@ impl<'a> Procura<'a> {
                 })
             })
             .collect();
+        // aplicou, mas o banco não diz em qual: a pessoa escolhe (vira gasto só se ela mandar)
+        if de_aplicacao && !lista.iter().any(|c| c.tipo == Lado::Aplic) {
+            let quais = super::aplicado::aplicacao_da_linha(self.d, l).err().unwrap_or_default();
+            lista.extend(self.d.aplic.iter().filter(|a| quais.contains(&a.id)).map(|a| Candidato {
+                tipo: Lado::Aplic,
+                id: a.id.clone(),
+                rot: format!("{} {}", if saida { "Guardar em" } else { "Resgatar de" }, a.nome),
+                certo: false,
+                igual: false,
+                distancia: janela,
+            }));
+        }
         lista.sort_by_key(|x| (!x.igual, x.distancia));
         let banco = |id: Option<&Id>| {
             self.d.bancos.iter().find(|b| Some(&b.id) == id).map_or_else(|| "outra conta".into(), |b| b.nome.clone())
@@ -298,12 +320,71 @@ impl<'a> Procura<'a> {
             tipo: Lado::Transf,
             id: o.id.clone(),
             rot: rot(o.data, &format!("Entre minhas contas ({})", banco(o.banco_id.as_ref()))),
-            certo: false,
+            certo: {
+                let (eu, outra) = ((l.desc.as_str(), l.banco_id.as_ref()), (o.desc.as_str(), o.banco_id.as_ref()));
+                let (sai, entra) = if saida { (eu, outra) } else { (outra, eu) };
+                transferencia::certeza(self.d, sai, entra, &self.transferencias) == Some(Certeza::Certa)
+            },
             igual: true,
             distancia: dias(o.data, l.data).abs(),
         }));
+        if !saida && self.saques.get(&chave).copied().unwrap_or_else(|| fala_de_comissao(&l.desc)) {
+            let rot = rot(l.data, "Saque de comissões");
+            lista.push(Candidato { tipo: Lado::Saque, id: l.id.clone(), rot, certo: true, igual: true, distancia: 0 });
+        }
         lista
     }
+}
+
+fn eh_saque(l: &LinhaExtrato) -> bool {
+    l.conc.as_ref().is_some_and(|c| c.tipo == "saque")
+}
+
+fn fala_de_comissao(desc: &str) -> bool {
+    let t = sem_acento(desc);
+    let tem = |l: &[&str]| l.iter().any(|p| t.contains(p));
+    tem(&["shopee", "emana", "comiss", "afiliad"]) && !tem(&["estorno", "reembols", "devol"])
+}
+
+/// Pelas linhas já ligadas; a mais nova vale.
+fn saques_conhecidos(d: &Dados) -> HashMap<String, bool> {
+    let ligada = |l: &&LinhaExtrato| eh_saque(l) || l.conc.as_ref().is_some_and(|c| c.tipo == "receb");
+    let mut l: Vec<&LinhaExtrato> =
+        d.extrato.iter().filter(|l| l.valor.0 > 0).filter(ligada).filter(|l| !palavras(&l.desc).is_empty()).collect();
+    l.sort_by_key(|l| l.data);
+    l.into_iter().map(|l| (chave_desc(&l.desc), eh_saque(l))).collect()
+}
+
+fn marcar_saque(l: &mut LinhaExtrato) {
+    l.conc = Some(Conciliacao { tipo: "saque".into(), id: l.id.clone(), antes: None, extras: Extras::new() });
+}
+
+/// O dinheiro das comissões caiu em `banco`: mexe no saldo e não conta como entrada, que são as próprias comissões.
+pub fn sacar(d: &mut Dados, banco: &Id, (valor, data): (Centavos, NaiveDate), desc: &str, novo: Id) {
+    let mut l = transferencia::feita_no_app(novo, banco, data, desc, valor.abs());
+    marcar_saque(&mut l);
+    d.extrato.push(l);
+}
+
+/// A entrada era o saque de comissões já lançadas: ela some, e fica a linha do extrato. `false` se não estava recebida
+/// num banco.
+pub fn virar_saque(d: &mut Dados, entrada: &Id, novo: Id) -> bool {
+    let Some(r) = d.receb.iter().find(|r| r.id == *entrada && r.recebido).cloned() else { return false };
+    let Some(banco) = &r.banco_id else { return false };
+    d.receb.retain(|x| x.id != *entrada);
+    match d.extrato.iter_mut().find(|l| l.conc.as_ref().is_some_and(|c| c.id == *entrada)) {
+        Some(l) => marcar_saque(l),
+        None => sacar(d, banco, (r.valor, r.recebido_em().unwrap_or(r.data)), &nome_receb(&r), novo),
+    }
+    true
+}
+
+/// As linhas que versões antigas ligavam a uma comissão viram saque: a comissão continua na tela dela, e o saldo da
+/// conta não muda.
+pub fn separar_comissoes(d: &mut Dados) {
+    let comissoes: HashSet<&Id> = d.receb.iter().filter(|r| r.comissao == Some(true)).map(|r| &r.id).collect();
+    let de_comissao = |c: &Conciliacao| c.tipo == "receb" && comissoes.contains(&c.id);
+    d.extrato.iter_mut().filter(|l| l.conc.as_ref().is_some_and(de_comissao)).for_each(marcar_saque);
 }
 
 /// `candidatos` de uma linha só.
@@ -393,15 +474,48 @@ pub fn ligar(d: &mut Dados, linha: usize, tipo: Lado, alvo: &Id) {
             m.extras.insert("linha".into(), meu.0.clone().into());
         }
         Lado::Transf => {
+            let criou = criado_pela_linha(d, alvo);
             desligar(d, alvo);
             let Some(o) = d.extrato.iter_mut().find(|o| o.id == *alvo) else { return };
-            o.conc =
-                Some(Conciliacao { tipo: tipo.nome().into(), id: meu.clone(), antes: None, extras: Extras::new() });
+            let antes = criou.map(|v| EstadoAnterior {
+                ok: false,
+                banco_id: None,
+                extras: Extras::from_iter([("criou".to_owned(), v)]),
+            });
+            o.conc = Some(Conciliacao { tipo: tipo.nome().into(), id: meu.clone(), antes, extras: Extras::new() });
         }
+        Lado::Saque => {}
     }
     if let Some(l) = d.extrato.iter_mut().find(|l| l.id == meu) {
         l.conc = Some(Conciliacao { tipo: tipo.nome().into(), id: alvo.clone(), antes, extras: Extras::new() });
     }
+}
+
+/// O gasto ou a entrada que o app criou desta linha, inteiro, para devolver se ela não era transferência.
+fn criado_pela_linha(d: &Dados, linha: &Id) -> Option<Value> {
+    let c = d.extrato.iter().find(|l| l.id == *linha)?.conc.as_ref()?;
+    if c.extras.get("criado") != Some(&Value::Bool(true)) {
+        return None;
+    }
+    match c.tipo.as_str() {
+        "conta" => d.contas.iter().find(|x| x.id == c.id).map(|x| json!({ "conta": x })),
+        "receb" => d.receb.iter().find(|x| x.id == c.id).map(|x| json!({ "receb": x })),
+        _ => None,
+    }
+}
+
+/// Desfaz `criado_pela_linha`: o lançamento volta e a linha fica ligada a ele.
+fn devolver_criado(d: &mut Dados, c: &Conciliacao) -> Option<Conciliacao> {
+    let criou = c.antes.as_ref()?.extras.get("criou")?;
+    let (tipo, id) = if let Some(x) = criou.get("conta") {
+        d.contas.push(from_value(x.clone()).ok()?);
+        ("conta", d.contas.last()?.id.clone())
+    } else {
+        d.receb.push(from_value(criou.get("receb")?.clone()).ok()?);
+        ("receb", d.receb.last()?.id.clone())
+    };
+    let extras = Extras::from_iter([("criado".to_owned(), Value::Bool(true))]);
+    Some(Conciliacao { tipo: tipo.into(), id, antes: None, extras })
 }
 
 /// `desconciliar`: solta a linha. O lançamento criado por ela é apagado; o que já existia volta como estava.
@@ -463,7 +577,8 @@ pub fn desligar(d: &mut Dados, linha: &Id) {
                 if feita_a_mao(&d.extrato[i]) {
                     d.extrato.remove(i);
                 } else {
-                    d.extrato[i].conc = None;
+                    let dela = d.extrato[i].conc.take();
+                    d.extrato[i].conc = dela.and_then(|c| devolver_criado(d, &c));
                 }
             }
         }
@@ -543,8 +658,8 @@ pub enum Origem<'a> {
     Conta(&'a Conta),
     Receb(&'a Recebimento),
     Aplic(&'a Aplicacao, &'a Movimento),
-    /// Transferência entre as próprias contas.
-    Transf(&'a LinhaExtrato),
+    /// Transferência entre as próprias contas ou saque de comissões: só a linha do extrato.
+    Linha(&'a LinhaExtrato),
 }
 
 /// Tudo o que mexeu no saldo da conta, cada um no dia em que o dinheiro se moveu. O que é anterior a `data_saldo` já
@@ -554,7 +669,7 @@ pub fn movimentos<'a>(d: &'a Dados, b: &'a Banco) -> impl Iterator<Item = (Naive
     let recebidos = d
         .receb
         .iter()
-        .filter(move |r| r.recebido && meu(&r.banco_id))
+        .filter(move |r| r.recebido && r.comissao != Some(true) && meu(&r.banco_id))
         .map(|r| (r.recebido_em().unwrap_or(r.data), r.valor, Origem::Receb(r)));
     let pagas =
         d.contas.iter().filter(move |c| c.paga && meu(&c.banco_id)).map(|c| (dia_pago(c), -c.valor, Origem::Conta(c)));
@@ -565,12 +680,14 @@ pub fn movimentos<'a>(d: &'a Dados, b: &'a Banco) -> impl Iterator<Item = (Naive
         .flat_map(|a| a.movs.iter().map(move |m| (a, m)))
         .filter(|(_, m)| !m.rendimento())
         .map(|(a, m)| (m.data, -m.valor, Origem::Aplic(a, m)));
-    let transf = d
+    let so_no_extrato = d
         .extrato
         .iter()
-        .filter(move |l| meu(&l.banco_id) && l.conc.as_ref().is_some_and(|c| c.tipo == "transf"))
-        .map(|l| (l.data, l.valor, Origem::Transf(l)));
-    recebidos.chain(pagas).chain(aplicado).chain(transf).filter(|x| b.data_saldo.is_none_or(|ds| x.0 >= ds))
+        .filter(move |l| {
+            meu(&l.banco_id) && l.conc.as_ref().is_some_and(|c| matches!(c.tipo.as_str(), "transf" | "saque"))
+        })
+        .map(|l| (l.data, l.valor, Origem::Linha(l)));
+    recebidos.chain(pagas).chain(aplicado).chain(so_no_extrato).filter(|x| b.data_saldo.is_none_or(|ds| x.0 >= ds))
 }
 
 /// O que entrou (positivo) e saiu (negativo) da conta pelo app, por dia.
@@ -871,5 +988,42 @@ mod testes {
         assert!(!eh_saldo("Saldos e rendimentos"));
         assert!(eh_saldo("saldo"));
         assert!(!eh_saldo("sál"));
+    }
+
+    /// A comissão conta no mês pela tela dela; no banco só entra o saque, uma vez.
+    #[test]
+    fn comissao_nao_entra_no_banco_e_o_saque_sim() {
+        let mut d = com(json!([{ "id": "b", "nome": "Inter", "saldoInicial": 0 }]));
+        d.receb = from_value(json!([
+            { "id": "c", "desc": "Comissão — Batom", "origem": "Shopee", "valor": 3_000, "data": "2026-12-05",
+              "recebido": true, "bancoId": "b", "comissao": true },
+            { "id": "r", "desc": "PIX EMPRESA XIS", "valor": 9_000, "data": "2026-12-08", "recebido": true, "bancoId": "b" }
+        ]))
+        .expect("entradas");
+        d.extrato = from_value(json!([
+            { "id": "1", "bancoId": "b", "data": "2026-12-06", "desc": "PIX RECEBIDO SHOPEE", "valor": 3_000 },
+            { "id": "2", "bancoId": "b", "data": "2026-12-09", "desc": "ESTORNO SHOPEE", "valor": 700 },
+            { "id": "3", "bancoId": "b", "data": "2026-12-04", "desc": "PIX EMANA", "valor": 500,
+              "conc": { "tipo": "receb", "id": "c", "criado": true } }
+        ]))
+        .expect("linhas");
+        let saldo = |d: &Dados| saldo_real(d, &d.bancos[0], dia("2026-12-20"), dia("2026-12-20")).0;
+        assert_eq!(saldo(&d), 9_000, "só a entrada que não é comissão");
+        separar_comissoes(&mut d);
+        assert_eq!((saldo(&d), d.receb.len()), (9_500, 2));
+        assert_eq!(auto_conciliar(&mut d), 1, "o estorno não é saque");
+        assert_eq!((saldo(&d), d.receb.len()), (12_500, 2));
+        // a pessoa diz que uma entrada era saque: o saldo é o mesmo e o app aprende
+        assert!(virar_saque(&mut d, &Id("r".into()), Id("n".into())));
+        assert_eq!((saldo(&d), d.receb.len()), (12_500, 1));
+        d.extrato.push(
+            from_value(
+                json!({ "id": "4", "bancoId": "b", "data": "2027-01-08", "desc": "PIX EMPRESA XIS", "valor": 100 }),
+            )
+            .expect("linha"),
+        );
+        assert_eq!(auto_conciliar(&mut d), 1);
+        desligar(&mut d, &Id("4".into()));
+        assert!(d.extrato.iter().any(|l| l.id.as_str() == "4" && l.conc.is_none()));
     }
 }

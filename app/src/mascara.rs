@@ -3,6 +3,7 @@
 use chrono::{Datelike, Local, NaiveDate};
 use fc_core::dinheiro::Centavos;
 use slint::ComponentHandle;
+use slint::platform::{Key, WindowEvent};
 
 use crate::telas::contas::ler_data;
 use crate::{Digitado, Mascara, Principal};
@@ -164,14 +165,17 @@ pub fn ligar(ui: &Principal) {
     });
     m.on_texto(|d, m, a| format!("{d:02}/{m:02}/{a:04}").into());
     let fraca = ui.as_weak();
-    m.on_proximo(move || {
-        // depois deste evento: o Slint não aceita outra tecla no meio de uma. Não com Timer: com o computador
-        // ocupado, as teclas seguintes chegariam antes dele e cairiam no campo anterior
-        let _ = fraca.upgrade_in_event_loop(|ui| {
-            use slint::platform::{Key, WindowEvent};
-            ui.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Tab.into() });
-            ui.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Tab.into() });
-        });
+    m.on_proximo(move || teclar(&fraca, Key::Tab));
+    let fraca = ui.as_weak();
+    m.on_anterior(move || teclar(&fraca, Key::Backtab));
+}
+
+/// Aperta uma tecla depois deste evento: o Slint não aceita outra no meio de uma. Não com Timer: com o computador
+/// ocupado, as teclas seguintes chegariam antes dele e cairiam no campo anterior.
+fn teclar(ui: &slint::Weak<Principal>, tecla: Key) {
+    let _ = ui.upgrade_in_event_loop(move |ui| {
+        ui.window().dispatch_event(WindowEvent::KeyPressed { text: tecla.into() });
+        ui.window().dispatch_event(WindowEvent::KeyReleased { text: tecla.into() });
     });
 }
 

@@ -8,6 +8,22 @@ use crate::data::{AnoMes, add_meses, dia_no_mes, dias};
 use crate::dinheiro::Centavos;
 use crate::entidades::{Banco, Conta, Dados, Recebimento};
 use crate::id::Id;
+use crate::regras::categorizacao::sem_acento;
+
+/// Os cadastros em ordem alfabética: todas as listas e menus do app seguem a ordem deles.
+pub fn em_ordem(d: &mut Dados) {
+    d.bancos.sort_by_cached_key(|x| sem_acento(&x.nome));
+    d.aplic.sort_by_cached_key(|x| sem_acento(&x.nome));
+    d.pix.sort_by_cached_key(|x| sem_acento(x.nome.as_deref().unwrap_or_default()));
+    d.cats.sort_by_cached_key(|x| sem_acento(&x.nome));
+    d.plats.sort_by_cached_key(|x| sem_acento(&x.nome));
+    d.cartoes.sort_by_cached_key(|x| sem_acento(&x.nome));
+    d.lojas.sort_by_cached_key(|x| sem_acento(&x.nome));
+    d.favs.sort_by_cached_key(|x| sem_acento(&x.nome));
+    if let Some(l) = d.cfg.extras.get_mut("motivos").and_then(serde_json::Value::as_array_mut) {
+        l.sort_by_cached_key(|x| sem_acento(x.as_str().unwrap_or_default()));
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -139,4 +155,21 @@ pub fn banco_padrao(cfg: &Config, bancos: &[Banco], cat_id: Option<&Id>) -> Opti
     let ativo = |id: &str| bancos.iter().any(|b| b.id.as_str() == id && b.encerrado != Some(true));
     let da_cat = cat_id.and_then(|c| texto_cfg(cfg, "bancoCat")?.get(c.as_str())?.as_str()).filter(|b| ativo(b));
     da_cat.or_else(|| texto_cfg(cfg, "bancoPadrao")?.as_str().filter(|b| ativo(b))).map(|b| Id(b.to_owned()))
+}
+
+#[cfg(test)]
+mod testes_ordem {
+    use super::*;
+
+    #[test]
+    fn cadastros_em_ordem_alfabetica() {
+        let mut d: Dados = serde_json::from_value(serde_json::json!({
+            "cats": [{ "id": "1", "nome": "Saúde" }, { "id": "2", "nome": "água" }, { "id": "3", "nome": "Lazer" }],
+            "cfg": { "motivos": ["Negociação", "À vista"] }
+        }))
+        .expect("dados");
+        em_ordem(&mut d);
+        assert_eq!(d.cats.iter().map(|c| c.nome.as_str()).collect::<Vec<_>>(), ["água", "Lazer", "Saúde"]);
+        assert_eq!(d.cfg.extras["motivos"], serde_json::json!(["À vista", "Negociação"]));
+    }
 }

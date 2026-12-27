@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.2.0, em fase final de testes.** O menu e as telas foram reorganizados. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
+> **Versão 0.2.1, em fase final de testes.** Transferências, aplicações e comissões não contam mais em dobro. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
 
 Todos os prints usam os dados de exemplo do app.
 
@@ -24,12 +24,12 @@ Você lança uma vez, e a informação aparece em todas as telas que a usam: con
 
 - **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês e os próximos vencimentos. Dali se abrem os relatórios do mês e do ano, a projeção de 3 meses e a comparação entre meses, com PDF e planilha CSV.
 - **Minhas contas:** o que foi pago e o que está agendado, na mesma lista: vermelho em aberto ou atrasado, laranja perto de vencer, verde pago. Tem parcelas, cadastro em lote e desconto com motivo.
-- **Recebidos:** salários, vendas e Pix, pela data em que o dinheiro caiu. As comissões ficam numa tela só delas.
+- **Recebidos:** salários, vendas e Pix, pela data em que o dinheiro caiu. As comissões ficam numa tela só delas e não mexem no saldo do banco.
 - **Bancos:** um cartão para cada conta, com o saldo, as aplicações e os cartões de crédito ou vale ligados a ela, mais as faturas e as chaves Pix.
 - **Transferir:** o dinheiro sai da conta e entra na aplicação (ou o contrário, ou entre duas contas), e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu, sem contar aportes e resgates como rendimento.
 - **Saldos e extratos:** gastos e entradas digitados direto no extrato, importação do arquivo do banco (CSV ou OFX) com prévia, conciliação e fechamento do mês.
 - **Notas fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
-- **Do seu jeito:** tema claro, escuro ou automático, 9 temas prontos, 24 fontes, avisos, metas e orçamentos.
+- **Do seu jeito:** tema claro, escuro ou automático, 20 temas prontos, 24 fontes, avisos, metas e orçamentos.
 
 O app só **registra**: ele não se conecta ao banco e não faz pagamentos nem transferências de verdade.
 

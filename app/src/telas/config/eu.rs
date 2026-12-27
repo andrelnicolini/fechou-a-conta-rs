@@ -15,10 +15,51 @@ use crate::telas::contas::ler_data;
 use crate::{CfEu, Principal, servicos};
 
 /// `EMOJIS_AV`.
-const EMOJIS: [&str; 12] = ["🙂", "😎", "👩", "👨", "👵", "👴", "🧑‍💼", "🏠", "🏢", "🐷", "💰", "⭐"];
+const EMOJIS: [&str; 40] = [
+    "🙂",
+    "😎",
+    "👩",
+    "👨",
+    "👵",
+    "👴",
+    "🧑‍💼",
+    "👶",
+    "👤",
+    "🐶",
+    "🐱",
+    "🐾",
+    "🐟",
+    "🧸",
+    "🐷",
+    "🏠",
+    "🏢",
+    "💰",
+    "⭐",
+    "❤️",
+    "👑",
+    "💎",
+    "🚀",
+    "🌸",
+    "🌳",
+    "☀️",
+    "🌙",
+    "🎵",
+    "🎮",
+    "⚽",
+    "🎨",
+    "📷",
+    "📖",
+    "☕",
+    "🚗",
+    "🏍️",
+    "🚲",
+    "✈️",
+    "🏖️",
+    "🏔️",
+];
 /// O select do estado civil (o índice 0 é "—").
 const ESTADO_CIVIL: [&str; 7] =
-    ["—", "Solteiro(a)", "Casado(a)", "União estável", "Divorciado(a)", "Separado(a)", "Viúvo(a)"];
+    ["—", "Casado(a)", "Divorciado(a)", "Separado(a)", "Solteiro(a)", "União estável", "Viúvo(a)"];
 const PREFIXO_FOTO: &str = "data:image/jpeg;base64,";
 
 /// Foto escolhida → quadrado do meio, 96×96, JPEG 85% (o `arqAvatar` do original).

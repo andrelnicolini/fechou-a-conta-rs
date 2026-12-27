@@ -255,7 +255,7 @@ fn desenhos(d: &Dados, m: AnoMes, do_mes: &[(&Compra, u32, Centavos)]) -> Vec<Ca
                 cor_bandeira: marca.map_or_default(|b| cor(b.2)),
                 rotulo: format!("Fatura de {}", MESES[m.mes as usize - 1]).into(),
                 valor: do_cartao(&c.id).to_string().into(),
-                venc: format!("vence {} · fecha dia {}", data_br(venc_fatura(c, m), "%d/%m/%Y"), c.fecha).into(),
+                venc: format!("vence {} · fecha dia {}", comum::dia(venc_fatura(c, m)), c.fecha).into(),
                 pct: pct.map_or(-1.0, |p| f32::from(u8::try_from(p).unwrap_or(100))),
                 limite: match (c.limite, pct) {
                     (Some(lim), Some(pc)) => format!("{pc}% do limite · disponível {}", lim - usado),
@@ -307,7 +307,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 let (cat, cat_cor) = rotulo_cat(d, cp.cat_id.as_ref());
                 LinhaCompra {
                     id: cp.id.as_str().into(),
-                    data: data_br(cp.data, "%d/%m/%Y").into(),
+                    data: comum::dia_curto(cp.data).into(),
                     cartao: nome_cartao(&cp.cartao_id).into(),
                     desc: cp.desc.as_str().into(),
                     cat: cat.into(),
@@ -622,7 +622,7 @@ mod tests {
             nome: "Itaú Black".into(),
             fecha: "1".into(),
             vence: "8".into(),
-            bandeira: Some(1),
+            bandeira: Some(5),
             ..NovoCartao::default()
         };
         adicionar_cartao(&mut dados, &nc, Id("c".into())).unwrap();
@@ -630,7 +630,7 @@ mod tests {
         let json = serde_json::to_value(&dados.cartoes[0]).unwrap();
         assert_eq!(json["bandeira"], "mastercard");
         dados.cartoes[0] = serde_json::from_value(json).unwrap();
-        assert_eq!(bandeira(&dados.cartoes[0]), Some(1));
+        assert_eq!(bandeira(&dados.cartoes[0]), Some(5));
         por_bandeira(&mut dados.cartoes[0], None);
         assert_eq!(bandeira(&dados.cartoes[0]), None);
     }

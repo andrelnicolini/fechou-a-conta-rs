@@ -37,6 +37,12 @@ export global Rb {
     in property <string> largo-banco;
     in property <string> largo-valor;
     callback receber(string);
+    // entradas que parecem dinheiro passando entre as contas da pessoa ("" = nenhuma)
+    in property <string> repetidas;
+    callback conferir-repetidas();
+    callback transferencia(string);
+    // a entrada era o dinheiro de comissões já lançadas
+    callback saque(string);
     callback mostrar-mais();
     // painel ao lado
     in property <string> painel-id;
@@ -139,6 +145,15 @@ export component TelaReceb inherits Rectangle {
 
             Cartoes { itens: Rb.cards; }
 
+            if Rb.repetidas != "": Painel {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    TextoIcone { horizontal-stretch: 1; txt: "🔁 " + Rb.repetidas + ". Não deve contar no mês."; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
+                    Botao { texto: "Conferir"; primario: true; clicked => { Rb.conferir-repetidas(); } }
+                }
+            }
+
             Painel {
                 VerticalLayout {
                     padding: 20px;
@@ -191,6 +206,8 @@ export component TelaReceb inherits Rectangle {
                 rotulo: "Onde o dinheiro entrou";
                 ComboBox { min-width: 0; model: Rb.painel-lugares; current-index <=> Rb.painel-lugar; selected => { Rb.corrigir(); } }
             }
+            Botao { texto: "🔁 Veio de outra conta minha"; clicked => { Rb.transferencia(Rb.painel-id); } }
+            Botao { texto: "🤝 É saque de comissões"; clicked => { Rb.saque(Rb.painel-id); } }
         }
     }
 }

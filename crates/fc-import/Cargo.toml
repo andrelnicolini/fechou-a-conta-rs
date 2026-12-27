@@ -24,6 +24,7 @@ rqrr = { workspace = true }
 pdf-extract = { workspace = true }
 lopdf = { workspace = true }
 reqwest = { workspace = true }
+sha2 = { workspace = true }
 chrono = { workspace = true }
 thiserror = { workspace = true }
 
@@ -31,3 +32,4 @@ thiserror = { workspace = true }
 proptest = { workspace = true }
 qrcode = { workspace = true }
 httpmock = { workspace = true }
+tempfile = { workspace = true }

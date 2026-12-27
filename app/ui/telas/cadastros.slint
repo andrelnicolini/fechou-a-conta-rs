@@ -4,13 +4,13 @@ import { ScrollView } from "std-widgets.slint";
 import { Icone, TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
 import { Botao, Mascara, BalaoDica, Selo } from "../comum.slint";
-import { Amostras } from "../aparencia.slint";
+import { Amostras, GradeIcones } from "../aparencia.slint";
 import { Painel, Dica } from "contas.slint";
 
 // alerta: 0 normal, 1 perto do limite, 2 passou
 export struct CelCad { texto: string, cor: color, letra: color, inicial: string, indice: int, alerta: int }
 export struct LinhaCad { id: string, nome: string, celulas: [CelCad] }
-// tipo: 0 só ler, 1 texto, 2 data, 3 mês e ano, 4 lista, 5 cor, 6 valor, 7 valor só para ler
+// tipo: 0 só ler, 1 texto, 2 data, 3 mês e ano, 4 lista, 5 cor, 6 valor, 7 valor só para ler, 8 ícone
 // largo: as opções, uma por linha, para medir a mais comprida
 export struct ColCad { titulo: string, tipo: int, peso: float, min: float, opcoes: [string], largo: string }
 
@@ -24,6 +24,8 @@ export global Cd {
     in property <int> copiar: -1;
     in property <bool> padrao;
     in-out property <string> cor-aberta;
+    in property <[string]> icones;
+    in-out property <string> icone-aberto;
     // cadastros que só pedem o nome
     in property <string> novo-titulo;
     in-out property <string> novo;
@@ -215,7 +217,7 @@ component Celula inherits VerticalLayout {
     in property <ColCad> k;
     in property <CelCad> c;
     property <bool> marca: root.c.cor != transparent;
-    property <bool> oculto: Tema.discreto && root.k.tipo >= 6;
+    property <bool> oculto: Tema.discreto && (root.k.tipo == 6 || root.k.tipo == 7);
     property <bool> edita: !root.oculto && (root.k.tipo == 1 || root.k.tipo == 2 || root.k.tipo == 3 || root.k.tipo == 6);
     horizontal-stretch: root.k.peso;
     min-width: Tema.tamanho * root.k.min;
@@ -233,13 +235,27 @@ component Celula inherits VerticalLayout {
                 accessible-role: button;
                 accessible-label: "Mudar a cor de " + root.nome;
                 mouse-cursor: pointer;
-                clicked => { Cd.cor-aberta = Cd.cor-aberta == root.linha ? "" : root.linha; }
+                clicked => { Cd.icone-aberto = ""; Cd.cor-aberta = Cd.cor-aberta == root.linha ? "" : root.linha; }
             }
         }
     }
     if root.edita: Texto { linha: root.linha; nome: root.nome; n: root.n; k: root.k; salvo: root.c.texto; }
     if root.k.tipo == 4: Escolha { linha: root.linha; nome: root.nome; n: root.n; k: root.k; c: root.c; }
-    if !root.marca && !root.edita && root.k.tipo != 4: HorizontalLayout {
+    if root.k.tipo == 8: Rectangle {
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Cd.icone-aberto == root.linha ? Tema.destaque : icone.has-hover ? Tema.apagado.with-alpha(0.5) : transparent;
+        accessible-role: button;
+        accessible-label: "Mudar o ícone de " + root.nome;
+        accessible-action-default => { icone.clicked(); }
+        // um emoji sem desenho, de versões antigas, aparece como foi escrito
+        TextoIcone { txt: root.c.texto; color: Tema.texto; font-size: Tema.tamanho * 1.25; horizontal-alignment: center; vertical-alignment: center; }
+        icone := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Cd.cor-aberta = ""; Cd.icone-aberto = Cd.icone-aberto == root.linha ? "" : root.linha; }
+        }
+    }
+    if !root.marca && !root.edita && root.k.tipo != 4 && root.k.tipo != 8: HorizontalLayout {
         padding-left: 6px;
         padding-right: 6px;
         Text {
@@ -306,7 +322,7 @@ export component TelaCadastros inherits Rectangle {
                                 font-size: Tema.tamanho * 0.9;
                                 wrap: word-wrap;
                                 vertical-alignment: bottom;
-                                horizontal-alignment: k.titulo == "Cor" ? center : k.tipo == 0 || k.tipo >= 6 ? right : left;
+                                horizontal-alignment: k.titulo == "Cor" || k.tipo == 8 ? center : k.tipo == 0 || k.tipo >= 6 ? right : left;
                             }
                         }
                         if Cd.copiar >= 0: Rectangle { width: 24px; }
@@ -322,6 +338,16 @@ export component TelaCadastros inherits Rectangle {
                                     for c[i] in l.celulas: Celula { linha: l.id; nome: l.nome; n: i; k: Cd.colunas[i]; c: c; }
                                     if Cd.copiar >= 0: BotaoLinha { icone: "📋"; descricao: "Copiar a chave de " + l.nome; clicked => { root.copiar(l.celulas[Cd.copiar].texto); } }
                                     BotaoLinha { icone: "🗑️"; descricao: "Excluir " + l.nome; clicked => { Cd.excluir(l.id); } }
+                                }
+                            }
+                        }
+                        if Cd.icone-aberto == l.id: VerticalLayout {
+                            padding: 6px;
+                            for c[i] in l.celulas: VerticalLayout {
+                                if Cd.colunas[i].tipo == 8: GradeIcones {
+                                    lista: Cd.icones;
+                                    atual: c.texto;
+                                    escolhido(x) => { Cd.icone-aberto = ""; Cd.mudar(l.id, i, x, 0); }
                                 }
                             }
                         }

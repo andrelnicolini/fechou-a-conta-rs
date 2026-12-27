@@ -5,7 +5,7 @@
 //! tablet também usa, é só o do último dia.
 
 use chrono::{Datelike, NaiveDate};
-use fc_core::data::{AnoMes, MESES_LONGOS, add_dias, data_br};
+use fc_core::data::{AnoMes, MESES_LONGOS, add_dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Banco, Dados, Extras, SaldoMes};
 use fc_core::id::Id;
@@ -15,7 +15,7 @@ use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
 use super::aplic;
-use super::comum::{atualizar, gravar, maior_palavra, modelo};
+use super::comum::{self, atualizar, gravar, maior_palavra, modelo};
 use crate::estado::{AppEstado, Estado};
 use crate::{Form, LinhaFim, LinhaSaldo, Principal, Resumo, Sd, servicos};
 
@@ -443,7 +443,7 @@ pub fn perguntar(ui: &Principal, estado: &Estado) {
     }
     let sd = ui.global::<Sd>();
     sd.set_fins_mes(mes_longo(m).into());
-    sd.set_fins_dia(data_br(ultimo_dia(m), "%d/%m/%Y").into());
+    sd.set_fins_dia(comum::dia(ultimo_dia(m)).into());
     sd.set_fins(modelo(faltam));
     form.set_aberto("saldos".into());
 }

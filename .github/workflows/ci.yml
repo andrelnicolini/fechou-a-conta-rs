@@ -2,18 +2,20 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+permissions:
+  contents: read
 jobs:
   verificar:
     runs-on: windows-latest
     defaults: { run: { shell: pwsh } }
     steps:
       # sem o submódulo reference/: o repositório do app original é privado
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
         run: |
           choco install strawberryperl -y --no-progress
           "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" | Out-File -Append $env:GITHUB_ENV
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

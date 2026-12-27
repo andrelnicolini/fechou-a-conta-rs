@@ -8,7 +8,7 @@ use super::comum::{com, gravar, modelo};
 use crate::estado::{AppEstado, Estado};
 use crate::{LinhaPix, Principal, Px, servicos};
 
-pub const TIPOS: [&str; 5] = ["CPF", "CNPJ", "E-mail", "Telefone", "Aleatória"];
+pub const TIPOS: [&str; 5] = ["Aleatória", "CNPJ", "CPF", "E-mail", "Telefone"];
 
 /// `normalizarPix`: a chave no formato guardado, ou `None` se não serve para o tipo.
 ///
@@ -144,7 +144,7 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
         tipo,
         &px.get_chave(),
         &px.get_banco(),
-        px.get_dono() == 0,
+        px.get_dono() == 1,
         crate::acesso::novo_id(),
     );
     match r {

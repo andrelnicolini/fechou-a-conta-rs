@@ -91,6 +91,9 @@ impl AppEstado {
         self.mes = mes_de(&self.dados.cfg, self.hoje);
         crate::telas::saldos::separar_parciais(&mut self.dados, self.hoje);
         crate::telas::categorias::categorizar_aportes(&mut self.dados);
+        fc_core::regras::conciliacao::separar_comissoes(&mut self.dados);
+        crate::telas::entradas::livros_e_recompensas(&mut self.dados, &mut crate::acesso::novo_id);
+        fc_core::regras::lancamentos::em_ordem(&mut self.dados);
         if let Some(s) = &self.sessao {
             // não impede abrir: no pior caso o arquivo sem dono fica para a próxima vez
             let _ = s.apagar_anexos_orfaos(&self.dados);

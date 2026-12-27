@@ -1,13 +1,12 @@
 //! Corrigir um pagamento já feito, no painel ao lado de "Minhas contas": o dia e de onde saiu o dinheiro.
 
 use chrono::NaiveDate;
-use fc_core::data::data_br;
 use fc_core::entidades::Conta;
 use fc_core::id::Id;
 use fc_core::regras::pagamento::{guardar_lugar, lugar};
 use slint::ComponentHandle;
 
-use super::comum::gravar;
+use super::comum::{self, gravar};
 use super::contas::{ler_data, mostrar_painel};
 use super::pagar::lugares;
 use crate::estado::AppEstado;
@@ -40,7 +39,7 @@ pub fn ao_mudar_data(ui: &Principal, e: &mut AppEstado) {
     match mudar_data(c, &ct.get_painel_pago_em(), e.hoje) {
         Ok(false) => {}
         Ok(true) => {
-            let dia = c.paga_em.map_or_else(|| "sem data".into(), |p| data_br(p, "%d/%m/%Y"));
+            let dia = c.paga_em.map_or_else(|| "sem data".into(), comum::dia_curto);
             servicos::avisar(ui, &format!("📅 {}: pago em {dia}", c.desc));
             gravar(ui, e);
         }

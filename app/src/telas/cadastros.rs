@@ -52,7 +52,7 @@ impl Cad {
     fn dica(self) -> &'static str {
         match self {
             Self::Categorias => {
-                "No ícone, digite ou cole um emoji (tecla Windows + ponto). Com orçamento, o Dashboard mostra quanto já foi gasto e avisa a partir de 80%."
+                "Clique no ícone para escolher outro. Com orçamento, o Dashboard mostra quanto já foi gasto e avisa a partir de 80%."
             }
             Self::Bancos => {
                 "O saldo atual parte do último saldo digitado (o inicial ou o de Saldos do mês) e soma o que entrou e saiu depois. Os saldos ficam em Bancos › Meus bancos."
@@ -89,6 +89,7 @@ enum Tipo {
     Cor = 5,
     Valor = 6,
     LerValor = 7,
+    Icone = 8,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -128,13 +129,13 @@ fn banco_em(d: &Dados, i: usize) -> Option<Id> {
 }
 
 fn colunas(c: Cad, d: &Dados) -> Vec<Col> {
-    use Tipo::{Cor, Data, Ler, LerValor, Mes, Texto, Valor};
+    use Tipo::{Cor, Data, Icone, Ler, LerValor, Mes, Texto, Valor};
     let nome = || col("Nome", Texto, 2.4, 10.0);
     let conta = |t| lista(t, 1.4, 9.0, contas_do_app(d));
     match c {
         Cad::Categorias => vec![
             col("Cor", Cor, 0.0, 3.2),
-            col("Ícone", Texto, 0.0, 4.0),
+            col("Ícone", Icone, 0.0, 4.0),
             nome(),
             col("Orçamento por mês", Valor, 1.0, 8.0),
             col("Contas", Ler, 0.4, 4.5),
@@ -160,7 +161,7 @@ fn colunas(c: Cad, d: &Dados) -> Vec<Col> {
         ],
         Cad::Pix => vec![
             nome(),
-            lista("De quem", 0.9, 8.5, textos(&["Minha", "De terceiros"])),
+            lista("De quem", 0.9, 8.5, textos(&["De terceiros", "Minha"])),
             lista("Tipo", 0.8, 7.5, textos(&pix::TIPOS)),
             col("Chave", Texto, 3.0, 12.0),
             col("Banco", Texto, 1.2, 7.0),
@@ -186,17 +187,18 @@ fn colunas(c: Cad, d: &Dados) -> Vec<Col> {
             col("Total gasto", LerValor, 1.0, 8.0),
         ],
         Cad::Aplicacoes => vec![
+            col("Ícone", Icone, 0.0, 4.0),
             nome(),
-            lista("Tipo", 1.2, 9.5, textos(&aplic::TIPOS.map(aplic::rotulo))),
+            lista("Tipo", 1.2, 9.0, textos(&aplic::TIPOS.map(aplic::rotulo))),
             conta("Conta de origem"),
             col("Abertura", Data, 0.8, 7.0),
-            col("Meta", Valor, 1.0, 8.0),
+            col("Meta", Valor, 1.0, 6.8),
             col("Alcançar até", Mes, 0.8, 7.0),
-            col("Saldo", Valor, 1.0, 8.0),
+            col("Saldo", Valor, 1.0, 6.8),
         ],
         Cad::Fontes => vec![
             col("Cor", Cor, 0.0, 3.2),
-            col("Ícone", Texto, 0.0, 4.0),
+            col("Ícone", Icone, 0.0, 4.0),
             nome(),
             col("Lembrar no dia", Texto, 0.8, 5.5),
             col("Entradas", Ler, 0.5, 5.5),
@@ -324,7 +326,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                     p.nome.as_deref().unwrap_or(""),
                     vec![
                         o(&p.nome),
-                        opcao(Some(usize::from(!minha)), if minha { "Minha" } else { "De terceiros" }),
+                        opcao(Some(usize::from(minha)), if minha { "Minha" } else { "De terceiros" }),
                         entre(&pix::TIPOS, p.tipo.as_deref()),
                         txt(&p.chave),
                         o(&p.banco),
@@ -380,6 +382,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
             .iter()
             .map(|a| {
                 let l = vec![
+                    txt(aplic::icone(a)),
                     txt(&a.nome),
                     entre(&aplic::TIPOS.map(aplic::rotulo), a.tipo.as_deref().map(aplic::rotulo)),
                     banco_cel(d, a.banco_id.as_ref()),
@@ -539,7 +542,7 @@ fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: N
             match campo {
                 "Nome" if t.is_empty() => Err("O nome não pode ficar vazio.".into()),
                 "Nome" => Ok(trocar(&mut p.nome, Some(t.to_owned()))),
-                "De quem" => Ok(trocar(&mut p.dono, Some(if i == 0 { "minha" } else { "favorecido" }.into()))),
+                "De quem" => Ok(trocar(&mut p.dono, Some(if i == 1 { "minha" } else { "favorecido" }.into()))),
                 "Tipo" => pix::mudar_tipo(p, pix::TIPOS.get(i).copied().unwrap_or("")),
                 "Chave" => pix::mudar_chave(p, t),
                 _ => Ok(trocar(&mut p.banco, Some(t.to_owned()))),
@@ -570,6 +573,11 @@ fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: N
         Cad::Aplicacoes => {
             let a = d.aplic.iter_mut().find(|a| a.id == *id).ok_or(SUMIU)?;
             Ok(match campo {
+                "Ícone" if t == aplic::icone(a) => false,
+                "Ícone" => {
+                    a.extras.insert("icone".into(), t.into());
+                    true
+                }
                 "Nome" => obrigatorio(&mut a.nome, t)?,
                 "Tipo" => trocar(&mut a.tipo, tipo(&aplic::TIPOS)),
                 "Conta de origem" => trocar(&mut a.banco_id, banco),
@@ -653,6 +661,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         }
         if t.cad != Some(c) {
             cd.set_cor_aberta(SharedString::new());
+            cd.set_icone_aberto(SharedString::new());
+            cd.set_icones(modelo(crate::icones::PARA_ESCOLHER.iter().map(|x| (*x).into()).collect()));
             cd.set_cores(modelo(
                 entradas::cores().into_iter().map(|h| Amostra { hex: h.into(), cor: cor_hex(Some(h)) }).collect(),
             ));
@@ -882,7 +892,7 @@ mod testes {
         let mut d = dados();
         let mut m = |c, id: &str, campo, t: &str, i| mudar(c, &mut d, &Id(id.into()), campo, t, i, hoje());
         assert_eq!(m(Cad::Bancos, "b", "Nome", "Inter", 0), Ok(true));
-        assert_eq!(m(Cad::Bancos, "b", "Tipo", "", 1), Ok(true));
+        assert_eq!(m(Cad::Bancos, "b", "Tipo", "", 2), Ok(true));
         assert!(m(Cad::Bancos, "b", "Nome", " ", 0).is_err());
         assert!(m(Cad::Bancos, "b", "No dia", "31/02/2026", 0).is_err());
         assert!(m(Cad::Fornecedores, "f", "CPF ou CNPJ", "123", 0).is_err());
@@ -894,7 +904,8 @@ mod testes {
         assert_eq!(m(Cad::Aplicacoes, "a0", "Conta de origem", "", 1), Ok(true));
         assert_eq!(m(Cad::Aplicacoes, "a0", "Abertura", "01/10/2026", 0), Ok(true));
         assert_eq!(m(Cad::Aplicacoes, "a0", "Saldo", "50,00", 0), Ok(true));
-        assert_eq!(m(Cad::Aplicacoes, "a1", "Tipo", "", 0), Ok(true), "CDB vira cofrinho");
+        assert_eq!(m(Cad::Aplicacoes, "a1", "Ícone", "🚗", 0), Ok(true));
+        assert_eq!(m(Cad::Aplicacoes, "a1", "Tipo", "", 1), Ok(true), "CDB vira cofrinho");
         assert_eq!(m(Cad::Pix, "p", "Chave", "eu@casa.com", 0), Ok(true), "o tipo acompanha a chave");
         assert_eq!(d.pix[0].tipo.as_deref(), Some("E-mail"));
         assert_eq!((d.bancos[0].nome.as_str(), d.bancos[0].tipo.as_deref()), ("Inter", Some("Poupança")));

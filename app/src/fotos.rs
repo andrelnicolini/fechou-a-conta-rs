@@ -1,6 +1,7 @@
 //! Só no build de depuração: `FC_FOTOS=<pasta>` abre os dados de exemplo sem mostrar a janela, salva uma foto de cada
 //! tela e sai. `FC_FOTOS_LARGURA`/`FC_FOTOS_ALTURA` mudam o tamanho; `FC_FOTOS_SO=contas,config` escolhe as telas;
-//! `FC_FOTOS_CLARO=1` usa o tema claro e `FC_FOTOS_MAIUSCULAS=1`, só maiúsculas.
+//! `FC_FOTOS_ANOS=5` repete os exemplos por 5 anos e anota em `tempos.txt` quanto cada tela leva para abrir;
+//! `FC_FOTOS_DATA=curta` escolhe o formato da data; `FC_FOTOS_CLARO=1` usa o tema claro e `FC_FOTOS_MAIUSCULAS=1`, só maiúsculas.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -27,7 +28,7 @@ fn salvar(ui: &Principal, arq: &std::path::Path) {
     }
 }
 
-/// Digita uma tecla a cada 60 ms ("\n" é o Enter), cada uma depois da anterior, como no teclado.
+/// Digita uma tecla a cada 60 ms ("\n" é o Enter e "\u{19}", o Shift + Tab), cada uma depois da anterior, como no teclado.
 fn teclar(ui: &Principal, texto: &'static str) {
     let Some(c) = texto.chars().next() else { return };
     let fraca = ui.as_weak();
@@ -38,6 +39,42 @@ fn teclar(ui: &Principal, texto: &'static str) {
         ui.window().dispatch_event(WindowEvent::KeyReleased { text });
         teclar(&ui, &texto[c.len_utf8()..]);
     });
+}
+
+/// Repete os lançamentos de exemplo (12 meses) para trás até completar `anos`, três vezes cada um: perto de 70 contas
+/// por mês.
+fn encher(ui: &Principal, anos: i32) {
+    use fc_core::data::add_meses;
+    let est = crate::acesso::tela::estado();
+    let mut e = est.borrow_mut();
+    let d = &mut e.dados;
+    let (contas, receb, extrato) = (d.contas.clone(), d.receb.clone(), d.extrato.clone());
+    for vez in 1..anos * 3 {
+        let m = -12 * (vez / 3);
+        d.contas.extend(contas.iter().cloned().map(|mut c| {
+            (c.id, c.venc) = (crate::acesso::novo_id(), add_meses(c.venc, m));
+            c.paga_em = c.paga_em.map(|p| add_meses(p, m));
+            c
+        }));
+        d.receb.extend(receb.iter().cloned().map(|mut r| {
+            (r.id, r.data) = (crate::acesso::novo_id(), add_meses(r.data, m));
+            r
+        }));
+        d.extrato.extend(extrato.iter().cloned().map(|mut l| {
+            (l.id, l.data, l.conc) = (crate::acesso::novo_id(), add_meses(l.data, m), None);
+            l
+        }));
+    }
+    anotar(&format!("contas {}, entradas {}, extrato {}", d.contas.len(), d.receb.len(), d.extrato.len()));
+    crate::mostrar(ui, &e);
+}
+
+fn anotar(linha: &str) {
+    use std::io::Write;
+    let Some(p) = std::env::var_os("FC_FOTOS").map(|p| PathBuf::from(p).join("tempos.txt")) else { return };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        let _ = writeln!(f, "{linha}");
+    }
 }
 
 /// Para o mouse em `FC_FOTOS_MOUSE=x,y`.
@@ -62,12 +99,63 @@ fn clicar_no_menu(ui: &Principal, bloqueado: bool) {
     });
 }
 
+/// Duas comissões na lista: uma recebida e outra ainda sem validação.
+fn com_comissoes(ui: &Principal) {
+    let est = crate::acesso::tela::estado();
+    let mut e = est.borrow_mut();
+    for (produto, validacao, data, recebido) in
+        [("Perfume Essencial 100 ml", "05/12/2026", "20/12/2026", true), ("Batom", "", "30/12/2026", false)]
+    {
+        let f = crate::telas::comissoes::Formulario {
+            fonte: Some("Mercado Livre".into()),
+            produto: produto.into(),
+            venda: "1.200,00".into(),
+            pct: "12,5".into(),
+            valor: "150,00".into(),
+            validacao: validacao.into(),
+            data: data.into(),
+            recebido,
+        };
+        let hoje = e.hoje;
+        let _ = crate::telas::comissoes::salvar(&mut e.dados, &f, None, hoje, crate::acesso::novo_id);
+    }
+    crate::mostrar(ui, &e);
+}
+
+/// Cada movimento de aplicação aparece também como gasto: a pergunta e o aviso da tela.
+fn com_dobradas(ui: &Principal) {
+    let est = crate::acesso::tela::estado();
+    {
+        let mut e = est.borrow_mut();
+        let d = &mut e.dados;
+        for a in &d.aplic {
+            let Some(m) = a.movs.iter().rfind(|m| m.valor.0 > 0 && !m.rendimento()) else { continue };
+            let mut c = d.contas[0].clone();
+            (c.id, c.desc, c.valor) = (crate::acesso::novo_id(), "APLICACAO RDB".into(), m.valor);
+            (c.paga, c.paga_em, c.venc) = (true, Some(m.data), m.data);
+            (c.banco_id, c.cartao_id, c.anexos) = (a.banco_id.clone(), None, None);
+            d.contas.push(c);
+        }
+        crate::mostrar(ui, &e);
+    }
+    crate::telas::aplic::conferir(ui, &est);
+}
+
 fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String, String, String)>) {
     let Some((tela, vis, secao)) = fila.next() else {
         let _ = slint::quit_event_loop();
         return;
     };
+    let inicio = std::time::Instant::now();
     ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
+    if numero("FC_FOTOS_ANOS", 0) > 0 {
+        let contas = inicio.elapsed().as_millis();
+        let _ = ui.window().take_snapshot();
+        anotar(&format!(
+            "{tela} {vis}: {contas} ms preparando + {} ms desenhando",
+            inicio.elapsed().as_millis() - contas
+        ));
+    }
     match secao.as_str() {
         "" => {}
         "lote" => ui.global::<Ct>().set_modo(1),
@@ -85,6 +173,21 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
             teclar(ui, "Teste\n1500,5\n05012027");
         }
+        // a tecla Tab não sai da janela: na segunda volta as letras do fim do alfabeto trocam as do começo
+        "tab" => {
+            ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
+            teclar(ui, "\tA\tB\tC\tD\tE\tF\tG\tH\tI\tJ\tK\tL\tM\tN\tO\tP\tQ");
+        }
+        "icones" => {
+            use slint::Model;
+            let cd = ui.global::<crate::Cd>();
+            if let Some(l) = cd.get_linhas().row_data(1) {
+                cd.set_icone_aberto(l.id);
+            }
+        }
+        "lista" => com_comissoes(ui),
+        "dobro" => com_dobradas(ui),
+        "dobro-aviso" => ui.invoke_confirmar_dispensar(),
         "mouse" => mover(ui),
         "bloqueado" | "clique" => clicar_no_menu(ui, secao == "bloqueado"),
         // o que o menu do relógio pede
@@ -110,9 +213,13 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.global::<Cf>().set_busca("senha".into());
             ui.global::<Cf>().invoke_buscar();
         }
-        _ => ui.global::<Cf>().invoke_abrir(secao.as_str().into()),
+        _ => {
+            ui.global::<Cf>().invoke_abrir(secao.as_str().into());
+            let guardadas = "🗂️ 2 cópia(s) guardada(s) ao restaurar um backup, com 3,4 MB. São os dados de antes de cada restauração.";
+            ui.global::<crate::CfDados>().set_guardadas(guardadas.into());
+        }
     }
-    let espera = if ["teclado", "mouse", "bloqueado", "clique"].contains(&secao.as_str()) { 2500 } else { 250 };
+    let espera = if ["teclado", "tab", "mouse", "bloqueado", "clique"].contains(&secao.as_str()) { 2500 } else { 250 };
     let fraca = ui.as_weak();
     Timer::single_shot(Duration::from_millis(espera), move || {
         let Some(ui) = fraca.upgrade() else { return };
@@ -145,6 +252,11 @@ pub fn ligar(ui: &Principal) -> bool {
         ("contas", "cad", "lote"),
         ("contas", "con", "mouse"),
         ("receb", "cad", "teclado"),
+        ("receb", "cad", "tab"),
+        ("categorias", "", "icones"),
+        ("comissoes", "con", "lista"),
+        ("aplic", "con", "dobro"),
+        ("aplic", "con", "dobro-aviso"),
         ("config", "", "busca"),
     ] {
         if quer(tela) {
@@ -155,6 +267,18 @@ pub fn ligar(ui: &Principal) -> bool {
         let Some(ui) = fraca.upgrade() else { return };
         salvar(&ui, &pasta.join("acesso.png"));
         ui.global::<Ac>().invoke_demo();
+        if let Ok(anos @ 1..) = i32::try_from(numero("FC_FOTOS_ANOS", 0)) {
+            encher(&ui, anos);
+        }
+        {
+            let est = crate::acesso::tela::estado();
+            let mut e = est.borrow_mut();
+            if let Ok(f) = std::env::var("FC_FOTOS_DATA") {
+                e.dados.cfg.extras.insert("fmtData".into(), f.into());
+            }
+            // para o botão de desfazer a importação aparecer
+            e.dados.extrato.iter_mut().for_each(|l| drop(l.extras.insert("lote".into(), "x".into())));
+        }
         if std::env::var_os("FC_FOTOS_CLARO").is_some() {
             ui.global::<Aparencia>().invoke_mudar("tema".into(), "claro".into());
         }

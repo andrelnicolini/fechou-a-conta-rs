@@ -8,6 +8,7 @@ import { Painel, Acao, Chip, Linha, Dica } from "contas.slint";
 // sit: 0 a receber, 1 recebido, 2 a receber (atrasada)
 export struct LinhaCom {
     id: string,
+    validacao: string,
     data: string,
     fonte: string,
     fonte-cor: color,
@@ -15,7 +16,6 @@ export struct LinhaCom {
     venda: string,
     pct: string,
     valor: string,
-    banco: string,
     sit: int,
     sit-texto: string,
 }
@@ -29,9 +29,9 @@ export global Cm {
     in-out property <string> venda;
     in-out property <string> pct;
     in-out property <string> valor;
+    in-out property <string> validacao;
+    // o recebimento
     in-out property <string> data;
-    in property <[string]> bancos;
-    in-out property <int> banco;
     // 0 a receber, 1 recebido
     in-out property <int> sit;
     in property <bool> editando;
@@ -54,14 +54,13 @@ export global Cm {
     in property <string> total-valor;
     in property <string> largo-fonte;
     in property <string> largo-produto;
-    in property <string> largo-banco;
     in property <string> largo-valor;
     callback receber(string);
     callback editar(string);
     callback excluir(string);
 }
 
-export struct LargCom { fonte: length, produto: length, banco: length, valor: length }
+export struct LargCom { fonte: length, produto: length, valor: length }
 
 component Cabecalho inherits TextoIcone {
     color: Tema.apagado;
@@ -74,15 +73,15 @@ component Titulos inherits Linha {
     in property <LargCom> w;
     spacing: 6px;
     padding-bottom: 6px;
-    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: "Data"; }
+    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; txt: "Validação"; }
+    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6.2; txt: "Recebimento"; }
     Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; txt: "Plataforma"; }
     Cabecalho { horizontal-stretch: 2; min-width: root.w.produto; txt: "Produto"; }
     Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Venda"; horizontal-alignment: right; }
     Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; txt: "%"; horizontal-alignment: right; }
     Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Comissão"; horizontal-alignment: right; }
-    Cabecalho { horizontal-stretch: 1; min-width: root.w.banco; txt: "Banco"; }
     Cabecalho { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; txt: "Situação"; }
-    Rectangle { horizontal-stretch: 0; min-width: 236px; }
+    Rectangle { horizontal-stretch: 0; min-width: 112px; }
 }
 
 component LinhaUma inherits Rectangle {
@@ -93,7 +92,8 @@ component LinhaUma inherits Rectangle {
         spacing: 6px;
         padding-top: Tema.linha;
         padding-bottom: Tema.linha;
-        TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: root.l.validacao; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 6.2; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
         HorizontalLayout {
             horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0;
             alignment: start;
@@ -111,7 +111,6 @@ component LinhaUma inherits Rectangle {
             alignment: center;
             Dinheiro { valor: root.l.valor; font-weight: 700; }
         }
-        TextoIcone { horizontal-stretch: 1; min-width: root.w.banco; preferred-width: 0; txt: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
         TextoIcone {
             horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0;
             txt: root.l.sit-texto;
@@ -122,11 +121,12 @@ component LinhaUma inherits Rectangle {
         }
         HorizontalLayout {
             horizontal-stretch: 0;
-            min-width: 236px;
+            min-width: 112px;
             alignment: end;
             spacing: 2px;
             Acao {
-                texto: root.l.sit == 1 ? "⏳ Marcar a receber" : "✅ Marcar recebido";
+                // só o desenho, para a lista caber na tela: o nome aparece ao parar o mouse
+                texto: root.l.sit == 1 ? "⏳" : "✅";
                 descricao: (root.l.sit == 1 ? "Marcar a receber: " : "Marcar recebida: ") + root.l.produto;
                 clicked => { Cm.receber(root.l.id); }
             }
@@ -144,12 +144,10 @@ export component TelaComissoes inherits Rectangle {
 
     m-fonte := TextoIcone { visible: false; txt: Cm.largo-fonte; font-size: Tema.tamanho * 0.9; }
     m-produto := TextoIcone { visible: false; txt: Cm.largo-produto; }
-    m-banco := TextoIcone { visible: false; txt: Cm.largo-banco; }
     m-valor := TextoIcone { visible: false; txt: Cm.largo-valor; font-weight: 700; }
     property <LargCom> w: {
         fonte: m-fonte.preferred-width + 14px,
         produto: max(m-produto.preferred-width, Tema.tamanho * 4.5),
-        banco: max(m-banco.preferred-width, Tema.tamanho * 3.8),
         valor: m-valor.preferred-width,
     };
     rolagem := ScrollView {
@@ -168,7 +166,7 @@ export component TelaComissoes inherits Rectangle {
                         padding-bottom: 10px;
                         Campo { horizontal-stretch: 2; rotulo: "Buscar produto"; LineEdit { text <=> Cm.busca; placeholder-text: "Produto"; edited => { Cm.filtrar(); } } }
                         Campo { rotulo: "Plataforma"; ComboBox { model: Cm.f-fontes; current-index <=> Cm.f-fonte; selected => { Cm.filtrar(); } } }
-                        Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Recebidas", "A receber"]; current-index <=> Cm.f-sit; selected => { Cm.filtrar(); } } }
+                        Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "A receber", "Recebidas"]; current-index <=> Cm.f-sit; selected => { Cm.filtrar(); } } }
                     }
                     Linha {
                         padding-bottom: 14px;
@@ -187,15 +185,15 @@ export component TelaComissoes inherits Rectangle {
                     // rodapé com as somas das colunas de dinheiro (o data-soma do original)
                     if Cm.vazio == "": Linha {
                         padding-top: 8px;
-                        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Total"; color: Tema.texto; font-weight: 700; }
+                        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; text: "Total"; color: Tema.texto; font-weight: 700; }
+                        Rectangle { horizontal-stretch: 1; min-width: Tema.tamanho * 6.2; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; }
                         Dinheiro { horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-venda; font-weight: 700; }
                         Rectangle { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; }
                         Dinheiro { horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-valor; font-weight: 700; }
-                        Rectangle { horizontal-stretch: 1; min-width: root.w.banco; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0; }
-                        Rectangle { horizontal-stretch: 0; min-width: 236px; }
+                        Rectangle { horizontal-stretch: 0; min-width: 112px; }
                     }
                 }
             }

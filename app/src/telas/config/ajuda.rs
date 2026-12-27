@@ -4,6 +4,7 @@
 
 use std::rc::Rc;
 
+use fc_import::versao::Instalador;
 use serde_json::Value;
 use slint::ComponentHandle;
 
@@ -14,13 +15,18 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 6] = [
-    "🧭 Menu novo: o que gastei, o que recebi (comissões à parte), bancos em cartões, saldos e extratos, e notas. Os relatórios ficam no Dashboard, e o mês do topo vale para todas essas telas.",
-    "🔁 Transferir: passe dinheiro entre contas e aplicações, e os dois saldos mudam na hora. No dia 1º, digite o saldo de cada aplicação e o app calcula quanto rendeu.",
-    "📑 Digite gastos e entradas direto no extrato: eles aparecem em todas as telas. O arquivo CSV ou OFX do banco mostra uma prévia antes de entrar.",
-    "🔴 Em Minhas contas, vermelho é em aberto ou atrasada, laranja vence logo e verde está paga.",
-    "🔒 O app avisa antes de mudar um mês fechado, guarda um backup por mês e pode manter uma segunda cópia no OneDrive ou no Google Drive.",
-    "🕒 O X deixa o app perto do relógio, para os avisos continuarem. Para encerrar de vez, use Sair no ícone de lá.",
+const NOVIDADES: [&str; 11] = [
+    "🔁 Transferir de uma conta sua para outra não conta mais como entrada no mês. Se já aconteceu, o Dashboard mostra e pergunta se pode corrigir.",
+    "📈 A mesma aplicação não fica mais lançada duas vezes: o app avisa e deixa só uma.",
+    "📅 Comissões com data de validação e data de recebimento.",
+    "📖 Livros (Amazon, Google Play e UICLAP) e programas de recompensa já vêm nas fontes de entrada. Prêmio que não cai no banco: deixe a conta em “nenhuma”.",
+    "🤝 Comissões ficam só na tela delas. Quando o dinheiro cai na conta, aparece no extrato como saque de comissões, sem contar duas vezes.",
+    "📋 Bancos, categorias, cadastros e menus de escolha em ordem alfabética.",
+    "🎨 20 temas prontos e um quadro de ícones para categorias, fontes, aplicações e a foto do perfil.",
+    "⬇️ Atualizar com um clique: quando sair uma versão nova, o app baixa, confere, faz um backup, instala e abre de novo.",
+    "↩️ Importou o arquivo errado? Em Extratos, “Desfazer a última importação” tira tudo o que ela trouxe.",
+    "📅 O formato da data escolhido em Configurações vale em todas as telas e nos PDFs.",
+    "🧾 Ao colar um boleto, o app confere os números e avisa se algum estiver errado.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
@@ -167,14 +173,18 @@ pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
                 } else {
                     "https://github.com/andrelnicolini/fechou-a-conta-rs/releases".into()
                 };
-                servicos::avisar_com(
-                    &ui,
-                    &format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao),
-                    "Ver",
-                    move || {
-                        let _ = open::that_detached(&pagina);
-                    },
-                );
+                let texto = format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao);
+                // na compilação de testes não: instalaria a versão publicada no computador de quem programa
+                if let Some(i) = p.instalador.filter(|_| cfg!(not(debug_assertions))) {
+                    let fraca = ui.as_weak();
+                    servicos::avisar_com(&ui, &texto, "Atualizar", move || {
+                        if let Some(ui) = fraca.upgrade() {
+                            perguntar_atualizar(&ui, &p.versao, pagina, i);
+                        }
+                    });
+                } else {
+                    servicos::avisar_com(&ui, &texto, "Ver", move || drop(open::that_detached(&pagina)));
+                }
             }
             Ok(_) if manual => servicos::avisar(&ui, &format!("✅ Você já tem a versão mais nova ({VERSAO})")),
             Err(_) if manual => servicos::avisar(&ui, "Não consegui consultar o GitHub agora. Confira a internet."),
@@ -182,6 +192,39 @@ pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
         }
         ui.global::<CfAjuda>().set_versao(texto_versao().into());
     });
+}
+
+/// Pergunta, baixa, confere, faz um backup, fecha o app e abre o instalador, que o abre de novo no fim.
+fn perguntar_atualizar(ui: &Principal, versao: &str, pagina: String, i: Instalador) {
+    let texto = format!(
+        "Instalar a versão {versao} agora?\n\nO app baixa {} MB do GitHub, confere se o arquivo é o publicado, faz um backup, fecha, instala e abre de novo. Os seus dados continuam.",
+        i.tamanho / 1_000_000 + 1
+    );
+    let fraca = ui.as_weak();
+    servicos::confirmar(ui, &texto, move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        servicos::avisar(&ui, "⬇️ Baixando a versão nova. Pode continuar usando o app.");
+        let msi = std::env::temp_dir().join("FechouAConta-atualizar.msi");
+        let destino = msi.clone();
+        crate::trabalho::em_segundo_plano(
+            move || fc_import::versao::baixar(&i, &destino),
+            move |r| {
+                let Some(ui) = fraca.upgrade() else { return };
+                let est = crate::acesso::tela::estado();
+                // quem saiu do perfil enquanto baixava não tem mais nada aberto para guardar
+                let r = r.and_then(|()| {
+                    let mut e = est.borrow_mut();
+                    if e.sessao.is_some() { super::dados::fazer(&mut e).map(drop).map_err(|e| e.0) } else { Ok(()) }
+                });
+                if let Err(erro) = r.and_then(|()| crate::sistema::instalar(&msi)) {
+                    let texto = format!("⚠️ Não atualizei: {}.", erro.trim_end_matches('.'));
+                    return servicos::avisar_com(&ui, &texto, "Ver", move || drop(open::that_detached(&pagina)));
+                }
+                let _ = slint::quit_event_loop();
+            },
+        );
+    });
+    servicos::rotulo_sim(ui, "Baixar e instalar");
 }
 
 /// `iniciarMin` ligada?

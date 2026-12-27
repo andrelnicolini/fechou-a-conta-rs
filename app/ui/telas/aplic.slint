@@ -22,6 +22,7 @@ export struct LinhaAplic {
     alcancou: bool,
     arco: string,
     centro: string,
+    icone: string,
     plano: string,
     plano-nivel: int,
     meta: string,
@@ -36,12 +37,15 @@ export global Ap {
     in-out property <string> aberto;
     // cadastro
     in-out property <string> nome;
-    in-out property <int> tipo;
+    in-out property <int> tipo: 1;
     in-out property <int> banco;
     in-out property <string> meta;
     in-out property <string> prazo;
     in-out property <string> abertura;
     in-out property <string> inicial;
+    // o que parece lançado duas vezes ("" = nada)
+    in property <string> dobradas;
+    callback conferir();
     callback adicionar();
     in property <string> hoje;
     // id, valor, data, 1 aporte ou -1 resgate
@@ -98,7 +102,7 @@ component Cofre inherits Rectangle {
                 horizontal-stretch: 1;
                 alignment: center;
                 spacing: 2px;
-                TextoIcone { txt: root.a.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                TextoIcone { txt: root.a.icone == "" ? root.a.nome : root.a.icone + " " + root.a.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
                 TextoIcone { txt: root.a.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
             }
             VerticalLayout {
@@ -222,6 +226,14 @@ export component TelaAplic inherits Rectangle {
             spacing: 16px;
             alignment: start;
             if Ap.cards.length > 0: Cartoes { itens: Ap.cards; }
+            if Ap.dobradas != "": Painel {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    TextoIcone { horizontal-stretch: 1; txt: "📈 " + Ap.dobradas + "."; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
+                    Botao { texto: "Conferir"; primario: true; clicked => { Ap.conferir(); } }
+                }
+            }
             if Ap.linhas.length == 0: TextoIcone {
                 txt: "Nenhuma aplicação nem cofrinho cadastrado.";
                 color: Tema.apagado;

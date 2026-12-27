@@ -28,7 +28,7 @@ export global Gs {
     in-out property <int> loja;
     in-out property <string> de;
     in-out property <string> ate;
-    in-out property <int> ordem;
+    in-out property <int> ordem: 2;
     callback filtrar();
     callback limpar();
     in property <[LinhaProd]> linhas;
@@ -161,7 +161,7 @@ export component TelaGastos inherits Rectangle {
                             horizontal-stretch: 1.4;
                             rotulo: "Ordenar por";
                             ComboBox {
-                                model: ["Mais gasto", "Mais comprado", "Nome", "Compra mais recente"];
+                                model: ["Compra mais recente", "Mais comprado", "Mais gasto", "Nome"];
                                 current-index <=> Gs.ordem;
                                 selected => { Gs.filtrar(); }
                             }

@@ -136,7 +136,7 @@ pub fn previsao_negativa(d: &Dados, hoje: NaiveDate) -> Vec<SaldoNegativo<'_>> {
             .chain(
                 d.receb
                     .iter()
-                    .filter(|x| !x.recebido && meu(&x.banco_id) && x.data <= fim)
+                    .filter(|x| !x.recebido && x.comissao != Some(true) && meu(&x.banco_id) && x.data <= fim)
                     .map(|x| (x.data.max(hoje), x.valor)),
             )
             .collect();

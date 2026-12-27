@@ -437,7 +437,7 @@ pub fn fechamento(d: &Dados, m: AnoMes) -> Fechamento {
 }
 
 /// Motivos de desconto padrão (`MOTIVOS_PADRAO`).
-pub const MOTIVOS_PADRAO: [&str; 4] = ["Pagamento antecipado", "Desconto à vista", "Negociação", "Cupom / promoção"];
+pub const MOTIVOS_PADRAO: [&str; 4] = ["Cupom / promoção", "Desconto à vista", "Negociação", "Pagamento antecipado"];
 
 /// `motivos()` com quantas contas usam cada um.
 #[must_use]

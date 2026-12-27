@@ -9,10 +9,9 @@ use fc_core::regras::categorizacao::sem_acento;
 use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
-use super::comum::{gravar, modelo, opcoes};
+use super::comum::{self, gravar, modelo, opcoes};
 use crate::estado::{AppEstado, Estado};
 use crate::{CompraProd, Gs, LinhaProd, Principal, Resumo, servicos};
-use fc_core::data::data_br;
 
 /// `nomeProd`: o que vem da nota todo em maiúsculas aparece só com a primeira letra maiúscula.
 #[must_use]
@@ -176,7 +175,7 @@ fn linha(p: &Produto) -> LinhaProd {
         total: p.valor().to_string().into(),
         medio: dividir(p.valor(), p.qtd()).to_string().into(),
         ultimo: dividir(u.valor, u.qtd).to_string().into(),
-        ultima: data_br(u.data, "%d/%m/%Y").into(),
+        ultima: comum::dia_curto(u.data).into(),
         onde: onde.join(", ").into(),
     }
 }
@@ -191,7 +190,8 @@ fn filtro_da_tela(ui: &Principal, d: &Dados, m: AnoMes) -> Filtro {
             .unwrap_or_default(),
         de,
         ate,
-        ordem: gs.get_ordem(),
+        // o menu está em ordem alfabética
+        ordem: usize::try_from(gs.get_ordem()).ok().and_then(|i| [3, 1, 0, 2].get(i).copied()).unwrap_or(0),
     }
 }
 
@@ -204,7 +204,7 @@ fn lojas(d: &Dados) -> Vec<String> {
         .map(|c| loja_de(c).to_owned())
         .filter(|l| !l.is_empty())
         .collect();
-    l.sort();
+    l.sort_by_cached_key(|x| (sem_acento(x), x.clone()));
     l.dedup();
     l
 }
@@ -298,7 +298,7 @@ fn abrir_painel(ui: &Principal, d: &Dados, k: &str) {
             .iter()
             .map(|c| CompraProd {
                 id: format!("{}:{}", c.cid.as_str(), c.idx).into(),
-                data: data_br(c.data, "%d/%m/%Y").into(),
+                data: comum::dia_curto(c.data).into(),
                 loja: nome_prod(&c.loja).into(),
                 qtd: fmt_qtd(c.qtd).into(),
                 un: c.un.as_str().into(),
@@ -393,7 +393,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             set(&gs, SharedString::new());
         }
         gs.set_loja(0);
-        gs.set_ordem(0);
+        gs.set_ordem(2);
         mostrar(&ui, &est.borrow());
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -452,7 +452,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
                 nome_prod(&it.desc),
                 it.valor,
                 nome_prod(onde),
-                data_br(c.venc, "%d/%m/%Y")
+                comum::dia(c.venc)
             )
         };
         let (fraca, est) = (ui.as_weak(), est.clone());

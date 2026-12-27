@@ -145,7 +145,7 @@ component PainelNota inherits Rectangle {
             Secao { txt: "DOCUMENTO"; }
             HorizontalLayout {
                 spacing: 10px;
-                Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["NFC-e (cupom)", "NF-e (produto)", "NFS-e (serviço)", "CT-e (transporte)", "Fatura (luz, água…)", "Boleto", "Guia (DARF, DAS…)", "Recibo", "Outra nota"]; current-index <=> Nt.p-tipo; selected => { Nt.escolher("tipo", self.current-index); } } }
+                Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["Boleto", "CT-e (transporte)", "Fatura (luz, água…)", "Guia (DARF, DAS…)", "NF-e (produto)", "NFC-e (cupom)", "NFS-e (serviço)", "Outra nota", "Recibo"]; current-index <=> Nt.p-tipo; selected => { Nt.escolher("tipo", self.current-index); } } }
                 CampoNp { rotulo: "Loja / estabelecimento"; campo: "loja"; valor <=> Nt.p-loja; dica: "Onde foi a compra"; }
             }
             CampoNp { rotulo: "Descrição da conta"; campo: "desc"; valor <=> Nt.p-desc; }
@@ -365,7 +365,7 @@ export component TelaNotas inherits Rectangle {
                                     saiu => { Nt.filtrar(); }
                                 }
                             }
-                            Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Paga", "Em aberto", "Vencida"]; current-index <=> Nt.sit; selected => { Nt.filtrar(); } } }
+                            Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Em aberto", "Paga", "Vencida"]; current-index <=> Nt.sit; selected => { Nt.filtrar(); } } }
                             VerticalLayout {
                                 alignment: end;
                                 Botao { texto: "Limpar filtros"; clicked => { Nt.limpar(); } }

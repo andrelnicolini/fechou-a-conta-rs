@@ -249,6 +249,8 @@ export global Form {
     in-out property <string> erro;
     // fecha e limpa o que foi digitado
     callback cancelar();
+    // muda quando a tecla Tab precisa entrar na janela que está aberta por cima da tela
+    in-out property <int> foco;
 }
 
 // O que o campo mostra depois de uma tecla, e onde fica o cursor.
@@ -265,8 +267,9 @@ export global Mascara {
     pure callback quantos(int, int) -> int;
     pure callback parte(string, int) -> int;
     pure callback texto(int, int, int) -> string;
-    // Enter: vai para o próximo campo
+    // Enter: vai para o próximo campo; `anterior` é o Shift + Tab
     callback proximo();
+    callback anterior();
 }
 
 // Rótulo em cima do campo, como os <label> dos formulários do original.
@@ -602,13 +605,39 @@ export component Cortina inherits Rectangle {
     @children
 }
 
+// Segura a tecla Tab dentro de uma janela: do último campo volta ao primeiro, e com Shift, do primeiro ao último.
+component Preso inherits FocusScope {
+    property <int> chamou: Form.foco;
+    changed chamou => { root.volta = true; root.focus(); Mascara.proximo(); }
+    // já deu a volta uma vez: numa janela sem nenhum campo, pular de uma ponta à outra não teria fim
+    property <bool> volta;
+    capture-key-pressed(e) => {
+        if !root.has-focus && !fim.has-focus { root.volta = false; }
+        reject
+    }
+    focus-gained(r) => {
+        if r == FocusReason.tab-navigation && !root.volta { root.volta = true; fim.focus(); Mascara.anterior(); }
+    }
+    @children
+    fim := FocusScope {
+        x: 0;
+        y: 0;
+        width: 1px;
+        height: 1px;
+        focus-on-click: false;
+        focus-gained(r) => {
+            if r == FocusReason.tab-navigation && !root.volta { root.volta = true; root.focus(); Mascara.proximo(); }
+        }
+    }
+}
+
 // Formulário numa janela no meio da tela. Clicar fora não fecha (para não perder o que foi digitado): Esc, o × ou
 // Cancelar fecham.
 export component Janela inherits Cortina {
     in property <string> titulo;
     in property <length> largura: 820px;
     callback cancelar();
-    FocusScope {
+    Preso {
         key-pressed(e) => {
             if e.text == Key.Escape {
                 root.cancelar();
@@ -657,9 +686,19 @@ export component Confirmar inherits Cortina {
     // clicar fora não é resposta: o "não" também pode fazer algo (ex.: gravar por cima do que o tablet salvou)
     callback dispensar();
     fechar => { root.dispensar(); }
-    Rectangle {
+    init => { teclas.focus(); }
+    // os botões daqui são do mouse: o Tab não faz nada, em vez de andar pela tela de trás
+    teclas := FocusScope {
         width: min(480px, parent.width - 48px);
         height: caixa.preferred-height;
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.dispensar();
+                return accept;
+            }
+            e.text == Key.Tab || e.text == Key.Backtab ? accept : reject
+        }
+    Rectangle {
         border-radius: Tema.raio;
         background: Tema.superficie;
         TouchArea { }  // cliques na caixa não fecham
@@ -674,6 +713,7 @@ export component Confirmar inherits Cortina {
                 Botao { texto: root.sim; primario: true; clicked => { root.responder(true); } }
             }
         }
+    }
     }
 }
 
@@ -694,6 +734,8 @@ export component Busca inherits Cortina {
             campo := LineEdit {
                 placeholder-text: "Buscar em todo o app (telas, cadastros…)";
                 edited(t) => { root.buscar(t); }
+                // é o único campo: o Tab não sai para a tela de trás
+                key-pressed(e) => { e.text == Key.Tab || e.text == Key.Backtab ? accept : reject }
                 accepted => {
                     if root.resultados.length > 0 { root.escolher(root.resultados[0].tela, root.resultados[0].vis); }
                 }

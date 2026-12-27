@@ -44,6 +44,32 @@ pub fn adicionar(d: &mut Dados, nome: &str, id: Id) -> Result<(), String> {
     Ok(())
 }
 
+/// Livros publicados e programas de recompensa, com o ícone de cada um.
+const LIVROS_E_RECOMPENSAS: [(&str, &str); 7] = [
+    ("Amazon (livros)", "📖"),
+    ("Google Play Livros", "📖"),
+    ("UICLAP", "📖"),
+    ("Amazon Shopper Panel", "🎁"),
+    ("Google Rewards", "🎁"),
+    ("Microsoft Rewards", "🎁"),
+    ("Outras recompensas", "🎁"),
+];
+
+/// Cadastra as fontes de livros e recompensas uma vez só: a que a pessoa apagar não volta.
+pub fn livros_e_recompensas(d: &mut Dados, novo_id: &mut dyn FnMut() -> Id) {
+    if d.cfg.extras.insert("fontesV3".into(), true.into()).is_some() {
+        return;
+    }
+    for (nome, icone) in LIVROS_E_RECOMPENSAS {
+        // a que já existe fica como está
+        if adicionar(d, nome, novo_id()).is_ok()
+            && let Some(p) = d.plats.last_mut()
+        {
+            p.icone = Some(icone.into());
+        }
+    }
+}
+
 /// Renomeia a fonte e as entradas dela (`origem` guarda o nome). `Ok(false)`: nada mudou.
 ///
 /// # Errors
@@ -115,6 +141,23 @@ pub fn ao_excluir(ui: &Principal, est: &Estado, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn livros_e_recompensas_entram_uma_vez() {
+        let mut d = Dados::default();
+        let mut n = 0;
+        let mut id = || {
+            n += 1;
+            Id(n.to_string())
+        };
+        adicionar(&mut d, "uiclap", Id("minha".into())).unwrap();
+        livros_e_recompensas(&mut d, &mut id);
+        assert_eq!(d.plats.len(), 7, "a que já existia não repete");
+        assert_eq!(d.plats[0].icone.as_deref(), Some("🛍️"), "nem muda");
+        d.plats.retain(|p| p.nome != "Google Rewards");
+        livros_e_recompensas(&mut d, &mut id);
+        assert_eq!(d.plats.len(), 6, "a apagada não volta");
+    }
 
     #[test]
     fn fontes_criar_renomear_lembrete_e_excluir() {

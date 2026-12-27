@@ -9,11 +9,12 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
+use fc_core::regras::categorizacao::sem_acento;
 use fc_core::regras::lancamentos::{banco_padrao, economia};
 use fc_core::regras::pagamento::{self, Diferenca, Lugar, lugar};
 use slint::ComponentHandle;
 
-use super::comum::{bancos_para, com, com_desfazer, indice, modelo, opcoes, pegar};
+use super::comum::{self, bancos_para, com, com_desfazer, indice, modelo, opcoes, pegar};
 use super::contas::{chave_conta, motivos};
 use super::pagas::ler_pago_em;
 use crate::estado::{AppEstado, Estado};
@@ -57,6 +58,7 @@ pub fn lugares(d: &Dados, proprio: Option<&Id>, entrada: bool) -> Vec<(String, O
     let mut l = vec![("— escolha —".to_owned(), None)];
     l.extend(bancos_para(d, proprio).into_iter().map(|(id, nome)| (nome, Some(Lugar::Banco(id)))));
     l.push((vivo.into(), Some(Lugar::Dinheiro)));
+    l[1..].sort_by_cached_key(|x| sem_acento(&x.0));
     l
 }
 
@@ -99,7 +101,7 @@ fn detalhe(c: &Conta, hoje: NaiveDate) -> String {
         ..0 => format!(" (venceu há {} dia(s))", -dd),
         0 => " (vence hoje)".into(),
     };
-    format!("{} — valor da conta {}, vence {}{quando}.", c.desc, c.valor, data_br(c.venc, "%d/%m/%Y"))
+    format!("{} — valor da conta {}, vence {}{quando}.", c.desc, c.valor, comum::dia(c.venc))
 }
 
 /// O valor pago é outro: a pergunta (pagou menos) e a explicação da resposta, ou dos juros.
@@ -191,7 +193,7 @@ fn textos(d: &Dados, alvo: &Alvo, hoje: NaiveDate) -> Option<Textos> {
             let nome = r.desc.as_deref().filter(|t| !t.is_empty()).or(r.origem.as_deref()).unwrap_or("Entrada");
             Textos {
                 titulo: "✅ Receber".into(),
-                detalhe: format!("{nome} — {}, previsto para {}.", r.valor, data_br(r.data, "%d/%m/%Y")),
+                detalhe: format!("{nome} — {}, previsto para {}.", r.valor, comum::dia(r.data)),
                 // já passou do dia previsto: o mais provável é que tenha caído nele
                 dia: r.data.min(hoje),
                 rotulo_banco: "Onde o dinheiro entrou".into(),
@@ -221,7 +223,11 @@ pub fn abrir(ui: &Principal, e: &AppEstado, alvo: Alvo) {
     pg.set_tem_valor(conta.is_some());
     pg.set_valor(conta.map_or_default(|c| c.valor.numero()).into());
     let antes = conta.is_some_and(|c| dias(e.hoje, c.venc) > 0);
-    pg.set_motivo(if antes { motivos(d).into_iter().next().unwrap_or_default() } else { String::new() }.into());
+    let motivo = || {
+        let l = motivos(d);
+        l.iter().find(|m| m.to_lowercase().contains("antecipa")).or(l.first()).cloned().unwrap_or_default()
+    };
+    pg.set_motivo(if antes { motivo() } else { String::new() }.into());
     pg.set_motivos(modelo(std::iter::once("Motivos prontos…".to_owned()).chain(motivos(d)).map(Into::into).collect()));
     pg.set_resposta(-1);
     pg.set_pergunta("".into());
@@ -403,7 +409,7 @@ mod tests {
         dd.contas[0].banco_id = Some(id("n"));
         assert_eq!(de_onde_sai(&dd, &dd.contas[0]), Some(banco("n")), "a da própria conta");
         let nomes: Vec<String> = lugares(&dd, Some(&id("v")), false).into_iter().map(|x| x.0).collect();
-        assert_eq!(nomes, ["— escolha —", "Nubank", "Itaú", "Velha (encerrada)", "Dinheiro (não sai de nenhum banco)"]);
+        assert_eq!(nomes, ["— escolha —", "Dinheiro (não sai de nenhum banco)", "Itaú", "Nubank", "Velha (encerrada)"]);
         assert_eq!(lugares(&dd, None, false).len(), 4, "a encerrada só aparece para quem é dela");
     }
 

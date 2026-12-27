@@ -1,12 +1,12 @@
 //! Tela "Fechamento do mês" (`renderFechamento`): os 6 passos de `fc_core::relatorios::fechamento`, os atalhos
 //! para cada tela, "Marcar como fechado" (`cfg.fechados[mês]`) e o PDF do fechamento.
 
-use fc_core::data::{AnoMes, MESES_LONGOS, data_br};
+use fc_core::data::{AnoMes, MESES_LONGOS};
 use fc_core::regras::relatorios::{Fechamento, fechamento};
 use serde_json::{Map, Value};
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{gravar, modelo};
+use super::comum::{self, gravar, modelo};
 use crate::estado::{AppEstado, Estado};
 use crate::{BotaoFech, Ct, Fc, PassoFech, Principal, servicos};
 
@@ -23,7 +23,7 @@ fn passos(f: &Fechamento) -> Vec<PassoFech> {
     };
     let falta = &f.falta_saldo;
     let mais = if falta.len() > 4 { "…" } else { "" };
-    let fechado_em = f.fechado.as_deref().and_then(|d| d.parse().ok()).map(|d| data_br(d, "%d/%m/%Y"));
+    let fechado_em = f.fechado.as_deref().and_then(|d| d.parse().ok()).map(comum::dia);
     vec![
         p(
             falta.is_empty(),

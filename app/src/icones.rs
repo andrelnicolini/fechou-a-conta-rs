@@ -6,6 +6,19 @@ use slint::{Color, ComponentHandle, SharedString};
 use crate::icones_dados::{CAMINHOS, MAPA, PONTOS};
 use crate::{Icones, Principal};
 
+/// Os desenhos de categorias, fontes e aplicações: casa, comida, transporte, saúde, família, lazer, natureza, trabalho,
+/// dinheiro e outros.
+pub const PARA_ESCOLHER: [&str; 141] = [
+    "🏠", "🏢", "🛋️", "🛏️", "🪑", "🧊", "🚿", "🛁", "🔑", "🔌", "💡", "💧", "🔥", "❄️", "💨", "🧹", "🧺", "🧴", "🛠️",
+    "🔨", "🪴", "🍽️", "🛒", "🥖", "🍕", "🥪", "🥩", "🍎", "🥕", "🍰", "🍦", "☕", "🍺", "🍷", "🚗", "🚕", "🏍️", "🚲",
+    "🚌", "🚆", "🚚", "✈️", "🚢", "⛽", "🛣️", "🧳", "🗺️", "⛺", "🏔️", "🏖️", "🏥", "🩺", "💊", "💉", "🦷", "❤️", "🏋️",
+    "🏊", "🧪", "👤", "👥", "👶", "🧸", "🐶", "🐱", "🐾", "🐟", "💄", "✂️", "👕", "👓", "⌚", "💎", "👑", "🎬", "📺",
+    "🎮", "🎲", "🧩", "🎵", "🎧", "🎤", "🎸", "🎨", "⚽", "🎫", "🎉", "🎁", "📷", "📖", "📰", "🌳", "🌸", "🌿", "☀️",
+    "🌙", "🌧️", "💼", "🏭", "🎓", "📚", "💻", "📱", "☎️", "📶", "🖨️", "🔋", "📣", "✉️", "📦", "🤝", "🚀", "🎯", "🏆",
+    "⭐", "💰", "💳", "💵", "🪙", "🐷", "🏦", "📈", "📊", "🧾", "⚖️", "🛡️", "💯", "🧮", "🏷️", "🛍️", "🏪", "⛪", "🙏",
+    "🌐", "🔒", "🔔", "📌", "📅", "♻️", "⚙️", "⚡",
+];
+
 const FE0F: char = '\u{fe0f}';
 const ZWJ: char = '\u{200d}';
 
@@ -125,15 +138,17 @@ mod testes {
     fn emoji_vira_icone_e_sai_do_texto() {
         assert_eq!(nome("🧾"), "receipt");
         assert_eq!(nome("⚙️"), "settings");
-        assert_eq!(nome("🙂"), "");
+        assert_eq!(nome("🤷"), "");
         assert_eq!(separar("🧾 Lançar conta"), ("🧾", "Lançar conta".into()));
         assert_eq!(separar("⚙️ Configurações"), ("⚙️", "Configurações".into()));
-        assert_eq!(separar("🙂 oi"), ("", "🙂 oi".into()));
+        assert_eq!(separar("🤷 oi"), ("", "🤷 oi".into()));
         assert_eq!(separar("Tudo conciliado 🎉"), ("", "Tudo conciliado".into()));
         assert_eq!(separar("Abra “💳 Meus cartões” aqui"), ("", "Abra “Meus cartões” aqui".into()));
         assert_eq!(separar("👨‍💻 Desenvolvedor"), ("", "👨‍💻 Desenvolvedor".into()));
         assert_eq!(separar("  recuo "), ("", "  recuo ".into()));
         assert!(ponto("🔴").is_some() && ponto("🧾").is_none());
+        let nomes: std::collections::HashSet<_> = PARA_ESCOLHER.iter().map(|x| nome(x)).collect();
+        assert!(nomes.len() == PARA_ESCOLHER.len() && !nomes.contains(""), "desenho repetido ou sem desenho");
         // todo ícone do mapa tem desenho
         assert!(MAPA.iter().all(|(_, n)| !caminho(n, false).is_empty()), "ícone sem caminho");
     }

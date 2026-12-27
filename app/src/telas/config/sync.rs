@@ -76,7 +76,7 @@ pub fn pasta(e: &AppEstado) -> Option<PathBuf> {
 
 fn quando(iso: &str) -> String {
     DateTime::parse_from_rfc3339(iso)
-        .map_or_else(|_| iso.to_owned(), |d| d.with_timezone(&Local).format("%d/%m/%Y às %H:%M").to_string())
+        .map_or_else(|_| iso.to_owned(), |d| crate::telas::comum::dia_e_hora(&d.with_timezone(&Local)))
 }
 
 /// `registrarSync`: guarda as 20 últimas no histórico deste aparelho.

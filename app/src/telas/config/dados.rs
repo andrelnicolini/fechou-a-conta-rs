@@ -12,7 +12,7 @@ use slint::ComponentHandle;
 
 use crate::acesso::{self, Erro, Sessao};
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, gravar_sem_perguntar, modelo};
+use crate::telas::comum::{dia_e_hora, gravar, gravar_sem_perguntar, modelo};
 use crate::telas::notas::eh_doc;
 use crate::{CfDados, InfoPar, Principal, servicos, tema};
 
@@ -198,14 +198,22 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         ultimo(e)
             .map_or_else(
                 || "Nenhum backup feito ainda.".to_owned(),
-                |u| {
-                    format!(
-                        "Último: {} · {qtd} backup(s) deste perfil na pasta",
-                        u.with_timezone(&Local).format("%d/%m/%Y às %H:%M")
-                    )
-                },
+                |u| format!("Último: {} · {qtd} backup(s) deste perfil na pasta", dia_e_hora(&u.with_timezone(&Local))),
             )
             .into(),
+    );
+    let guardadas = s.map_or_default(|s| acesso::guardadas(&acesso::raiz(), s.perfil()));
+    cf.set_guardadas(
+        if guardadas.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "🗂️ {} cópia(s) guardada(s) ao restaurar um backup, com {}. São os dados de antes de cada restauração.",
+                guardadas.len(),
+                tamanho(acesso::tamanho_de(&guardadas))
+            )
+        }
+        .into(),
     );
     let encerrados = d.bancos.iter().filter(|b| b.encerrado == Some(true)).count();
     let linhas = [
@@ -256,6 +264,21 @@ fn abrir_pasta(ui: &Principal, est: &Estado) {
     if let Err(erro) = std::fs::create_dir_all(&p).and_then(|()| open::that_detached(&p)) {
         servicos::avisar(ui, &format!("⚠️ Não consegui abrir a pasta: {erro}"));
     }
+}
+
+/// Apaga de vez as cópias que `restaurar_backup` guardou deste perfil. Os backups `.fcbak` ficam.
+fn apagar_guardadas(ui: &Principal, est: &Estado) {
+    let e = est.borrow();
+    let Some(s) = &e.sessao else { return };
+    let falhou = acesso::guardadas(&acesso::raiz(), s.perfil()).iter().find_map(|p| std::fs::remove_dir_all(p).err());
+    mostrar(ui, &e);
+    servicos::avisar(
+        ui,
+        &falhou.map_or_else(
+            || "🗑️ Cópias apagadas. Os seus backups continuam na pasta deles.".into(),
+            |erro| format!("⚠️ Não consegui apagar tudo: {erro}"),
+        ),
+    );
 }
 
 fn exportar_json(ui: &Principal, est: &Estado) {
@@ -369,6 +392,20 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         if let Some(ui) = fraca.upgrade() {
             abrir_pasta(&ui, &est);
         }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_apagar_guardadas(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let (fraca, est) = (ui.as_weak(), est.clone());
+        servicos::confirmar(
+            &ui,
+            "Apagar de vez as cópias guardadas ao restaurar? Não dá para desfazer. Os dados de agora e os backups continuam.",
+            move || {
+                if let Some(ui) = fraca.upgrade() {
+                    apagar_guardadas(&ui, &est);
+                }
+            },
+        );
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_exportar_json(move || {

@@ -20,6 +20,7 @@ use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises as an;
+use fc_core::regras::categorizacao::sem_acento;
 use serde_json::{Map, Value};
 use slint::{ComponentHandle, SharedString};
 
@@ -203,7 +204,7 @@ fn mesmo(a: &Value, b: &Value) -> bool {
 
 /// As escolhas de uma lista: (valor gravado, texto mostrado).
 fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
-    match o.tipo {
+    let mut l: Vec<(Value, String)> = match o.tipo {
         "sel" => o
             .extra
             .as_array()
@@ -218,7 +219,13 @@ fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
             .chain(an::bancos_ativos(d).map(|b| (Value::from(b.id.as_str()), b.nome.clone())))
             .collect(),
         _ => Vec::new(),
+    };
+    // números, tamanhos e prazos ficam na ordem deles; "— nenhum —" fica em cima
+    let fixas = usize::from(o.tipo != "sel").min(l.len());
+    if o.tipo != "sel" || ["telaInicial", "ordemContas", "ordemReceb", "cartaoMes"].contains(&o.k) {
+        l[fixas..].sort_by_cached_key(|x| sem_acento(&x.1));
     }
+    l
 }
 
 /// `lerOpc`: o que a pessoa digitou, no tipo do valor padrão. `Err` com o aviso se não serve.

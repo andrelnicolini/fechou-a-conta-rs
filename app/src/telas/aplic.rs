@@ -6,17 +6,24 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Aplicacao, Dados, Extras, Movimento, SaldoMes};
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
+use fc_core::regras::aplicado::{Outra, dobradas, juntar, recusar};
 use fc_core::regras::conciliacao::saldo_real;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{com, gravar, modelo, nome_banco, opcoes};
+use super::comum::{self, com, gravar, modelo, nome_banco, opcoes};
 use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{Ap, LinhaAplic, LinhaMov, Principal, Resumo, servicos};
 
 /// O cofrinho, como o original (e o tablet) guarda o tipo.
 const CAIXINHA: &str = "Caixinha";
-pub const TIPOS: [&str; 6] = [CAIXINHA, "CDB", "Tesouro Direto", "Poupança", "Fundo", "Outro"];
+pub const TIPOS: [&str; 6] = ["CDB", CAIXINHA, "Fundo", "Outro", "Poupança", "Tesouro Direto"];
+
+/// O desenho escolhido no cadastro ou o do tipo.
+pub fn icone(a: &Aplicacao) -> &str {
+    let padrao = if cofrinho(a) { "🐷" } else { "📈" };
+    a.extras.get("icone").and_then(serde_json::Value::as_str).filter(|x| !x.is_empty()).unwrap_or(padrao)
+}
 
 /// O tipo como aparece na tela.
 pub fn rotulo(tipo: &str) -> &str {
@@ -102,7 +109,7 @@ pub fn mudar_abertura(a: &mut Aplicacao, texto: &str, hoje: NaiveDate) -> Result
     let inicial = a.movs.iter().position(|m| Some(m.data) == antes && !m.rendimento());
     let outros = a.movs.iter().enumerate().filter(|(i, _)| Some(*i) != inicial).map(|(_, m)| m.data).min();
     if let Some(x) = outros.filter(|x| *x < nova) {
-        return Err(format!("A abertura não pode ser depois do movimento de {}.", data_br(x, "%d/%m/%Y")));
+        return Err(format!("A abertura não pode ser depois do movimento de {}.", comum::dia(x)));
     }
     if let Some(i) = inicial {
         let m = a.movs.remove(i);
@@ -354,7 +361,9 @@ fn linha(d: &Dados, a: &Aplicacao, ate: NaiveDate, hoje: NaiveDate) -> LinhaApli
         .into(),
         alcancou,
         arco: pct.map_or_default(|p| arco(f64::from(p))).into(),
-        centro: pct.map_or_else(|| if cofrinho(a) { "🐷".into() } else { "📈".into() }, |p| format!("{p}%")).into(),
+        // com a meta no anel, o ícone vai para junto do nome
+        icone: if pct.is_some() { icone(a).into() } else { SharedString::new() },
+        centro: pct.map_or_else(|| icone(a).to_owned(), |p| format!("{p}%")).into(),
         plano: txt_plano.into(),
         plano_nivel: nivel,
         meta: a.meta.map_or_default(Centavos::numero).into(),
@@ -368,7 +377,7 @@ fn linha(d: &Dados, a: &Aplicacao, ate: NaiveDate, hoje: NaiveDate) -> LinhaApli
                     i: i32::try_from(i).unwrap_or(-1),
                     texto: format!(
                         "{} · {}",
-                        data_br(m.data, "%d/%m/%Y"),
+                        comum::dia_curto(m.data),
                         match m.valor.0 {
                             _ if m.rendimento() => "rendimento",
                             ..0 => "resgate",
@@ -392,7 +401,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let mut cards = vec![Resumo {
         rotulo: "Total em aplicações".into(),
         valor: d.aplic.iter().map(|a| saldo_em(a, ate)).sum::<Centavos>().to_string().into(),
-        detalhe: format!("{} cadastrada(s) · em {}", d.aplic.len(), data_br(ate, "%d/%m/%Y")).into(),
+        detalhe: format!("{} cadastrada(s) · em {}", d.aplic.len(), comum::dia(ate)).into(),
         dinheiro: true,
         ..Resumo::default()
     }];
@@ -426,6 +435,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         ap.set_abertura(hoje.clone());
     }
     ap.set_hoje(hoje);
+    ap.set_dobradas(aviso_dobradas(d).into());
     ap.set_tipos(opcoes(TIPOS.iter().map(|t| rotulo(t).into()).collect()));
     ap.set_bancos(opcoes(
         std::iter::once("—".into()).chain(bancos_ativos(d).map(|b| b.nome.as_str().into())).collect(),
@@ -459,6 +469,90 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
     }
 }
 
+/// "2 movimentos parecem…", para a tela e o Dashboard; vazio se não há nenhum.
+pub fn aviso_dobradas(d: &Dados) -> String {
+    match dobradas(d).len() {
+        0 => String::new(),
+        1 => "1 aplicação ou resgate parece estar lançado duas vezes".into(),
+        n => format!("{n} aplicações ou resgates parecem estar lançados duas vezes"),
+    }
+}
+
+/// Fica uma vez só cada uma. Devolve quantas acertou.
+fn juntar_todas(d: &mut Dados, hoje: NaiveDate) -> usize {
+    let mut n = 0;
+    // uma de cada vez: tirar um movimento muda a posição dos outros
+    while let Some(x) = dobradas(d).into_iter().next() {
+        if x.outra != Outra::Movimento {
+            juntar(d, &x);
+        } else if excluir_mov(d, &x.aplic, x.mov, hoje).is_err() {
+            recusar(d, &x);
+            continue;
+        }
+        n += 1;
+    }
+    n
+}
+
+/// Pergunta se são mesmo a mesma aplicação duas vezes.
+pub fn conferir(ui: &Principal, estado: &Estado) {
+    const CABEM: usize = 10;
+    // outra pergunta já está na tela; o Dashboard continua avisando
+    if ui.get_confirmar_visivel() {
+        return;
+    }
+    let texto = {
+        let e = estado.borrow();
+        let l = dobradas(&e.dados);
+        if l.is_empty() {
+            return;
+        }
+        let mut linhas: Vec<String> = l
+            .iter()
+            .take(CABEM)
+            .map(|x| {
+                let nome = e.dados.aplic.iter().find(|a| a.id == x.aplic).map_or("", |a| a.nome.as_str());
+                let valor = if e.discreto { String::new() } else { format!(" · {}", x.valor) };
+                let onde = match x.outra {
+                    Outra::Gasto(_) => "também como gasto",
+                    Outra::Entrada(_) => "também como entrada",
+                    Outra::Movimento => "já veio no extrato",
+                };
+                format!("• {}{valor} · {nome} ({onde}: “{}”)", comum::dia_curto(x.dia), x.texto)
+            })
+            .collect();
+        if l.len() > CABEM {
+            linhas.push(format!("• e mais {}", l.len() - CABEM));
+        }
+        format!(
+            "É o mesmo dinheiro lançado duas vezes?\n\n{}\n\nSe for, fica só o da aplicação, e o saldo do banco deixa de contar em dobro.",
+            linhas.join("\n")
+        )
+    };
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    let (fraca2, est2) = (ui.as_weak(), estado.clone());
+    servicos::escolher(
+        ui,
+        &texto,
+        ("Sim, é o mesmo", move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            comum::com_desfazer(&ui, &est, |d, hoje| {
+                let n = juntar_todas(d, hoje);
+                Some(format!("📈 {n} acertado(s): agora conta(m) uma vez só"))
+            });
+        }),
+        ("São diferentes", move || {
+            let Some(ui) = fraca2.upgrade() else { return };
+            comum::com_desfazer(&ui, &est2, |d, _| {
+                for x in dobradas(d) {
+                    recusar(d, &x);
+                }
+                Some("Ficou como estava. Não pergunto mais por essa(s).".into())
+            });
+        }),
+    );
+}
+
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let ap = ui.global::<Ap>();
     ap.on_adicionar(com(ui, estado, ao_adicionar));
@@ -471,8 +565,16 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             Ok(aviso) => {
                 servicos::avisar(&ui, &aviso);
                 gravar(&ui, &mut e);
+                drop(e);
+                conferir(&ui, &est);
             }
             Err(erro) => servicos::avisar(&ui, &format!("⚠️ {erro}")),
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ap.on_conferir(move || {
+        if let Some(ui) = fraca.upgrade() {
+            conferir(&ui, &est);
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -729,5 +831,23 @@ mod tests {
         assert_eq!(arco(0.0), "");
         assert_eq!(arco(25.0), "M 32 6 A 26 26 0 0 1 58.00 32.00");
         assert_eq!(arco(75.0), "M 32 6 A 26 26 0 1 1 6.00 32.00");
+    }
+
+    #[test]
+    fn o_que_o_extrato_ja_trouxe_nao_fica_duas_vezes() {
+        let hoje = d("2026-12-20");
+        let mut dados = Dados {
+            aplic: serde_json::from_value(serde_json::json!([{ "id": "a", "nome": "Viagem", "bancoId": "b",
+                "movs": [{ "data": "2026-12-10", "valor": 30_000, "linha": "1" }] }]))
+            .unwrap(),
+            extrato: serde_json::from_value(serde_json::json!([{ "id": "1", "bancoId": "b", "data": "2026-12-10",
+                "desc": "APLICACAO RDB", "valor": -30_000, "conc": { "tipo": "aplic", "id": "a", "criado": true } }]))
+            .unwrap(),
+            ..Dados::default()
+        };
+        mover(&mut dados, &Id("a".into()), "300", "11/12/2026", 1, hoje).unwrap();
+        assert_eq!(aviso_dobradas(&dados), "1 aplicação ou resgate parece estar lançado duas vezes");
+        assert_eq!(juntar_todas(&mut dados, hoje), 1);
+        assert_eq!((dados.aplic[0].movs.len(), dados.aplic[0].movs[0].data), (1, d("2026-12-10")));
     }
 }

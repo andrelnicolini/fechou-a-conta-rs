@@ -229,7 +229,7 @@ export component ConferirDoc inherits Cortina {
                             }
                         }
                         Linha {
-                            Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["NFC-e (cupom)", "NF-e (produto)", "NFS-e (serviço)", "CT-e (transporte)", "Fatura (luz, água…)", "Boleto", "Guia (DARF, DAS…)", "Recibo", "Outra nota"]; current-index <=> Ev.tipo; } }
+                            Campo { rotulo: "Tipo"; ComboBox { min-width: 0; model: ["Boleto", "CT-e (transporte)", "Fatura (luz, água…)", "Guia (DARF, DAS…)", "NF-e (produto)", "NFC-e (cupom)", "NFS-e (serviço)", "Outra nota", "Recibo"]; current-index <=> Ev.tipo; } }
                             Campo {
                                 rotulo: "Situação";
                                 Marcar { text: "Já está paga"; checked <=> Ev.paga; min-height: 32px; }

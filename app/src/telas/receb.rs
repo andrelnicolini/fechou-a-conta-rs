@@ -9,7 +9,7 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Dados, Extras, Recebimento};
 use fc_core::id::Id;
 use fc_core::regras::analises::{mes_de, receb_do_mes};
-use fc_core::regras::conciliacao::soltar;
+use fc_core::regras::conciliacao::{soltar, virar_saque};
 use fc_core::regras::lancamentos::{StatusReceb, banco_padrao, status_receb};
 use fc_core::regras::pagamento::{guardar_lugar, lugar};
 use serde_json::Value;
@@ -164,7 +164,7 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
     let r = d.receb.iter().find(|r| r.id == *id)?;
     let st = status_receb(r, hoje);
     let linhas = [
-        ("Prevista para", Some(data_br(r.data, "%d/%m/%Y"))),
+        ("Prevista para", Some(comum::dia(r.data))),
         ("Fonte", r.origem.as_deref().map(|o| rotulo_fonte(d, Some(o)).0)),
         // recebida: o dia e o lugar são os dois campos do painel
         ("Cai na conta", r.banco_id.as_ref().filter(|_| !r.recebido).map(|b| nome_banco(d, Some(b)))),
@@ -296,6 +296,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             })
             .collect(),
     ));
+    rb.set_repetidas(super::transferir::aviso_repetidas(d).into());
     let lista = ordenadas(d, rm);
     let lim = match LISTAS.with(|l| l.borrow().lim) {
         0 => por_pagina(d),
@@ -312,7 +313,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     fonte: fonte.into(),
                     fonte_cor,
                     desc: r.desc.as_deref().unwrap_or("").into(),
-                    data: data_br(r.data, "%d/%m/%Y").into(),
+                    data: comum::dia_curto(r.data).into(),
                     banco: comum::banco_ou_dinheiro(d, r.banco_id.as_ref(), &r.extras)
                         .unwrap_or_else(|| "—".into())
                         .into(),
@@ -365,6 +366,16 @@ fn mostrar_painel(ui: &Principal, e: &AppEstado) {
     ));
 }
 
+/// A posição da fonte usada por último (nas comissões, a plataforma); sem nenhuma, a mais comum. A lista está em ordem
+/// alfabética, e a primeira dela seria "13º salário".
+pub(super) fn fonte_de_costume(d: &Dados, comissao: bool) -> i32 {
+    let onde = |nome: &str| d.plats.iter().position(|p| p.nome == nome);
+    let dele = d.receb.iter().filter(|r| (r.comissao == Some(true)) == comissao);
+    let ultima = dele.filter_map(|r| Some((r.data, onde(r.origem.as_deref()?)?))).max_by_key(|x| x.0).map(|x| x.1);
+    let i = ultima.or_else(|| onde(if comissao { "Shopee" } else { "Salário" }));
+    i.and_then(|i| i32::try_from(i).ok()).unwrap_or(0)
+}
+
 fn limpar_form(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let rb = ui.global::<Rb>();
@@ -373,7 +384,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
         l.editando = None;
         rb.set_banco(indice(&l.bancos, &banco_padrao(&d.cfg, &d.bancos, None)));
     });
-    rb.set_fonte(0);
+    rb.set_fonte(fonte_de_costume(d, false));
     rb.set_desc(SharedString::new());
     rb.set_valor(SharedString::new());
     rb.set_data(data_br(data_no_dia(d, e.hoje, e.mes, None), "%d/%m/%Y").into());
@@ -468,7 +479,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     rb.on_editar(com_id(ui, estado, ao_editar));
     rb.on_duplicar(com_id(ui, estado, |ui, e, id| {
         if let Some(data) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
-            servicos::avisar(ui, &format!("📋 Entrada copiada para {}", data_br(data, "%d/%m/%Y")));
+            servicos::avisar(ui, &format!("📋 Entrada copiada para {}", comum::dia(data)));
             gravar(ui, e);
         }
     }));
@@ -484,6 +495,22 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             ao_excluir(&ui, &est, Id(id.to_string()));
         }
     });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    rb.on_conferir_repetidas(move || {
+        if let Some(ui) = fraca.upgrade() {
+            super::transferir::conferir(&ui, &est);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    rb.on_saque(move |id| {
+        if let Some(ui) = fraca.upgrade() {
+            comum::com_desfazer(&ui, &est, |d, _| {
+                virar_saque(d, &Id(id.to_string()), crate::acesso::novo_id())
+                    .then(|| "🤝 Agora é saque de comissões: não conta de novo no mês".into())
+            });
+        }
+    });
+    rb.on_transferencia(com_id(ui, estado, |ui, e, id| super::transferir::abrir_no_lugar(ui, e, &id)));
     rb.on_mostrar_mais(com(ui, estado, |ui, e| {
         LISTAS.with(|l| {
             let mut l = l.borrow_mut();
@@ -515,6 +542,25 @@ mod tests {
             data: data.into(),
             banco: None,
         }
+    }
+
+    /// Em ordem alfabética a primeira é "13º salário": o formulário não pode abrir nela.
+    #[test]
+    fn formulario_abre_na_fonte_de_costume() {
+        let mut d = Dados {
+            plats: serde_json::from_value(serde_json::json!([
+                { "id": "1", "nome": "13º salário" }, { "id": "2", "nome": "Salário" }, { "id": "3", "nome": "Shopee" }
+            ]))
+            .unwrap(),
+            ..Dados::default()
+        };
+        assert_eq!((fonte_de_costume(&d, false), fonte_de_costume(&d, true)), (1, 2));
+        d.receb = serde_json::from_value(serde_json::json!([
+            { "id": "a", "origem": "13º salário", "valor": 1, "data": "2026-12-01" },
+            { "id": "b", "origem": "Apagada", "valor": 1, "data": "2026-12-02" }
+        ]))
+        .unwrap();
+        assert_eq!((fonte_de_costume(&d, false), fonte_de_costume(&d, true)), (0, 2), "a última que ainda existe");
     }
 
     #[test]

@@ -11,7 +11,7 @@ use fc_core::regras::lancamentos::{StatusConta, economia, status_conta};
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 use super::bancos::fmt_doc;
-use super::comum::{bancos_para, escolhido, gravar, modelo, opcoes};
+use super::comum::{self, bancos_para, escolhido, gravar, modelo, opcoes};
 use super::contas::{cats_em_ordem, ler_data, prazo};
 use super::gastos::{dividir, fmt_qtd, ler_qtd, loja_de, nome_prod, vezes};
 use crate::estado::{AppEstado, Estado};
@@ -19,18 +19,18 @@ use crate::{ArqNp, ItemNp, LinhaNota, Nt, Principal, Resumo, servicos};
 
 /// `ROT_MODELO`, na ordem do filtro "Tipo de documento".
 pub const MODELOS: [(&str, &str); 9] = [
-    ("NFC-e", "🧾 NFC-e (cupom)"),
-    ("NF-e", "🧾 NF-e (produto)"),
-    ("NFS-e", "🛠️ NFS-e (serviço)"),
+    ("Boleto", "💸 Boleto"),
     ("CT-e", "📦 CT-e (transporte)"),
     ("Fatura", "📄 Fatura (luz, água…)"),
-    ("Boleto", "💸 Boleto"),
     ("Guia", "🏛️ Guia (DARF, DAS…)"),
-    ("Recibo", "📝 Recibo"),
+    ("NF-e", "🧾 NF-e (produto)"),
+    ("NFC-e", "🧾 NFC-e (cupom)"),
+    ("NFS-e", "🛠️ NFS-e (serviço)"),
     ("Nota", "🧾 Outra nota"),
+    ("Recibo", "📝 Recibo"),
 ];
 const CHIPS: [&str; 5] = ["", "produto", "servico", "fatura", "aberto"];
-const SITUACOES: [&str; 4] = ["", "paga", "aberto", "vencida"];
+const SITUACOES: [&str; 4] = ["", "aberto", "paga", "vencida"];
 
 fn tem_fatura_anexa(c: &Conta) -> bool {
     c.anexos.iter().flatten().any(|a| a.doc.as_deref() == Some("fatura"))
@@ -132,7 +132,7 @@ pub fn lista<'a>(d: &'a Dados, f: &Filtro, hoje: NaiveDate) -> Vec<&'a Conta> {
 /// Os estabelecimentos dos documentos, para o filtro.
 fn lojas(d: &Dados) -> Vec<String> {
     let mut l: Vec<String> = d.contas.iter().filter(|c| eh_doc(c)).map(|c| onde(c).to_owned()).collect();
-    l.sort_by_key(|x| sem_acento(x));
+    l.sort_by_cached_key(|x| (sem_acento(x), x.clone()));
     l.dedup();
     l
 }
@@ -453,7 +453,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             let n = c.nota.as_ref().and_then(|n| n.itens.as_ref()).map_or(0, Vec::len);
             LinhaNota {
                 id: c.id.as_str().into(),
-                data: data_br(c.venc, "%d/%m/%Y").into(),
+                data: comum::dia_curto(c.venc).into(),
                 titulo: nome_prod(onde(c)).into(),
                 itens: if n > 0 { format!("{n} item(ns)").into() } else { SharedString::new() },
                 tipo: rotulo_modelo(modelo_doc(c)).into(),

@@ -23,6 +23,9 @@ const BANCO: &str = "dados.db";
 const META_PIN: &str = "pin";
 /// Onde está o último backup, fora do banco: serve justamente quando o banco não abre.
 const ULTIMO_BACKUP: &str = "ultimo-backup.txt";
+/// Onde ficam as pastas dos perfis trocados por um backup restaurado: `<perfil>-<GUARDADA_EM>`.
+const SUBSTITUIDOS: &str = ".substituidos";
+const GUARDADA_EM: &str = "%Y-%m-%d_%H%M%S";
 /// Original: 5 PINs errados em seguida travam por 30 s.
 const PIN_ERROS: u32 = 5;
 const PIN_ESPERA: Duration = Duration::from_secs(30);
@@ -199,9 +202,9 @@ pub fn restaurar_backup(raiz: &Path, arquivo: &Path) -> Result<String, Erro> {
     let pasta = raiz.join(&nome);
     let erro = |e: &dyn fmt::Display| Erro(format!("Não deu para restaurar o backup: {e}."));
     let guardada = if pasta.exists() {
-        let quando = chrono::Local::now().format("%Y-%m-%d_%H%M%S");
-        let destino = raiz.join(".substituidos").join(format!("{nome}-{quando}"));
-        std::fs::create_dir_all(raiz.join(".substituidos")).map_err(|e| erro(&e))?;
+        let quando = chrono::Local::now().format(GUARDADA_EM);
+        let destino = raiz.join(SUBSTITUIDOS).join(format!("{nome}-{quando}"));
+        std::fs::create_dir_all(raiz.join(SUBSTITUIDOS)).map_err(|e| erro(&e))?;
         std::fs::rename(&pasta, &destino).map_err(|e| erro(&e))?;
         Some(destino)
     } else {
@@ -217,14 +220,41 @@ pub fn restaurar_backup(raiz: &Path, arquivo: &Path) -> Result<String, Erro> {
     Ok(nome)
 }
 
-/// Perfis criados neste computador, em ordem alfabética.
+/// As pastas que `restaurar_backup` guardou deste perfil, da mais antiga para a mais nova.
+#[must_use]
+pub fn guardadas(raiz: &Path, perfil: &str) -> Vec<PathBuf> {
+    let Ok(dir) = std::fs::read_dir(raiz.join(SUBSTITUIDOS)) else { return Vec::new() };
+    let mut v: Vec<PathBuf> = dir
+        .flatten()
+        .filter(|e| {
+            // "Casa" não pode levar junto as de "Casa-2"
+            let nome = e.file_name();
+            let quando = nome.to_str().and_then(|n| n.strip_prefix(perfil)?.strip_prefix('-'));
+            quando.is_some_and(|q| NaiveDateTime::parse_from_str(q, GUARDADA_EM).is_ok())
+        })
+        .map(|e| e.path())
+        .collect();
+    v.sort();
+    v
+}
+
+/// Bytes dos arquivos destas pastas.
+#[must_use]
+pub fn tamanho_de(pastas: &[PathBuf]) -> u64 {
+    let arquivos = pastas.iter().filter_map(|p| std::fs::read_dir(p).ok()).flatten().flatten();
+    arquivos.filter_map(|a| a.metadata().ok()).filter(std::fs::Metadata::is_file).map(|m| m.len()).sum()
+}
+
+/// Perfis criados neste computador, em ordem alfabética. Um que perdeu o arquivo dos dados continua na lista: ao
+/// entrar, o app explica e mostra onde está o último backup.
 #[must_use]
 pub fn perfis(raiz: &Path) -> Vec<String> {
     let Ok(dir) = std::fs::read_dir(raiz) else { return Vec::new() };
     let mut v: Vec<String> = dir
         .flatten()
-        .filter(|e| e.path().join(BANCO).exists())
-        .filter_map(|e| e.file_name().into_string().ok())
+        .filter_map(|e| Some((e.path(), e.file_name().into_string().ok()?)))
+        .filter(|(p, nome)| p.join(BANCO).exists() || Cofre::jeitos(p, nome).is_ok())
+        .map(|(_, nome)| nome)
         .collect();
     v.sort_by_key(|n| n.to_lowercase());
     v
@@ -678,7 +708,9 @@ mod testes {
 
         assert_eq!(restaurar_backup(raiz.path(), &arq).unwrap(), "Casa");
         assert_eq!(perfis(raiz.path()), ["Casa"], "a pasta guardada não aparece como perfil");
-        assert_eq!(std::fs::read_dir(raiz.path().join(".substituidos")).unwrap().count(), 1);
+        let g = guardadas(raiz.path(), "Casa");
+        assert!(g.len() == 1 && tamanho_de(&g) > 0);
+        assert!(guardadas(raiz.path(), "Cas").is_empty(), "as de outro perfil não aparecem");
         let (s, volta) = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap();
         assert_eq!(volta.cfg.extras.get("nome").and_then(|v| v.as_str()), Some("Antes"));
         drop(s);

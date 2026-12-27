@@ -25,6 +25,36 @@ pub fn abertura(args: impl IntoIterator<Item = String>) -> Abertura {
     Abertura { minimizado: args.into_iter().any(|a| a == "--minimizado") }
 }
 
+/// Abre o instalador, já conferido, e deixa combinado abrir o app de novo no fim (mesmo se a pessoa cancelar). Quem
+/// chama fecha o app em seguida: o `ping` espera uns 3 segundos por isso, para o `.exe` poder ser trocado.
+///
+/// # Errors
+/// Se o Windows não abrir o comando.
+#[cfg(windows)]
+pub fn instalar(msi: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const SEM_JANELA: u32 = 0x0800_0000;
+    let app = std::env::current_exe().map_err(|e| e.to_string())?;
+    std::process::Command::new("cmd")
+        .raw_arg(comando_instalar(msi, &app))
+        .creation_flags(SEM_JANELA)
+        .spawn()
+        .map(drop)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(windows))]
+pub fn instalar(_: &std::path::Path) -> Result<(), String> {
+    Err("só no Windows".into())
+}
+
+fn comando_instalar(msi: &std::path::Path, app: &std::path::Path) -> String {
+    let (msi, app) = (msi.display(), app.display());
+    format!(
+        "/S /C \"ping -n 4 127.0.0.1 >nul & start \"\" /wait msiexec /i \"{msi}\" /passive & del \"{msi}\" & start \"\" \"{app}\"\""
+    )
+}
+
 /// Desenho por software, salvo se `SLINT_BACKEND` disser outro: o OpenGL deixou a janela em branco neste notebook
 /// e o software dá conta de telas como as do app.
 ///
@@ -291,6 +321,13 @@ mod testes {
     fn le_minimizado() {
         assert!(super::abertura(["app".into(), "--minimizado".into()]).minimizado);
         assert!(!super::abertura(["app".into()]).minimizado);
+    }
+
+    #[test]
+    fn comando_de_instalar_aguenta_espacos_e_simbolos() {
+        let c = super::comando_instalar("C:\\a & b\\x.msi".as_ref(), "C:\\Fechou a Conta!\\app.exe".as_ref());
+        assert!(c.contains(r#"/wait msiexec /i "C:\a & b\x.msi" /passive & del "C:\a & b\x.msi""#), "{c}");
+        assert!(c.ends_with(r#"start "" "C:\Fechou a Conta!\app.exe"""#), "{c}");
     }
 
     /// Mostra uma notificação de verdade: `cargo test -p fechou-a-conta -- --ignored notificacao`.

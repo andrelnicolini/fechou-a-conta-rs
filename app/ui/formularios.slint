@@ -208,8 +208,8 @@ component FormComissao inherits Janela {
         Campo { rotulo: "Comissão (R$)"; erro-se: "Informe a comissão"; CampoValor { text <=> Cm.valor; mudou => { Cm.calcular("valor"); } } }
     }
     Linha {
-        Campo { rotulo: "Data (recebimento)"; erro-se: "Escreva a data"; CampoData { text <=> Cm.data; accepted => { Cm.salvar(); } } }
-        Campo { rotulo: "Recebe na conta"; ComboBox { model: Cm.bancos; current-index <=> Cm.banco; } }
+        Campo { rotulo: "Data de validação"; erro-se: "Escreva a validação"; CampoData { text <=> Cm.validacao; } }
+        Campo { rotulo: "Data de recebimento"; erro-se: "O recebimento"; CampoData { text <=> Cm.data; accepted => { Cm.salvar(); } } }
         Campo {
             rotulo: "Situação";
             Segmento {
@@ -219,7 +219,7 @@ component FormComissao inherits Janela {
             }
         }
     }
-    Dica { txt: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). Cada comissão também entra no saldo do banco quando recebida e nos relatórios."; }
+    Dica { txt: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). A validação pode ficar vazia até a plataforma validar. A comissão conta no mês do recebimento e nos relatórios, mas não mexe no banco: quando o dinheiro cair na conta, ele aparece no extrato como saque de comissões."; }
     Rodape {
         salvar: Cm.editando ? "Salvar alteração" : "Adicionar";
         ok => { Cm.salvar(); }
@@ -318,7 +318,7 @@ component FormPix inherits Janela {
     cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Px.nome; } }
-        Campo { rotulo: "Esta chave é"; ComboBox { model: ["Minha chave", "De terceiros"]; current-index <=> Px.dono; } }
+        Campo { rotulo: "Esta chave é"; ComboBox { model: ["De terceiros", "Minha chave"]; current-index <=> Px.dono; } }
     }
     Linha {
         Campo { rotulo: "Tipo"; ComboBox { model: Px.tipos; current-index <=> Px.tipo; } }

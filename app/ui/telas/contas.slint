@@ -127,6 +127,8 @@ export global Ct {
     in property <[LinhaPainel]> painel-linhas;
     // arquivos guardados na conta: rotulo = id, valor = nome
     in property <[LinhaPainel]> painel-arquivos;
+    // o que foi pago era só dinheiro indo para outra conta da pessoa
+    callback transferencia(string);
     callback abrir-arquivo(string);
     callback abrir(string);
     callback fechar-painel();
@@ -596,7 +598,10 @@ export component TelaContas inherits Rectangle {
         fechar => { Ct.fechar-painel(); }
         x: root.width - self.width;
         width: root.largura-painel;
-        height: root.height;
+        // o título da tela, com o botão de lançar, entra 8px aqui em cima
+        y: 8px;
+        height: root.height - 8px;
+        if Ct.painel-paga: Botao { texto: "🔁 Foi para outra conta minha"; clicked => { Ct.transferencia(Ct.painel-id); } }
         for a in Ct.painel-arquivos: Botao { texto: "📎 Abrir " + a.valor; clicked => { Ct.abrir-arquivo(a.rotulo); } }
         if Ct.painel-paga: VerticalLayout {
             spacing: 10px;

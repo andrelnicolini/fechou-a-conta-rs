@@ -58,7 +58,7 @@ impl fmt::Display for Relatorio {
 /// `novo_id` gera ids no formato de `uid()` (categorias e fontes criadas) e também o `dispositivo` novo.
 ///
 /// # Errors
-/// JSON que não é do app, ou campo com tipo errado.
+/// JSON que não é do app, ou configurações com campo de tipo errado.
 pub fn importar(v: Value, novo_id: &mut dyn FnMut() -> Id) -> Result<(Dados, Relatorio, Origem), ErroFormato> {
     let Value::Object(mut m) = v else { return Err(ErroFormato::NaoEhObjeto) };
     let origem = match m.get("versao").and_then(Value::as_i64) {
@@ -81,7 +81,9 @@ pub fn importar(v: Value, novo_id: &mut dyn FnMut() -> Id) -> Result<(Dados, Rel
         }
         cfg.insert("dispositivo".into(), Value::String(novo_id().0));
     }
-    let (d, arredondados) = de_legado_contando(Value::Object(m))?;
+    let mut ruins = Vec::new();
+    let (d, arredondados) = de_legado_contando(Value::Object(m), Some(&mut ruins))?;
+    rel.correcoes.splice(0..0, ruins);
     rel.arredondados = arredondados;
     rel.por_colecao = contar(&d);
     rel.referencias_quebradas = referencias_quebradas(&d);

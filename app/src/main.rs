@@ -54,6 +54,7 @@ fn menu() -> ModelRc<GrupoMenu> {
 
 /// Copia o estado da navegação para a janela.
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
+    telas::comum::usar_formato(&e.dados.cfg.extras);
     ui.set_tela(e.tela.into());
     ui.set_vis(e.vis.as_str().into());
     let g = registro::grupo(e.tela, &e.vis);

@@ -18,7 +18,8 @@ fn reais(v: Centavos) -> f64 {
     v.0 as f64 / 100.0
 }
 
-/// Colunas de entradas (azul) × saídas (laranja) por mês; com `acumulado`, uma linha por cima (relatório anual).
+/// Colunas de entradas (azul) × saídas (laranja) por mês; com `acumulado`, uma linha por cima (relatório anual). Com
+/// acumulado negativo, o zero sobe e ganha uma linha, e o que falta aparece embaixo dela.
 #[must_use]
 #[allow(clippy::cast_precision_loss)]
 pub fn colunas(pontos: &[(String, Centavos, Centavos)], acumulado: Option<&[Centavos]>) -> String {
@@ -29,7 +30,10 @@ pub fn colunas(pontos: &[(String, Centavos, Centavos)], acumulado: Option<&[Cent
         .flat_map(|(_, e, s)| [reais(*e), reais(*s)])
         .chain(acumulado.unwrap_or(&[]).iter().map(|a| reais(*a)))
         .fold(1.0, f64::max);
-    let h = |v: f64| v.max(0.0) / max * 150.0;
+    let min = acumulado.unwrap_or(&[]).iter().map(|a| reais(*a)).fold(0.0, f64::min);
+    let escala = 150.0 / (max - min);
+    let zero = 170.0 + min * escala;
+    let h = |v: f64| v.max(0.0) * escala;
     let mut svg = String::from(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 196" font-family="Inter" font-size="10" fill="#333">"##,
     );
@@ -39,18 +43,25 @@ pub fn colunas(pontos: &[(String, Centavos, Centavos)], acumulado: Option<&[Cent
         let _ = write!(
             svg,
             r#"<rect x="{cx:.1}" y="{:.1}" width="{larg:.1}" height="{he:.1}" rx="4" fill="{AZUL}"/><rect x="{:.1}" y="{:.1}" width="{larg:.1}" height="{hs:.1}" rx="4" fill="{LARANJA}"/><text x="{:.1}" y="188" text-anchor="middle">{}</text>"#,
-            170.0 - he,
+            zero - he,
             cx + larg + 4.0,
-            170.0 - hs,
+            zero - hs,
             cx + larg + 2.0,
             esc(rot)
+        );
+    }
+    if min < 0.0 {
+        let _ = write!(
+            svg,
+            r##"<line x1="30" y1="{zero:.1}" x2="556" y2="{zero:.1}" stroke="#8a94a6"/><text x="26" y="{:.1}" text-anchor="end">0</text>"##,
+            zero + 3.0
         );
     }
     if let Some(acc) = acumulado {
         let pts: Vec<String> = acc
             .iter()
             .enumerate()
-            .map(|(i, a)| format!("{:.1},{:.1}", 40.0 + i as f64 * passo + larg + 2.0, 170.0 - h(reais(*a))))
+            .map(|(i, a)| format!("{:.1},{:.1}", 40.0 + i as f64 * passo + larg + 2.0, zero - reais(*a) * escala))
             .collect();
         let _ =
             write!(svg, r##"<polyline points="{}" fill="none" stroke="#0d4159" stroke-width="2"/>"##, pts.join(" "));
@@ -90,6 +101,9 @@ mod testes {
     fn svg_valido_e_escapado() {
         let c = colunas(&[("dez/26".into(), Centavos(100), Centavos(50))], Some(&[Centavos(50)]));
         assert!(c.starts_with("<svg") && c.ends_with("</svg>") && c.contains("polyline"));
+        assert!(!c.contains("<line"), "sem negativo o zero fica embaixo");
+        let n = colunas(&[("dez/26".into(), Centavos(10_000), Centavos(0))], Some(&[Centavos(-5_000)]));
+        assert!(n.contains(r#"y1="120.0""#) && n.contains(",170.0\" fill=\"none\""), "{n}");
         let b = barras(&[("A & <B>".into(), Centavos(-5), "#fff".into())]);
         assert!(b.contains("A &amp; &lt;B&gt;") && b.contains(r#"width="2.0""#));
     }

@@ -44,6 +44,10 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Cadastros | cada um com um desenho; bancos, cartões, PIX, fornecedores e lojas só se excluíam | uma tabela compacta igual para os dez, com todos os campos editáveis na linha (`src/telas/cadastros.rs`) | pedido de quem usa |
 | Data do pagamento (`pagaEm`) | só nas contas com nota | pedida ao pagar (hoje já preenchido) e corrigida em Contas pagas; o extrato usa o dia do lançamento. Quem não tem a data aparece no mês do vencimento, "sem data" | saldos, relatórios e fechamento continuam pelo vencimento, como no original |
 | Data do aporte e do resgate | sempre o dia de hoje | campo de data, com hoje já preenchido; data depois de hoje não vale | o valor entra no saldo na hora, e nem todo movimento é lançado no dia |
+| Comissões | recebida, entra no saldo do banco | não entram no banco nem no extrato; o dinheiro que cai é "Saque de comissões": mexe no saldo e não conta de novo no mês; data de validação (pode ficar vazia) e data de recebimento (o mês em que conta) | pedido do André |
+| Transferência entre contas próprias | a entrada do outro banco conta no mês | as duas pontas viram uma transferência, fora das entradas e saídas | pedido do André |
+| Ordem dos cadastros e das listas | a de cadastro | alfabética; meses, tamanhos e prazos ficam na ordem natural | pedido do André |
+| Temas e ícones | 9 temas; ícone é um emoji digitado | 20 temas; quadro de ícones de traço (o emoji continua guardado, para o tablet) | pedido do André |
 | Selo do banco e cartões | sigla numa cor | só a inicial, num ícone chapado na cor do banco ou da bandeira, também no cartão desenhado | pedido do André: nenhum logo de outra empresa no app |
 | Bandeira do cartão | não tem | `bandeira` no cartão (`visa`, `mastercard`, `elo`, `amex`, `hipercard`, `hiper`, `diners`), escolhida ao criar o cartão ou na lista de Cadastros › Cartões | o original guarda o campo sem usar |
 | Cofrinhos e aplicações | duas telas para a mesma coisa; "Caixinha" era um tipo à parte | uma lista só, "Aplicações": o cofrinho é um tipo (guardado como "Caixinha"); data de abertura em `extras.abertura` | pedido do André |
@@ -77,7 +81,7 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Projeção: cartões | a sobra aparece verde ou vermelha no cartão | o cartão mostra o valor sem cor (a tabela logo abaixo pinta a sobra e o saldo negativo) | os cartões são o componente comum das telas de relatório |
 | Comparar: escolher os meses | campo de mês do navegador | ◀ ▶ ao lado de cada mês e os dois atalhos | o Slint não tem seletor de mês |
 | Comparar: diferença zero | sem cor | verde | a tabela comum pinta a coluna de valor de verde ou vermelho |
-| Anual: gráfico | colunas e a linha do acumulado | só as colunas (o acumulado está na tabela logo abaixo) | o gráfico é o mesmo do Dashboard |
+| Anual: gráfico | colunas e a linha do acumulado | na tela, só as colunas (o acumulado está na tabela logo abaixo); no PDF, também a linha | o gráfico da tela é o mesmo do Dashboard |
 | Anual: mês a mês | fundo mais forte quanto maior o resultado (mapa de calor) | resultado em verde ou vermelho, sem o fundo | simplificação; a etiqueta de melhor e pior mês continua |
 | Anual: categorias × meses | valores com "R$" | valores sem "R$" (o título diz "(R$)") | 13 colunas de dinheiro não cabem com o "R$" sem quebrar linha |
 | Anual: PDF | imprime a tela | PDF próprio do fc-report (o mesmo conteúdo, montado para papel) | não há "imprimir a tela" no Slint |
@@ -85,9 +89,8 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Abrir com o Windows minimizado | ícone perto do relógio e os avisos continuam chegando | ícone perto do relógio, mas os avisos só começam depois de entrar com a senha | os dados agora ficam trancados pela senha; sem ela o app não tem o que avisar |
 | Desenho da tela | navegador do Electron (placa de vídeo) | desenho por software (`SLINT_BACKEND` troca, se um dia precisar) | com a placa de vídeo a janela abriu em branco neste notebook; por software o app ficou igual e leve |
 | Notificação do aviso diário | `Notification` do navegador, com o ícone do app | notificação do Windows com o id `com.andre.contassimples.rs` registrado pelo próprio app; clicar abre o Dashboard | o atalho do instalador (passo 15) leva o mesmo id |
-| Versão nova | lê o `package.json` do repositório antigo; "Ver" abre a página do repositório | lê a última release do repositório novo (`fechou-a-conta-rs`); "Ver" abre a página da release, onde fica o instalador | enquanto o repositório não existe, responde "você já tem a versão mais nova" |
+| Versão nova | lê o `package.json` do repositório antigo; "Ver" abre a página do repositório | lê a última release do repositório novo (`fechou-a-conta-rs`); "Atualizar" baixa o instalador, confere o tamanho e o SHA-256 publicados, faz um backup, instala e abre de novo; se algo não confere, "Ver" abre a página da release | pedido do André |
 | Instalador | `.msi` do electron-builder, publicado a cada envio para a main (`pc-vX.Y.Z`) | `.msi` do WiX por usuário, publicado só ao enviar uma tag `v*` | assim cada versão publicada é uma escolha, e o aviso de versão nova só aparece quando há uma de verdade |
-| Ícone do `.exe` no Explorador | ícone do app | o ícone do app nos atalhos e na janela; o arquivo `.exe` em si mostra o ícone padrão | falta embutir o ícone no `.exe`; fica para a revisão final (16) |
 | Tour guiado | destaca cada parte da tela, 9 passos | um quadro por passo (7), sem destacar; Enter não avança | o Slint não tem como apontar para outro componente; passos sem equivalente (abas do menu, gráficos clicáveis) saíram |
 | Novidades | lista de todas as versões do app antigo | só as da versão em Rust | as antigas falam de telas do Electron |
 | Atalhos de teclado | tabela Ligado / Teclas / O que faz | uma caixa por atalho, "Teclas — o que faz" | mesma informação, menos colunas |

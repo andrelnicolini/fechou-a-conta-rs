@@ -169,6 +169,11 @@ export component Principal inherits Window {
         // escondido na entrada e no bloqueio pelo PIN: senão cliques e Tab chegariam às telas de trás
         visible: Ac.fase == "app";
         key-pressed(e) => {
+            // com uma janela aberta por cima, o Tab não anda pela tela de trás
+            if (e.text == Key.Tab || e.text == Key.Backtab) && root.formulario != "" {
+                Form.foco += 1;
+                return accept;
+            }
             if root.tecla(
                 e.text == Key.LeftArrow ? "Left" : e.text == Key.RightArrow ? "Right" : e.text == Key.Escape ? "Esc" : e.text,
                 e.modifiers.control, e.modifiers.alt) {

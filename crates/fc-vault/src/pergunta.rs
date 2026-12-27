@@ -5,12 +5,12 @@ use zeroize::Zeroizing;
 
 /// As perguntas do app antigo.
 pub const PERGUNTAS: [&str; 6] = [
-    "Qual o nome do seu primeiro animal de estimação?",
     "Em que cidade sua mãe nasceu?",
-    "Qual o nome da sua primeira escola?",
-    "Qual o apelido que você tinha na infância?",
-    "Qual o nome do seu melhor amigo de infância?",
     "Qual foi o seu primeiro carro?",
+    "Qual o apelido que você tinha na infância?",
+    "Qual o nome da sua primeira escola?",
+    "Qual o nome do seu melhor amigo de infância?",
+    "Qual o nome do seu primeiro animal de estimação?",
 ];
 
 /// Menos que isso é fácil demais de adivinhar. Vale para respostas novas: as curtas de antes continuam abrindo.

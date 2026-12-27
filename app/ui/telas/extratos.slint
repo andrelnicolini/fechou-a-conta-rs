@@ -51,6 +51,9 @@ export global Et {
     in-out property <string> erro;
     callback filtrar();
     callback importar();
+    // a conta tem uma importação que dá para desfazer inteira
+    in property <bool> da-para-desfazer;
+    callback desfazer-importacao();
     callback lancar();
     callback editar(string, string);
     callback excluir(string, string);
@@ -103,6 +106,11 @@ export component TelaExtratos inherits Rectangle {
                             alignment: end;
                             horizontal-stretch: 0;
                             Botao { texto: "📥 Importar o arquivo do banco…"; clicked => { Et.importar(); } }
+                        }
+                        if Et.da-para-desfazer: VerticalLayout {
+                            alignment: end;
+                            horizontal-stretch: 0;
+                            Botao { texto: "↩️ Desfazer a última importação"; clicked => { Et.desfazer-importacao(); } }
                         }
                         Rectangle { horizontal-stretch: 1; }
                     }
