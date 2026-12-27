@@ -34,7 +34,9 @@ pub enum ErroPdf {
     Io(#[from] std::io::Error),
 }
 
-const INTER: &[u8] = include_bytes!("../../../app/fonts/inter.ttf");
+/// A letra do app: a Jost em que as minúsculas têm o desenho das maiúsculas ("Caixa Alta 09"). O PDF sai todo em
+/// maiúsculas e o texto copiado dele continua como foi digitado.
+const LETRA: &[u8] = include_bytes!("../../../app/fonts/maiusculas/jost.ttf");
 const ICONE: &[u8] = include_bytes!("../modelos/icone.png");
 const MODELO_MES: &str = include_str!("../modelos/mes.typ");
 const MODELO_ANUAL: &str = include_str!("../modelos/anual.typ");
@@ -47,7 +49,7 @@ const FONTES_SISTEMA: [&str; 2] = ["C:/Windows/Fonts/seguiemj.ttf", "C:/Windows/
 fn fontes() -> &'static (LazyHash<FontBook>, Vec<Font>) {
     static F: OnceLock<(LazyHash<FontBook>, Vec<Font>)> = OnceLock::new();
     F.get_or_init(|| {
-        let mut v: Vec<Font> = Font::iter(Bytes::new(INTER)).collect();
+        let mut v: Vec<Font> = Font::iter(Bytes::new(LETRA)).collect();
         for p in FONTES_SISTEMA {
             if let Ok(b) = std::fs::read(p) {
                 v.extend(Font::iter(Bytes::new(b)));
@@ -224,7 +226,7 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate, gerado_em: NaiveDate
         "fontes": tem("fontes").then(|| entradas_por_fonte(d, m).iter().map(|g| [g.nome.clone(), txt(g.previsto), txt(g.realizado)]).collect::<Vec<_>>()),
         "lojas": tem("lojas").then(|| gastos_por_loja(d, &m.to_string()).into_iter().take(10).map(|(l, v, n)| [l, n.to_string(), txt(v)]).collect::<Vec<_>>()),
         "bancos": tem("bancos").then(|| bancos_ativos(d).map(|b| [b.nome.clone(), txt(saldo_real(d, b, fim_mes, hoje))]).collect::<Vec<_>>()),
-        "lanc": tem("lanc").then(|| lancamentos_mes(d, m, hoje).into_iter().map(|x| [data_br(x.data, formato(d)), x.tipo.into(), x.desc, x.grupo, x.banco, txt(x.valor), rotulo(x.sit).into()]).collect::<Vec<_>>()),
+        "lanc": tem("lanc").then(|| lancamentos_mes(d, m, hoje).into_iter().map(|x| [data_br(x.data), x.tipo.into(), x.desc, x.grupo, x.banco, txt(x.valor), rotulo(x.sit).into()]).collect::<Vec<_>>()),
     });
     let barras: Vec<_> = cats.iter().map(|g| (g.nome.clone(), g.previsto, cor_cat(d, &g.nome))).collect();
     compilar(
@@ -232,14 +234,6 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate, gerado_em: NaiveDate
         &dados,
         vec![("colunas.svg", graficos::colunas(&serie, None)), ("barras.svg", graficos::barras(&barras))],
     )
-}
-
-/// `cfg.fmtData`; por extenso não cabe na tabela, e o mês sai abreviado.
-fn formato(d: &Dados) -> &str {
-    match d.cfg.extras.get("fmtData").and_then(serde_json::Value::as_str) {
-        Some("curta" | "longa") => "curta",
-        _ => "num",
-    }
 }
 
 /// Relatório anual (a tela "Relatório anual" impressa): cartões, gráfico mês a mês, tabela mês a mês, categorias
@@ -334,12 +328,7 @@ pub fn fechamento(d: &Dados, m: AnoMes, gerado_em: NaiveDate) -> Result<Vec<u8>,
     };
     let fim = f.fechado.as_ref().map_or_else(
         || "Confira o relatório, gere o PDF e marque o mês como fechado.".to_owned(),
-        |dia| {
-            format!(
-                "Mês fechado em {}.",
-                dia.parse::<NaiveDate>().map_or_else(|_| dia.clone(), |x| data_br(x, formato(d)))
-            )
-        },
+        |dia| format!("Mês fechado em {}.", dia.parse::<NaiveDate>().map_or_else(|_| dia.clone(), data_br)),
     );
     let passos: [(&str, bool, String); 6] = [
         ("📒 Saldos do 1º e do último dia", f.falta_saldo.is_empty(), saldos),

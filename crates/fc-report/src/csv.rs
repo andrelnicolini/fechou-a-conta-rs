@@ -118,7 +118,7 @@ pub fn lancamentos(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) ->
         let economia = Some(economia(c)).filter(|e| e.0 > 0);
         l.push(vec![
             txt("Saída"),
-            txt(data_br(c.venc, "num")),
+            txt(data_br(c.venc)),
             txt(c.desc.clone()),
             txt(nome_cat(d, c.cat_id.as_ref())),
             txt(nome_banco(d, c.banco_id.as_ref())),
@@ -138,7 +138,7 @@ pub fn lancamentos(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) ->
     for r in receb {
         l.push(vec![
             txt("Entrada"),
-            txt(data_br(r.data, "num")),
+            txt(data_br(r.data)),
             txt(r.desc.clone().unwrap_or_default()),
             txt(r.origem.clone().unwrap_or_default()),
             txt(nome_banco(d, r.banco_id.as_ref())),
@@ -179,7 +179,7 @@ pub fn notas_e_itens(d: &Dados, de: NaiveDate, ate: NaiveDate) -> Option<String>
         let loja = if loja_de(c).is_empty() { c.desc.clone() } else { loja_de(c).to_owned() };
         let base = || {
             vec![
-                txt(data_br(c.venc, "num")),
+                txt(data_br(c.venc)),
                 txt(loja.clone()),
                 txt(fmt_cnpj(c.nota.as_ref().and_then(|n| n.cnpj.as_deref()).unwrap_or(""))),
                 txt(modelo_doc(c)),
@@ -222,7 +222,7 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> String {
             Situacao::Conta(s) => s.rotulo(),
             Situacao::Receb(s) => s.rotulo(),
         };
-        let campos = [data_br(x.data, "num"), x.tipo.into(), x.desc, x.grupo, x.banco, dinheiro(x.valor), sit.into()];
+        let campos = [data_br(x.data), x.tipo.into(), x.desc, x.grupo, x.banco, dinheiro(x.valor), sit.into()];
         linhas.push(campos.iter().map(|s| cel(s)).collect::<Vec<_>>().join(separador(d)));
     }
     format!("\u{feff}{}", linhas.join("\r\n"))

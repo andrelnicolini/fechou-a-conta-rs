@@ -1,5 +1,5 @@
-//! Tela "Recebidos" (`renderReceb`): salários, vendas e PIX do mês, com o formulário e o painel ao lado. As comissões
-//! têm a tela delas (`comissoes.rs`); aqui aparece só o total.
+//! As entradas (salários, vendas e PIX): o formulário e o painel ao lado da lista de Meu Movimento, que é montada em
+//! `contas.rs`. As comissões têm a tela delas (`comissoes.rs`).
 
 use std::cell::RefCell;
 
@@ -8,19 +8,19 @@ use fc_core::data::data_br;
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Dados, Extras, Recebimento};
 use fc_core::id::Id;
-use fc_core::regras::analises::{mes_de, receb_do_mes};
+use fc_core::regras::analises::mes_de;
 use fc_core::regras::conciliacao::{soltar, virar_saque};
 use fc_core::regras::lancamentos::{StatusReceb, banco_padrao, status_receb};
 use fc_core::regras::pagamento::{guardar_lugar, lugar};
 use serde_json::Value;
-use slint::{ComponentHandle, Model, SharedString};
+use slint::{ComponentHandle, SharedString};
 
 use super::comum::{self, com, com_id, cor_hex, gravar, indice, lista_bancos, modelo, nome_banco, opcoes, pegar};
-use super::contas::{InfoPainel, data_no_dia, ler_data, mais_um_tanto, por_pagina, sem_sufixo};
+use super::contas::{InfoPainel, data_no_dia, ler_data, sem_sufixo};
 use super::pagar::{self, lugares};
 use super::pagas::ler_pago_em;
 use crate::estado::{AppEstado, Estado};
-use crate::{LinhaPainel, LinhaReceb, Principal, Rb, Resumo, servicos};
+use crate::{LinhaPainel, Principal, Rb, servicos};
 use fc_core::regras::categorizacao::sem_acento;
 
 /// `chipPlat`: ícone e nome da fonte, e a cor dela (fonte apagada: só o nome guardado).
@@ -30,46 +30,6 @@ pub(super) fn rotulo_fonte(d: &Dados, nome: Option<&str>) -> (String, slint::Col
         || (nome.to_owned(), cor_hex(None)),
         |p| (format!("{} {}", p.icone.as_deref().unwrap_or(""), p.nome).trim().to_owned(), cor_hex(p.cor.as_deref())),
     )
-}
-
-fn soma(l: &[&Recebimento]) -> Centavos {
-    Centavos(l.iter().map(|r| r.valor.0).sum())
-}
-
-/// Cartões do topo (`renderReceb`): total do mês, cada fonte do mês (ou as 3 primeiras) e as atrasadas de todos os
-/// meses. Cada item: rótulo, valor, detalhe e se o valor é dinheiro.
-#[must_use]
-pub fn cards(d: &Dados, rm: &[&Recebimento], hoje: NaiveDate) -> Vec<(String, String, String, bool)> {
-    let recebido = |l: &[&Recebimento]| {
-        let r: Vec<&Recebimento> = l.iter().copied().filter(|r| r.recebido).collect();
-        format!("Recebido: {}", soma(&r))
-    };
-    let mut v = vec![("Total do mês".to_owned(), soma(rm).to_string(), recebido(rm), true)];
-    let fontes: Vec<_> = if rm.is_empty() {
-        d.plats.iter().take(3).collect()
-    } else {
-        d.plats.iter().filter(|p| rm.iter().any(|r| r.origem.as_deref() == Some(p.nome.as_str()))).collect()
-    };
-    for p in fontes {
-        let l: Vec<&Recebimento> =
-            rm.iter().copied().filter(|r| r.origem.as_deref() == Some(p.nome.as_str())).collect();
-        v.push((rotulo_fonte(d, Some(&p.nome)).0, soma(&l).to_string(), recebido(&l), true));
-    }
-    let atrasadas =
-        d.receb.iter().filter(|r| r.comissao != Some(true) && status_receb(r, hoje) == StatusReceb::Atrasado).count();
-    v.push(("Atrasadas (todos os meses)".into(), atrasadas.to_string(), String::new(), false));
-    v
-}
-
-/// A lista do mês na ordem das Configurações (`cfg.ordemReceb`): por data (padrão), maior valor ou fonte.
-#[must_use]
-pub fn ordenadas<'a>(d: &'a Dados, mut rm: Vec<&'a Recebimento>) -> Vec<&'a Recebimento> {
-    match d.cfg.extras.get("ordemReceb").and_then(Value::as_str) {
-        Some("valor") => rm.sort_by_key(|r| std::cmp::Reverse(r.valor)),
-        Some("nome") => rm.sort_by(|a, b| a.origem.cmp(&b.origem).then(a.data.cmp(&b.data))),
-        _ => {}
-    }
-    rm
 }
 
 /// O que está escrito no formulário.
@@ -234,8 +194,6 @@ struct Listas {
     fontes: Vec<Option<String>>,
     bancos: Vec<Option<Id>>,
     editando: Option<Id>,
-    /// `limLista.receb`
-    lim: usize,
 }
 
 thread_local! {
@@ -250,11 +208,6 @@ pub fn reiniciar() {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let rb = ui.global::<Rb>();
-    let ver = |k: &str| super::config::listas::visivel(d, k);
-    rb.set_ver_desc(ver("receb:2"));
-    rb.set_ver_prev(ver("receb:3"));
-    rb.set_ver_banco(ver("receb:4"));
-    rb.set_ver_sit(ver("receb:6"));
     let primeira = LISTAS.with(|l| !l.borrow().iniciado);
     let (fonte, banco) = LISTAS.with(|l| {
         let l = l.borrow();
@@ -277,67 +230,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     if primeira {
         limpar_form(ui, e);
     }
-    // as comissões têm a tela delas; aqui só o total, para o mês fechar
-    let (com, rm): (Vec<&Recebimento>, Vec<&Recebimento>) =
-        receb_do_mes(d, e.mes).into_iter().partition(|r| r.comissao == Some(true));
-    let recebidas = soma(&com.iter().copied().filter(|r| r.recebido).collect::<Vec<_>>());
-    let comissoes =
-        ("🤝 Comissões (na tela delas)".into(), soma(&com).to_string(), format!("Recebido: {recebidas}"), true);
-    rb.set_cards(modelo(
-        cards(d, &rm, e.hoje)
-            .into_iter()
-            .chain((!com.is_empty()).then_some(comissoes))
-            .map(|(rotulo, valor, detalhe, dinheiro)| Resumo {
-                rotulo: rotulo.into(),
-                valor: valor.into(),
-                detalhe: detalhe.into(),
-                dinheiro,
-                ..Resumo::default()
-            })
-            .collect(),
-    ));
     rb.set_repetidas(super::transferir::aviso_repetidas(d).into());
-    let lista = ordenadas(d, rm);
-    let lim = match LISTAS.with(|l| l.borrow().lim) {
-        0 => por_pagina(d),
-        n => n,
-    };
-    let ver = if lim > 0 && lista.len() > lim { &lista[..lim] } else { &lista[..] };
-    rb.set_linhas(modelo(
-        ver.iter()
-            .map(|r| {
-                let (fonte, fonte_cor) = rotulo_fonte(d, r.origem.as_deref());
-                let st = status_receb(r, e.hoje);
-                LinhaReceb {
-                    id: r.id.as_str().into(),
-                    fonte: fonte.into(),
-                    fonte_cor,
-                    desc: r.desc.as_deref().unwrap_or("").into(),
-                    data: comum::dia_curto(r.data).into(),
-                    banco: comum::banco_ou_dinheiro(d, r.banco_id.as_ref(), &r.extras)
-                        .unwrap_or_else(|| "—".into())
-                        .into(),
-                    valor: r.valor.to_string().into(),
-                    sit: num_sit(st),
-                    sit_texto: format!("{} {}", st.icone(), st.rotulo()).into(),
-                }
-            })
-            .collect(),
-    ));
-    // a palavra mais comprida de cada coluna vira a largura mínima dela (a mesma em todas as linhas)
-    let linhas = rb.get_linhas();
-    let col = |f: fn(&LinhaReceb) -> SharedString| {
-        let textos: Vec<SharedString> = linhas.iter().map(|l| f(&l)).collect();
-        comum::maior_palavra(textos.iter().map(SharedString::as_str))
-    };
-    // a fonte é curta: o rótulo inteiro (ícone e nome) numa linha só
-    rb.set_largo_fonte(linhas.iter().map(|l| l.fonte).max_by_key(|v| v.chars().count()).unwrap_or_default());
-    rb.set_largo_desc(col(|l| l.desc.clone()));
-    rb.set_largo_banco(col(|l| l.banco.clone()));
-    rb.set_largo_valor(linhas.iter().map(|l| l.valor).max_by_key(|v| v.chars().count()).unwrap_or_default());
-    let resto = lista.len() - ver.len();
-    rb.set_mais(if resto > 0 { format!("Mostrar mais ({resto})") } else { String::new() }.into());
-    rb.set_vazio(if lista.is_empty() { "Nenhum salário, venda ou PIX neste mês." } else { "" }.into());
     mostrar_painel(ui, e);
 }
 
@@ -357,7 +250,7 @@ fn mostrar_painel(ui: &Principal, e: &AppEstado) {
     rb.set_painel_sit_texto(info.situacao.into());
     rb.set_painel_sit(num_sit(status_receb(r, e.hoje)));
     rb.set_painel_editavel(info.editavel);
-    rb.set_painel_dia(data_br(r.recebido_em().unwrap_or(r.data), "%d/%m/%Y").into());
+    rb.set_painel_dia(data_br(r.recebido_em().unwrap_or(r.data)).into());
     let (nomes, onde): (Vec<String>, Vec<_>) = lugares(&e.dados, r.banco_id.as_ref(), true).into_iter().unzip();
     rb.set_painel_lugares(opcoes(nomes.into_iter().map(Into::into).collect()));
     rb.set_painel_lugar(indice(&onde, &lugar(r.banco_id.as_ref(), &r.extras)));
@@ -387,7 +280,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     rb.set_fonte(fonte_de_costume(d, false));
     rb.set_desc(SharedString::new());
     rb.set_valor(SharedString::new());
-    rb.set_data(data_br(data_no_dia(d, e.hoje, e.mes, None), "%d/%m/%Y").into());
+    rb.set_data(data_br(data_no_dia(d, e.hoje, e.mes, None)).into());
     rb.set_editando(false);
 }
 
@@ -446,7 +339,7 @@ pub(super) fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     let rb = ui.global::<Rb>();
     rb.set_desc(r.desc.as_deref().unwrap_or("").into());
     rb.set_valor(r.valor.numero().into());
-    rb.set_data(data_br(r.data, "%d/%m/%Y").into());
+    rb.set_data(data_br(r.data).into());
     LISTAS.with(|l| {
         let l = l.borrow();
         rb.set_fonte(indice(&l.fontes, &r.origem));
@@ -511,14 +404,9 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         }
     });
     rb.on_transferencia(com_id(ui, estado, |ui, e, id| super::transferir::abrir_no_lugar(ui, e, &id)));
-    rb.on_mostrar_mais(com(ui, estado, |ui, e| {
-        LISTAS.with(|l| {
-            let mut l = l.borrow_mut();
-            l.lim = mais_um_tanto(&e.dados, l.lim);
-        });
-        mostrar(ui, e);
-    }));
     rb.on_abrir(com_id(ui, estado, |ui, e, id| {
+        // um painel por vez: o de uma conta fecha
+        ui.global::<crate::Ct>().set_painel_id(SharedString::new());
         ui.global::<Rb>().set_painel_id(id.as_str().into());
         mostrar_painel(ui, e);
     }));
@@ -596,11 +484,6 @@ mod tests {
         assert!(pelo_ultimo(&dados, "").is_none());
 
         let hoje = d("2026-12-10");
-        let rm = receb_do_mes(&dados, fc_core::data::AnoMes::de(hoje));
-        let c = cards(&dados, &rm, hoje);
-        assert_eq!(c[1].0, "💼 Emprego");
-        assert_eq!(c.last().unwrap().1, "1", "passou do dia 5: atrasada");
-
         dados.receb[0].marcar(Some(hoje));
         assert_eq!(mudar_dia(&mut dados.receb[0], "07/12/2026", hoje), Ok(true));
         assert_eq!((dados.receb[0].recebido_em(), dados.receb[0].data), (Some(d("2026-12-07")), d("2026-12-05")));

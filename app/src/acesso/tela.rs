@@ -218,7 +218,7 @@ fn restaurar(ui: &Principal) {
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_RESTAURAR").ok()).flatten();
     let Some(arq) = teste.map(PathBuf::from).or_else(|| {
         rfd::FileDialog::new()
-            .set_title("Restaurar um backup")
+            .set_title("RESTAURAR UM BACKUP")
             .add_filter("Backup do Fechou a Conta", &["fcbak"])
             .set_directory(pasta_do_backup(ui))
             .pick_file()
@@ -292,7 +292,7 @@ fn ligar_importacao(ui: &Principal) {
                     "{} · {}",
                     a.quando.map_or_else(
                         || "data desconhecida".into(),
-                        |q| format!("Backup de {} às {}", data_br(q.date(), "num"), q.format("%H:%M"))
+                        |q| format!("Backup de {} às {}", data_br(q.date()), q.format("%H:%M"))
                     ),
                     a.caminho.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())
                 )

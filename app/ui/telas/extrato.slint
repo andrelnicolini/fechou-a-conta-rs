@@ -95,7 +95,7 @@ export component JanelaPrevia inherits Janela {
             rotulo: "De qual conta é?";
             ComboBox { model: Pv.bancos; current-index <=> Pv.banco; selected => { Pv.mudou(); } }
         }
-        Numero { rotulo: "Entrou"; valor: Pv.entrou; cor: #16a34a; }
+        Numero { rotulo: "Entrou"; valor: Pv.entrou; cor: Tema.positivo; }
         Numero { rotulo: "Saiu"; valor: Pv.saiu; cor: Tema.negativo; }
         Numero { rotulo: "Saldo no arquivo"; valor: Pv.saldo; }
         VerticalLayout { alignment: end; Botao { texto: "Trocar os sinais"; clicked => { Pv.trocar-sinais(); } } }
@@ -118,14 +118,14 @@ export component JanelaPrevia inherits Janela {
                     spacing: 12px;
                     Text { width: Tema.tamanho * 7; text: l.data; color: Tema.apagado; vertical-alignment: center; }
                     TextoIcone { horizontal-stretch: 1; preferred-width: 0; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-                    Dinheiro { width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : #16a34a; vertical-alignment: center; }
+                    Dinheiro { width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
                     TextoIcone { width: Tema.tamanho * 17; txt: l.destino; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
                 }
             }
         }
     }
     Marcar {
-        text: "Lançar em Minhas Contas e Recebidos o que ainda não está no app";
+        text: "Lançar em Meu Movimento o que ainda não está no app";
         checked <=> Pv.lancar;
         toggled => { Pv.mudou(); }
     }
@@ -237,7 +237,7 @@ export component TelaExtrato inherits Rectangle {
                                         valor: s.dif;
                                         font-weight: 700;
                                         vertical-alignment: center;
-                                        color: s.bate ? #16a34a : Tema.negativo;
+                                        color: s.bate ? Tema.positivo : Tema.negativo;
                                     }
                                     HorizontalLayout {
                                         width: Tema.tamanho * 6;
@@ -293,7 +293,7 @@ export component TelaExtrato inherits Rectangle {
                                         valor: l.valor;
                                         font-weight: 700;
                                         vertical-alignment: center;
-                                        color: l.neg ? Tema.negativo : #16a34a;
+                                        color: l.neg ? Tema.negativo : Tema.positivo;
                                     }
                                     Celula { horizontal-stretch: 2; min-width: Tema.tamanho * 10; txt: l.sit; color: l.conc ? Tema.texto : Tema.apagado; }
                                 }

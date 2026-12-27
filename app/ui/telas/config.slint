@@ -1,13 +1,11 @@
-// Tela "Configurações" (notebook): seções no menu lateral, com busca; ao lado a escolhida num só quadro, com
-// "Voltar ao padrão desta seção" no fim. As opções simples vêm da tabela OPC do original (src/telas/config.rs).
+// Tela "Configurações" (notebook): a seção da aba escolhida num só quadro, com "Voltar ao padrão desta seção" no fim.
+// A busca fica ao lado das abas. As opções simples vêm da tabela OPC do original (src/telas/config.rs).
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
 import { TextoIcone } from "../icone.slint";
-import { BotaoMenu } from "../menu.slint";
 import { Botao, Marcar } from "../comum.slint";
-import { Bloco, Dica, PainelConforto, PainelCores } from "../aparencia.slint";
+import { Dica } from "../aparencia.slint";
 import { Painel } from "contas.slint";
-import { ListaBlocos, Pn } from "painel.slint";
 import { SecaoSeguranca } from "cfg-seguranca.slint";
 import { SecaoDados } from "cfg-dados.slint";
 import { SecaoPerfil } from "cfg-perfil.slint";
@@ -21,8 +19,7 @@ import { SecaoAtalhos } from "cfg-atalhos.slint";
 import { SecaoAjuda } from "cfg-ajuda.slint";
 import { SecaoEu } from "cfg-eu.slint";
 
-// grupo != "": a seção abre um grupo do menu ("Meu perfil", "Visual"…)
-// (num achado da busca, `nome` é o quadro e `grupo` a seção)
+// achado da busca: `nome` é o quadro e `grupo`, a seção
 export struct SecaoCf { k: string, icone: string, nome: string, grupo: string }
 // tipo: sim, sel, selCat, selBanco, num, dinheiro, hora ou texto (como no OPC do original)
 export struct Opcao {
@@ -40,7 +37,6 @@ export struct Opcao {
 }
 
 export global Cf {
-    in property <[SecaoCf]> secoes;
     in property <string> secao;
     in property <string> titulo;
     in property <string> desc;
@@ -106,49 +102,12 @@ component LinhaOpcao inherits VerticalLayout {
     if !root.ultima: Rectangle { height: 1px; background: Tema.borda; }
 }
 
-// Menu lateral das Configurações: busca em cima e as seções por grupo, como o menu das outras telas.
-export component MenuConfig inherits Rectangle {
-    width: 250px;
-    background: Tema.menu-fundo;
-    Rectangle { x: parent.width - 1px; width: 1px; background: Tema.menu-texto.with-alpha(0.12); }
-    VerticalLayout {
-        padding: 8px;
-        padding-top: 12px;
-        spacing: 4px;
-        LineEdit {
-            placeholder-text: "Buscar uma opção";
-            accessible-label: "Buscar uma opção nas Configurações";
-            text <=> Cf.busca;
-            edited => { Cf.buscar(); }
-        }
-        ScrollView {
-            vertical-stretch: 1;
-            VerticalLayout {
-                spacing: 1px;
-                alignment: start;
-                for s in Cf.secoes: VerticalLayout {
-                    if s.grupo != "": HorizontalLayout {
-                        padding-left: 10px;
-                        TextoIcone {
-                            txt: s.grupo.to-uppercase();
-                            font-size: Tema.tamanho * 0.8;
-                            font-weight: 700;
-                            color: Tema.menu-texto.with-alpha(0.58);
-                            height: 26px;
-                            vertical-alignment: center;
-                        }
-                    }
-                    BotaoMenu {
-                        item: { icone: s.icone, rotulo: s.nome };
-                        // as 15 seções cabem na tela cheia sem rolar
-                        alto: 30px;
-                        ativo: Cf.secao == s.k && Cf.busca == "";
-                        clicado => { Cf.abrir(s.k); }
-                    }
-                }
-            }
-        }
-    }
+export component BuscaConfig inherits LineEdit {
+    min-width: 200px;
+    placeholder-text: "Buscar uma opção";
+    accessible-label: "Buscar uma opção nas Configurações";
+    text <=> Cf.busca;
+    edited => { Cf.buscar(); }
 }
 
 // quadro ou seção que a busca achou: clicar abre a seção
@@ -187,7 +146,8 @@ export component TelaConfig inherits Rectangle {
                 alignment: start;
                 VerticalLayout {
                     spacing: 4px;
-                    TextoIcone { txt: Cf.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.6; font-weight: 800; wrap: word-wrap; }
+                    // fora da busca, a aba já diz o nome da seção
+                    if Cf.busca != "": TextoIcone { txt: Cf.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.6; font-weight: 800; wrap: word-wrap; }
                     TextoIcone { txt: Cf.desc; color: Tema.apagado; wrap: word-wrap; }
                 }
                 Painel {
@@ -198,17 +158,6 @@ export component TelaConfig inherits Rectangle {
                         padding-bottom: 10px;
                         spacing: 6px;
                         for s in Cf.achadas: LinhaAchada { s: s; }
-                        if Cf.secao == "aparencia" && Cf.busca == "": PainelCores { }
-                        if Cf.secao == "aparencia" && Cf.busca == "": Bloco {
-                            titulo: "🧩 Dashboard";
-                            Dica { txt: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só."; }
-                            ListaBlocos { }
-                            HorizontalLayout {
-                                alignment: start;
-                                Botao { texto: "Restaurar dashboard padrão"; clicked => { Pn.blocos-padrao(); } }
-                            }
-                        }
-                        if Cf.secao == "conforto" && Cf.busca == "": PainelConforto { }
                         if Cf.opcoes.length > 0: VerticalLayout {
                             for o[i] in Cf.opcoes: LinhaOpcao { o: o; ultima: i == Cf.opcoes.length - 1; }
                         }

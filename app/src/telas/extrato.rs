@@ -55,7 +55,7 @@ impl Importado {
         };
         diz(self.lidas - self.novas, "já estava(m) aqui");
         diz(self.auto, "ligado(s) ao que você já tinha lançado");
-        diz(self.lancadas, "lançado(s) em Minhas Contas e Recebidos");
+        diz(self.lancadas, "lançado(s) em Meu Movimento");
         diz(self.confirmar, "para você confirmar");
         if self.saldos > 0 {
             t.push("saldo do último dia do mês preenchido".into());
@@ -382,7 +382,7 @@ fn fonte_pelo_extrato(d: &Dados, desc: &str) -> (Option<String>, Option<Id>) {
 fn mover_pela_linha(d: &mut Dados, linha: &LinhaExtrato, id: Id, hoje: NaiveDate) -> Option<Id> {
     let antes = d.aplic.iter().find(|a| a.id == id)?.movs.clone();
     let sinal = if eh_aporte(&linha.desc) { 1 } else { -1 };
-    let data = data_br(linha.data, "%d/%m/%Y");
+    let data = data_br(linha.data);
     super::aplic::mover(d, &id, &linha.valor.abs().numero(), &data, sinal, hoje).ok()?;
     // o que entrou agora: é ele que fica ligado à linha
     let a = d.aplic.iter_mut().find(|a| a.id == id)?;
@@ -503,7 +503,7 @@ fn linha_ext(d: &Dados, p: &Procura, i: usize) -> LinhaExt {
     };
     LinhaExt {
         id: l.id.as_str().into(),
-        data: comum::dia_curto(l.data).into(),
+        data: comum::dia(l.data).into(),
         banco: nome_banco(d, l.banco_id.as_ref()).into(),
         desc: l.desc.as_str().into(),
         valor: l.valor.to_string().into(),
@@ -687,16 +687,9 @@ fn mostrar_previa(ui: &Principal, e: &AppEstado) {
         None => String::new(),
         Some(None) => "já estava aqui".into(),
         Some(Some(id)) => match copia.extrato.iter().find(|l| l.id == *id).and_then(|l| l.conc.as_ref()) {
-            Some(c) if criado(c) => format!(
-                "➕ novo em {}",
-                if c.tipo == "conta" {
-                    "Minhas Contas"
-                } else if c.tipo == "aplic" {
-                    "Aplicações"
-                } else {
-                    "Recebidos"
-                }
-            ),
+            Some(c) if criado(c) => {
+                format!("➕ novo em {}", if c.tipo == "aplic" { "Aplicações" } else { "Meu Movimento" })
+            }
             Some(c) if c.tipo == "transf" => format!("🔁 entre minhas contas ({})", alvo(&copia, c).1),
             Some(c) if c.tipo == "saque" => "🤝 saque de comissões: não conta de novo no mês".into(),
             Some(c) => format!("🔗 {}", alvo(&copia, c).1),
@@ -708,7 +701,7 @@ fn mostrar_previa(ui: &Principal, e: &AppEstado) {
             .iter()
             .enumerate()
             .map(|(k, l)| LinhaPv {
-                data: iso(&l.data).map_or_else(String::new, comum::dia_curto).into(),
+                data: iso(&l.data).map_or_else(String::new, comum::dia).into(),
                 desc: l.desc.as_str().into(),
                 valor: l.valor.to_string().into(),
                 neg: l.valor.0 < 0,
@@ -724,7 +717,7 @@ pub fn escolher_e_importar(ui: &Principal, estado: &Estado, banco: Option<Id>) {
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ARQUIVOS").ok()).flatten();
     let Some(caminho) = teste.map(std::path::PathBuf::from).or_else(|| {
         rfd::FileDialog::new()
-            .set_title("Importar extrato")
+            .set_title("IMPORTAR EXTRATO")
             .add_filter("Extrato (CSV ou OFX)", &["csv", "ofx", "txt"])
             .add_filter("Todos os arquivos", &["*"])
             .pick_file()

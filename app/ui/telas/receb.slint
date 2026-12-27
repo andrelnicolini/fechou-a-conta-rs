@@ -1,20 +1,11 @@
-// Tela "A receber" (renderReceb): cartões do mês, formulário de entrada e a lista com o painel ao lado.
-import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
-import { Icones, TextoIcone } from "../icone.slint";
+// Entradas (salários, vendas, PIX): os campos (`Rb`, preenchido por src/telas/receb.rs) e o painel ao lado da lista. A
+// tela é a de Meu Movimento (movimento.slint).
+import { ComboBox } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, CampoData, Dinheiro, Moldura, Sit, Etiqueta } from "../comum.slint";
-import { Painel, Acao, Chip, Linha, LinhaPainel, PainelLado } from "contas.slint";
-
-// sit: 0 previsto, 1 recebido, 2 atrasado
-export struct LinhaReceb { id: string, fonte: string, fonte-cor: color, desc: string, data: string, banco: string, valor: string, sit: int, sit-texto: string }
+import { Botao, Campo, CampoData } from "../comum.slint";
+import { LinhaPainel, PainelLado } from "contas.slint";
 
 export global Rb {
-    in property <[Resumo]> cards;
-    // Configurações › Listas e telas › Colunas visíveis
-    in property <bool> ver-desc: true;
-    in property <bool> ver-prev: true;
-    in property <bool> ver-banco: true;
-    in property <bool> ver-sit: true;
     // formulário
     in property <[string]> fontes;
     in-out property <int> fonte;
@@ -27,15 +18,6 @@ export global Rb {
     callback salvar();
     callback cancelar();
     callback desc-pronta();
-    // lista
-    in property <[LinhaReceb]> linhas;
-    in property <string> vazio;
-    in property <string> mais;
-    // a palavra mais comprida de cada coluna (a coluna nunca fica mais estreita que ela)
-    in property <string> largo-fonte;
-    in property <string> largo-desc;
-    in property <string> largo-banco;
-    in property <string> largo-valor;
     callback receber(string);
     // entradas que parecem dinheiro passando entre as contas da pessoa ("" = nenhuma)
     in property <string> repetidas;
@@ -43,8 +25,7 @@ export global Rb {
     callback transferencia(string);
     // a entrada era o dinheiro de comissões já lançadas
     callback saque(string);
-    callback mostrar-mais();
-    // painel ao lado
+    // painel ao lado (sit: 0 prevista, 1 recebida, 2 atrasada)
     in property <string> painel-id;
     in property <string> painel-titulo;
     in property <string> painel-valor;
@@ -64,150 +45,36 @@ export global Rb {
     callback excluir(string);
 }
 
-// larguras mínimas das colunas, as mesmas no cabeçalho e em todas as linhas
-export struct Larguras { fonte: length, desc: length, banco: length, valor: length }
-
-component Titulos inherits Linha {
-    in property <Larguras> w;
-    padding-bottom: 6px;
-    Text { horizontal-stretch: 1.4; min-width: root.w.fonte; preferred-width: 0; text: "Fonte"; color: Tema.apagado; font-weight: 600; }
-    if Rb.ver-desc: Text { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
-    if Rb.ver-prev: Text { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Previsão"; color: Tema.apagado; font-weight: 600; }
-    if Rb.ver-banco: Text { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
-    Text { horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
-    if Rb.ver-sit: Text { horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
-    if Rb.painel-id == "": Rectangle { horizontal-stretch: 0; min-width: 130px; }
-}
-
-component LinhaUma inherits Rectangle {
-    in property <LinhaReceb> l;
-    in property <Larguras> w;
-    Moldura { sobre: toque.has-hover; escolhida: Rb.painel-id == root.l.id; faixa: Sit.cor(root.l.sit); }
-    toque := TouchArea { mouse-cursor: pointer; clicked => { Rb.abrir(root.l.id); }
-    Linha {
-        padding-top: Tema.linha;
-        padding-bottom: Tema.linha;
-        HorizontalLayout {
-            horizontal-stretch: 1.4; min-width: root.w.fonte; preferred-width: 0;
-            alignment: start;
-            VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
-        }
-        // entrada já recebida fica apagada, como a linha .recebido do original
-        if Rb.ver-desc: TextoIcone { horizontal-stretch: 2; min-width: root.w.desc; preferred-width: 0; txt: root.l.desc; color: root.l.sit == 1 ? Tema.apagado : Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-        if Rb.ver-prev: TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
-        if Rb.ver-banco: TextoIcone { horizontal-stretch: 1.1; min-width: root.w.banco; preferred-width: 0; txt: root.l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-        VerticalLayout {
-            horizontal-stretch: 1.1; min-width: root.w.valor; preferred-width: 0;
-            alignment: center;
-            valor := Dinheiro { valor: root.l.valor; font-weight: 700; color: root.l.sit == 1 ? Tema.positivo : Tema.texto; }
-        }
-        if Rb.ver-sit: HorizontalLayout {
-            horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0;
-            alignment: start;
-            VerticalLayout { alignment: center; Etiqueta { texto: Icones.resto(root.l.sit-texto, false); cor: Sit.cor(root.l.sit); } }
-        }
-        if Rb.painel-id == "": HorizontalLayout {
-            horizontal-stretch: 0;
-            min-width: 130px;
-            alignment: end;
-            opacity: toque.has-hover ? 1 : 0;
-            animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
-            Acao {
-                texto: root.l.sit == 1 ? "↩️ Desfazer" : "✅ Recebi";
-                descricao: (root.l.sit == 1 ? "Desfazer recebimento de " : "Marcar recebida ") + root.l.desc;
-                clicked => { Rb.receber(root.l.id); }
+// painel à direita com uma entrada, ao lado da lista de Meu Movimento
+export component PainelEntrada inherits PainelLado {
+    tipo: "Entrada";
+    titulo: Rb.painel-titulo;
+    valor: Rb.painel-valor;
+    sit: Rb.painel-sit-texto;
+    sit-cor: Rb.painel-sit == 1 ? Tema.positivo : Rb.painel-sit == 2 ? Tema.negativo : Tema.texto;
+    linhas: Rb.painel-linhas;
+    principal-texto: Rb.painel-sit == 1 ? "↩️ Desfazer" : "✅ Recebi";
+    editavel: Rb.painel-editavel;
+    principal => { Rb.receber(Rb.painel-id); }
+    editar => { Rb.editar(Rb.painel-id); }
+    duplicar => { Rb.duplicar(Rb.painel-id); }
+    excluir => { Rb.excluir(Rb.painel-id); }
+    fechar => { Rb.fechar-painel(); }
+    if Rb.painel-sit == 1: VerticalLayout {
+        spacing: 10px;
+        Campo {
+            rotulo: "Caiu em";
+            CampoData {
+                text <=> Rb.painel-dia;
+                mudou => { if self.text.character-count == 10 { Rb.corrigir(); } }
+                saiu => { Rb.corrigir(); }
             }
         }
-    }
-    }
-}
-
-export component TelaReceb inherits Rectangle {
-    in property <string> vis;
-    property <length> largura-painel: min(380px, root.width * 0.4);
-    m-fonte := TextoIcone { visible: false; txt: Rb.largo-fonte; font-size: Tema.tamanho * 0.9; }
-    m-desc := TextoIcone { visible: false; txt: Rb.largo-desc; }
-    m-banco := TextoIcone { visible: false; txt: Rb.largo-banco; }
-    m-valor := TextoIcone { visible: false; txt: Rb.largo-valor; }
-    property <Larguras> w: {
-        fonte: m-fonte.preferred-width + 14px,
-        desc: m-desc.preferred-width,
-        banco: max(m-banco.preferred-width, Tema.tamanho * 3),
-        valor: m-valor.preferred-width,
-    };
-    rolagem := ScrollView {
-        width: Rb.painel-id != "" ? root.width - root.largura-painel : root.width;
-        x: 0;
-        VerticalLayout {
-            padding: 28px;
-            spacing: 16px;
-            alignment: start;
-
-            Cartoes { itens: Rb.cards; }
-
-            if Rb.repetidas != "": Painel {
-                HorizontalLayout {
-                    padding: 14px;
-                    spacing: 14px;
-                    TextoIcone { horizontal-stretch: 1; txt: "🔁 " + Rb.repetidas + ". Não deve contar no mês."; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
-                    Botao { texto: "Conferir"; primario: true; clicked => { Rb.conferir-repetidas(); } }
-                }
-            }
-
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 0;
-                    Titulos { w: root.w; }
-                    for l in Rb.linhas: LinhaUma { l: l; w: root.w; }
-                    if Rb.vazio != "": TextoIcone {
-                        txt: Rb.vazio;
-                        color: Tema.apagado;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                    }
-                    if Rb.mais != "": VerticalLayout {
-                        padding-top: 10px;
-                        Botao { texto: Rb.mais; clicked => { Rb.mostrar-mais(); } }
-                    }
-                }
-            }
+        Campo {
+            rotulo: "Onde o dinheiro entrou";
+            ComboBox { min-width: 0; model: Rb.painel-lugares; current-index <=> Rb.painel-lugar; selected => { Rb.corrigir(); } }
         }
-    }
-
-    if Rb.painel-id != "": PainelLado {
-        x: root.width - self.width;
-        width: root.largura-painel;
-        height: root.height;
-        tipo: "Entrada";
-        titulo: Rb.painel-titulo;
-        valor: Rb.painel-valor;
-        sit: Rb.painel-sit-texto;
-        sit-cor: Rb.painel-sit == 1 ? #16a34a : Rb.painel-sit == 2 ? Tema.negativo : Tema.texto;
-        linhas: Rb.painel-linhas;
-        principal-texto: Rb.painel-sit == 1 ? "↩️ Desfazer" : "✅ Recebi";
-        editavel: Rb.painel-editavel;
-        principal => { Rb.receber(Rb.painel-id); }
-        editar => { Rb.editar(Rb.painel-id); }
-        duplicar => { Rb.duplicar(Rb.painel-id); }
-        excluir => { Rb.excluir(Rb.painel-id); }
-        fechar => { Rb.fechar-painel(); }
-        if Rb.painel-sit == 1: VerticalLayout {
-            spacing: 10px;
-            Campo {
-                rotulo: "Caiu em";
-                CampoData {
-                    text <=> Rb.painel-dia;
-                    mudou => { if self.text.character-count == 10 { Rb.corrigir(); } }
-                    saiu => { Rb.corrigir(); }
-                }
-            }
-            Campo {
-                rotulo: "Onde o dinheiro entrou";
-                ComboBox { min-width: 0; model: Rb.painel-lugares; current-index <=> Rb.painel-lugar; selected => { Rb.corrigir(); } }
-            }
-            Botao { texto: "🔁 Veio de outra conta minha"; clicked => { Rb.transferencia(Rb.painel-id); } }
-            Botao { texto: "🤝 É saque de comissões"; clicked => { Rb.saque(Rb.painel-id); } }
-        }
+        Botao { texto: "🔁 Veio de outra conta minha"; clicked => { Rb.transferencia(Rb.painel-id); } }
+        Botao { texto: "🤝 É saque de comissões"; clicked => { Rb.saque(Rb.painel-id); } }
     }
 }

@@ -354,7 +354,7 @@ fn linha(i: &Item, conta: bool, fechado: bool) -> LinhaSaldo {
         saiu: i.saiu.to_string().into(),
         deveria: i.deveria().to_string().into(),
         saldo: i.saldo.map_or_default(Centavos::numero).into(),
-        em: i.em.format("%d/%m").to_string().into(),
+        em: comum::dia(i.em).into(),
         fechado,
         sit: if fechado { "—".into() } else { sit.into() },
         tom: if fechado { 0 } else { tom },
@@ -363,7 +363,7 @@ fn linha(i: &Item, conta: bool, fechado: bool) -> LinhaSaldo {
 
 /// "dezembro de 2026"
 fn mes_longo(m: AnoMes) -> String {
-    format!("{} de {}", MESES_LONGOS[m.mes as usize - 1], m.ano)
+    format!("{}/{}", MESES_LONGOS[m.mes as usize - 1], m.ano)
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
@@ -399,11 +399,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         if em_andamento(m, hoje) {
             "No banco hoje".into()
         } else {
-            format!("No banco em {}", ultimo_dia(m).format("%d/%m"))
+            format!("No banco em {}", comum::dia(ultimo_dia(m)))
         }
         .into(),
     );
-    sd.set_hoje((if em_andamento(m, hoje) { hoje } else { ultimo_dia(m) }).format("%d/%m").to_string().into());
+    sd.set_hoje(comum::dia(if em_andamento(m, hoje) { hoje } else { ultimo_dia(m) }).into());
     let linhas = |v: &[Item], conta| v.iter().map(|i| linha(i, conta, fechado)).collect();
     sd.set_contas(atualizar(&sd.get_contas(), linhas(&bancos, true), |l| &l.id));
     sd.set_aplics(atualizar(&sd.get_aplics(), linhas(&aplics, false), |l| &l.id));

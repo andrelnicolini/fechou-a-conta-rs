@@ -18,3 +18,5 @@
 **Decisão.** Typst embutido em `fc-report`. Cada PDF é um modelo `.typ` compilado no binário (`include_str!`) que lê os números de um `dados.json` virtual; os gráficos são SVG gerados por código próprio (`graficos.rs`). Fontes: as mesmas TTF que o app já embute (Inter), sem as fontes do `typst-assets`. Nada é lido do disco nem da rede: o `World` só conhece o modelo, o JSON e os SVG.
 
 **Consequências.** O executável fica ~34 MB maior; o instalador continua bem menor que o do Electron (~80 MB). O `typst` não tem recursos para desligar (bibliografia, realce de código e plugins vêm juntos). Os modelos são texto e podem ser revistos sem mexer em Rust; os números continuam garantidos pelos goldens do passo 9b, e o PDF é conferido visualmente.
+
+**Atualização (0.9.0, 2026-12-27).** A letra dos PDFs passou de Inter para a Jost em maiúsculas do app (`app/fonts/maiusculas/jost.ttf`).

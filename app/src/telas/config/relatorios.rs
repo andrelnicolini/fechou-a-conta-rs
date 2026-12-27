@@ -104,8 +104,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     );
     if c.get_de().is_empty() {
         let inicio = NaiveDate::from_ymd_opt(e.hoje.year(), 1, 1).unwrap_or(e.hoje);
-        c.set_de(data_br(inicio, "%d/%m/%Y").into());
-        c.set_ate(data_br(e.hoje, "%d/%m/%Y").into());
+        c.set_de(data_br(inicio).into());
+        c.set_ate(data_br(e.hoje).into());
     }
 }
 
@@ -114,7 +114,7 @@ fn escolher_pasta(ui: &Principal, est: &Estado) {
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
     let atual = pasta(&est.borrow().dados);
     let Some(p) = teste.map(PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("Pasta do relatório automático").set_directory(&atual).pick_folder()
+        rfd::FileDialog::new().set_title("PASTA DO RELATÓRIO AUTOMÁTICO").set_directory(&atual).pick_folder()
     }) else {
         return;
     };

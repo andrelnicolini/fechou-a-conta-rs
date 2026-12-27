@@ -1,5 +1,5 @@
 //! Configurações › Listas e telas: "🧱 Colunas visíveis" (`cfg.colsOcultas`, a lista `COLS` do original).
-//! Quem esconde a coluna são as telas: `contas::mostrar` e `receb::mostrar` perguntam a `visivel`.
+//! Quem esconde a coluna é `contas::mostrar`, que pergunta a `visivel`.
 
 use fc_core::entidades::Dados;
 use serde_json::Value;
@@ -10,20 +10,14 @@ use crate::telas::comum::{gravar, modelo};
 use crate::{CfListas, ColunaVis, Principal, servicos};
 
 /// `COLS`: chave em `colsOcultas` e rótulo.
-const COLS: [(&str, &str); 6] = [
-    ("contas:info", "Contas: banco / parcelas"),
-    ("contas:prazo", "Contas: prazo"),
-    ("receb:2", "Entradas: descrição"),
-    ("receb:3", "Entradas: previsão"),
-    ("receb:4", "Entradas: banco"),
-    ("receb:6", "Entradas: situação"),
-];
+const COLS: [(&str, &str); 2] =
+    [("contas:info", "Contas agrupadas: banco e parcelas"), ("contas:prazo", "Contas agrupadas: prazo")];
 
 fn ocultas(d: &Dados) -> impl Iterator<Item = &str> {
     d.cfg.extras.get("colsOcultas").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str)
 }
 
-/// A coluna `k` (ex.: "receb:4") aparece? Padrão: todas.
+/// A coluna `k` (ex.: "contas:prazo") aparece? Padrão: todas.
 pub fn visivel(d: &Dados, k: &str) -> bool {
     !ocultas(d).any(|x| x == k)
 }
@@ -63,12 +57,12 @@ mod tests {
     #[test]
     fn esconder_e_mostrar_coluna() {
         let mut d = dados_novos();
-        assert!(visivel(&d, "receb:4"));
-        mudar(&mut d, "receb:4", false);
-        mudar(&mut d, "receb:4", false);
-        assert!(!visivel(&d, "receb:4"));
+        assert!(visivel(&d, "contas:prazo"));
+        mudar(&mut d, "contas:prazo", false);
+        mudar(&mut d, "contas:prazo", false);
+        assert!(!visivel(&d, "contas:prazo"));
         assert_eq!(d.cfg.extras["colsOcultas"].as_array().unwrap().len(), 1, "não repete");
-        mudar(&mut d, "receb:4", true);
-        assert!(visivel(&d, "receb:4"));
+        mudar(&mut d, "contas:prazo", true);
+        assert!(visivel(&d, "contas:prazo"));
     }
 }

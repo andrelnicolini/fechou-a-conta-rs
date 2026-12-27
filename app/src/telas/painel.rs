@@ -1,11 +1,9 @@
-//! Tela "Dashboard" (`renderPainel2`, notebook, refeita a partir do saldo): saudação, avisos, quanto tenho e com
-//! quanto fecho o mês, o que entrou e saiu, e os gráficos.
-//! Duas abas: "Resumo" (avisos, dinheiro, o mês, saldo dia a dia, próximos, rosca e 6 meses) e "Detalhes" (o resto, na
-//! ordem de `cfg.painelOrdem`). Os quadros escondidos em `cfg.painelOcultos` não aparecem.
+//! Tela "Dashboard" (`renderPainel2`, notebook, refeita a partir do saldo): um só desenho, sem opções. Os avisos, quanto
+//! tenho e com quanto fecho o mês, os próximos vencimentos e os gráficos.
 
 use std::f64::consts::PI;
 
-use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use fc_core::data::{AnoMes, MESES, MESES_LONGOS, add_dias, data_br, dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
@@ -17,123 +15,17 @@ use fc_core::regras::pagamento::{Diferenca, pagar as pagar_conta};
 use serde_json::Value;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{self, cor, cor_hex, gravar, modelo};
+use super::comum::{self, cor, cor_hex, modelo};
 use super::{pagar, saldos};
 use crate::estado::{AppEstado, Estado};
-use crate::{
-    AvisoPn, Barra, Coluna, Fatia, ItemBloco, Marca, Orc, Pn, Ponto, Principal, Prox, Rb, Resumo, Tile, VerPn,
-};
+use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Ponto, Principal, Prox, Rb, Resumo};
 
-/// `BLOCOS`: chave e nome de cada quadro, na ordem padrão.
-pub const BLOCOS: [(&str, &str); 14] = [
-    ("alertas", "⚠️ Avisos e pendências"),
-    ("bi", "📈 No mês: entradas, saídas e sobra"),
-    ("medidor", "💯 Para onde vai cada R$ 100"),
-    ("cards", "💰 Quanto tenho e como fecho o mês"),
-    ("fluxo", "📉 Saldo dia a dia"),
-    ("meses", "📊 Entradas x saídas (6 meses)"),
-    ("categorias", "🏷️ Saídas por categoria"),
-    ("plataformas", "🛍️ Entradas por fonte"),
-    ("maiores", "💸 Maiores despesas"),
-    ("andamento", "✅ Andamento do mês"),
-    ("proximos", "📅 Próximos vencimentos (30 dias)"),
-    ("todas", "🧾 Falta pagar (todos os meses)"),
-    ("orcamento", "🎯 Orçamento por categoria"),
-    ("lojas", "🏪 Onde gastei"),
-];
-/// `BLOCOS_RESUMO`: os da aba "Resumo"; os outros ficam em "Detalhes".
-const RESUMO: [&str; 7] = ["alertas", "bi", "cards", "fluxo", "meses", "medidor", "proximos"];
-/// `SO_CELULAR_BLOCOS`: no notebook não aparecem.
-pub const SO_CELULAR: [&str; 2] = ["andamento", "todas"];
 /// Até quantos dias para a frente vão os "Próximos vencimentos"; o resto vira "+ N — ver todas".
 const DIAS_PROX: i64 = 30;
 const CINZA: u32 = 0x94_a3b8;
 
-fn lista(d: &Dados, chave: &str) -> Vec<String> {
-    d.cfg
-        .extras
-        .get(chave)
-        .and_then(Value::as_array)
-        .map_or_else(Vec::new, |a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
-}
-
 fn ligado(d: &Dados, chave: &str) -> bool {
     d.cfg.extras.get(chave).and_then(Value::as_bool) != Some(false)
-}
-
-/// `painelOrdem` sem chaves desconhecidas e com as que faltam no fim (como na abertura do original).
-#[must_use]
-pub fn ordem(d: &Dados) -> Vec<&'static str> {
-    let mut v: Vec<&'static str> =
-        lista(d, "painelOrdem").iter().filter_map(|k| BLOCOS.iter().find(|b| b.0 == k).map(|b| b.0)).collect();
-    let faltam: Vec<&'static str> = BLOCOS.iter().map(|b| b.0).filter(|k| !v.contains(k)).collect();
-    v.extend(faltam);
-    v
-}
-
-#[must_use]
-pub fn visivel(d: &Dados, k: &str) -> bool {
-    !SO_CELULAR.contains(&k) && !lista(d, "painelOcultos").iter().any(|x| x == k)
-}
-
-fn guardar(d: &mut Dados, chave: &str, v: impl IntoIterator<Item = impl Into<String>>) {
-    d.cfg.extras.insert(chave.into(), Value::Array(v.into_iter().map(|k| Value::String(k.into())).collect()));
-}
-
-/// ▲ ▼ do "Organizar o Dashboard": troca com o vizinho, pulando os quadros que só existem no celular.
-pub fn mover_bloco(d: &mut Dados, k: &str, passo: i32) -> bool {
-    let mut seq = ordem(d);
-    let Some(i) = seq.iter().position(|x| *x == k) else { return false };
-    let mut j = i.checked_add_signed(passo as isize);
-    while let Some(x) = j.filter(|x| seq.get(*x).is_some_and(|b| SO_CELULAR.contains(b))) {
-        j = x.checked_add_signed(passo as isize);
-    }
-    let Some(j) = j.filter(|j| *j < seq.len()) else { return false };
-    seq.swap(i, j);
-    guardar(d, "painelOrdem", seq);
-    true
-}
-
-/// Caixa de marcar do "Organizar o Dashboard".
-pub fn ver_bloco(d: &mut Dados, k: &str, ver: bool) {
-    let mut ocultos: Vec<String> = lista(d, "painelOcultos").into_iter().filter(|x| x != k).collect();
-    if !ver {
-        ocultos.push(k.into());
-    }
-    guardar(d, "painelOcultos", ocultos);
-}
-
-/// "Restaurar dashboard padrão".
-pub fn blocos_padrao(d: &mut Dados) {
-    guardar(d, "painelOrdem", BLOCOS.iter().map(|b| b.0));
-    guardar(d, "painelOcultos", Vec::<String>::new());
-}
-
-/// "Bom dia, Ana! ☀️" (ou "Feliz aniversário…" no dia do aniversário de pessoa física).
-#[must_use]
-pub fn saudacao(d: &Dados, hoje: NaiveDate, hora: u32, nome_windows: &str) -> String {
-    let quem = d.cfg.extras.get("nome").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(nome_windows);
-    let nome = if quem.is_empty() { String::new() } else { format!(", {quem}") };
-    let eu = d.eu.first();
-    let nasc = eu.and_then(|e| e.extras.get("nasc")).and_then(Value::as_str).unwrap_or("");
-    let pj = eu.and_then(|e| e.extras.get("tipo")).and_then(Value::as_str) == Some("pj");
-    if !pj && nasc.len() >= 10 && nasc[5..10] == hoje.format("%m-%d").to_string() {
-        format!("Feliz aniversário{nome}! 🎂")
-    } else if hora < 12 {
-        format!("Bom dia{nome}! ☀️")
-    } else if hora < 18 {
-        format!("Boa tarde{nome}! 🌤️")
-    } else {
-        format!("Boa noite{nome}! 🌙")
-    }
-}
-
-/// "Hoje é segunda-feira, 22 de dezembro de 2026".
-#[must_use]
-pub fn hoje_txt(hoje: NaiveDate) -> String {
-    const SEMANA: [&str; 7] =
-        ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"];
-    format!("Hoje é {}, {}", SEMANA[hoje.weekday().num_days_from_monday() as usize], data_br(hoje, "longa"))
 }
 
 /// Uma linha de "Avisos e pendências". `acao`: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazio (sem botão).
@@ -257,7 +149,7 @@ fn avisos_saldos(d: &Dados, hoje: NaiveDate) -> Vec<Aviso> {
     for m in [mh.somar(-1), mh].into_iter().filter(|m| *m == mh || hoje.day() <= 5) {
         for i in contas(m).iter().filter(|i| i.diferenca().is_some_and(|v| v.0 != 0)) {
             let falta = saldos::situacao(i).0.replacen('F', "f", 1);
-            let quando = if m == mh { String::new() } else { format!(" em {}", i.em.format("%d/%m")) };
+            let quando = if m == mh { String::new() } else { format!(" em {}", comum::dia(i.em)) };
             it.push(aviso("🏦", format!("{} não bate{quando}: {falta}", i.nome), "Ver", &ir(m)));
         }
     }
@@ -298,19 +190,6 @@ pub fn curto(v: f64) -> String {
     }
 }
 
-/// "R$ 2.391 a mais que em nov" e o tom (1 bom, -1 ruim, 0 neutro); gastar menos é bom.
-#[must_use]
-pub fn var_reais(dif: Centavos, menor_melhor: bool, mes_antes: &str) -> (String, i32) {
-    let reais = dif.reais().round();
-    if reais == 0.0 {
-        return (format!("igual a {mes_antes}"), 0);
-    }
-    let valor = Centavos::de_reais(reais.abs()).to_string();
-    let lado = if reais > 0.0 { "a mais" } else { "a menos" };
-    let texto = format!("{} {lado} que em {mes_antes}", valor.trim_end_matches(",00"));
-    (texto, if (reais > 0.0) == menor_melhor { -1 } else { 1 })
-}
-
 /// Comandos de uma linha (M x y L x y …) para um `Path` do Slint.
 fn caminho(pts: impl Iterator<Item = (f64, f64)>) -> String {
     use std::fmt::Write;
@@ -318,53 +197,6 @@ fn caminho(pts: impl Iterator<Item = (f64, f64)>) -> String {
         let _ = write!(s, "{}{x:.1} {y:.1}", if i == 0 { "M" } else { " L" });
         s
     })
-}
-
-/// A linha "No mês": entradas, saídas, sobra e renda comprometida, comparadas em reais com o mês anterior (nada, se ele
-/// não teve lançamento).
-fn tiles(d: &Dados, m: AnoMes) -> Vec<Tile> {
-    let ind = an::indicadores(d, m);
-    let (a, b) = (ind.atual, ind.anterior);
-    let ant = MESES[b.mes.mes as usize - 1];
-    let compara = b.entradas.0 != 0 || b.saidas.0 != 0;
-    let tile = |rot: &str, valor: Centavos, antes: Centavos, menor_melhor: bool| {
-        let (var, tom) = if compara { var_reais(valor - antes, menor_melhor, ant) } else { (String::new(), 0) };
-        Tile {
-            rot: rot.into(),
-            valor: valor.to_string().into(),
-            dinheiro: true,
-            neg: valor.0 < 0,
-            var: var.into(),
-            tom,
-            extra: SharedString::new(),
-            extra_tom: 0,
-        }
-    };
-    let mut sobra = tile("Sobra", a.sobra, b.sobra, false);
-    if let Some(meta) = ind.meta {
-        let ok = a.sobra >= meta;
-        sobra.extra = if ok {
-            format!("🎯 Meta {meta}: alcançada")
-        } else {
-            format!("🎯 Meta {meta}: faltam {}", meta - a.sobra)
-        }
-        .into();
-        sobra.extra_tom = if ok { 1 } else { -1 };
-    }
-    let (faixa, tom) = match ind.zona {
-        None => ("sem entradas no mês".to_owned(), 0),
-        Some("bom") => (format!("✅ Saudável (até {}%)", ind.limite), 1),
-        Some("atencao") => (format!("⚠️ Atenção ({}% a {}%)", ind.limite, ind.limite2), 0),
-        Some(_) => (format!("🔴 Apertado (acima de {}%)", ind.limite2), -1),
-    };
-    let renda = Tile {
-        rot: "Renda comprometida".into(),
-        valor: a.pct.map_or_else(|| "—".into(), |p| format!("{p:.0}%")).into(),
-        extra: faixa.into(),
-        extra_tom: tom,
-        ..Tile::default()
-    };
-    vec![tile("Entradas", a.entradas, b.entradas, false), tile("Saídas", a.saidas, b.saidas, true), sobra, renda]
 }
 
 /// Quanto dinheiro há no fim do dia `x`: até hoje, o que há mesmo nas contas; depois, também o que falta pagar e
@@ -435,7 +267,7 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
             card("💰 Comecei o mês com", antes, String::new(), 0),
             card("🧾 Paguei", r.pago, aberto(r.saidas - r.pago, "ainda em aberto"), 0),
             card("💵 Recebi", r.recebido, aberto(r.entradas - r.recebido, "ainda a receber"), 0),
-            card("🏁 Terminei o mês com", saldo_no_dia(d, d2, hoje), String::new(), 0),
+            card("🎯 Terminei o mês com", saldo_no_dia(d, d2, hoje), String::new(), 0),
         ];
     }
     let futuro = d1 > hoje;
@@ -444,7 +276,7 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
     let velho = if futuro { EmAberto::default() } else { em_aberto(d, None, add_dias(d1, -1)) };
     let det = |n: usize, o_que: &str, velho: Centavos| {
         let atraso = if velho.0 > 0 { format!(" · com {velho} atrasado") } else { String::new() };
-        format!("{n} {o_que} até {}{atraso}", d2.format("%d/%m"))
+        format!("{n} {o_que} até {}{atraso}", comum::dia(d2))
     };
     vec![
         if futuro {
@@ -454,7 +286,7 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
         },
         card("⏳ Falta pagar", falta.pagar, det(falta.contas, "conta(s)", velho.pagar), 2),
         card("⏳ Falta receber", falta.receber, det(falta.entradas, "entrada(s)", velho.receber), 1),
-        card("🏁 Fecho o mês com", tenho + falta.falta(), "tenho − falta pagar + falta receber".into(), 0),
+        card("🎯 Fecho o mês com", tenho + falta.falta(), "tenho − falta pagar + falta receber".into(), 0),
     ]
 }
 
@@ -616,7 +448,7 @@ fn proximos(d: &Dados, hoje: NaiveDate) -> (Vec<Prox>, [Centavos; 2], usize) {
                 (format!("{} {}", s.icone(), s.rotulo()), 0)
             };
             Prox {
-                data: comum::dia_curto(p.data).into(),
+                data: comum::dia(p.data).into(),
                 texto: p.texto.as_str().into(),
                 valor: p.valor.to_string().into(),
                 neg: p.valor.0 < 0,
@@ -657,10 +489,8 @@ pub fn grafico_meses(
     (cols, eixo)
 }
 
-/// categorias, fontes, maiores, lojas e orçamentos
-type Detalhes = (Vec<Barra>, Vec<Barra>, Vec<Barra>, Vec<Barra>, Vec<Orc>);
-
-fn detalhes(d: &Dados, m: AnoMes) -> Detalhes {
+/// Os gráficos de barras: saídas por categoria, entradas por fonte e os orçamentos.
+fn detalhes(d: &Dados, m: AnoMes) -> (Vec<Barra>, Vec<Barra>, Vec<Orc>) {
     let cats = an::saidas_por_categoria(d, m)
         .into_iter()
         .map(|g| {
@@ -675,18 +505,6 @@ fn detalhes(d: &Dados, m: AnoMes) -> Detalhes {
             (g.nome, g.previsto, format!("Recebido: {}", g.realizado), Some(c))
         })
         .collect();
-    let maiores = an::maiores_do_mes(d, m)
-        .into_iter()
-        .map(|c| {
-            let det = format!("{} · vence {}", an::nome_cat(d, c.cat_id.as_ref()), comum::dia(c.venc));
-            (c.desc.clone(), c.valor, det, None)
-        })
-        .collect();
-    let lojas = an::gastos_por_loja(d, &format!("{:04}-{:02}", m.ano, m.mes))
-        .into_iter()
-        .take(8)
-        .map(|(loja, v, n)| (loja, v, format!("{n} compra(s)"), None))
-        .collect();
     let orcs = an::orcamentos(d, m)
         .into_iter()
         .map(|o| Orc {
@@ -697,22 +515,7 @@ fn detalhes(d: &Dados, m: AnoMes) -> Detalhes {
             tom: if o.pct >= 100.0 { 2 } else { i32::from(o.pct >= 80.0) },
         })
         .collect();
-    (barras(cats), barras(fontes), barras(maiores), barras(lojas), orcs)
-}
-
-/// A lista do "Organizar o Dashboard" (no diálogo e em Configurações › Aparência).
-pub fn mostrar_blocos(pn: &Pn, d: &Dados) {
-    pn.set_blocos(modelo(
-        ordem(d)
-            .iter()
-            .filter(|k| !SO_CELULAR.contains(k))
-            .map(|k| ItemBloco {
-                k: (*k).into(),
-                nome: BLOCOS.iter().find(|b| b.0 == *k).map_or("", |b| b.1).into(),
-                ver: visivel(d, k),
-            })
-            .collect(),
-    ));
+    (barras(cats), barras(fontes), orcs)
 }
 
 /// A rosca "Para onde vai cada R$ 100" (no Dashboard e no Relatório do mês).
@@ -743,30 +546,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (m, hoje) = (e.mes, e.hoje);
     let pn = ui.global::<Pn>();
     let agora = chrono::Local::now();
-    let windows = std::env::var("USERNAME").unwrap_or_default();
-    pn.set_ola(saudacao(d, hoje, agora.hour(), &windows).into());
-    let (emoji, foto) = crate::telas::config::eu::avatar(d);
-    pn.set_avatar_emoji(emoji.into());
-    pn.set_tem_foto(foto.is_some());
-    pn.set_avatar_foto(foto.unwrap_or_default());
-    pn.set_hoje(hoje_txt(hoje).into());
     let favs = super::config::lancar::favoritos(d);
     pn.set_favs(modelo(favs.iter().map(|f| SharedString::from(format!("⚡ {}", f.desc))).collect()));
-    let ver = |k: &str| visivel(d, k);
-    pn.set_ver(VerPn {
-        alertas: ver("alertas"),
-        bi: ver("bi"),
-        cards: ver("cards"),
-        fluxo: ver("fluxo"),
-        proximos: ver("proximos"),
-        medidor: ver("medidor"),
-        meses: ver("meses"),
-    });
-    let ordem = ordem(d);
-    mostrar_blocos(&pn, d);
-    pn.set_detalhes(modelo(
-        ordem.iter().filter(|k| !RESUMO.contains(k) && ver(k)).map(|k| SharedString::from(*k)).collect(),
-    ));
     let tem_pin = e.sessao.as_ref().is_some_and(crate::acesso::Sessao::tem_pin);
     let av = avisos(d, hoje, agora.with_timezone(&Utc), e.demo, tem_pin);
     pn.set_avisos(modelo(
@@ -779,7 +560,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             })
             .collect(),
     ));
-    pn.set_tiles(modelo(tiles(d, m)));
     pn.set_cards(modelo(cards(d, m, hoje)));
     match fluxo(d, m, hoje) {
         Some(f) => {
@@ -792,7 +572,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             pn.set_fluxo_fim(f.fim.to_string().into());
             pn.set_fluxo_fim_neg(f.fim.0 < 0);
             pn.set_fluxo_aviso(f.acaba.map_or_else(SharedString::new, |(dia, falta)| {
-                format!("⚠️ O dinheiro não chega até o fim: em {} faltam {falta}.", dia.format("%d/%m")).into()
+                format!("⚠️ O dinheiro não chega até o fim: em {} faltam {falta}.", comum::dia(dia)).into()
             }));
             pn.set_fluxo_vazio(false);
         }
@@ -807,11 +587,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (cols, eixo) = colunas(d, m);
     pn.set_meses(modelo(cols));
     pn.set_meses_eixo(modelo(eixo));
-    let (cats, fontes, maiores, lojas, orcs) = detalhes(d, m);
+    let (cats, fontes, orcs) = detalhes(d, m);
     pn.set_categorias(modelo(cats));
     pn.set_fontes(modelo(fontes));
-    pn.set_maiores(modelo(maiores));
-    pn.set_lojas(modelo(lojas));
     pn.set_orcs(modelo(orcs));
 }
 
@@ -845,7 +623,7 @@ fn acao(ui: &Principal, estado: &Estado, acao: &str) {
             if let Some(i) = crate::acesso::tela::estado().borrow().dados.plats.iter().position(|p| p.nome == nome) {
                 rb.set_fonte(i32::try_from(i).unwrap_or(0));
             }
-            rb.set_data(data_br(data, "%d/%m/%Y").into());
+            rb.set_data(data_br(data).into());
             rb.set_desc(desc.into());
         }
         _ => {}
@@ -906,31 +684,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             acao(&ui, &est, &a);
         }
     });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    pn.on_bloco_ver(move |k, ver| {
-        if let Some(ui) = fraca.upgrade() {
-            let mut e = est.borrow_mut();
-            ver_bloco(&mut e.dados, &k, ver);
-            gravar(&ui, &mut e);
-        }
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    pn.on_bloco_mover(move |k, passo| {
-        if let Some(ui) = fraca.upgrade() {
-            let mut e = est.borrow_mut();
-            if mover_bloco(&mut e.dados, &k, passo) {
-                gravar(&ui, &mut e);
-            }
-        }
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    pn.on_blocos_padrao(move || {
-        if let Some(ui) = fraca.upgrade() {
-            blocos_padrao(&mut est.borrow_mut().dados);
-            gravar(&ui, &mut est.borrow_mut());
-            crate::servicos::avisar(&ui, "🧩 Dashboard padrão restaurado");
-        }
-    });
 }
 
 #[cfg(test)]
@@ -947,15 +700,6 @@ mod tests {
         assert_eq!(curto(10_000.0), "10 mil");
         assert_eq!(curto(-2_500.0), "-2,5 mil");
         assert_eq!(curto(800.0), "800");
-    }
-
-    #[test]
-    fn variacao_em_reais() {
-        assert_eq!(var_reais(Centavos(30), false, "nov"), ("igual a nov".into(), 0));
-        assert_eq!(var_reais(Centavos(239_120), true, "nov"), ("R$\u{a0}2.391 a mais que em nov".into(), -1));
-        assert_eq!(var_reais(Centavos(-50_000), true, "nov"), ("R$\u{a0}500 a menos que em nov".into(), 1));
-        // sem lançamento no mês anterior, não compara
-        assert!(tiles(&Dados::default(), AnoMes::new(2026, 12)).iter().all(|t| t.var.is_empty()));
     }
 
     /// Uma conta que começou dezembro com 1.000, recebeu 500, pagou 200 e o banco mostra 1.250 no dia 24.
@@ -1016,52 +760,9 @@ mod tests {
     }
 
     #[test]
-    fn ordem_completa_e_ocultos() {
-        let mut d = Dados::default();
-        d.cfg.extras.insert("painelOrdem".into(), serde_json::json!(["cards", "xyz", "alertas"]));
-        d.cfg.extras.insert("painelOcultos".into(), serde_json::json!(["lojas"]));
-        let o = ordem(&d);
-        assert_eq!(&o[..2], ["cards", "alertas"]);
-        assert_eq!(o.len(), BLOCOS.len());
-        assert!(!visivel(&d, "lojas") && !visivel(&d, "todas") && visivel(&d, "bi"));
-    }
-
-    #[test]
-    fn organizar_blocos() {
-        let mut d = Dados::default();
-        // "andamento" (só celular) fica entre "maiores" e "proximos": o ▼ de "maiores" pula ele
-        assert!(mover_bloco(&mut d, "maiores", 1));
-        let o = ordem(&d);
-        assert_eq!(&o[8..11], &["proximos", "andamento", "maiores"]);
-        assert!(!mover_bloco(&mut d, "alertas", -1), "o primeiro não sobe");
-        assert!(!mover_bloco(&mut d, "lojas", 1), "o último não desce");
-        ver_bloco(&mut d, "bi", false);
-        ver_bloco(&mut d, "bi", false);
-        assert!(!visivel(&d, "bi"));
-        assert_eq!(lista(&d, "painelOcultos"), ["bi"]);
-        ver_bloco(&mut d, "bi", true);
-        assert!(visivel(&d, "bi"));
-        blocos_padrao(&mut d);
-        assert_eq!(ordem(&d), BLOCOS.map(|b| b.0));
-    }
-
-    #[test]
     fn rosca_fecha_a_volta() {
         // um pedaço só = volta inteira em duas metades
         assert_eq!(arco(0.0, 1.0).matches('M').count(), 2);
         assert!(arco(0.0, 0.25).starts_with("M 50.00 3.00"));
-    }
-
-    #[test]
-    fn saudacao_pela_hora_e_aniversario() {
-        let mut d = Dados::default();
-        let hoje = NaiveDate::from_ymd_opt(2026, 12, 22).expect("data");
-        assert_eq!(saudacao(&d, hoje, 9, "Ana"), "Bom dia, Ana! ☀️");
-        assert_eq!(saudacao(&d, hoje, 20, ""), "Boa noite! 🌙");
-        let mut eu = fc_core::entidades::Eu::default();
-        eu.extras.insert("nasc".into(), Value::String("1990-12-22".into()));
-        d.eu.push(eu);
-        assert_eq!(saudacao(&d, hoje, 15, "Ana"), "Feliz aniversário, Ana! 🎂");
-        assert_eq!(hoje_txt(hoje), "Hoje é terça-feira, 22 de dezembro de 2026");
     }
 }

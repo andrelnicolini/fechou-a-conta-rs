@@ -1,60 +1,13 @@
-// Janela principal: barra de cima com as abas, menu lateral da aba, título da tela, conteúdo da tela atual e as camadas
-// comuns (busca Ctrl+K, confirmação, aviso). A lógica fica no Rust (src/main.rs e src/telas/).
-// as 24 fontes de Configurações › Cores e fonte (licenças OFL ao lado de cada arquivo)
-import "../fonts/cinzel.ttf";
-import { TextoIcone } from "icone.slint";
-import "../fonts/comfortaa.ttf";
-import "../fonts/cormorant-garamond.ttf";
-import "../fonts/dm-sans.ttf";
-import "../fonts/eb-garamond.ttf";
-import "../fonts/figtree.ttf";
-import "../fonts/inter.ttf";
-import "../fonts/josefin-sans.ttf";
+// Janela principal: barra lateral, topo (boas-vindas, data, mês), abas e conteúdo da tela atual e as camadas comuns (busca
+// Ctrl+K, confirmação, aviso). A lógica fica no Rust (src/main.rs e src/telas/).
+// a letra do app (licença OFL ao lado): a Jost e a cópia dela só com maiúsculas (tools/gerar-maiusculas.py)
 import "../fonts/jost.ttf";
-import "../fonts/lexend.ttf";
-import "../fonts/lora.ttf";
-import "../fonts/manrope.ttf";
-import "../fonts/montserrat.ttf";
-import "../fonts/nunito-sans.ttf";
-import "../fonts/outfit.ttf";
-import "../fonts/playfair-display.ttf";
-import "../fonts/plus-jakarta-sans.ttf";
-import "../fonts/quicksand.ttf";
-import "../fonts/raleway.ttf";
-import "../fonts/red-hat-display.ttf";
-import "../fonts/rubik.ttf";
-import "../fonts/sora.ttf";
-import "../fonts/urbanist.ttf";
-import "../fonts/work-sans.ttf";
-// as mesmas, só com maiúsculas (tools/gerar-maiusculas.py)
-import "../fonts/maiusculas/cinzel.ttf";
-import "../fonts/maiusculas/comfortaa.ttf";
-import "../fonts/maiusculas/cormorant-garamond.ttf";
-import "../fonts/maiusculas/dm-sans.ttf";
-import "../fonts/maiusculas/eb-garamond.ttf";
-import "../fonts/maiusculas/figtree.ttf";
-import "../fonts/maiusculas/inter.ttf";
-import "../fonts/maiusculas/josefin-sans.ttf";
 import "../fonts/maiusculas/jost.ttf";
-import "../fonts/maiusculas/lexend.ttf";
-import "../fonts/maiusculas/lora.ttf";
-import "../fonts/maiusculas/manrope.ttf";
-import "../fonts/maiusculas/montserrat.ttf";
-import "../fonts/maiusculas/nunito-sans.ttf";
-import "../fonts/maiusculas/outfit.ttf";
-import "../fonts/maiusculas/playfair-display.ttf";
-import "../fonts/maiusculas/plus-jakarta-sans.ttf";
-import "../fonts/maiusculas/quicksand.ttf";
-import "../fonts/maiusculas/raleway.ttf";
-import "../fonts/maiusculas/red-hat-display.ttf";
-import "../fonts/maiusculas/rubik.ttf";
-import "../fonts/maiusculas/sora.ttf";
-import "../fonts/maiusculas/urbanist.ttf";
-import "../fonts/maiusculas/work-sans.ttf";
+import { TextoIcone } from "icone.slint";
 import { Button, Palette } from "std-widgets.slint";
-import { Tema, Aparencia, TemaPronto, Amostra } from "tema.slint";
-import { Menu, GrupoMenu, ItemMenu } from "menu.slint";
-import { Barra } from "barra.slint";
+import { Tema } from "tema.slint";
+import { Abas, Lateral, GrupoMenu, ItemMenu } from "menu.slint";
+import { Topo } from "barra.slint";
 import { Icones } from "icone.slint";
 import { Aviso, Confirmar, Busca, ResultadoBusca, Botao, Form, Mascara, Digitado } from "comum.slint";
 import { Formularios } from "formularios.slint";
@@ -79,9 +32,9 @@ import { Ev } from "telas/envio.slint";
 import { Sd } from "telas/saldos.slint";
 import { Ex, Pv, JanelaPrevia } from "telas/extrato.slint";
 import { Et } from "telas/extratos.slint";
-import { Pn, ItemBloco } from "telas/painel.slint";
+import { Pn } from "telas/painel.slint";
 import { Rl, LinhaRl } from "telas/relatorio.slint";
-import { Cf, MenuConfig, Opcao, SecaoCf } from "telas/config.slint";
+import { Cf, BuscaConfig, Opcao, SecaoCf } from "telas/config.slint";
 import { CfSeg } from "telas/cfg-seguranca.slint";
 import { CfDados, InfoPar } from "telas/cfg-dados.slint";
 import { Sb } from "telas/sobre.slint";
@@ -101,34 +54,39 @@ import { CfAjuda } from "telas/cfg-ajuda.slint";
 import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, ListaEuV } from "telas/cfg-eu.slint";
 import { Resumo } from "comum.slint";
 
-export { Tf, Form, Mascara, Digitado, Icones, Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
+export { Tf, Form, Mascara, Digitado, Icones, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
+
+// atalho: as teclas ("" = não tem); form: a janela que abre (Form.aberto)
+export struct BotaoTela { texto: string, atalho: string, form: string }
 
 export component Principal inherits Window {
-    title: "Fechou a Conta!";
+    title: "FECHOU A CONTA!";
     icon: @image-url("imagens/icone.png");
     preferred-width: 1280px;
     preferred-height: 820px;
-    min-width: 960px;
+    // com a barra lateral, menos que isto não mostra as tabelas inteiras
+    min-width: 1080px;
     min-height: 600px;
-    default-font-family: Ac.fase == "app" ? Tema.fonte : Tema.fonte-caixa;
+    default-font-family: Tema.fonte;
     default-font-size: Tema.tamanho;
     background: Tema.fundo;
+    changed width => { Tema.largura-tela = self.width - Tema.lateral; }
 
     in property <[GrupoMenu]> menu;
-    // aba atual (posição em `menu`)
+    // quantos itens do menu ficam no alto da barra lateral
+    in property <int> menu-no-alto;
+    // onde se está: o item da barra lateral, a aba e, em Relatórios, qual dos quatro
     in property <int> grupo;
-    in property <string> perfil-nome;
-    in property <string> perfil-emoji;
-    in property <image> perfil-foto;
-    in property <bool> perfil-tem-foto;
-    in property <string> titulo;
+    in property <int> aba;
+    in property <[ItemMenu]> relatorios;
+    in property <int> relatorio: -1;
+    in property <string> nome;
+    in property <string> hoje;
     in property <string> mes-rotulo;
     in property <string> tela: "painel";
     in property <string> vis;
-    // botão de cadastrar ao lado do título ("" = a tela não tem) e o atalho dele
-    in property <string> novo;
-    in property <string> novo-atalho;
-    in property <string> novo-form;
+    // cadastrar, transferir…: ao lado das abas
+    in property <[BotaoTela]> botoes;
     callback ir-para(string, string);
     // o mesmo, vindo de um clique: espera o campo que estava em uso gravar o que foi digitado
     callback navegar(string, string);
@@ -161,9 +119,6 @@ export component Principal inherits Window {
     callback bandeja(string);
 
     public function focar() { teclado.focus(); }
-    // largura copiada num handler: ler root.width direto numa propriedade faz laço com o layout
-    property <length> largura: 1280px;
-    changed width => { root.largura = self.width; }
 
     teclado := FocusScope {
         // escondido na entrada e no bloqueio pelo PIN: senão cliques e Tab chegariam às telas de trás
@@ -201,61 +156,82 @@ export component Principal inherits Window {
                     Botao { texto: "Tentar de novo"; clicked => { root.salvar-de-novo(); } }
                 }
             }
-            Barra {
-                grupos: root.menu;
-                grupo: root.grupo;
-                tela: root.tela;
-                mes-rotulo: root.mes-rotulo;
-                perfil-nome: root.perfil-nome;
-                perfil-emoji: root.perfil-emoji;
-                perfil-foto: root.perfil-foto;
-                perfil-tem-foto: root.perfil-tem-foto;
-                largura: root.largura;
-                ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
-                mudar-mes(d) => { teclado.focus(); root.navegar-mes(d); }
-                ocultar => { root.ocultar(); teclado.focus(); }
-                buscar => { root.busca-visivel = true; }
-            }
             HorizontalLayout {
                 vertical-stretch: 1;
-                // sem lateral no Dashboard e em Sobre e Configurações (último grupo); os relatórios têm
-                if root.tela != "painel" && root.grupo < root.menu.length - 1: Menu {
-                    grupo: root.menu[root.grupo];
-                    tela: root.tela;
-                    vis: root.vis;
+                Lateral {
+                    grupos: root.menu;
+                    grupo: root.grupo;
+                    no-alto: root.menu-no-alto;
                     ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                 }
-                if root.tela == "config": MenuConfig { }
                 VerticalLayout {
-                    // as Configurações têm o título da própria seção
-                    if root.tela != "config": VerticalLayout {
+                    Topo {
+                        vertical-stretch: 0;
+                        nome: root.nome;
+                        hoje: root.hoje;
+                        mes-rotulo: root.mes-rotulo;
+                        mudar-mes(d) => { teclado.focus(); root.navegar-mes(d); }
+                        ocultar => { root.ocultar(); teclado.focus(); }
+                        buscar => { root.busca-visivel = true; }
+                    }
+                    if root.tela != "painel": HorizontalLayout {
+                        vertical-stretch: 0;
                         padding-left: 28px;
                         padding-right: 28px;
-                        padding-top: 12px;
-                        padding-bottom: -8px;
-                        HorizontalLayout {
-                            spacing: 12px;
-                            TextoIcone {
-                                horizontal-stretch: 1;
-                                txt: root.titulo;
-                                font-size: Tema.tamanho * 1.6;
-                                font-weight: 800;
-                                color: Tema.texto;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
+                        padding-top: 10px;
+                        spacing: 12px;
+                        if root.menu[root.grupo].itens.length > 1: VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Abas {
+                                itens: root.menu[root.grupo].itens;
+                                atual: root.aba;
+                                ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                             }
-                            if root.tela == "painel": Botao { texto: "📈 Relatórios"; clicked => { teclado.focus(); root.navegar("relatorio", ""); } }
-                            if root.novo != "": Botao {
-                                texto: root.novo;
-                                atalho: root.novo-atalho;
-                                primario: true;
-                                clicked => { Form.aberto = root.novo-form; }
+                        }
+                        if root.menu[root.grupo].itens.length == 1: TextoIcone {
+                            horizontal-stretch: 1;
+                            txt: root.menu[root.grupo].itens[0].icone + " " + root.menu[root.grupo].itens[0].rotulo;
+                            color: Tema.texto;
+                            font-size: Tema.tamanho * 1.45;
+                            font-weight: 800;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: start;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                for b in root.botoes: Botao {
+                                    texto: b.texto;
+                                    atalho: b.atalho;
+                                    primario: true;
+                                    clicked => { Form.aberto = b.form; }
+                                }
+                                // Meu Perfil
+                                if root.grupo == 0 && Ac.tem-pin && !Ac.em-demo: Botao { texto: "🔒 Bloquear"; clicked => { Ac.bloquear(); } }
+                                if root.grupo == 0: Botao { texto: "🚪 Sair"; clicked => { Ac.sair(); } }
+                                if root.tela == "config" && root.grupo != 0: BuscaConfig { }
                             }
+                        }
+                    }
+                    if root.relatorio >= 0: VerticalLayout {
+                        vertical-stretch: 0;
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        padding-top: 8px;
+                        Abas {
+                            de-dentro: true;
+                            itens: root.relatorios;
+                            atual: root.relatorio;
+                            ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                         }
                     }
                     if Ac.boas-vindas && root.tela == "painel": VerticalLayout {
                         padding-left: 28px;
                         padding-right: 28px;
+                        padding-top: 12px;
                         BoasVindas {
                             ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                             demo => { Ac.demo(); }
@@ -265,22 +241,6 @@ export component Principal inherits Window {
                 }
             }
         }
-    }
-
-    // lançar uma conta; só no Dashboard: nas outras telas cobria o fim das tabelas
-    if root.tela == "painel" && Ac.fase == "app": Rectangle {
-        width: 52px;
-        height: 52px;
-        x: root.width - self.width - 28px;
-        y: root.height - self.height - 28px;
-        border-radius: self.width / 2;
-        background: fab.has-hover ? Tema.destaque.darker(0.12) : Tema.destaque;
-        drop-shadow-blur: 12px;
-        drop-shadow-offset-y: 4px;
-        drop-shadow-color: #00000055;
-        animate background { duration: Tema.menos-anim ? 0 : 120ms; }
-        fab := TouchArea { clicked => { teclado.focus(); root.navegar("contas", "cad"); } mouse-cursor: pointer; }
-        Text { text: "+"; color: Tema.sobre-destaque; font-size: 30px; font-weight: 400; horizontal-alignment: center; vertical-alignment: center; }
     }
 
     if Ac.fase == "app": Formularios { }
@@ -311,5 +271,8 @@ export component Principal inherits Window {
         x: (root.width - self.width) / 2;
         y: root.height - self.height - 28px;
     }
-    init => { teclado.focus(); }
+    init => {
+        Tema.largura-tela = root.width - Tema.lateral;
+        teclado.focus();
+    }
 }

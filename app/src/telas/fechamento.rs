@@ -104,7 +104,7 @@ fn passos(f: &Fechamento) -> Vec<PassoFech> {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let f = fechamento(&e.dados, e.mes);
     let fc = ui.global::<Fc>();
-    fc.set_titulo(format!("Fechamento de {} de {}", MESES_LONGOS[e.mes.mes as usize - 1], e.mes.ano).into());
+    fc.set_titulo(format!("Fechamento de {}/{}", MESES_LONGOS[e.mes.mes as usize - 1], e.mes.ano).into());
     fc.set_ok(i32::try_from(f.passos_ok()).unwrap_or(0));
     fc.set_fechado(f.fechado.is_some());
     fc.set_passos(modelo(passos(&f)));

@@ -87,12 +87,7 @@ pub fn tabelas(d: &Dados, m: AnoMes, hoje: chrono::NaiveDate) -> [Vec<LinhaRl>; 
         .map(|x| {
             let (sit, tom) = sit_txt(x.sit);
             let neg = x.valor.0 < 0;
-            linha(
-                [data_br(x.data, "num"), x.tipo.into(), x.desc, x.grupo, x.banco, x.valor.to_string(), sit],
-                neg,
-                false,
-                tom,
-            )
+            linha([data_br(x.data), x.tipo.into(), x.desc, x.grupo, x.banco, x.valor.to_string(), sit], neg, false, tom)
         })
         .collect();
     let lojas = an::gastos_por_loja(d, &m.to_string())
@@ -132,7 +127,7 @@ pub fn salvar_como(ui: &Principal, nome: &str, filtro: &str, ext: &str, bytes: &
     // só em testes (build de depuração): FC_SALVAR é a pasta onde gravar sem perguntar
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
     let caminho = teste.map(|p| PathBuf::from(p).join(nome)).or_else(|| {
-        let mut dlg = rfd::FileDialog::new().set_title("Salvar").set_file_name(nome).add_filter(filtro, &[ext]);
+        let mut dlg = rfd::FileDialog::new().set_title("SALVAR").set_file_name(nome).add_filter(filtro, &[ext]);
         if let Some(docs) = directories::UserDirs::new().and_then(|u| u.document_dir().map(PathBuf::from)) {
             dlg = dlg.set_directory(docs);
         }

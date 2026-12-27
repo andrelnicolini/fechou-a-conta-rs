@@ -1,5 +1,4 @@
-"""Fontes da opção "Tudo em maiúsculas": cópias das 24 de app/fonts/ em que cada letra minúscula mostra o desenho da
-maiúscula. Assim a tela inteira muda sem tocar nos textos: o que foi digitado continua guardado como estava.
+"""A letra do app: cópia da Jost de app/fonts/ em que cada letra minúscula mostra o desenho da maiúscula. Assim a tela inteira muda sem tocar nos textos: o que foi digitado continua guardado como estava.
 Uso, na raiz do projeto (precisa de `pip install fonttools`): python tools/gerar-maiusculas.py"""
 
 from pathlib import Path
@@ -10,7 +9,7 @@ from fontTools.ttLib import TTFont
 ORIGEM, DESTINO = Path("app/fonts"), Path("app/fonts/maiusculas")
 DESTINO.mkdir(exist_ok=True)
 
-for i, arq in enumerate(sorted(ORIGEM.glob("*.ttf")), 1):
+for arq in [ORIGEM / "jost.ttf"]:
     f = TTFont(arq)
     for t in f["cmap"].tables:
         if t.isUnicode():
@@ -18,8 +17,8 @@ for i, arq in enumerate(sorted(ORIGEM.glob("*.ttf")), 1):
                 m = chr(cp).upper()
                 if len(m) == 1 and ord(m) in t.cmap:
                     t.cmap[cp] = t.cmap[ord(m)]
-    # nome só numerado (o de FONTES em app/src/tema.rs): a licença OFL não deixa a cópia usar o nome da original
-    nome = f"Caixa Alta {i:02}"
+    # nome só numerado (o de `Tema.fonte` em app/ui/tema.slint): a licença OFL não deixa a cópia usar o nome da original
+    nome = "Caixa Alta 09"
     for n in f["name"].names:
         if n.nameID in (1, 3, 4, 16):
             n.string = nome

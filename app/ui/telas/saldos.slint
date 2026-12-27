@@ -129,7 +129,7 @@ component Quadro inherits Painel {
                         valor: s.sit;
                         font-weight: 700;
                         vertical-alignment: center;
-                        color: s.tom > 0 ? #16a34a : s.tom < 0 ? Tema.negativo : Tema.texto;
+                        color: s.tom > 0 ? Tema.positivo : s.tom < 0 ? Tema.negativo : Tema.texto;
                     }
                     if !root.aplic: HorizontalLayout {
                         horizontal-stretch: 2;
@@ -141,7 +141,7 @@ component Quadro inherits Painel {
                             min-width: 0;
                             preferred-width: 0;
                             txt: Tema.discreto && s.tom < 0 ? "Não bate" : s.sit;
-                            color: s.tom > 0 ? #16a34a : s.tom < 0 ? Tema.negativo : Tema.apagado;
+                            color: s.tom > 0 ? Tema.positivo : s.tom < 0 ? Tema.negativo : Tema.apagado;
                             font-weight: s.tom == 0 ? 400 : 700;
                             vertical-alignment: center;
                             wrap: word-wrap;

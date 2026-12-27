@@ -159,6 +159,8 @@ impl AppEstado {
 
     /// Vai para uma tela; `false` (e nada muda) se a tela não existe.
     pub fn ir_para(&mut self, tela: &str, vis: &str) -> bool {
+        // as entradas aparecem em Meu Movimento, junto com as contas
+        let (tela, vis) = if tela == "receb" { ("contas", "con") } else { (tela, vis) };
         let Some(t) = registro::tela(tela) else { return false };
         self.tela = t.id;
         vis.clone_into(&mut self.vis);
@@ -169,10 +171,10 @@ impl AppEstado {
         self.mes = self.mes.somar(delta);
     }
 
-    /// "dezembro de 2026".
+    /// "DEZEMBRO/2026".
     #[must_use]
     pub fn rotulo_mes(&self) -> String {
-        format!("{} de {}", MESES_LONGOS[self.mes.mes as usize - 1], self.mes.ano)
+        format!("{}/{}", MESES_LONGOS[self.mes.mes as usize - 1], self.mes.ano).to_uppercase()
     }
 
     #[allow(dead_code, reason = "usado pelas telas a partir do passo 13")]
@@ -239,12 +241,14 @@ mod testes {
         let mut d = Dados::exemplo();
         d.cfg.extras.insert("telaInicial".into(), "contas".into());
         let mut e = AppEstado::novo(d, hoje());
-        assert_eq!((e.tela, e.rotulo_mes().as_str()), ("contas", "dezembro de 2026"));
+        assert_eq!((e.tela, e.rotulo_mes().as_str()), ("contas", "DEZEMBRO/2026"));
         assert!(e.ir_para("bancos", "cad"));
         assert!(!e.ir_para("nao-existe", ""));
+        assert!(e.ir_para("receb", "cad") && e.tela == "contas", "entradas e saídas numa tela só");
+        assert!(e.ir_para("bancos", "cad"));
         assert_eq!((e.tela, e.vis.as_str()), ("bancos", "cad"));
         e.mudar_mes(1);
-        assert_eq!(e.rotulo_mes(), "janeiro de 2027");
+        assert_eq!(e.rotulo_mes(), "JANEIRO/2027");
         let mut d = Dados::exemplo();
         d.cfg.extras.insert("telaInicial".into(), "config".into());
         assert_eq!(AppEstado::novo(d, hoje()).tela, "painel", "só as telas iniciais do original");

@@ -26,54 +26,67 @@ use fc_core::entidades::Dados;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use estado::{AppEstado, Estado};
-use registro::{ATALHOS, Acao, MENU};
+use registro::{ATALHOS, Acao, MENU, RELATORIOS};
 
 slint::include_modules!();
 
-fn menu() -> ModelRc<GrupoMenu> {
-    let grupos: Vec<GrupoMenu> = MENU
-        .iter()
-        .map(|(titulo, icone, itens)| GrupoMenu {
-            titulo: (*titulo).into(),
-            icone: (*icone).into(),
-            itens: ModelRc::new(VecModel::from(
-                itens
-                    .iter()
-                    .map(|i| ItemMenu {
-                        tela: i.tela.into(),
-                        vis: i.vis.into(),
-                        icone: i.icone.into(),
-                        rotulo: i.rotulo.into(),
-                    })
-                    .collect::<Vec<_>>(),
-            )),
-        })
-        .collect();
-    ModelRc::new(VecModel::from(grupos))
+fn itens(itens: &[registro::Item]) -> ModelRc<ItemMenu> {
+    telas::comum::modelo(
+        itens
+            .iter()
+            .map(|i| ItemMenu {
+                tela: i.tela.into(),
+                vis: i.vis.into(),
+                icone: i.icone.into(),
+                rotulo: i.rotulo.into(),
+            })
+            .collect(),
+    )
+}
+
+fn montar_menu(ui: &Principal) {
+    ui.set_menu(telas::comum::modelo(
+        MENU.iter()
+            .map(|(titulo, icone, abas)| GrupoMenu {
+                titulo: (*titulo).into(),
+                icone: (*icone).into(),
+                itens: itens(abas),
+            })
+            .collect(),
+    ));
+    ui.set_menu_no_alto(i32::try_from(registro::NO_ALTO).unwrap_or(0));
+    ui.set_relatorios(itens(&RELATORIOS));
 }
 
 /// Copia o estado da navegação para a janela.
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
-    telas::comum::usar_formato(&e.dados.cfg.extras);
+    let posicao = |n: usize| i32::try_from(n).unwrap_or(0);
     ui.set_tela(e.tela.into());
     ui.set_vis(e.vis.as_str().into());
-    let g = registro::grupo(e.tela, &e.vis);
-    ui.set_grupo(i32::try_from(g).unwrap_or(0));
-    // em Cadastros a mesma tela serve a mais de um item: o título é o do item
-    let item = MENU[g].2.iter().find(|i| MENU[g].0 == registro::CADASTROS && i.tela == e.tela && i.vis == e.vis);
-    ui.set_titulo(item.map(|i| i.rotulo).or(registro::tela(e.tela).map(|t| t.titulo)).unwrap_or_default().into());
-    let (novo, atalho, form) = registro::cadastro(e.tela, &e.vis).unwrap_or_default();
-    let atalho = ATALHOS.iter().find(|a| a.0 == atalho && !e.atalhos_desligados().iter().any(|d| d == a.0));
-    ui.set_novo(novo.into());
-    ui.set_novo_form(form.into());
-    ui.set_novo_atalho(atalho.map_or("", |a| a.1).into());
+    let (grupo, aba) = registro::lugar(e.tela, &e.vis);
+    ui.set_grupo(posicao(grupo));
+    ui.set_aba(posicao(aba));
+    ui.set_relatorio(RELATORIOS.iter().position(|r| r.tela == e.tela).map_or(-1, posicao));
+    let desligados = e.atalhos_desligados();
+    ui.set_botoes(telas::comum::modelo(
+        registro::botoes(e.tela, &e.vis)
+            .into_iter()
+            .map(|(texto, atalho, form)| BotaoTela {
+                texto: texto.into(),
+                atalho: ATALHOS
+                    .iter()
+                    .find(|a| a.0 == atalho && !desligados.iter().any(|d| d == a.0))
+                    .map_or("", |a| a.1)
+                    .into(),
+                form: form.into(),
+            })
+            .collect(),
+    ));
     let apelido = e.dados.cfg.extras.get("nome").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
     let perfil = e.sessao.as_ref().map(acesso::Sessao::perfil);
-    ui.set_perfil_nome(apelido.or(perfil).unwrap_or(if e.demo { "Exemplo" } else { "" }).into());
-    let (emoji, foto) = telas::config::eu::avatar(&e.dados);
-    ui.set_perfil_emoji(emoji.into());
-    ui.set_perfil_tem_foto(foto.is_some());
-    ui.set_perfil_foto(foto.unwrap_or_default());
+    ui.set_nome(apelido.or(perfil).unwrap_or_default().into());
+    telas::config::eu::mostrar_avatar(ui, &e.dados);
+    ui.set_hoje(telas::comum::dia_da_semana(e.hoje).into());
     ui.set_mes_rotulo(if registro::tem_mes(e.tela, &e.vis) { e.rotulo_mes() } else { String::new() }.into());
     ui.global::<Tema>().set_discreto(e.discreto);
     ui.global::<Ac>().set_boas_vindas(e.boas_vindas());
@@ -91,7 +104,7 @@ fn abrir_cadastro(ui: &Principal, tela: &str, vis: &str) {
     ui.global::<Form>().set_aberto(form.into());
 }
 
-/// O olho da barra de cima (e o Ctrl+D): esconde ou mostra os valores.
+/// O olho do topo (e o Ctrl+D): esconde ou mostra os valores.
 fn ocultar(ui: &Principal, e: &mut AppEstado) {
     e.discreto = !e.discreto;
     servicos::avisar(ui, if e.discreto { "👁️ Valores ocultos (Ctrl+D mostra de novo)" } else { "👁️ Valores à mostra" });
@@ -215,7 +228,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let ui = Principal::new()?;
     // vazio até a tela de acesso abrir um perfil ou o demo
     let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), estado::hoje())));
-    ui.set_menu(menu());
+    montar_menu(&ui);
     icones::ligar(&ui);
     mascara::ligar(&ui);
     mostrar(&ui, &estado.borrow());

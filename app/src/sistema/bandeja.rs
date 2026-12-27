@@ -47,10 +47,10 @@ pub fn criar(fraca: &slint::Weak<Principal>) -> Result<TrayIcon, String> {
     let figura = |nome| desenho(nome, 16, "#6b7280").and_then(|p| IconeMenu::from_rgba(p, 16, 16).ok());
     let menu = Menu::new();
     for (id, fig, texto) in ITENS {
-        menu.append(&IconMenuItem::with_id(id, texto, true, figura(fig), None)).map_err(|e| erro(&e))?;
+        menu.append(&IconMenuItem::with_id(id, texto.to_uppercase(), true, figura(fig), None)).map_err(|e| erro(&e))?;
     }
-    let com_win = CheckMenuItem::with_id("windows", "Abrir com o Windows", true, com_windows(), None);
-    let sair = IconMenuItem::with_id("sair", "Sair", true, figura("x"), None);
+    let com_win = CheckMenuItem::with_id("windows", "ABRIR COM O WINDOWS", true, com_windows(), None);
+    let sair = IconMenuItem::with_id("sair", "SAIR", true, figura("x"), None);
     menu.append_items(&[&PredefinedMenuItem::separator(), &com_win, &PredefinedMenuItem::separator(), &sair])
         .map_err(|e| erro(&e))?;
 
@@ -77,7 +77,7 @@ pub fn criar(fraca: &slint::Weak<Principal>) -> Result<TrayIcon, String> {
         }
     }));
     TrayIconBuilder::new()
-        .with_tooltip(NOME)
+        .with_tooltip(NOME.to_uppercase())
         .with_icon(icone)
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)

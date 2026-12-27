@@ -35,7 +35,7 @@ pub fn colunas(pontos: &[(String, Centavos, Centavos)], acumulado: Option<&[Cent
     let zero = 170.0 + min * escala;
     let h = |v: f64| v.max(0.0) * escala;
     let mut svg = String::from(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 196" font-family="Inter" font-size="10" fill="#333">"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 196" font-family="Caixa Alta 09" font-size="10" fill="#333">"##,
     );
     for (i, (rot, e, s)) in pontos.iter().enumerate() {
         let cx = 40.0 + i as f64 * passo;
@@ -75,7 +75,7 @@ pub fn barras(itens: &[(String, Centavos, String)]) -> String {
     let max = itens.iter().map(|(_, v, _)| reais(*v)).fold(1.0, f64::max);
     let alt = itens.len() * 26 + 4;
     let mut svg = format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 {alt}" font-family="Inter" font-size="10" fill="#333">"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 {alt}" font-family="Caixa Alta 09" font-size="10" fill="#333">"##
     );
     for (i, (nome, v, cor)) in itens.iter().enumerate() {
         let w = (reais(*v).max(0.0) / max * 330.0).max(2.0);

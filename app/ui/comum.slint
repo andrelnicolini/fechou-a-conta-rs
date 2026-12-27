@@ -37,6 +37,7 @@ export component Botao inherits Rectangle {
         vertical-alignment: center;
         txt: root.texto;
         color: root.primario ? Tema.sobre-destaque : root.lixo ? #ef4444 : Tema.texto;
+        cor-icone: root.primario || root.lixo ? self.color : Tema.destaque;
         font-weight: 600;
         horizontal-alignment: center;
     }
@@ -121,14 +122,10 @@ export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro:
 // Situação de um lançamento: 0 em aberto, 1 paga ou recebida, 2 vencida ou atrasada, 3 vence hoje.
 export global Sit {
     public pure function cor(sit: int) -> color {
-        return sit == 1 ? #16a34a : sit == 2 ? #dc2626 : sit == 3 ? #d97706 : #64748b;
+        return sit == 1 ? Tema.positivo : sit == 2 ? #dc2626 : sit == 3 ? #d97706 : #64748b;
     }
     public pure function conta(sit: int) -> string {
         return sit == 1 ? "Paga" : sit == 2 ? "Em atraso" : sit == 3 ? "Vence logo" : "Em aberto";
-    }
-    // em Minhas contas o que está em aberto também é vermelho (pedido do André)
-    public pure function cor-conta(sit: int) -> color {
-        return sit == 0 ? #dc2626 : root.cor(sit);
     }
 }
 
@@ -195,11 +192,16 @@ export component Selo inherits Rectangle {
 // quebra em mais linhas quando não cabe (o painel ao lado aberto, janela estreita): o valor nunca se parte
 export component Cartoes inherits FlexboxLayout {
     in property <[Resumo]> itens;
+    // filas parelhas: nenhum cartão fica sozinho na linha de baixo (28px de margem de cada lado, 12px entre eles)
+    property <length> util: Tema.largura-tela - 56px;
+    property <int> cabem: max(1, floor((root.util + 12px) / 202px));
+    property <int> colunas: root.itens.length <= root.cabem ? root.itens.length : ceil(root.itens.length / ceil(root.itens.length / root.cabem));
+    property <length> largura: (root.util - (root.colunas - 1) * 12px) / max(1, root.colunas) - 1px;
     spacing: 12px;
     alignment: stretch;
     for c in root.itens: Rectangle {
         horizontal-stretch: 1;
-        min-width: max(190px, valor.preferred-width + 28px, min(Tema.tamanho * 30, det.preferred-width + 28px));
+        min-width: max(root.largura, valor.preferred-width + 28px);
         preferred-width: self.min-width;
         background: Tema.superficie;
         border-radius: Tema.raio;
@@ -211,7 +213,13 @@ export component Cartoes inherits FlexboxLayout {
             alignment: start;
             TextoIcone { txt: c.rotulo; color: Tema.apagado; wrap: word-wrap; }
             valor := TextoIcone { txt: c.dinheiro && Tema.discreto ? "R$ •••" : c.valor; color: c.tom == 0 ? Tema.texto : c.tom == 1 ? Tema.positivo : Tema.negativo; font-size: Tema.tamanho * 1.75; font-weight: 800; }
-            det := TextoIcone { txt: Tema.discreto && c.dinheiro ? "" : c.detalhe; color: Tema.apagado; wrap: word-wrap; }
+            det := TextoIcone {
+                txt: Tema.discreto && c.dinheiro ? "" : c.detalhe;
+                color: Tema.apagado;
+                wrap: word-wrap;
+                // o Flexbox mede a altura antes de quebrar o texto: guarda o lugar das linhas (15% a mais pela quebra)
+                min-height: Tema.tamanho * 1.445 * max(1, ceil(self.preferred-width * 1.15 / (root.largura - 28px)));
+            }
         }
     }
 }
@@ -349,7 +357,7 @@ component Calendario inherits Rectangle {
         HorizontalLayout {
             spacing: 6px;
             Botao { texto: "‹"; descricao: "Mês anterior"; clicked => { root.andar(-1); } }
-            Text { horizontal-stretch: 1; text: root.meses[root.v-mes - 1] + " de " + root.v-ano; color: Tema.texto; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; text: root.meses[root.v-mes - 1] + "/" + root.v-ano; color: Tema.texto; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
             Botao { texto: "›"; descricao: "Próximo mês"; clicked => { root.andar(1); } }
         }
         Rectangle {
@@ -517,7 +525,7 @@ export component CampoData inherits Rectangle {
             background: toque.has-hover ? Tema.destaque.with-alpha(0.12) : Tema.superficie;
             accessible-role: button;
             accessible-label: "Abrir o calendário";
-            Icone { emoji: "📅"; lado: 17px; cor: Tema.texto; }
+            Icone { emoji: "📅"; lado: 17px; }
             toque := TouchArea { mouse-cursor: pointer; clicked => { calendario.show(); } }
         }
     }

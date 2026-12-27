@@ -295,12 +295,7 @@ pub fn mover(d: &mut Dados, id: &Id, texto: &str, data: &str, sinal: i64, hoje: 
     let feito = if sinal > 0 { "➕ Aporte registrado" } else { "➖ Resgate registrado" };
     Ok(explicado.map_or_else(
         || feito.to_owned(),
-        |x| {
-            format!(
-                "{feito}. O saldo digitado em {} já tinha esse dinheiro: ele saiu do rendimento.",
-                x.format("%d/%m")
-            )
-        },
+        |x| format!("{feito}. O saldo digitado em {} já tinha esse dinheiro: ele saiu do rendimento.", comum::dia(x)),
     ))
 }
 
@@ -352,7 +347,7 @@ fn linha(d: &Dados, a: &Aplicacao, ate: NaiveDate, hoje: NaiveDate) -> LinhaApli
         saldo: s.to_string().into(),
         // o campo de corrigir é sempre o saldo de hoje
         saldo_num: saldo(a).numero().into(),
-        abertura: a.abertura().map_or_default(|x| data_br(x, "%d/%m/%Y")).into(),
+        abertura: a.abertura().map_or_default(data_br).into(),
         meta_txt: match (a.meta, alcancou) {
             (None, _) => "sem meta".into(),
             (Some(m), true) => format!("🎯 meta de {m} alcançada"),
@@ -377,7 +372,7 @@ fn linha(d: &Dados, a: &Aplicacao, ate: NaiveDate, hoje: NaiveDate) -> LinhaApli
                     i: i32::try_from(i).unwrap_or(-1),
                     texto: format!(
                         "{} · {}",
-                        comum::dia_curto(m.data),
+                        comum::dia(m.data),
                         match m.valor.0 {
                             _ if m.rendimento() => "rendimento",
                             ..0 => "resgate",
@@ -430,7 +425,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         });
     }
     ap.set_cards(modelo(cards));
-    let hoje = SharedString::from(data_br(e.hoje, "%d/%m/%Y"));
+    let hoje = SharedString::from(data_br(e.hoje));
     if ap.get_abertura().is_empty() {
         ap.set_abertura(hoje.clone());
     }
@@ -518,7 +513,7 @@ pub fn conferir(ui: &Principal, estado: &Estado) {
                     Outra::Entrada(_) => "também como entrada",
                     Outra::Movimento => "já veio no extrato",
                 };
-                format!("• {}{valor} · {nome} ({onde}: “{}”)", comum::dia_curto(x.dia), x.texto)
+                format!("• {}{valor} · {nome} ({onde}: “{}”)", comum::dia(x.dia), x.texto)
             })
             .collect();
         if l.len() > CABEM {
@@ -778,7 +773,7 @@ mod tests {
         fechar(&mut dados, "1.510,00");
         assert_eq!(rendeu(&dados), (510, 0));
         let aviso = mover(&mut dados, &id, "500", "15/11/2026", 1, hoje).unwrap();
-        assert!(aviso.contains("30/11 já tinha esse dinheiro"), "{aviso}");
+        assert!(aviso.contains("30/11/2026 já tinha esse dinheiro"), "{aviso}");
         assert_eq!((saldo(&dados.aplic[0]), rendeu(&dados)), (Centavos(151_000), (10, 0)));
 
         // o saldo digitado não tinha o aporte: ele entra no saldo, sem virar rendimento

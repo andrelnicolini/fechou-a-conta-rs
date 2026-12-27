@@ -365,7 +365,7 @@ component FormSaldos inherits Janela {
             alignment: center;
             TextoIcone { txt: s.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
             TextoIcone { txt: s.tipo + " · no app: " + (Tema.discreto ? "R$ •••" : s.app); color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
-            if s.aplic && s.texto != "": TextoIcone { txt: Sd.rendeu(s.app, s.texto); color: #16a34a; font-weight: 600; wrap: word-wrap; }
+            if s.aplic && s.texto != "": TextoIcone { txt: Sd.rendeu(s.app, s.texto); color: Tema.positivo; font-weight: 600; wrap: word-wrap; }
         }
         CampoValor {
             width: 170px;

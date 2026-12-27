@@ -233,7 +233,7 @@ pub fn abrir(ui: &Principal, e: &AppEstado, alvo: Alvo) {
     pg.set_pergunta("".into());
     pg.set_nota("".into());
     pg.set_rotulo_dia(if entrada { "Caiu em" } else { "Pago em" }.into());
-    pg.set_dia(data_br(t.dia, "%d/%m/%Y").into());
+    pg.set_dia(data_br(t.dia).into());
     pg.set_rotulo_banco(t.rotulo_banco.into());
     pg.set_bancos(opcoes(nomes.into_iter().map(Into::into).collect()));
     pg.set_banco(indice(&lugares, &t.escolhido));

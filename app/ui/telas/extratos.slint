@@ -118,7 +118,7 @@ export component TelaExtratos inherits Rectangle {
                         alignment: start;
                         spacing: 32px;
                         Numero { rotulo: "No começo do mês"; valor: Et.comeco; }
-                        Numero { rotulo: "Entrou"; valor: Et.entrou; cor: #16a34a; }
+                        Numero { rotulo: "Entrou"; valor: Et.entrou; cor: Tema.positivo; }
                         Numero { rotulo: "Saiu"; valor: Et.saiu; cor: Tema.negativo; }
                         Numero { rotulo: "Saldo no app"; valor: Et.fim; }
                     }
@@ -171,7 +171,7 @@ export component TelaExtratos inherits Rectangle {
                         Rectangle { width: root.w-acoes; }
                     }
                     for l in Et.linhas: Rectangle {
-                        Moldura { sobre: toque.has-hover; faixa: l.sit == 0 ? #d97706 : l.neg ? Tema.negativo : #16a34a; }
+                        Moldura { sobre: toque.has-hover; faixa: l.sit == 0 ? #d97706 : l.neg ? Tema.negativo : Tema.positivo; }
                         toque := TouchArea {
                             VerticalLayout {
                                 padding-top: Tema.linha;
@@ -186,7 +186,7 @@ export component TelaExtratos inherits Rectangle {
                                         if l.no-banco != "": TextoIcone { txt: "no banco: " + l.no-banco; color: Tema.apagado; font-size: Tema.tamanho * 0.88; wrap: word-wrap; }
                                     }
                                     TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: l.sit == 0 ? "⏳ para confirmar" : l.onde; color: l.sit == 0 ? #d97706 : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
-                                    Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : #16a34a; }
+                                    Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : Tema.positivo; }
                                     Dinheiro { width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
                                     TextoIcone { width: Tema.tamanho * 2; txt: l.sit == 2 ? "✅" : ""; vertical-alignment: center; horizontal-alignment: center; accessible-label: l.sit == 2 ? "conferido com o banco" : ""; }
                                     HorizontalLayout {
@@ -208,7 +208,7 @@ export component TelaExtratos inherits Rectangle {
                         }
                     }
                     Dica {
-                        txt: "O que você paga em Minhas Contas, recebe em Recebidos ou guarda numa aplicação já aparece aqui, e o que você digita aqui aparece lá. O visto verde quer dizer conferido com o arquivo do banco. Baixe o extrato em CSV ou OFX no app ou site do banco; importar de novo não repete nada.";
+                        txt: "O que você paga ou recebe em Meu Movimento ou guarda numa aplicação já aparece aqui, e o que você digita aqui aparece lá. O visto verde quer dizer conferido com o arquivo do banco. Baixe o extrato em CSV ou OFX no app ou site do banco; importar de novo não repete nada.";
                     }
                 }
             }

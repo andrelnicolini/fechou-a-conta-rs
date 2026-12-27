@@ -18,7 +18,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::{CartaoDes, Cc, LinhaCompra, Principal, servicos};
 
 fn nome_mes(m: AnoMes) -> String {
-    format!("{} de {}", MESES_LONGOS[m.mes as usize - 1], m.ano)
+    format!("{}/{}", MESES_LONGOS[m.mes as usize - 1], m.ano)
 }
 
 /// `corCartao`: o ícone do banco conhecido pelo nome do cartão; senão, o do banco que paga a fatura. A cor escolhida
@@ -275,7 +275,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     }
     let filtro = cc.get_filtro();
     if cc.get_data().is_empty() {
-        cc.set_data(data_br(e.hoje, "%d/%m/%Y").into());
+        cc.set_data(data_br(e.hoje).into());
     }
     // parcelas que caem na fatura do mês, pela data da compra
     let mut do_mes: Vec<(&Compra, u32, Centavos)> = d
@@ -307,7 +307,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 let (cat, cat_cor) = rotulo_cat(d, cp.cat_id.as_ref());
                 LinhaCompra {
                     id: cp.id.as_str().into(),
-                    data: comum::dia_curto(cp.data).into(),
+                    data: comum::dia(cp.data).into(),
                     cartao: nome_cartao(&cp.cartao_id).into(),
                     desc: cp.desc.as_str().into(),
                     cat: cat.into(),
@@ -421,7 +421,7 @@ fn abrir_compra(ui: &Principal, e: &AppEstado, id: &Id, estornar: bool) {
     cc.set_cat(pos(cat).map_or(0, |i| i + 1));
     cc.set_desc(if estornar { format!("Estorno · {}", cp.desc) } else { cp.desc.clone() }.into());
     cc.set_valor(cp.valor.abs().numero().into());
-    cc.set_data(data_br(if estornar { e.hoje } else { cp.data }, "%d/%m/%Y").into());
+    cc.set_data(data_br(if estornar { e.hoje } else { cp.data }).into());
     cc.set_parcelas(if estornar { 1 } else { cp.parcelas }.to_string().into());
     cc.set_estorno(estornar || cp.valor.0 < 0);
     cc.set_editando(if estornar { SharedString::new() } else { id.as_str().into() });

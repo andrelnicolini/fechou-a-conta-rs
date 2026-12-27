@@ -1,4 +1,4 @@
-//! Tela "Configurações" (notebook: seções à esquerda, como `mostrarAba`). As opções simples vêm da tabela `OPC`
+//! Tela "Configurações" (uma seção por aba). As opções simples vêm da tabela `OPC`
 //! do original (gravada pelo oráculo em `constantes.json`) e são desenhadas por um só componente; as seções com
 //! quadros próprios (perfil, segurança, backup…) os ganham nas próximas partes do passo 13f.
 
@@ -26,19 +26,16 @@ use slint::{ComponentHandle, SharedString};
 
 use super::comum::{gravar, modelo, opcoes};
 use crate::estado::{AppEstado, Estado};
-use crate::registro::normalizar;
-use crate::{Cf, Opcao, Pn, Principal, SecaoCf, servicos, tema};
+use crate::registro::{MENU, normalizar};
+use crate::{Cf, Opcao, Principal, SecaoCf, servicos, tema};
 
-/// Seções na ordem do menu do original (`abas-cfg`), com o grupo de cada uma.
-const GRUPOS: [(&str, &[&str]); 4] = [
-    ("Meu perfil", &["eu", "perfil", "seguranca"]),
-    ("Visual", &["aparencia", "conforto", "formatos"]),
-    ("Uso", &["avisos", "lancar", "listas", "calculos", "bancos", "categorias", "relatorios", "comportamento"]),
-    ("Sistema", &["sync", "dados", "app"]),
-];
+/// As seções: as abas de Meu Perfil e de Configurações.
+fn secoes() -> impl Iterator<Item = &'static str> {
+    MENU.iter().flat_map(|(_, _, abas)| abas.iter()).filter(|i| i.tela == "config").map(|i| i.vis)
+}
 
 /// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
-const QUADROS: [(&str, &str, &str); 35] = [
+const QUADROS: [(&str, &str, &str); 25] = [
     ("eu", "Foto ou avatar", "imagem emoji"),
     ("eu", "Dados pessoais", "nome cpf cnpj nascimento endereço telefone e-mail contato"),
     ("perfil", "Perfis", "trocar usuário novo perfil"),
@@ -46,16 +43,6 @@ const QUADROS: [(&str, &str, &str); 35] = [
     ("seguranca", "Usuário e senha", "trocar login"),
     ("seguranca", "PIN de acesso", "código bloquear"),
     ("seguranca", "Recuperar o acesso", "esqueci pergunta secreta windows hello"),
-    ("aparencia", "Temas prontos", "cores"),
-    ("aparencia", "Tema claro ou escuro", "noturno modo"),
-    ("aparencia", "Fonte", "letra"),
-    ("aparencia", "Tudo em maiúsculas", "letra caixa alta"),
-    ("aparencia", "Cor de destaque e do menu", "cores"),
-    ("aparencia", "O que aparece no Dashboard", "blocos ordem painel"),
-    ("conforto", "Alto contraste", "cores acessibilidade"),
-    ("conforto", "Menos animações", "movimento transições"),
-    ("conforto", "Mostrar as dicas nas telas", "ajuda textos"),
-    ("conforto", "Zoom geral", "tamanho letra fonte"),
     ("lancar", "Banco padrão por categoria", ""),
     ("lancar", "Lançamento rápido", "favoritos dashboard"),
     ("listas", "Colunas visíveis", "esconder mostrar"),
@@ -86,15 +73,9 @@ fn procurar(texto: &str) -> (Vec<SecaoCf>, Vec<Opc>) {
         nome: nome.into(),
         grupo: texto_de("SECOES_CFG", k).into(),
     };
-    let secoes = GRUPOS
-        .iter()
-        .flat_map(|g| g.1)
-        .filter(|k| tem(texto_de("SECOES_CFG", k)))
-        .map(|k| achado(k, texto_de("DESC_CFG", k)));
+    let secoes = secoes().filter(|k| tem(texto_de("SECOES_CFG", k))).map(|k| achado(k, texto_de("DESC_CFG", k)));
     let quadros = QUADROS.iter().filter(|(_, n, p)| tem(&format!("{n} {p}"))).map(|(k, n, _)| achado(k, n));
-    // as de "Conforto e leitura" têm painel próprio e já estão em QUADROS
-    let soltas = opcs()
-        .filter(|o| o.sec != "conforto" && tem(&format!("{} {} {}", o.rot, o.dica, texto_de("SECOES_CFG", o.sec))));
+    let soltas = opcs().filter(|o| tem(&format!("{} {} {}", o.rot, o.dica, texto_de("SECOES_CFG", o.sec))));
     (secoes.chain(quadros).collect(), soltas.collect())
 }
 
@@ -112,8 +93,13 @@ struct Opc {
 /// "Perguntar antes de excluir": desligada, exclui na hora e oferece "Desfazer".
 pub const PERGUNTAR_EXCLUIR: &str = "perguntarExcluir";
 
-/// Opções do app antigo que não fazem nada aqui (ou, no mês financeiro, que valiam só em parte das telas).
-const SEM_EFEITO: [&str; 11] = [
+/// Opções do app antigo que não valem mais: não fazem nada aqui, valiam só em parte das telas (o mês financeiro) ou
+/// ficaram fixas na versão 0.9 (data, letra, cores).
+const SEM_EFEITO: [&str; 15] = [
+    "fmtData",
+    "contraste",
+    "zoom",
+    "ordemReceb",
     "semFundo",
     "centavos",
     "arredondar",
@@ -132,13 +118,15 @@ fn opcs() -> impl Iterator<Item = Opc> {
     CONSTANTES["OPC"].as_array().into_iter().flatten().filter_map(|o| {
         let a = o.as_array()?;
         let txt = |i: usize| a.get(i).and_then(Value::as_str);
+        // o que sobrou de "Formatos" e de "Conforto e leitura" cabe em "Listas e telas"
+        let sec = txt(0).map(|s| if matches!(s, "formatos" | "conforto") { "listas" } else { s })?;
         if matches!(txt(7), Some("celular" | "tablet")) || SEM_EFEITO.contains(&txt(1)?) {
             return None;
         }
         // o app sempre perguntou, com o valor antigo guardado como "não": a chave nova começa ligada
         if txt(1) == Some("confirmarExcluir") {
             return Some(Opc {
-                sec: txt(0)?,
+                sec,
                 k: PERGUNTAR_EXCLUIR,
                 tipo: txt(2)?,
                 rot: txt(3)?,
@@ -148,7 +136,7 @@ fn opcs() -> impl Iterator<Item = Opc> {
             });
         }
         Some(Opc {
-            sec: txt(0)?,
+            sec,
             k: txt(1)?,
             tipo: txt(2)?,
             rot: txt(3)?,
@@ -163,9 +151,9 @@ fn texto_de(tabela: &str, k: &str) -> &'static str {
     CONSTANTES[tabela][k].as_str().unwrap_or("")
 }
 
-/// A seção pedida em `vis`, ou "Meu perfil" (a primeira, como `abaCfg = "eu"`).
+/// A seção pedida em `vis`, ou a primeira aba de Configurações.
 fn secao(vis: &str) -> &'static str {
-    GRUPOS.iter().flat_map(|g| g.1.iter()).find(|s| **s == vis).copied().unwrap_or("eu")
+    secoes().find(|s| *s == vis).unwrap_or("app")
 }
 
 fn mapa(c: &Config) -> Map<String, Value> {
@@ -211,6 +199,9 @@ fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
             .into_iter()
             .flatten()
             .filter_map(|p| Some((p.get(0)?.clone(), p.get(1)?.as_str()?.to_owned())))
+            // contas a pagar e a receber viraram uma tela só
+            .filter(|(v, _)| o.k != "telaInicial" || v != "receb")
+            .map(|(v, t)| if o.k == "telaInicial" && v == "contas" { (v, "Meu Movimento".into()) } else { (v, t) })
             .collect(),
         "selCat" => std::iter::once((Value::from(""), "— nenhuma —".to_owned()))
             .chain(d.cats.iter().map(|c| (Value::from(c.id.as_str()), an::nome_cat(d, Some(&c.id)))))
@@ -222,7 +213,7 @@ fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
     };
     // números, tamanhos e prazos ficam na ordem deles; "— nenhum —" fica em cima
     let fixas = usize::from(o.tipo != "sel").min(l.len());
-    if o.tipo != "sel" || ["telaInicial", "ordemContas", "ordemReceb", "cartaoMes"].contains(&o.k) {
+    if o.tipo != "sel" || ["telaInicial", "ordemContas", "cartaoMes"].contains(&o.k) {
         l[fixas..].sort_by_cached_key(|x| sem_acento(&x.1));
     }
     l
@@ -321,11 +312,6 @@ fn chaves_da_secao(sec: &str) -> Vec<(&'static str, Value)> {
 
 /// "↺ Voltar ao padrão desta seção": só as chaves desta seção (e as listas de `PADRAO_EXTRA`).
 fn padrao_secao(d: &mut Dados, sec: &str) -> Result<(), &'static str> {
-    if sec == "aparencia" {
-        tema::padrao(&mut d.cfg.extras);
-        super::painel::blocos_padrao(d);
-        return Ok(());
-    }
     let chaves = chaves_da_secao(sec);
     if chaves.is_empty() {
         return Err("Esta seção não tem opções para voltar ao padrão.");
@@ -362,17 +348,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cf.set_achadas(modelo(Vec::new()));
     cf.set_titulo(texto_de("SECOES_CFG", sec).into());
     cf.set_desc(texto_de("DESC_CFG", sec).into());
-    cf.set_tem_padrao(sec == "aparencia" || !chaves_da_secao(sec).is_empty());
-    // "Conforto e leitura" usa o painel do 12c (aparencia.slint), que já aplica as opções na hora
-    let lista = if sec == "conforto" {
-        Vec::new()
-    } else {
-        opcs().filter(|o| o.sec == sec).map(|o| opcao(d, &m, &o)).collect()
-    };
-    cf.set_opcoes(modelo(lista));
-    if sec == "aparencia" {
-        super::painel::mostrar_blocos(&ui.global::<Pn>(), d);
-    }
+    cf.set_tem_padrao(!chaves_da_secao(sec).is_empty());
+    cf.set_opcoes(modelo(opcs().filter(|o| o.sec == sec).map(|o| opcao(d, &m, &o)).collect()));
     seguranca::mostrar(ui, e);
     dados::mostrar(ui, e);
     perfil::mostrar(ui, e);
@@ -398,6 +375,7 @@ fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static s
             if definir(&mut e.dados, k, v) {
                 aplicar(e, k);
                 gravar(ui, e);
+                tema::atualizar(ui, &e.dados.cfg.extras);
                 servicos::avisar(ui, "✅ Salvo");
             } else {
                 // valor recusado ou igual: volta o campo ao que está gravado
@@ -409,21 +387,6 @@ fn mudar(ui: &Principal, e: &mut AppEstado, k: &str, v: Result<Value, &'static s
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let cf = ui.global::<Cf>();
-    let secoes: Vec<SecaoCf> = GRUPOS
-        .iter()
-        .flat_map(|(g, ks)| {
-            ks.iter().enumerate().map(move |(i, k)| {
-                let (icone, nome) = texto_de("SECOES_CFG", k).split_once(' ').unwrap_or_default();
-                SecaoCf {
-                    k: (*k).into(),
-                    icone: icone.into(),
-                    nome: nome.into(),
-                    grupo: if i == 0 { (*g).into() } else { SharedString::new() },
-                }
-            })
-        })
-        .collect();
-    cf.set_secoes(modelo(secoes));
     seguranca::ligar(ui);
     dados::ligar(ui, estado);
     perfil::ligar(ui, estado);
@@ -504,12 +467,14 @@ mod tests {
 
     #[test]
     fn tabela_do_original() {
-        assert_eq!(opcs().count(), 56, "as do original, sem as do tablet e as sem efeito");
+        assert_eq!(opcs().count(), 52, "as do original, sem as do tablet e as sem efeito");
         assert!(opcs().all(|o| !SEM_EFEITO.contains(&o.k)));
         assert!(opcs().all(|o| !o.rot.is_empty() && !o.sec.is_empty()));
         assert!(opcs().all(|o| o.k != "nome"), "\"nome\" é só do celular");
         assert_eq!(secao("seguranca"), "seguranca");
-        assert_eq!(secao(""), "eu");
+        assert_eq!(secao(""), "app");
+        assert!(opcs().all(|o| secao(o.sec) == o.sec), "toda opção tem uma aba");
+        assert!(secoes().all(|s| !texto_de("SECOES_CFG", s).is_empty()));
         assert_eq!(texto_de("SECOES_CFG", "avisos"), "🔔 Avisos e lembretes");
     }
 
@@ -542,12 +507,12 @@ mod tests {
         assert!(definir(&mut d, "alerta", 9.into()));
         assert_eq!(d.cfg.alerta, 9);
         assert!(!definir(&mut d, "alerta", 9.into()), "igual não conta como mudança");
-        assert!(definir(&mut d, "fmtData", "longa".into()));
-        assert_eq!(d.cfg.extras["fmtData"], "longa");
+        assert!(definir(&mut d, "ordemContas", "valor".into()));
+        assert_eq!(d.cfg.extras["ordemContas"], "valor");
         assert!(!definir(&mut d, "alerta", "nove".into()), "tipo errado é recusado");
         padrao_secao(&mut d, "avisos").unwrap();
         assert_eq!(d.cfg.alerta, 3);
-        assert_eq!(d.cfg.extras["fmtData"], "longa", "outra seção fica como estava");
+        assert_eq!(d.cfg.extras["ordemContas"], "valor", "outra seção fica como estava");
         assert!(padrao_secao(&mut d, "eu").is_err());
     }
 

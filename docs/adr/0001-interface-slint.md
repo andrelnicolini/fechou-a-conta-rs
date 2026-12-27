@@ -9,3 +9,5 @@
 **Prova (passo 0).** Janela "Fechou a Conta!" com Inter e Lora embutidas, trocando fonte e peso (100–900) em execução; acentos conferidos.
 
 **Consequências.** Gráficos do dashboard desenhados com `Path`. Paridade visual exata com o HTML não é meta: os números são garantidos pelos goldens; a aparência é conferida por roteiro.
+
+**Atualização (0.9.0, 2026-12-27).** Ficou só a Jost (e a cópia dela em maiúsculas): os temas e a escolha de fonte saíram.

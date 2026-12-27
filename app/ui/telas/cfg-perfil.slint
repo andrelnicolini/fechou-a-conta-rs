@@ -24,7 +24,7 @@ export component SecaoPerfil inherits VerticalLayout {
     Bloco {
         titulo: "👥 Perfis";
         Info { txt: CfPerfil.info; }
-        Dica { txt: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). As cores, o PIN e os backups também são de cada perfil."; }
+        Dica { txt: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). O visual claro ou escuro, o PIN e os backups também são de cada perfil."; }
         if CfPerfil.com-sessao: HorizontalLayout {
             alignment: start;
             spacing: 10px;
@@ -40,14 +40,14 @@ export component SecaoPerfil inherits VerticalLayout {
                 accessible-role: button;
                 accessible-label: "Apagar este perfil";
                 accessible-action-default => { CfPerfil.apagar(); }
-                rotulo := TextoIcone { txt: "🗑️ Apagar este perfil…"; color: #ef4444; font-weight: 700; }
+                rotulo := TextoIcone { txt: "🗑️ Apagar este perfil…"; color: #ef4444; cor-icone: self.color; font-weight: 700; }
                 perigo := TouchArea { mouse-cursor: pointer; clicked => { CfPerfil.apagar(); } }
             }
         }
     }
     Bloco {
         titulo: "📦 Levar as configurações";
-        Info { txt: "Salva só as configurações (cores, menu, avisos, preferências), sem nenhum dado, para usar em outro computador ou perfil."; }
+        Info { txt: "Salva só as configurações (avisos, listas, preferências), sem nenhum dado, para usar em outro computador ou perfil."; }
         HorizontalLayout {
             alignment: start;
             spacing: 10px;

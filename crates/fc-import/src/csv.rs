@@ -331,7 +331,7 @@ pub fn ler_extrato(bytes: &[u8]) -> Result<Extrato, String> {
     };
     if ex.cartao {
         return Err("Este arquivo é a fatura de um cartão, não o extrato da conta. As compras do cartão entram em \
-                    Bancos › Cartões."
+                    Meus Bancos › Cartões."
             .into());
     }
     if ex.linhas.is_empty() {

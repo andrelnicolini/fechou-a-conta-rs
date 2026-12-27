@@ -251,7 +251,7 @@ fn escolher_pasta(ui: &Principal, est: &Estado) {
     let atual = pasta(&est.borrow());
     // o diálogo fica fora do borrow: enquanto ele está aberto, o relógio do app continua rodando
     let Some(p) = teste.map(PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("Pasta para os backups automáticos").set_directory(&atual).pick_folder()
+        rfd::FileDialog::new().set_title("PASTA PARA OS BACKUPS AUTOMÁTICOS").set_directory(&atual).pick_folder()
     }) else {
         return;
     };
@@ -376,7 +376,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
         let p = teste
             .map(PathBuf::from)
-            .or_else(|| rfd::FileDialog::new().set_title("Pasta da segunda cópia do backup").pick_folder());
+            .or_else(|| rfd::FileDialog::new().set_title("PASTA DA SEGUNDA CÓPIA DO BACKUP").pick_folder());
         if let Some(p) = p {
             definir_segunda(&ui, &est, Some(p));
         }

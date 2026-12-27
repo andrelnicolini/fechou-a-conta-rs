@@ -114,7 +114,7 @@ component LinhaUma inherits Rectangle {
         TextoIcone {
             horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0;
             txt: root.l.sit-texto;
-            color: root.l.sit == 1 ? #16a34a : root.l.sit == 2 ? Tema.negativo : Tema.texto;
+            color: root.l.sit == 1 ? Tema.positivo : root.l.sit == 2 ? Tema.negativo : Tema.texto;
             font-weight: root.l.sit == 0 ? 400 : 600;
             vertical-alignment: center;
             wrap: word-wrap;

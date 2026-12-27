@@ -78,7 +78,7 @@ fn ler_iso(s: Option<&str>) -> Option<NaiveDate> {
 }
 
 fn iso_br(s: Option<&str>) -> String {
-    ler_iso(s).map_or_else(String::new, |d| data_br(d, "%d/%m/%Y"))
+    ler_iso(s).map_or_else(String::new, data_br)
 }
 
 fn texto(v: &str) -> Option<String> {
@@ -105,15 +105,13 @@ pub fn opcoes_conta(d: &Dados, l: &Leitura, hoje: NaiveDate) -> Vec<(Option<Id>,
         d.contas.iter().filter(|c| par.is_none_or(|p| p.id != c.id) && (!c.paga || c.venc >= lim)).collect();
     cs.sort_by_key(|c| std::cmp::Reverse(c.venc));
     let mut v: Vec<(Option<Id>, String)> = par
-        .map(|p| {
-            (Some(p.id.clone()), format!("🔗 {} — {} (já lançada em {})", p.desc, p.valor, comum::dia_curto(p.venc)))
-        })
+        .map(|p| (Some(p.id.clone()), format!("🔗 {} — {} (já lançada em {})", p.desc, p.valor, comum::dia(p.venc))))
         .into_iter()
         .collect();
     v.push((None, "➕ Criar conta nova".into()));
     v.extend(cs.into_iter().map(|c| {
         let paga = if c.paga { " (paga)" } else { "" };
-        (Some(c.id.clone()), format!("{} — {} — {}{paga}", comum::dia_curto(c.venc), c.desc, c.valor))
+        (Some(c.id.clone()), format!("{} — {} — {}{paga}", comum::dia(c.venc), c.desc, c.valor))
     }));
     v
 }
@@ -382,7 +380,7 @@ fn mostrar_lido(ui: &Principal) {
         ));
         ev.set_cat(pos_mais_um(&cats, cat));
         let emissao = ler_iso(l.d.data.as_deref()).filter(|x| *x <= e.hoje);
-        ev.set_pago_em(data_br(emissao.unwrap_or(e.hoje), "%d/%m/%Y").into());
+        ev.set_pago_em(data_br(emissao.unwrap_or(e.hoje)).into());
         let contas = opcoes_conta(d, l, e.hoje);
         ev.set_contas(opcoes(contas.iter().map(|(_, r)| r.into()).collect()));
         ev.set_conta(0);
@@ -527,7 +525,7 @@ fn escolher(ui: &Principal) {
         Some(lista.split(';').map(std::path::PathBuf::from).collect())
     } else {
         rfd::FileDialog::new()
-            .set_title("Enviar documentos")
+            .set_title("ENVIAR DOCUMENTOS")
             .add_filter(
                 "Notas, cupons, boletos e faturas",
                 &["xml", "pdf", "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "tif", "tiff"],

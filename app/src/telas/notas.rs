@@ -453,7 +453,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             let n = c.nota.as_ref().and_then(|n| n.itens.as_ref()).map_or(0, Vec::len);
             LinhaNota {
                 id: c.id.as_str().into(),
-                data: comum::dia_curto(c.venc).into(),
+                data: comum::dia(c.venc).into(),
                 titulo: nome_prod(onde(c)).into(),
                 itens: if n > 0 { format!("{n} item(ns)").into() } else { SharedString::new() },
                 tipo: rotulo_modelo(modelo_doc(c)).into(),
@@ -527,11 +527,11 @@ fn mostrar_painel(ui: &Principal, d: &Dados, c: &Conta, hoje: NaiveDate) {
     nt.set_p_cnpj(fmt_doc(nota.cnpj.as_deref().unwrap_or("")).into());
     nt.set_p_cidade(nota.cidade.unwrap_or_default().into());
     nt.set_p_chave(nota.chave.unwrap_or_default().into());
-    nt.set_p_emissao(data_br(nota.emissao.unwrap_or(c.venc), "%d/%m/%Y").into());
-    nt.set_p_venc(data_br(c.venc, "%d/%m/%Y").into());
+    nt.set_p_emissao(data_br(nota.emissao.unwrap_or(c.venc)).into());
+    nt.set_p_venc(data_br(c.venc).into());
     nt.set_p_valor(c.valor_original.unwrap_or(c.valor).numero().into());
     nt.set_p_paga(c.paga);
-    nt.set_p_paga_em(c.paga_em.map_or_default(|p| data_br(p, "%d/%m/%Y")).into());
+    nt.set_p_paga_em(c.paga_em.map_or_default(data_br).into());
     nt.set_p_desconto(if eco.0 > 0 { eco.numero() } else { String::new() }.into());
     nt.set_p_motivo(c.motivo_desc.clone().unwrap_or_default().into());
     nt.set_p_tem_desconto(eco.0 > 0);

@@ -1,7 +1,7 @@
 //! Só no build de depuração: `FC_FOTOS=<pasta>` abre os dados de exemplo sem mostrar a janela, salva uma foto de cada
 //! tela e sai. `FC_FOTOS_LARGURA`/`FC_FOTOS_ALTURA` mudam o tamanho; `FC_FOTOS_SO=contas,config` escolhe as telas;
 //! `FC_FOTOS_ANOS=5` repete os exemplos por 5 anos e anota em `tempos.txt` quanto cada tela leva para abrir;
-//! `FC_FOTOS_DATA=curta` escolhe o formato da data; `FC_FOTOS_CLARO=1` usa o tema claro e `FC_FOTOS_MAIUSCULAS=1`, só maiúsculas.
+//! `FC_FOTOS_ESCURO=1` usa o modo escuro.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -9,8 +9,8 @@ use std::time::Duration;
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, SharedString, Timer};
 
-use crate::registro::MENU;
-use crate::{Ac, Aparencia, Cf, Ct, Principal};
+use crate::registro::{MENU, RELATORIOS};
+use crate::{Ac, Cf, Ct, Principal};
 
 fn numero(nome: &str, padrao: u32) -> u32 {
     std::env::var(nome).ok().and_then(|v| v.parse().ok()).unwrap_or(padrao)
@@ -84,13 +84,13 @@ fn mover(ui: &Principal) {
     ui.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
 }
 
-/// Clica em CONSULTAS, na barra de cima; bloqueado, o clique não pode chegar lá e a foto sai no Dashboard.
+/// Clica em Meu Movimento, na barra lateral; bloqueado, o clique não pode chegar lá e a foto sai no Dashboard.
 fn clicar_no_menu(ui: &Principal, bloqueado: bool) {
     ui.global::<Ac>().set_fase(if bloqueado { "cadeado" } else { "app" }.into());
     let fraca = ui.as_weak();
     Timer::single_shot(Duration::from_millis(200), move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let position = LogicalPosition::new(378.0 / ui.window().scale_factor(), 29.0 / ui.window().scale_factor());
+        let position = LogicalPosition::new(100.0, 150.0);
         let button = PointerEventButton::Left;
         ui.window().dispatch_event(WindowEvent::PointerMoved { position });
         ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
@@ -205,7 +205,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             let linhas = vec![fim("Inter", "Corrente", "", false), fim("Reserva", "CDB", "1.008,50", true)];
             let sd = ui.global::<crate::Sd>();
             sd.set_fins(slint::ModelRc::new(slint::VecModel::from(linhas)));
-            sd.set_fins_mes("dezembro de 2026".into());
+            sd.set_fins_mes("dezembro/2026".into());
             sd.set_fins_dia("31/12/2026".into());
             ui.global::<crate::Form>().set_aberto("saldos".into());
         }
@@ -240,6 +240,7 @@ pub fn ligar(ui: &Principal) -> bool {
     let mut fila: Vec<(String, String, String)> = MENU
         .iter()
         .flat_map(|(_, _, itens)| itens.iter())
+        .chain(&RELATORIOS[1..])
         .filter(|i| quer(i.tela))
         .map(|i| (i.tela.to_owned(), i.vis.to_owned(), String::new()))
         .collect();
@@ -274,11 +275,9 @@ pub fn ligar(ui: &Principal) -> bool {
         }
         ui.global::<Ac>().invoke_demo();
         if quer("acesso") {
-            // o cadeado de um perfil com outro tema, outra fonte e letra grande
+            // o cadeado de um perfil que usa o modo escuro
             let mut x = fc_core::entidades::Extras::new();
-            crate::tema::escolher_tema(&mut x, "ameixa");
-            crate::tema::mudar(&mut x, "fonte", "Lora");
-            crate::tema::mudar(&mut x, "tamPc", "16");
+            crate::tema::trocar_modo(&mut x);
             for (fase, nome) in [("cadeado", "acesso-pin.png"), ("app", "acesso-depois.png")] {
                 ui.global::<Ac>().set_fase(fase.into());
                 crate::tema::atualizar(&ui, &x);
@@ -293,21 +292,11 @@ pub fn ligar(ui: &Principal) -> bool {
         {
             let est = crate::acesso::tela::estado();
             let mut e = est.borrow_mut();
-            if let Ok(f) = std::env::var("FC_FOTOS_DATA") {
-                e.dados.cfg.extras.insert("fmtData".into(), f.into());
-            }
             // para o botão de desfazer a importação aparecer
             e.dados.extrato.iter_mut().for_each(|l| drop(l.extras.insert("lote".into(), "x".into())));
         }
-        if std::env::var_os("FC_FOTOS_CLARO").is_some() {
-            ui.global::<Aparencia>().invoke_mudar("tema".into(), "claro".into());
-        }
-        if std::env::var_os("FC_FOTOS_MAIUSCULAS").is_some() {
-            ui.global::<Aparencia>().invoke_mudar("maiusculas".into(), "true".into());
-        }
-        if quer("config") {
-            use slint::Model;
-            fila.extend(ui.global::<Cf>().get_secoes().iter().map(|s| ("config".into(), String::new(), s.k.into())));
+        if std::env::var_os("FC_FOTOS_ESCURO").is_some() {
+            ui.global::<crate::Tema>().invoke_trocar_modo();
         }
         proxima(&ui, pasta, fila.into_iter());
     });

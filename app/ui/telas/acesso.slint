@@ -12,14 +12,14 @@ export struct PerfilAntigo {
 }
 
 // Lado esquerdo com a marca (igual nas duas telas). O nome é fixo, em Jost, e cresce com a janela:
-// a letra é a que cabe na largura e na altura (logo 2,2 letras + três linhas de 0,88 + frase, rodapé e folgas).
+// a letra é metade da que caberia na largura e na altura (pedido do André: o dobro ficava grande demais).
 component Marca inherits Rectangle {
     in property <length> janela-largura;
     in property <length> janela-altura;
     property <length> lado: clamp(root.janela-largura * 0.42, 320px, 800px);
-    property <length> letra: min((root.lado - 64px) / 4.4, (root.janela-altura - 230px) / 4.84);
+    property <length> letra: min((root.lado - 64px) / 4.4, (root.janela-altura - 230px) / 4.84) / 2;
     width: root.lado;
-    background: @linear-gradient(160deg, #15803d 0%, #14532d 100%);
+    background: Tema.verde;
     clip: true;
     Rectangle { x: -80px; y: -60px; width: 260px; height: 260px; border-radius: 130px; background: #ffffff10; }
     Rectangle { x: parent.width - 140px; y: parent.height - 200px; width: 320px; height: 320px; border-radius: 160px; background: #ffffff0c; }
@@ -212,7 +212,7 @@ export component Acesso inherits Rectangle {
                 ComboBox { model: Ac.perfis; current-index <=> Ac.perfil-atual; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Senha"; }
                 senha-entrar := LineEdit {
-                    input-type: password; font-family: "Inter";
+                    input-type: password; font-family: Tema.fonte-senha;
                     enabled: !Ac.ocupado;
                     accepted => { Ac.entrar(Ac.perfis[Ac.perfil-atual], self.text); }
                 }
@@ -248,9 +248,9 @@ export component Acesso inherits Rectangle {
                 Rotulo { txt: "Nome do perfil (ex.: Casa, Loja)"; }
                 nome-criar := LineEdit { enabled: !Ac.ocupado; }
                 Rotulo { txt: "Senha (pelo menos 6 caracteres)"; }
-                senha-criar := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
+                senha-criar := LineEdit { input-type: password; font-family: Tema.fonte-senha; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Repita a senha"; }
-                repete-criar := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
+                repete-criar := LineEdit { input-type: password; font-family: Tema.fonte-senha; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Pergunta secreta (para recuperar a senha)"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Resposta"; }
@@ -295,9 +295,9 @@ export component Acesso inherits Rectangle {
                     selected => { Ac.ver-jeitos(Ac.perfis[Ac.perfil-atual]); }
                 }
                 Rotulo { txt: "Nova senha"; }
-                senha-esqueci := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
+                senha-esqueci := LineEdit { input-type: password; font-family: Tema.fonte-senha; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Repita a nova senha"; }
-                repete-esqueci := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
+                repete-esqueci := LineEdit { input-type: password; font-family: Tema.fonte-senha; enabled: !Ac.ocupado; }
                 Rotulo {
                     txt: Ac.esqueci-pergunta != "" ? Ac.esqueci-pergunta : Ac.esqueci-codigo ? "Código de recuperação" : "Resposta";
                     wrap: word-wrap;
@@ -414,9 +414,9 @@ export component Acesso inherits Rectangle {
                 Rotulo { txt: "Nome do perfil"; }
                 nome-imp := LineEdit { text: Ac.importar-nome; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Senha nova (pelo menos 6 caracteres)"; }
-                senha-imp := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
+                senha-imp := LineEdit { input-type: password; font-family: Tema.fonte-senha; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Repita a senha"; }
-                repete-imp := LineEdit { input-type: password; font-family: "Inter"; enabled: !Ac.ocupado; }
+                repete-imp := LineEdit { input-type: password; font-family: Tema.fonte-senha; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Pergunta secreta (para recuperar a senha)"; }
                 ComboBox { model: Ac.perguntas; current-index <=> Ac.pergunta-atual; enabled: !Ac.ocupado; }
                 Rotulo { txt: "Resposta"; }
@@ -446,7 +446,7 @@ export component Cadeado inherits Rectangle {
             Titulo { titulo: Ac.ola; sub: "Digite seu PIN para continuar de onde parou."; }
             Rotulo { txt: "PIN"; }
             pin := LineEdit {
-                input-type: password; font-family: "Inter";
+                input-type: password; font-family: Tema.fonte-senha;
                 enabled: !Ac.travado;
                 accepted => { Ac.desbloquear(self.text); self.text = ""; }
             }

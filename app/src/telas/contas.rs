@@ -1,4 +1,4 @@
-//! Tela "Minhas contas": a pagar e pagas (`renderContas`, `gruposContas`, `fConta` e as ações `editarConta`, `duplicarConta`,
+//! Tela "Meu Movimento": as entradas e as saídas do mês, e o lançamento das contas a pagar (`renderContas`, `gruposContas`, `fConta` e as ações `editarConta`, `duplicarConta`,
 //! `excluirConta` do original; pagar fica em `pagar.rs`). A parte de cima é pura (testada sem janela); `ligar` e
 //! `mostrar` copiam para o global `Ct` do Slint.
 //!
@@ -9,13 +9,13 @@ use std::cell::RefCell;
 use chrono::{Datelike, NaiveDate};
 use fc_core::data::{AnoMes, MESES, add_dias, add_meses, data_br, dias};
 use fc_core::dinheiro::Centavos;
-use fc_core::entidades::{Conta, Dados};
+use fc_core::entidades::{Conta, Dados, Recebimento};
 use fc_core::id::Id;
-use fc_core::regras::analises::{contas_do_mes, mes_de};
+use fc_core::regras::analises::{mes_de, receb_do_mes};
 use fc_core::regras::cartao::parcelas;
 use fc_core::regras::categorizacao::{aprender, sem_acento, sugerir_cat};
 use fc_core::regras::conciliacao::soltar;
-use fc_core::regras::lancamentos::{StatusConta, banco_padrao, economia, status_conta};
+use fc_core::regras::lancamentos::{StatusConta, StatusReceb, banco_padrao, economia, status_conta, status_receb};
 use fc_core::regras::pagamento::lugar;
 use fc_core::regras::relatorios::{MOTIVOS_PADRAO, tem_sufixo_parcela};
 use serde_json::Value;
@@ -45,6 +45,9 @@ pub enum Situacao {
     Aberta,
     Vencida,
     Paga,
+    /// Em Meu Movimento: só as contas que faltam pagar e só o que entra.
+    APagar,
+    Entradas,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -112,8 +115,25 @@ fn passa(d: &Dados, f: &Filtros, c: &Conta, hoje: NaiveDate) -> bool {
         Situacao::Aberta => !c.paga && st != StatusConta::Vencida,
         Situacao::Vencida => st == StatusConta::Vencida,
         Situacao::Paga => c.paga,
+        Situacao::APagar => !c.paga,
+        Situacao::Entradas => false,
     };
     banco && cat && sit
+}
+
+/// O mesmo para uma entrada, que não tem categoria. As comissões ficam em Minhas Vendas.
+fn passa_entrada(f: &Filtros, r: &Recebimento) -> bool {
+    let banco = match &f.banco {
+        Escolha::Todos => true,
+        Escolha::Sem => r.banco_id.is_none(),
+        Escolha::Um(id) => r.banco_id.as_ref() == Some(id),
+    };
+    let texto = sem_acento(&format!("{} {}", r.desc.as_deref().unwrap_or(""), r.origem.as_deref().unwrap_or("")));
+    banco
+        && r.comissao != Some(true)
+        && f.cat == Escolha::Todos
+        && matches!(f.situacao, Situacao::Todas | Situacao::Entradas)
+        && texto.contains(&sem_acento(f.busca.trim()))
 }
 
 /// Busca pela descrição ou pela loja da nota, sem acento.
@@ -179,26 +199,6 @@ pub fn blocos<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> (Vec<Bloco<'a>>
         por_ordem.then_with(|| ra.venc.cmp(&rb.venc))
     });
     (lista, quitadas)
-}
-
-/// Os cinco cartões do topo: (rótulo, valor, detalhe, é dinheiro).
-#[must_use]
-pub fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<(String, String, String, bool)> {
-    let cm = contas_do_mes(d, m);
-    let soma = |it: &mut dyn Iterator<Item = Centavos>| Centavos(it.map(|v| v.0).sum());
-    let tot = soma(&mut cm.iter().map(|c| c.valor));
-    let pago = soma(&mut cm.iter().filter(|c| c.paga).map(|c| c.valor));
-    let vencidas = d.contas.iter().filter(|c| status_conta(c, hoje, d.cfg.alerta) == StatusConta::Vencida).count();
-    let eco_mes = soma(&mut cm.iter().map(|c| economia(c)));
-    let ano = m.primeiro_dia().format("%Y").to_string();
-    let eco_ano = soma(&mut d.contas.iter().filter(|c| c.venc.format("%Y").to_string() == ano).map(economia));
-    vec![
-        ("Falta pagar".into(), Centavos(tot.0 - pago.0).to_string(), format!("de {tot} no mês"), true),
-        ("Total do mês".into(), tot.to_string(), format!("{} conta(s)", cm.len()), true),
-        ("Já pago".into(), pago.to_string(), String::new(), true),
-        ("Em atraso (todos os meses)".into(), vencidas.to_string(), String::new(), false),
-        ("💰 Economizei no mês".into(), eco_mes.to_string(), format!("no ano: {eco_ano}"), true),
-    ]
 }
 
 /// "Parcela 3/10" ou "dez/26".
@@ -521,17 +521,69 @@ pub fn criar_lote(
     Ok((n, primeira))
 }
 
-/// Um grupo de "Todas as próximas": vencidas, esta semana ou uma semana adiante.
+/// Uma linha das listas: conta a pagar (ou paga) ou entrada.
+#[derive(Clone, Copy, Debug)]
+pub enum Mov<'a> {
+    Sai(&'a Conta),
+    Entra(&'a Recebimento),
+}
+
+impl Mov<'_> {
+    fn data(self) -> NaiveDate {
+        match self {
+            Self::Sai(c) => c.venc,
+            Self::Entra(r) => r.data,
+        }
+    }
+
+    fn desc(&self) -> &str {
+        match self {
+            Self::Sai(c) => &c.desc,
+            Self::Entra(r) => r.desc.as_deref().filter(|t| !t.is_empty()).or(r.origem.as_deref()).unwrap_or(""),
+        }
+    }
+
+    /// O valor com sinal: o que sai é negativo.
+    fn valor(self) -> Centavos {
+        match self {
+            Self::Sai(c) => -c.valor,
+            Self::Entra(r) => r.valor,
+        }
+    }
+
+    /// Já saiu ou já entrou.
+    fn feito(self) -> bool {
+        match self {
+            Self::Sai(c) => c.paga,
+            Self::Entra(r) => r.recebido,
+        }
+    }
+
+    /// O dia em que saiu ou entrou.
+    fn feito_em(self) -> Option<NaiveDate> {
+        match self {
+            Self::Sai(c) => c.paga_em.filter(|_| c.paga),
+            Self::Entra(r) => r.recebido_em(),
+        }
+    }
+}
+
+/// "+R$ 10,00" ou "-R$ 10,00".
+fn com_sinal(v: Centavos) -> String {
+    if v.0 > 0 { format!("+{v}") } else { v.to_string() }
+}
+
+/// Um grupo de linhas com título: o mês, as atrasadas de outros meses, as vencidas, uma semana…
 #[derive(Debug)]
-pub struct Semana<'a> {
+pub struct Grupo<'a> {
     pub titulo: String,
     pub vencidas: bool,
-    pub contas: Vec<&'a Conta>,
+    pub linhas: Vec<Mov<'a>>,
 }
 
 /// `listaProximas`: contas em aberto (sem o filtro de situação), vencidas no topo, depois por semana.
 #[must_use]
-pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Semana<'a>> {
+pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Grupo<'a>> {
     let sem_situacao = Filtros { situacao: Situacao::Todas, ..f.clone() };
     let mut l: Vec<&Conta> =
         d.contas.iter().filter(|c| !c.paga && passa(d, &sem_situacao, c, hoje) && combina(f, c)).collect();
@@ -557,50 +609,78 @@ pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Semana<'a
                 Some(k) if k <= hoje => format!("Esta semana (até {})", br(add_dias(k, 6))),
                 Some(k) => format!("Semana de {} a {}", br(k), br(add_dias(k, 6))),
             };
-            Semana { titulo: format!("{titulo} · {} conta(s)", contas.len()), vencidas: k.is_none(), contas }
+            Grupo {
+                titulo: format!("{titulo} · {} conta(s)", contas.len()),
+                vencidas: k.is_none(),
+                linhas: contas.into_iter().map(Mov::Sai).collect(),
+            }
         })
         .collect()
 }
 
-/// A vista do mês: numa lista só, o que falta pagar e o que já foi pago. O mês é o do vencimento, como nos relatórios;
-/// à parte ficam as atrasadas de outros meses (no mês de hoje) e o que foi pago neste mês e era de outro. Com busca, de
-/// todos os meses. O primeiro número é a posição do grupo do mês.
+/// A vista do mês: numa lista só, por data, o que entra e o que sai. O mês é o do vencimento (ou da previsão), como nos
+/// relatórios; à parte ficam o que está atrasado de outros meses (no mês de hoje) e o que foi pago ou recebido neste mês
+/// e era de outro. Com busca, de todos os meses. O primeiro número é a posição do grupo do mês.
 #[must_use]
-pub fn do_mes<'a>(d: &'a Dados, f: &Filtros, m: AnoMes, hoje: NaiveDate) -> (usize, Vec<Semana<'a>>) {
-    let br = |m: AnoMes| format!("{} de {}", fc_core::data::MESES_LONGOS[m.mes as usize - 1], m.ano);
-    let filtrar = |quais: &dyn Fn(&Conta) -> bool| {
-        let mut l: Vec<&Conta> =
-            d.contas.iter().filter(|c| quais(c) && passa(d, f, c, hoje) && combina(f, c)).collect();
-        l.sort_by(|a, b| a.venc.cmp(&b.venc).then_with(|| a.desc.to_lowercase().cmp(&b.desc.to_lowercase())));
-        l
-    };
-    let grupo = |titulo: String, vencidas, contas: Vec<&'a Conta>| Semana {
-        titulo: format!("{titulo} · {} conta(s)", contas.len()),
+pub fn do_mes<'a>(d: &'a Dados, f: &Filtros, m: AnoMes, hoje: NaiveDate) -> (usize, Vec<Grupo<'a>>) {
+    let br = |m: AnoMes| format!("{}/{}", fc_core::data::MESES_LONGOS[m.mes as usize - 1], m.ano);
+    let contas = d.contas.iter().filter(|c| passa(d, f, c, hoje) && combina(f, c)).map(Mov::Sai);
+    let mut todos: Vec<Mov> = contas.chain(d.receb.iter().filter(|r| passa_entrada(f, r)).map(Mov::Entra)).collect();
+    todos.sort_by_cached_key(|x| (x.data(), x.desc().to_lowercase()));
+    let filtrar = |quais: &dyn Fn(&Mov) -> bool| todos.iter().copied().filter(|x| quais(x)).collect::<Vec<_>>();
+    let grupo = |titulo: String, vencidas, linhas: Vec<Mov<'a>>| Grupo {
+        titulo: format!("{titulo} · {} lançamento(s)", linhas.len()),
         vencidas,
-        contas,
+        linhas,
     };
     if !f.busca.trim().is_empty() {
-        let mut l = filtrar(&|_| true);
-        l.reverse();
-        let v = if l.is_empty() { Vec::new() } else { vec![grupo("Encontradas em todos os meses".into(), false, l)] };
+        todos.reverse();
+        let v = if todos.is_empty() {
+            Vec::new()
+        } else {
+            vec![grupo("Encontrados em todos os meses".into(), false, todos)]
+        };
         return (0, v);
     }
-    let do_mes = |c: &Conta| mes_de(&d.cfg, c.venc) == m;
-    let atrasadas = filtrar(&|c| m == AnoMes::de(hoje) && !c.paga && c.venc < hoje && !do_mes(c));
-    let pagas = filtrar(&|c| c.paga && !do_mes(c) && c.paga_em.is_some_and(|p| AnoMes::de(p) == m));
+    let do_mes = |x: &Mov| mes_de(&d.cfg, x.data()) == m;
+    let atrasados = filtrar(&|x| m == AnoMes::de(hoje) && !x.feito() && x.data() < hoje && !do_mes(x));
+    let feitos = filtrar(&|x| x.feito() && !do_mes(x) && x.feito_em().is_some_and(|p| AnoMes::de(p) == m));
     let mut v = Vec::new();
-    if !atrasadas.is_empty() {
-        v.push(grupo("⚠️ Em atraso, de outros meses".into(), true, atrasadas));
+    if !atrasados.is_empty() {
+        v.push(grupo("⚠️ Em atraso, de outros meses".into(), true, atrasados));
     }
     let i = v.len();
     let l = filtrar(&do_mes);
     if !l.is_empty() {
-        v.push(grupo(format!("Vencimento em {}", br(m)), false, l));
+        v.push(grupo(br(m), false, l));
     }
-    if !pagas.is_empty() {
-        v.push(grupo(format!("Pagas em {}, de outros meses", br(m)), false, pagas));
+    if !feitos.is_empty() {
+        v.push(grupo(format!("Pagos ou recebidos em {}, de outros meses", br(m)), false, feitos));
     }
     (i, v)
+}
+
+/// O que fica embaixo da lista do mês: entrou, falta receber, saiu, falta pagar e, se houver, as comissões (que ficam em
+/// Minhas Vendas). Valem o banco, a categoria e a busca; o botão TUDO/ENTRADAS/A PAGAR/PAGAS só muda a lista.
+#[must_use]
+pub fn totais(d: &Dados, f: &Filtros, m: AnoMes, hoje: NaiveDate) -> Vec<(&'static str, Centavos, i32)> {
+    let (i, grupos) = do_mes(d, &Filtros { situacao: Situacao::Todas, ..f.clone() }, m, hoje);
+    let linhas = grupos.get(i).map_or(&[][..], |g| &g.linhas);
+    let soma = |entra: bool, feito: bool| -> Centavos {
+        linhas.iter().filter(|x| matches!(x, Mov::Entra(_)) == entra && x.feito() == feito).map(|x| x.valor()).sum()
+    };
+    let mut v = vec![
+        ("Entrou", soma(true, true), 1),
+        ("Falta receber", soma(true, false), 0),
+        ("Saiu", soma(false, true), 0),
+        ("Falta pagar", soma(false, false), 2),
+    ];
+    let comissoes: Centavos =
+        receb_do_mes(d, m).into_iter().filter(|r| r.comissao == Some(true)).map(|r| r.valor).sum();
+    if comissoes.0 != 0 && f.busca.trim().is_empty() {
+        v.push(("Comissões (em Minhas Vendas)", comissoes, 0));
+    }
+    v
 }
 
 // ---------- janela ----------
@@ -650,16 +730,19 @@ pub(super) fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
 
 fn filtros(ui: &Principal) -> Filtros {
     let ct = ui.global::<Ct>();
+    let mes = ct.get_vista() == 0;
     LISTAS.with(|l| {
         let l = l.borrow();
         Filtros {
             busca: ct.get_busca().to_string(),
             cat: pegar(&l.cats_filtro, ct.get_f_cat()),
             banco: pegar(&l.bancos_filtro, ct.get_f_banco()),
-            situacao: match ct.get_f_status() {
-                1 => Situacao::Aberta,
-                2 => Situacao::Vencida,
-                3 => Situacao::Paga,
+            situacao: match (mes, ct.get_f_status()) {
+                (true, 1) => Situacao::Entradas,
+                (true, 2) => Situacao::APagar,
+                (true, 3) => Situacao::Paga,
+                (false, 1) => Situacao::Aberta,
+                (false, 2) => Situacao::Vencida,
                 _ => Situacao::Todas,
             },
         }
@@ -686,7 +769,7 @@ fn parcela_ui(c: &Conta, hoje: NaiveDate, alerta: u32) -> ParcelaConta {
     ParcelaConta {
         id: c.id.as_str().into(),
         rotulo: rotulo_parcela(c).into(),
-        venc: comum::dia_curto(c.venc).into(),
+        venc: comum::dia(c.venc).into(),
         valor: c.valor.to_string().into(),
         sit: situacao(c, hoje, alerta),
         marcada: marcada(c),
@@ -794,21 +877,13 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         limpar_form(ui, e);
         limpar_lote(ui, e);
     }
-    ct.set_vista(vista(d));
-    ct.set_cards(modelo(
-        cards(d, e.mes, e.hoje)
-            .into_iter()
-            // falta pagar e vencidas em vermelho, já pago em verde
-            .zip([2, 0, 1, 2, 0])
-            .map(|((rotulo, valor, detalhe, dinheiro), tom)| Resumo {
-                rotulo: rotulo.into(),
-                valor: valor.into(),
-                detalhe: detalhe.into(),
-                dinheiro,
-                tom,
-            })
-            .collect(),
-    ));
+    // as abas não têm os mesmos filtros: cada uma abre em "Tudo"
+    let v = vista(&e.vis);
+    if ct.get_vista() != v {
+        ct.set_vista(v);
+        ct.set_f_status(0);
+        LISTAS.with(|l| l.borrow_mut().lim = 0);
+    }
     mostrar_lista(ui, e);
 }
 
@@ -820,76 +895,125 @@ fn limite(d: &Dados) -> usize {
     }
 }
 
-/// 0 o mês (a pagar e pagas), 1 todas as próximas, 2 agrupadas.
-fn vista(d: &Dados) -> i32 {
-    match d.cfg.extras.get("vistaContas").and_then(Value::as_str) {
-        Some("proximas") => 1,
-        Some("agrupadas") => 2,
+/// A aba: 0 o mês (entradas e saídas), 1 as próximas contas, 2 as agrupadas.
+fn vista(vis: &str) -> i32 {
+    match vis {
+        "proximas" => 1,
+        "agrupadas" => 2,
         _ => 0,
     }
 }
 
-/// As linhas das vistas "do mês" e "próximas"; `total` é o texto e a soma do rodapé.
-fn mostrar_linhas(ui: &Principal, e: &AppEstado, semanas: &[Semana], (rotulo, total): (&str, Centavos)) {
+fn linha_conta(d: &Dados, c: &Conta, hoje: NaiveDate) -> LinhaProxima {
+    let (cat, cat_cor) = rotulo_cat(d, c.cat_id.as_ref());
+    let (prazo_txt, urgente) = match (c.paga, c.paga_em) {
+        (true, Some(p)) => (format!("em {}", comum::dia(p)), false),
+        (true, None) => ("sem a data".into(), false),
+        _ => prazo(c, hoje),
+    };
+    let sem_lugar = if c.paga { "⚠️ sem banco" } else { "" };
+    let sit = situacao(c, hoje, d.cfg.alerta);
+    LinhaProxima {
+        id: c.id.as_str().into(),
+        desc: c.desc.as_str().into(),
+        cat: cat.into(),
+        cat_cor,
+        banco: banco_ou_dinheiro(d, c.banco_id.as_ref(), &c.extras).unwrap_or_else(|| sem_lugar.into()).into(),
+        venc: comum::dia(c.venc).into(),
+        prazo: prazo_txt.into(),
+        urgente,
+        sit,
+        sit_texto: ["Em aberto", "Paga", "Em atraso", "Vence logo"][usize::try_from(sit).unwrap_or(0)].into(),
+        valor: com_sinal(-c.valor).into(),
+        editavel: c.cartao_id.is_none(),
+        marcada: marcada(c),
+        ..LinhaProxima::default()
+    }
+}
+
+fn linha_entrada(d: &Dados, r: &Recebimento, hoje: NaiveDate) -> LinhaProxima {
+    let (cat, cat_cor) = super::receb::rotulo_fonte(d, r.origem.as_deref());
+    let falta = dias(hoje, r.data);
+    let (sit, sit_texto, prazo_txt) = match status_receb(r, hoje) {
+        StatusReceb::Recebido => {
+            (1, "Recebida", r.recebido_em().map_or_else(|| "sem a data".into(), |p| format!("em {}", comum::dia(p))))
+        }
+        StatusReceb::Atrasado => {
+            (2, "Em atraso", format!("Prevista há {} dia{}", -falta, if falta < -1 { "s" } else { "" }))
+        }
+        StatusReceb::Previsto => (
+            0,
+            "A receber",
+            match falta {
+                0 => "Prevista para hoje".into(),
+                1 => "Prevista para amanhã".into(),
+                n => format!("Prevista em {n} dias"),
+            },
+        ),
+    };
+    let sem_lugar = if r.recebido { "⚠️ sem banco" } else { "" };
+    LinhaProxima {
+        entrada: true,
+        id: r.id.as_str().into(),
+        desc: Mov::Entra(r).desc().into(),
+        cat: cat.into(),
+        cat_cor,
+        banco: banco_ou_dinheiro(d, r.banco_id.as_ref(), &r.extras).unwrap_or_else(|| sem_lugar.into()).into(),
+        venc: comum::dia(r.data).into(),
+        prazo: prazo_txt.into(),
+        urgente: sit == 2,
+        sit,
+        sit_texto: sit_texto.into(),
+        valor: com_sinal(r.valor).into(),
+        editavel: true,
+        ..LinhaProxima::default()
+    }
+}
+
+/// As linhas do mês e das próximas contas; `total`, o texto e a soma da última linha (só nas próximas).
+fn mostrar_linhas(ui: &Principal, e: &AppEstado, grupos: &[Grupo], total: Option<(&str, Centavos)>) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
-    let todas: usize = semanas.iter().map(|s| s.contas.len()).sum();
+    let todas: usize = grupos.iter().map(|g| g.linhas.len()).sum();
     let mut sobra = match limite(d) {
         0 => usize::MAX,
         n => n,
     };
     let mut linhas = Vec::new();
     let mut n = 0;
-    for s in semanas {
+    for g in grupos {
         if sobra == 0 {
             break;
         }
-        let ver = &s.contas[..s.contas.len().min(sobra)];
+        let ver = &g.linhas[..g.linhas.len().min(sobra)];
         sobra -= ver.len();
-        // o título diz quantas são ao todo: a soma também é a de todas, mesmo com parte da lista por mostrar
-        let soma: Centavos = s.contas.iter().map(|c| c.valor).sum();
+        // o título diz quantas são ao todo: a soma também é a de todas, mesmo com parte da lista por mostrar. No mês, o que
+        // entra e o que sai têm os totais embaixo
+        let soma: Centavos = g.linhas.iter().map(|x| x.valor()).sum();
         linhas.push(LinhaProxima {
-            titulo: s.titulo.as_str().into(),
-            vencidas: s.vencidas,
-            valor: soma.to_string().into(),
+            titulo: g.titulo.as_str().into(),
+            vencidas: g.vencidas,
+            valor: if total.is_some() { com_sinal(soma).into() } else { SharedString::new() },
             ..LinhaProxima::default()
         });
-        for c in ver {
-            let (cat, cat_cor) = rotulo_cat(d, c.cat_id.as_ref());
-            let (prazo_txt, urgente) = match (c.paga, c.paga_em) {
-                (true, Some(p)) => (format!("em {}", comum::dia_curto(p)), false),
-                (true, None) => ("sem a data".into(), false),
-                _ => prazo(c, e.hoje),
-            };
-            let sem_lugar = if c.paga { "⚠️ sem banco" } else { "" };
-            linhas.push(LinhaProxima {
-                id: c.id.as_str().into(),
-                desc: c.desc.as_str().into(),
-                cat: cat.into(),
-                cat_cor,
-                banco: banco_ou_dinheiro(d, c.banco_id.as_ref(), &c.extras).unwrap_or_else(|| sem_lugar.into()).into(),
-                venc: comum::dia_curto(c.venc).into(),
-                prazo: prazo_txt.into(),
-                urgente,
-                sit: situacao(c, e.hoje, d.cfg.alerta),
-                valor: c.valor.to_string().into(),
-                editavel: c.cartao_id.is_none(),
-                marcada: marcada(c),
-                ..LinhaProxima::default()
-            });
-        }
+        linhas.extend(ver.iter().map(|x| match x {
+            Mov::Sai(c) => linha_conta(d, c, e.hoje),
+            Mov::Entra(r) => linha_entrada(d, r, e.hoje),
+        }));
         n += ver.len();
     }
     ct.set_proximas(modelo(linhas));
     let mostrando = if n < todas { format!(" (mostrando {n})") } else { String::new() };
-    ct.set_total_proximas(format!("{rotulo}{mostrando}").into());
+    let (rotulo, valor) =
+        total.filter(|_| todas > 0).map_or_default(|(rotulo, v)| (format!("{rotulo}{mostrando}"), com_sinal(v)));
+    ct.set_total_proximas(rotulo.into());
+    ct.set_total_proximas_valor(valor.into());
     ct.set_mais(if n < todas { format!("Mostrar mais ({})", todas - n) } else { String::new() }.into());
-    ct.set_total_proximas_valor(total.to_string().into());
     ct.set_blocos(modelo(Vec::new()));
-    let vazio = match (semanas.is_empty(), vista(d), d.contas.is_empty()) {
+    let vazio = match (grupos.is_empty(), total.is_some(), d.contas.is_empty() && d.receb.is_empty()) {
         (false, ..) => "",
-        (_, _, true) => "Nenhuma conta ainda. Clique em “Lançar conta” para cadastrar a primeira.",
-        (_, 0, _) => "Nenhuma conta neste mês com esses filtros.",
+        (_, _, true) => "Nada lançado ainda. Clique em “Entrada” ou em “Saída” para começar.",
+        (_, false, _) => "Nenhum lançamento neste mês com esses filtros.",
         _ => "Nenhuma conta em aberto com esses filtros.",
     };
     ct.set_vazio(vazio.into());
@@ -917,7 +1041,7 @@ pub(super) fn mostrar_painel(ui: &Principal, e: &AppEstado) {
     ct.set_painel_prazo(if c.paga { String::new() } else { prazo_txt }.into());
     ct.set_painel_urgente(urgente);
     ct.set_painel_paga(c.paga);
-    ct.set_painel_pago_em(c.paga_em.map_or_else(String::new, |p| data_br(p, "%d/%m/%Y")).into());
+    ct.set_painel_pago_em(c.paga_em.map_or_else(String::new, data_br).into());
     let (nomes, onde): (Vec<String>, Vec<_>) = pagar::lugares(&e.dados, c.banco_id.as_ref(), false).into_iter().unzip();
     ct.set_painel_lugares(opcoes(nomes.into_iter().map(Into::into).collect()));
     ct.set_painel_lugar(indice(&onde, &lugar(c.banco_id.as_ref(), &c.extras)));
@@ -936,15 +1060,21 @@ pub(super) fn mostrar_painel(ui: &Principal, e: &AppEstado) {
 
 /// A barra de várias. O que o filtro escondeu deixa de estar marcado: senão seria pago ou excluído sem ninguém ver.
 fn mostrar_massa(ui: &Principal, d: &Dados, f: &Filtros, (mes, hoje): (AnoMes, NaiveDate)) {
-    let contas: Vec<&Conta> = match vista(d) {
-        0 => do_mes(d, f, mes, hoje).1.into_iter().flat_map(|s| s.contas).collect(),
-        1 => proximas(d, f, hoje).into_iter().flat_map(|s| s.contas).collect(),
-        _ => blocos(d, f, hoje).0.into_iter().flat_map(|b| b.contas).collect(),
+    let contas = |grupos: Vec<Grupo<'_>>| -> Vec<Id> {
+        let linhas = grupos.into_iter().flat_map(|g| g.linhas);
+        linhas.filter_map(|x| if let Mov::Sai(c) = x { (!c.paga).then(|| c.id.clone()) } else { None }).collect()
     };
-    let visiveis: Vec<&Id> = contas.into_iter().filter(|c| !c.paga).map(|c| &c.id).collect();
+    let visiveis: Vec<Id> = match ui.global::<Ct>().get_vista() {
+        0 => contas(do_mes(d, f, mes, hoje).1),
+        1 => contas(proximas(d, f, hoje)),
+        _ => {
+            let todas = blocos(d, f, hoje).0.into_iter().flat_map(|b| b.contas);
+            todas.filter(|c| !c.paga).map(|c| c.id.clone()).collect()
+        }
+    };
     let texto = LISTAS.with(|l| {
         let mut l = l.borrow_mut();
-        l.sel.retain(|id| visiveis.contains(&id));
+        l.sel.retain(|id| visiveis.contains(id));
         let soma: i64 = d.contas.iter().filter(|c| l.sel.contains(&c.id)).map(|c| c.valor.0).sum();
         if l.sel.is_empty() { String::new() } else { format!("{} marcada(s) · {}", l.sel.len(), Centavos(soma)) }
     });
@@ -957,22 +1087,28 @@ fn mostrar_lista(ui: &Principal, e: &AppEstado) {
     let f = filtros(ui);
     mostrar_massa(ui, d, &f, (e.mes, e.hoje));
     mostrar_painel(ui, e);
-    let soma = |l: &[Semana]| l.iter().flat_map(|s| &s.contas).map(|c| c.valor).sum::<Centavos>();
-    match vista(d) {
-        0 => {
-            let (i, grupos) = do_mes(d, &f, e.mes, e.hoje);
-            let do_mes = grupos.get(i..(i + 1).min(grupos.len())).unwrap_or_default();
-            let rotulo =
-                if f.busca.trim().is_empty() { format!("Total de {}", e.rotulo_mes()) } else { "Total".into() };
-            return mostrar_linhas(ui, e, &grupos, (&rotulo, soma(do_mes)));
-        }
-        1 => {
-            let semanas = proximas(d, &f, e.hoje);
-            return mostrar_linhas(ui, e, &semanas, ("Total em aberto", soma(&semanas)));
-        }
-        _ => {}
+    let vista = ct.get_vista();
+    if vista == 0 {
+        ct.set_totais(modelo(
+            totais(d, &f, e.mes, e.hoje)
+                .into_iter()
+                .map(|(rotulo, v, tom)| Resumo {
+                    rotulo: rotulo.into(),
+                    valor: com_sinal(v).into(),
+                    tom: if v.0 == 0 { 0 } else { tom },
+                    ..Resumo::default()
+                })
+                .collect(),
+        ));
+        return mostrar_linhas(ui, e, &do_mes(d, &f, e.mes, e.hoje).1, None);
+    }
+    if vista == 1 {
+        let grupos = proximas(d, &f, e.hoje);
+        let soma = grupos.iter().flat_map(|g| &g.linhas).map(|x| x.valor()).sum();
+        return mostrar_linhas(ui, e, &grupos, Some(("Total em aberto", soma)));
     }
     ct.set_proximas(modelo(Vec::new()));
+    ct.set_total_proximas(SharedString::new());
     // blocos abertos continuam abertos depois de pagar ou filtrar (pelo id de qualquer parcela)
     let abertos: Vec<SharedString> = ct
         .get_blocos()
@@ -1001,12 +1137,15 @@ fn mostrar_lista(ui: &Principal, e: &AppEstado) {
     ));
     let vazio = match (lista.is_empty(), d.contas.is_empty()) {
         (false, _) => "",
-        (true, true) => "Nenhuma conta ainda. Clique em “Lançar conta” para cadastrar a primeira.",
+        (true, true) => "Nenhuma conta ainda. Clique em “Saída” para lançar a primeira.",
         (true, false) => "Nenhuma conta com esses filtros.",
     };
     ct.set_vazio(vazio.into());
-    let rodape =
-        if quitadas > 0 { format!("{quitadas} conta(s) já quitada(s): veja em “O mês”.") } else { String::new() };
+    let rodape = if quitadas > 0 {
+        format!("{quitadas} conta(s) já quitada(s): veja em “Entradas e saídas”.")
+    } else {
+        String::new()
+    };
     ct.set_rodape(rodape.into());
 }
 
@@ -1025,7 +1164,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     ct.set_valor(SharedString::new());
     ct.set_boleto(SharedString::new());
     ct.set_obs(SharedString::new());
-    ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes), "%d/%m/%Y").into());
+    ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes)).into());
     ct.set_editando(SharedString::new());
 }
 
@@ -1043,7 +1182,7 @@ pub fn preencher_nova(ui: &Principal, e: &AppEstado, desc: &str, cat: Option<&Id
         }
     });
     ct.set_desc(desc.into());
-    ct.set_venc(data_br(e.hoje, "%d/%m/%Y").into());
+    ct.set_venc(data_br(e.hoje).into());
 }
 
 fn limpar_lote(ui: &Principal, e: &AppEstado) {
@@ -1058,7 +1197,7 @@ fn limpar_lote(ui: &Principal, e: &AppEstado) {
     });
     ct.set_l_desc(SharedString::new());
     ct.set_l_valor(SharedString::new());
-    ct.set_l_venc(data_br(data_padrao(d, e.hoje, e.mes), "%d/%m/%Y").into());
+    ct.set_l_venc(data_br(data_padrao(d, e.hoje, e.mes)).into());
     ct.set_l_rep(0);
     ct.set_l_ini("1".into());
     ct.set_l_qtd("12".into());
@@ -1092,8 +1231,7 @@ fn ao_gerar_previa(ui: &Principal, _e: &mut AppEstado) {
         Ok(parcelas) => {
             LISTAS.with(|l| {
                 let mut l = l.borrow_mut();
-                l.previa =
-                    parcelas.into_iter().map(|p| (p.desc, data_br(p.venc, "%d/%m/%Y"), p.valor.numero())).collect();
+                l.previa = parcelas.into_iter().map(|p| (p.desc, data_br(p.venc), p.valor.numero())).collect();
                 l.previa_cat = pegar(&l.cats_form, ct.get_l_cat());
                 l.previa_banco = pegar(&l.bancos_form, ct.get_l_banco());
             });
@@ -1221,7 +1359,7 @@ fn ao_colar_boleto(ui: &Principal, e: &mut AppEstado) {
     }
     let venc = b.venc.as_deref().and_then(ler_data);
     if let Some(v) = venc {
-        ct.set_venc(data_br(v, "%d/%m/%Y").into());
+        ct.set_venc(data_br(v).into());
     }
     if ct.get_obs().trim().is_empty() {
         ct.set_obs(format!("Boleto: {}", txt.chars().filter(char::is_ascii_digit).collect::<String>()).into());
@@ -1239,7 +1377,7 @@ pub(super) fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     mostrar(ui, e);
     ct.set_desc(c.desc.as_str().into());
     ct.set_valor(c.valor.numero().into());
-    ct.set_venc(data_br(c.venc, "%d/%m/%Y").into());
+    ct.set_venc(data_br(c.venc).into());
     ct.set_obs(c.obs.as_deref().unwrap_or("").into());
     ct.set_boleto(SharedString::new());
     LISTAS.with(|l| {
@@ -1377,7 +1515,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             }
         }
     };
-    let (fraca_vista, est_vista) = (ui.as_weak(), estado.clone());
     ct.on_filtrar(com(|ui, e| {
         LISTAS.with(|l| l.borrow_mut().lim = 0);
         mostrar_lista(ui, e);
@@ -1423,19 +1560,10 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             pagar::ao_pagar(&ui, &est, Id(id.to_string()));
         }
     });
-    ct.on_mudar_vista(move |i| {
-        if let Some(ui) = fraca_vista.upgrade() {
-            let mut e = est_vista.borrow_mut();
-            e.dados.cfg.extras.insert(
-                "vistaContas".into(),
-                Value::from(["mes", "proximas", "agrupadas"][usize::try_from(i).unwrap_or(0).min(2)]),
-            );
-            LISTAS.with(|l| l.borrow_mut().lim = 0);
-            gravar(&ui, &mut e);
-        }
-    });
     ligar_massa(ui, estado);
     ct.on_abrir(com_id(|ui, e, id| {
+        // um painel por vez: o de uma entrada fecha
+        ui.global::<crate::Rb>().set_painel_id(SharedString::new());
         ui.global::<Ct>().set_painel_id(id.as_str().into());
         mostrar_painel(ui, e);
     }));
@@ -1615,18 +1743,6 @@ mod testes {
     }
 
     #[test]
-    fn cards_do_mes() {
-        let mut c = conta("1", "Escola", 100_000, "2026-12-20", false);
-        paga_por(&mut c, 90_000, "Desconto à vista", "2026-12-14");
-        let dados = Dados { contas: vec![c, conta("2", "Luz", 20_000, "2026-12-02", false)], ..Dados::default() };
-        let k = cards(&dados, AnoMes::new(2026, 12), d("2026-12-15"));
-        assert_eq!(k[0].1, "R$\u{a0}200,00");
-        assert_eq!(k[1].2, "2 conta(s)");
-        assert_eq!(k[3].1, "1", "Luz vencida");
-        assert_eq!(k[4].1, "R$\u{a0}100,00");
-    }
-
-    #[test]
     fn lote_previa_e_criacao() {
         let p = previa_lote("Geladeira", "150,00", "10/01/2027", 0, "5", "24").unwrap();
         assert_eq!(p.len(), 20, "da 5ª à 24ª");
@@ -1679,7 +1795,7 @@ mod testes {
             ..Dados::default()
         };
         let s = proximas(&dados, &Filtros { situacao: Situacao::Vencida, ..Filtros::default() }, d("2026-12-15"));
-        let t: Vec<(&str, usize)> = s.iter().map(|x| (x.titulo.as_str(), x.contas.len())).collect();
+        let t: Vec<(&str, usize)> = s.iter().map(|x| (x.titulo.as_str(), x.linhas.len())).collect();
         assert_eq!(
             t,
             [
@@ -1764,7 +1880,7 @@ mod testes {
         };
         let (hoje, f) = (dia("2026-12-15"), Filtros::default());
         let nomes = |m: AnoMes, f: &Filtros| -> Vec<Vec<String>> {
-            do_mes(&d, f, m, hoje).1.iter().map(|s| s.contas.iter().map(|c| c.desc.clone()).collect()).collect()
+            do_mes(&d, f, m, hoje).1.iter().map(|g| g.linhas.iter().map(|x| x.desc().to_owned()).collect()).collect()
         };
         let dez = AnoMes::de(hoje);
         assert_eq!(nomes(dez, &f), [vec!["atrasada"], vec!["paga", "logo", "aberta"], vec!["de novembro"]]);
@@ -1776,5 +1892,45 @@ mod testes {
         assert_eq!(nomes(dez.somar(1), &Filtros { busca: "nov".into(), ..f }), [vec!["de novembro"]]);
         let cor = |i: usize| situacao(&d.contas[i], hoje, 3);
         assert_eq!([cor(0), cor(1), cor(2), cor(4)], [2, 0, 1, 3], "atrasada, aberta, paga e perto de vencer");
+    }
+    #[test]
+    fn entradas_e_saidas_numa_lista_so() {
+        let hoje = d("2026-12-15");
+        let mut d = Dados {
+            contas: vec![
+                conta("1", "Luz", 20_000, "2026-12-20", false),
+                conta("2", "Água", 5_000, "2026-12-05", true),
+                conta("3", "Net", 9_000, "2027-01-05", false),
+            ],
+            ..Dados::default()
+        };
+        d.receb = serde_json::from_value(serde_json::json!([
+            { "id": "a", "desc": "Salário", "origem": "Emprego", "valor": 300_000, "data": "2026-12-10",
+              "recebido": true, "bancoId": "b" },
+            { "id": "b", "origem": "PIX", "valor": 1_000, "data": "2026-12-28" },
+            { "id": "c", "desc": "Batom", "valor": 700, "data": "2026-12-11", "comissao": true },
+            { "id": "d", "desc": "Aluguel", "valor": 50_000, "data": "2026-11-10" }
+        ]))
+        .unwrap();
+        let m = AnoMes::new(2026, 12);
+        let nomes = |f: &Filtros| -> Vec<Vec<String>> {
+            do_mes(&d, f, m, hoje).1.iter().map(|g| g.linhas.iter().map(|x| x.desc().to_owned()).collect()).collect()
+        };
+        let so = |situacao| Filtros { situacao, ..Filtros::default() };
+        assert_eq!(nomes(&Filtros::default()), [vec!["Aluguel"], vec!["Água", "Salário", "Luz", "PIX"]], "por data");
+        assert_eq!(nomes(&so(Situacao::Entradas)), [vec!["Aluguel"], vec!["Salário", "PIX"]]);
+        assert_eq!(nomes(&so(Situacao::APagar)), [vec!["Luz"]]);
+        assert_eq!(nomes(&so(Situacao::Paga)), [vec!["Água"]]);
+        assert_eq!(nomes(&Filtros { busca: "emprego".into(), ..Filtros::default() }), [vec!["Salário"]]);
+        assert_eq!(nomes(&Filtros { banco: Escolha::Um(Id("b".into())), ..Filtros::default() }), [vec!["Salário"]]);
+        // o botão da situação não muda os totais, e as comissões ficam à parte
+        let t: Vec<i64> = totais(&d, &so(Situacao::Paga), m, hoje).iter().map(|x| x.1.0).collect();
+        assert_eq!(t, [300_000, 1_000, -5_000, -20_000, 700]);
+        assert_eq!(
+            (com_sinal(Centavos(100)), com_sinal(Centavos(-100))),
+            ("+R$\u{a0}1,00".into(), "-R$\u{a0}1,00".into())
+        );
+        let l = linha_entrada(&d, &d.receb[3], hoje);
+        assert_eq!((l.sit, l.sit_texto.as_str(), l.prazo.as_str()), (2, "Em atraso", "Prevista há 35 dias"));
     }
 }

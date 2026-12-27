@@ -1,7 +1,7 @@
 //! Peças que as telas de lançamentos (contas a pagar, a receber…) usam igual.
 
 use chrono::{Datelike, NaiveDate};
-use fc_core::data::{AnoMes, data_br, dia_no_mes};
+use fc_core::data::{AnoMes, dia_no_mes};
 use fc_core::entidades::{Dados, Extras};
 use fc_core::id::Id;
 use fc_core::regras::pagamento::{Lugar, lugar};
@@ -10,28 +10,17 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use crate::estado::{AppEstado, Estado};
 use crate::{Principal, servicos};
 
-thread_local! {
-    /// A opção "Formato da data" (`cfg.fmtData`); quem muda é `usar_formato`, a cada atualização da tela.
-    static FORMATO: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
-}
+pub use fc_core::data::data_br as dia;
 
-pub fn usar_formato(x: &Extras) {
-    let novo = x.get("fmtData").and_then(serde_json::Value::as_str).unwrap_or_default();
-    FORMATO.with_borrow_mut(|f| novo.clone_into(f));
-}
-
-/// Uma data para ler num texto, no formato escolhido. Os campos de digitar usam sempre dd/mm/aaaa.
-pub fn dia(d: NaiveDate) -> String {
-    FORMATO.with_borrow(|f| data_br(d, f))
+/// "DOMINGO, 27/12/2026".
+pub fn dia_da_semana(d: NaiveDate) -> String {
+    const SEMANA: [&str; 7] =
+        ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"];
+    format!("{}, {}", SEMANA[d.weekday().num_days_from_monday() as usize], dia(d)).to_uppercase()
 }
 
 pub fn dia_e_hora(d: &chrono::DateTime<chrono::Local>) -> String {
     format!("{} às {}", dia(d.date_naive()), d.format("%H:%M"))
-}
-
-/// Como `dia`, para as colunas e listas estreitas: no formato por extenso, o mês sai abreviado.
-pub fn dia_curto(d: NaiveDate) -> String {
-    FORMATO.with_borrow(|f| data_br(d, if f == "longa" { "curta" } else { f }))
 }
 
 pub fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -349,15 +338,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn as_datas_seguem_o_formato_escolhido() {
-        let d = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
-        let mut x = Extras::new();
-        assert_eq!(dia(d), "21/12/2026");
-        x.insert("fmtData".into(), "longa".into());
-        usar_formato(&x);
-        assert_eq!((dia(d).as_str(), dia_curto(d).as_str()), ("21 de dezembro de 2026", "21/dez/2026"));
-        usar_formato(&Extras::new());
-        assert_eq!(dia(d), "21/12/2026");
+    fn a_data_do_topo() {
+        assert_eq!(dia_da_semana(NaiveDate::from_ymd_opt(2026, 12, 27).unwrap()), "DOMINGO, 27/12/2026");
+        assert_eq!(dia_da_semana(NaiveDate::from_ymd_opt(2027, 1, 2).unwrap()), "SÁBADO, 02/01/2027");
     }
 
     #[test]

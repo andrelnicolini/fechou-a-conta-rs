@@ -1,0 +1,436 @@
+// Tela "Meu Movimento": as entradas e as saídas do mês numa lista só, as próximas contas e as contas agrupadas. A lógica
+// fica em src/telas/contas.rs (a lista e as contas) e em src/telas/receb.rs (as entradas).
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Campo, Dinheiro, Segmento, Marcar, Moldura, Sit, Etiqueta, CampoData } from "../comum.slint";
+import { Ct, BlocoConta, Painel, Dica, Acao, Chip, Prazo, Linha, PainelLado } from "contas.slint";
+import { Rb, PainelEntrada } from "receb.slint";
+
+// Etiqueta da situação com o prazo ("Venceu há 3 dias"): ao lado quando a janela é larga, senão embaixo.
+component Situacao inherits VerticalLayout {
+    in property <int> sit;
+    in property <string> texto: Sit.conta(root.sit);
+    in property <string> prazo;
+    in property <bool> urgente;
+    property <bool> ao-lado: Tema.largura-tela >= 1130px && Ct.painel-id == "" && Rb.painel-id == "";
+    alignment: center;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Etiqueta { texto: root.texto; cor: Sit.cor(root.sit); }
+        if root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
+    }
+    if !root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
+}
+
+// os botões de uma linha, por cima dela, só com o mouse em cima
+component Botoes inherits Rectangle {
+    in property <bool> a-mostra;
+    width: fila.preferred-width + 8px;
+    border-radius: Tema.raio;
+    background: Tema.superficie;
+    opacity: root.a-mostra ? 1 : 0;
+    animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
+    fila := HorizontalLayout { alignment: end; spacing: 2px; @children }
+}
+
+component Bloco inherits Rectangle {
+    in-out property <BlocoConta> b;
+    callback alternar();
+    border-width: 1px;
+    // com o painel ao lado aberto, os botões ficam só nele
+    in property <bool> acoes;
+    property <bool> escolhida: root.b.unica && Ct.painel-id == root.b.id;
+    border-color: root.escolhida ? Tema.destaque : Tema.borda;
+    border-radius: Tema.raio;
+    background: root.escolhida ? Tema.destaque.with-alpha(0.10) : toque.has-hover ? Tema.destaque.with-alpha(0.06) : Tema.superficie;
+    animate background { duration: Tema.menos-anim ? 0ms : 120ms; }
+    VerticalLayout {
+        // o conteúdo fica dentro da área de toque: assim ela continua "com o mouse em cima" sobre os botões
+        toque := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if root.b.unica { Ct.abrir(root.b.id); } else { root.alternar(); }
+            }
+            Linha {
+                padding: 3px;
+                padding-left: 14px;
+                padding-right: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 2.6; min-width: 0; preferred-width: 0;
+                    spacing: 1px;
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if root.b.unica: Marcar {
+                            width: 20px;
+                            checked: root.b.marcada;
+                            descricao: "Marcar " + root.b.nome;
+                            toggled => { Ct.marcar(root.b.id, self.checked); }
+                        }
+                        if !root.b.unica: Path {
+                            width: 10px;
+                            height: 10px;
+                            y: (parent.height - self.height) / 2;
+                            fill: Tema.texto;
+                            viewbox-width: 10;
+                            viewbox-height: 10;
+                            // triângulo para a direita (fechado) ou para baixo (aberto)
+                            commands: root.b.aberto ? "M 0 2 L 10 2 L 5 9 Z" : "M 2 0 L 9 5 L 2 10 Z";
+                        }
+                        TextoIcone { txt: root.b.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; vertical-alignment: center; }
+                    }
+                    HorizontalLayout { alignment: start; Chip { texto: root.b.cat; cor: root.b.cat-cor; } }
+                }
+                if Ct.ver-info: VerticalLayout {
+                    horizontal-stretch: 3; min-width: 0; preferred-width: 0;
+                    alignment: center;
+                    spacing: 4px;
+                    if !root.b.unica: Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Tema.borda;
+                        Rectangle { x: 0; width: parent.width * root.b.progresso; border-radius: 3px; background: Tema.positivo; }
+                    }
+                    TextoIcone { txt: root.b.info; color: Tema.apagado; wrap: word-wrap; }
+                }
+                if Ct.ver-prazo: Situacao { horizontal-stretch: 1.7; min-width: 0; preferred-width: 0; sit: root.b.sit; prazo: root.b.prazo; urgente: root.b.urgente; }
+                VerticalLayout {
+                    horizontal-stretch: 1.3; min-width: Tema.tamanho * 8; preferred-width: 0;
+                    alignment: center;
+                    valor-b := Dinheiro { valor: root.b.valor; font-weight: 700; color: Tema.negativo; }
+                    if root.b.detalhe != "": TextoIcone { txt: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
+                }
+            }
+            if root.acoes: Botoes {
+                // antes da coluna do valor, que continua à vista
+                x: parent.width - self.width - Tema.tamanho * 11;
+                y: 2px;
+                height: parent.height - 4px;
+                a-mostra: toque.has-hover;
+                Acao { texto: "✅ Pagar"; descricao: "Pagar " + root.b.nome; clicked => { Ct.pagar(root.b.id); } }
+                if root.b.unica && root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.b.nome; clicked => { Ct.editar(root.b.id); } }
+                if root.b.unica && root.b.editavel: Acao { texto: "📋"; descricao: "Copiar " + root.b.nome + " para o próximo mês"; clicked => { Ct.duplicar(root.b.id); } }
+                if root.b.unica: Acao { texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Ct.excluir(root.b.id); } }
+            }
+        }
+        if root.b.aberto: VerticalLayout {
+            padding-left: 40px;
+            padding-right: 14px;
+            padding-bottom: 8px;
+            for p in root.b.parcelas: Rectangle {
+                Moldura { sobre: linha-toque.has-hover; escolhida: Ct.painel-id == p.id; faixa: Sit.cor(p.sit); }
+                linha-toque := TouchArea { mouse-cursor: pointer; clicked => { Ct.abrir(p.id); }
+                Linha {
+                    padding-top: Tema.linha;
+                    padding-bottom: Tema.linha;
+                    Marcar {
+                        width: 20px;
+                        checked: p.marcada;
+                        descricao: "Marcar " + p.rotulo;
+                        toggled => { Ct.marcar(p.id, self.checked); }
+                    }
+                    TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: p.rotulo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                    TextoIcone { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; txt: p.venc; color: Tema.apagado; vertical-alignment: center; }
+                    Situacao { horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; sit: p.sit; }
+                    VerticalLayout {
+                        horizontal-stretch: 1.5; min-width: Tema.tamanho * 8; preferred-width: 0;
+                        alignment: center;
+                        valor-p := Dinheiro { valor: p.valor; font-weight: 700; color: Tema.negativo; }
+                    }
+                }
+                if root.acoes: Botoes {
+                    // antes da coluna do valor, que continua à vista
+                    x: parent.width - self.width - Tema.tamanho * 11;
+                    y: 2px;
+                    height: parent.height - 4px;
+                    a-mostra: linha-toque.has-hover;
+                    Acao { texto: "✅ Pagar"; descricao: "Pagar " + p.rotulo; clicked => { Ct.pagar(p.id); } }
+                    if root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + p.rotulo; clicked => { Ct.editar(p.id); } }
+                    Acao { texto: "🗑️"; descricao: "Excluir " + p.rotulo; clicked => { Ct.excluir(p.id); } }
+                }
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: 0;
+        width: 4px;
+        border-top-left-radius: Tema.raio;
+        border-bottom-left-radius: Tema.raio;
+        background: Sit.cor(root.b.sit);
+    }
+}
+
+component Proximas inherits VerticalLayout {
+    // com o painel ao lado aberto, os botões ficam só nele
+    in property <bool> acoes;
+    spacing: 0;
+    Linha {
+        padding-bottom: 6px;
+        Rectangle { width: 20px; }
+        Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+    }
+    for l in Ct.proximas: Rectangle {
+        if l.titulo == "": Moldura { sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
+        linha-toque := TouchArea {
+            mouse-cursor: l.titulo == "" ? pointer : default;
+            clicked => {
+                if l.titulo != "" { return; }
+                if l.entrada { Rb.abrir(l.id); } else { Ct.abrir(l.id); }
+            }
+        VerticalLayout {
+            if l.titulo != "": Linha {
+                padding-top: 12px;
+                padding-bottom: 4px;
+                TextoIcone { horizontal-stretch: 1; txt: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
+                if l.valor != "": Dinheiro { valor: l.valor; font-weight: 700; }
+            }
+            if l.titulo == "": Linha {
+                padding-top: Tema.linha;
+                padding-bottom: Tema.linha;
+                Rectangle {
+                    width: 20px;
+                    if l.sit != 1 && !l.entrada: Marcar {
+                        width: 20px;
+                        height: 100%;
+                        checked: l.marcada;
+                        descricao: "Marcar " + l.desc;
+                        toggled => { Ct.marcar(l.id, self.checked); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 2.1; min-width: 0; preferred-width: 0;
+                    alignment: center;
+                    // sem preferred-width: 0 no próprio texto, que tira o ícone da primeira linha
+                    TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
+                }
+                HorizontalLayout {
+                    horizontal-stretch: 1.8; min-width: 0; preferred-width: 0;
+                    alignment: start;
+                    VerticalLayout { alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
+                }
+                TextoIcone { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; txt: l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                TextoIcone { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
+                Situacao { horizontal-stretch: 2; min-width: 0; preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente; }
+                VerticalLayout {
+                    horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0;
+                    alignment: center;
+                    valor-l := Dinheiro { valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : l.sit == 1 ? Tema.texto : Tema.negativo; }
+                }
+            }
+        }
+        if root.acoes && l.titulo == "": Botoes {
+            // antes da coluna do valor, que continua à vista
+            x: parent.width - self.width - Tema.tamanho * 11;
+            y: 2px;
+            height: parent.height - 4px;
+            a-mostra: linha-toque.has-hover;
+            Acao {
+                texto: l.sit == 1 ? "↩️ Desfazer" : l.entrada ? "✅ Recebi" : "✅ Pagar";
+                descricao: (l.sit == 1 ? "Desfazer " : l.entrada ? "Marcar como recebida: " : "Pagar ") + l.desc;
+                clicked => { if l.entrada { Rb.receber(l.id); } else { Ct.pagar(l.id); } }
+            }
+            if l.editavel: Acao { texto: "✏️"; descricao: "Editar " + l.desc; clicked => { if l.entrada { Rb.editar(l.id); } else { Ct.editar(l.id); } } }
+            if l.editavel: Acao { texto: "📋"; descricao: "Copiar " + l.desc + " para o próximo mês"; clicked => { if l.entrada { Rb.duplicar(l.id); } else { Ct.duplicar(l.id); } } }
+            Acao { texto: "🗑️"; descricao: "Excluir " + l.desc; clicked => { if l.entrada { Rb.excluir(l.id); } else { Ct.excluir(l.id); } } }
+        }
+        }
+    }
+    if Ct.total-proximas != "": Linha {
+        padding-top: 10px;
+        TextoIcone { horizontal-stretch: 1; txt: Ct.total-proximas; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+        Dinheiro { valor: Ct.total-proximas-valor; font-weight: 700; }
+    }
+}
+
+component CampoBusca inherits LineEdit {
+    text <=> Ct.busca;
+    placeholder-text: "Buscar em todos os meses…";
+    edited => { Ct.filtrar(); }
+}
+
+component Filtros inherits HorizontalLayout {
+    spacing: 12px;
+    ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
+    ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
+}
+
+// entrou, falta receber, saiu, falta pagar: sempre à vista, embaixo da lista
+component Totais inherits Rectangle {
+    background: Tema.superficie;
+    Rectangle { y: 0; height: 1px; background: Tema.borda; }
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 14px;
+        for r in Ct.totais: VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            TextoIcone { txt: r.rotulo; color: Tema.apagado; wrap: word-wrap; }
+            Dinheiro { valor: r.valor; horizontal-alignment: left; font-size: Tema.tamanho * 1.25; font-weight: 700; color: r.tom == 1 ? Tema.positivo : r.tom == 2 ? Tema.negativo : Tema.texto; }
+        }
+    }
+}
+
+export component TelaMovimento inherits Rectangle {
+    in property <string> vis;
+    property <bool> com-painel: Ct.painel-id != "" || Rb.painel-id != "";
+    // o painel ao lado empurra a lista (o recuoPaineis do original)
+    property <length> largura-painel: min(380px, root.width * 0.4);
+    rolagem := ScrollView {
+        width: root.com-painel ? root.width - root.largura-painel : root.width;
+        x: 0;
+        y: 0;
+        height: root.height - (Ct.vista == 0 ? totais.height : 0px);
+        VerticalLayout {
+            padding: 28px;
+            padding-top: 14px;
+            // a barra de várias flutua embaixo: sobra espaço para ela não cobrir a última linha
+            padding-bottom: Ct.massa != "" ? 96px : 28px;
+            spacing: 16px;
+            alignment: start;
+
+            if Rb.repetidas != "" && Ct.vista == 0: Painel {
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+                    TextoIcone { horizontal-stretch: 1; txt: "🔁 " + Rb.repetidas + ". Não deve contar no mês."; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
+                    Botao { texto: "Conferir"; primario: true; clicked => { Rb.conferir-repetidas(); } }
+                }
+            }
+
+            Painel {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    // com o painel ao lado aberto não cabe tudo numa linha: a busca sobe para uma linha própria
+                    if !root.com-painel: Linha {
+                        CampoBusca { horizontal-stretch: 2; }
+                        Filtros { horizontal-stretch: 3; }
+                    }
+                    if root.com-painel: VerticalLayout {
+                        spacing: 10px;
+                        CampoBusca { }
+                        Filtros { }
+                    }
+                    if Ct.vista != 1: Segmento {
+                        // nas agrupadas só aparece o que falta pagar
+                        opcoes: Ct.vista == 0 ? ["Tudo", "Entradas", "A pagar", "Pagas"] : ["Todas", "A vencer", "Em atraso"];
+                        atual: Ct.f-status;
+                        escolher(i) => { Ct.f-status = i; Ct.filtrar(); }
+                    }
+                    if Ct.vista == 0: Dica { txt: "A busca procura em todos os meses. Clique numa linha para ver tudo dela ou corrigir a data e o banco do que já foi pago ou recebido."; }
+                    if Ct.vista == 2: Dica { txt: "Contas em aberto, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as que faltam pagar."; }
+                    if Ct.vista != 2: Proximas { acoes: !root.com-painel; }
+                    VerticalLayout {
+                        spacing: 3px;
+                        for b[i] in Ct.blocos: Bloco {
+                            b: b;
+                            acoes: !root.com-painel;
+                            alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
+                        }
+                    }
+                    if Ct.mais != "": Botao { texto: Ct.mais; clicked => { Ct.mostrar-mais(); } }
+                    if Ct.vazio != "": TextoIcone { txt: Ct.vazio; color: Tema.apagado; horizontal-alignment: center; wrap: word-wrap; }
+                    if Ct.rodape != "": Dica { txt: Ct.rodape; }
+                }
+            }
+        }
+    }
+
+    totais := Totais {
+        visible: Ct.vista == 0;
+        x: 0;
+        y: root.height - self.height;
+        width: rolagem.width;
+        height: self.preferred-height;
+    }
+
+    if Rb.painel-id != "": PainelEntrada {
+        x: root.width - self.width;
+        width: root.largura-painel;
+        height: root.height;
+    }
+
+    if Ct.painel-id != "": PainelLado {
+        tipo: Ct.painel-tipo;
+        titulo: Ct.painel-titulo;
+        valor: Ct.painel-valor;
+        sit: Ct.painel-sit;
+        sit-cor: Ct.painel-paga ? Tema.positivo : Ct.painel-urgente ? Tema.negativo : Tema.texto;
+        prazo: Ct.painel-prazo;
+        urgente: Ct.painel-urgente;
+        linhas: Ct.painel-linhas;
+        principal-texto: Ct.painel-paga ? "↩️ Desfazer pagamento" : "✅ Pagar";
+        editavel: Ct.painel-editavel;
+        duplicavel: Ct.painel-editavel;
+        principal => { Ct.pagar(Ct.painel-id); }
+        editar => { Ct.editar(Ct.painel-id); }
+        duplicar => { Ct.duplicar(Ct.painel-id); }
+        excluir => { Ct.excluir(Ct.painel-id); }
+        fechar => { Ct.fechar-painel(); }
+        x: root.width - self.width;
+        width: root.largura-painel;
+        height: root.height;
+        if Ct.painel-paga: Botao { texto: "🔁 Foi para outra conta minha"; clicked => { Ct.transferencia(Ct.painel-id); } }
+        for a in Ct.painel-arquivos: Botao { texto: "📎 Abrir " + a.valor; clicked => { Ct.abrir-arquivo(a.rotulo); } }
+        if Ct.painel-paga: VerticalLayout {
+            spacing: 10px;
+            Campo {
+                rotulo: "Pago em";
+                CampoData {
+                    text <=> Ct.painel-pago-em;
+                    // data completa já vale, sem precisar sair do campo
+                    mudou => { if self.text.character-count == 10 { Ct.mudar-pago-em(); } }
+                    saiu => { Ct.mudar-pago-em(); }
+                }
+            }
+            Campo {
+                rotulo: "De onde saiu o dinheiro";
+                ComboBox { min-width: 0; model: Ct.painel-lugares; current-index <=> Ct.painel-lugar; selected => { Ct.mudar-lugar(); } }
+            }
+        }
+    }
+
+    if Ct.massa != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: rolagem.height - self.height - 18px;
+        width: min(barra.preferred-width, parent.width - 32px);
+        height: barra.preferred-height;
+        border-radius: Tema.raio;
+        background: Tema.superficie;
+        border-width: 1px;
+        border-color: Tema.borda;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #0006;
+        barra := HorizontalLayout {
+            padding: 10px;
+            spacing: 8px;
+            TextoIcone { txt: Ct.massa; color: Tema.texto; font-weight: 700; vertical-alignment: center; }
+            Botao { texto: "✅ Pagar"; primario: true; clicked => { Ct.massa-pagar(); } }
+            ComboBox {
+                min-width: 200px;
+                model: Ct.cats-massa;
+                current-index: 0;
+                // o item 0 é só o rótulo "Mudar categoria…"
+                selected => {
+                    if self.current-index > 0 { Ct.massa-cat(self.current-index); }
+                    self.current-index = 0;
+                }
+            }
+            Botao { texto: "📋 Copiar para o próximo mês"; clicked => { Ct.massa-duplicar(); } }
+            Botao { texto: "🗑️ Excluir"; clicked => { Ct.massa-excluir(); } }
+            Botao { texto: "Desmarcar"; clicked => { Ct.massa-limpar(); } }
+        }
+    }
+}

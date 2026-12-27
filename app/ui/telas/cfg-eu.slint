@@ -72,8 +72,8 @@ export component Avatar inherits Rectangle {
     clip: true;
     background: Tema.borda;
     if root.tem-foto: Image { width: root.lado; height: root.lado; source: root.foto; image-fit: cover; }
-    if !root.tem-foto && root.emoji == "": Icone { emoji: "👤"; lado: root.lado * 0.6; cor: Tema.apagado; }
-    if !root.tem-foto && root.emoji != "" && Icones.nome(root.emoji) != "": Icone { emoji: root.emoji; lado: root.lado * 0.62; cor: Tema.texto; }
+    if !root.tem-foto && root.emoji == "": Icone { emoji: "👤"; lado: root.lado * 0.6; }
+    if !root.tem-foto && root.emoji != "" && Icones.nome(root.emoji) != "": Icone { emoji: root.emoji; lado: root.lado * 0.62; }
     // emoji sem desenho, escolhido em versões antigas
     if !root.tem-foto && root.emoji != "" && Icones.nome(root.emoji) == "": Text {
         text: root.emoji;
@@ -170,7 +170,7 @@ export component SecaoEu inherits VerticalLayout {
     }
     Bloco {
         titulo: "🖼️ Foto ou avatar";
-        Dica { txt: "Aparece ao lado da saudação no Dashboard."; }
+        Dica { txt: "Aparece no alto de todas as telas, ao lado do bem-vindo."; }
         HorizontalLayout {
             spacing: 16px;
             Avatar { lado: 72px; emoji: CfEu.avatar-emoji; foto: CfEu.avatar-foto; tem-foto: CfEu.tem-foto; }
@@ -206,7 +206,7 @@ export component SecaoEu inherits VerticalLayout {
         }
         HorizontalLayout {
             spacing: 12px;
-            CampoEu { rotulo: CfEu.pj ? "Nome fantasia (aparece na saudação)" : "Apelido (aparece na saudação)"; chave: "apelido"; dica: "Ex.: André"; valor <=> CfEu.apelido; }
+            CampoEu { rotulo: CfEu.pj ? "Nome fantasia (aparece no bem-vindo)" : "Apelido (aparece no bem-vindo)"; chave: "apelido"; dica: "Ex.: André"; valor <=> CfEu.apelido; }
             CampoEu { rotulo: CfEu.pj ? "CNPJ" : "CPF"; chave: "doc"; valor <=> CfEu.doc; }
         }
         HorizontalLayout {

@@ -55,10 +55,10 @@ impl Cad {
                 "Clique no ícone para escolher outro. Com orçamento, o Dashboard mostra quanto já foi gasto e avisa a partir de 80%."
             }
             Self::Bancos => {
-                "O saldo atual parte do último saldo digitado (o inicial ou o de Saldos do mês) e soma o que entrou e saiu depois. Os saldos ficam em Bancos › Meus bancos."
+                "O saldo atual parte do último saldo digitado (o inicial ou o de Saldos do mês) e soma o que entrou e saiu depois. Os saldos ficam em Meus Bancos › Contas."
             }
             Self::Cartoes => {
-                "Ao mudar os dias ou o nome, as faturas ainda não pagas acompanham. As compras ficam em Minhas contas › Nova compra no cartão."
+                "Ao mudar os dias ou o nome, as faturas ainda não pagas acompanham. As compras ficam em Meus Bancos › Cartões."
             }
             Self::Pix => "Cadastro só para controle: o app não faz pagamentos.",
             Self::Fornecedores => "Quem você paga (pintor, diarista, aluguel…), com o banco à mão na hora de pagar.",
@@ -66,7 +66,7 @@ impl Cad {
                 "As notas fiscais reconhecem a loja pelo CNPJ e já entram com esta categoria. Lojas novas das notas aparecem aqui sozinhas."
             }
             Self::Aplicacoes => {
-                "Mudou o saldo aqui? A diferença entra no histórico como rendimento de hoje e a conta do banco não muda. Aportes e resgates, que saem e voltam para a conta, ficam em Bancos › Aplicações."
+                "Mudou o saldo aqui? A diferença entra no histórico como rendimento de hoje e a conta do banco não muda. Aportes e resgates, que saem e voltam para a conta, ficam em Meus Bancos › Aplicações."
             }
             Self::Fontes => {
                 "Renomear atualiza todas as entradas da fonte. Com um dia de lembrete, o Dashboard avisa enquanto a entrada do mês não for lançada."
@@ -291,7 +291,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                         o(&b.agencia),
                         o(&b.conta),
                         valor(Some(b.saldo_inicial)),
-                        txt(b.data_saldo.map_or_default(|x| data_br(x, "%d/%m/%Y"))),
+                        txt(b.data_saldo.map_or_default(data_br)),
                     ],
                 )
             })
@@ -386,7 +386,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                     txt(&a.nome),
                     entre(&aplic::TIPOS.map(aplic::rotulo), a.tipo.as_deref().map(aplic::rotulo)),
                     banco_cel(d, a.banco_id.as_ref()),
-                    txt(a.abertura().map_or_default(|x| data_br(x, "%d/%m/%Y"))),
+                    txt(a.abertura().map_or_default(data_br)),
                     valor(a.meta),
                     txt(a.prazo.map_or_default(|p| format!("{:02}/{}", p.mes, p.ano))),
                     valor(Some(aplic::saldo(a))),

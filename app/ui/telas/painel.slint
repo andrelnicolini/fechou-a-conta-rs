@@ -1,25 +1,13 @@
-// Tela "Dashboard" (renderPainel2, notebook): saudação, abas Resumo/Detalhes, avisos, indicadores, números e
-// gráficos. Os quadros escondidos em Configurações › Dashboard não aparecem (Pn.ver e Pn.detalhes).
+// Tela "Dashboard" (renderPainel2, notebook): um só desenho, sem opções. Avisos, quanto tenho e com quanto fecho o mês,
+// próximos vencimentos e gráficos.
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Cortina, Marcar, Resumo, Segmento, Dinheiro } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
-import { Avatar } from "cfg-eu.slint";
 
 // acao: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
 export struct AvisoPn { icone: string, texto: string, botao: string, acao: string }
-// tom: 1 bom, -1 ruim, 0 neutro
-export struct Tile {
-    rot: string,
-    valor: string,
-    dinheiro: bool,
-    neg: bool,
-    var: string,
-    tom: int,
-    extra: string,
-    extra-tom: int,
-}
 // pos: fração (0 = topo ou esquerda, 1 = base ou direita)
 export struct Marca { pos: float, texto: string }
 export struct Ponto { x: float, y: float }
@@ -31,22 +19,9 @@ export struct Coluna { rot: string, e: float, s: float, atual: bool, tip: string
 export struct Prox { data: string, texto: string, valor: string, neg: bool, sit: string, tom: int }
 // tom: 2 estourou, 1 acima de 80%, 0 normal
 export struct Orc { nome: string, txt: string, frac: float, tom: int }
-// uma linha do "Organizar o Dashboard"
-export struct ItemBloco { k: string, nome: string, ver: bool }
-export struct VerPn { alertas: bool, bi: bool, cards: bool, fluxo: bool, proximos: bool, medidor: bool, meses: bool }
-
 export global Pn {
-    in property <string> ola;
-    in property <string> avatar-emoji;
-    in property <image> avatar-foto;
-    in property <bool> tem-foto;
-    in property <string> hoje;
-    in-out property <int> aba;
     in-out property <bool> avisos-abertos;
-    in property <VerPn> ver;
-    in property <[string]> detalhes;
     in property <[AvisoPn]> avisos;
-    in property <[Tile]> tiles;
     in property <[Resumo]> cards;
     in property <string> fluxo-cmd;
     in property <[Marca]> fluxo-eixo;
@@ -69,19 +44,12 @@ export global Pn {
     in property <[Marca]> meses-eixo;
     in property <[Barra]> categorias;
     in property <[Barra]> fontes;
-    in property <[Barra]> maiores;
-    in property <[Barra]> lojas;
     in property <[Orc]> orcs;
-    in-out property <bool> blocos-aberto;
-    in property <[ItemBloco]> blocos;
     // ⚡ favoritos (Configurações › Lançamentos)
     in property <[string]> favs;
     callback fav(int);
     callback ir(string, string);
     callback acao(string);
-    callback bloco-ver(string, bool);
-    callback bloco-mover(string, int);
-    callback blocos-padrao();
 }
 
 component Titulo inherits TextoIcone {
@@ -129,26 +97,6 @@ component BlocoAvisos inherits Painel {
                 texto: Pn.avisos-abertos ? "Fechar ▲" : "+" + (root.n - 3) + " aviso(s) ▼";
                 clicked => { Pn.avisos-abertos = !Pn.avisos-abertos; }
             }
-        }
-    }
-}
-
-// uma linha só, menor que os cartões de cima: o que entrou e saiu no mês
-component BlocoBi inherits Painel {
-    HorizontalLayout {
-        padding: 12px;
-        spacing: 16px;
-        TextoIcone { txt: "No mês"; color: Tema.texto; font-weight: 700; }
-        for t in Pn.tiles: VerticalLayout {
-            horizontal-stretch: 1;
-            min-width: Tema.tamanho * 12;
-            preferred-width: 0;
-            alignment: start;
-            spacing: 1px;
-            TextoIcone { txt: t.rot; color: Tema.apagado; wrap: word-wrap; }
-            TextoIcone { txt: t.dinheiro && Tema.discreto ? "R$ •••" : t.valor; font-size: Tema.tamanho * 1.2; font-weight: 700; color: t.neg ? Tema.negativo : Tema.texto; }
-            if t.var != "" && !Tema.discreto: TextoIcone { txt: t.var; color: t.tom > 0 ? #16a34a : t.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; }
-            if t.extra != "" && !(t.dinheiro && Tema.discreto): TextoIcone { txt: t.extra; color: t.extra-tom > 0 ? #16a34a : t.extra-tom < 0 ? Tema.negativo : Tema.texto; wrap: word-wrap; }
         }
     }
 }
@@ -229,7 +177,7 @@ component GraficoFluxo inherits Quadro {
             spacing: 4px;
             alignment: start;
             Text { text: "Fecha o mês em"; color: Tema.apagado; }
-            TextoIcone { txt: Tema.discreto ? "R$ •••" : Pn.fluxo-fim; font-weight: 700; color: Pn.fluxo-fim-neg ? Tema.negativo : #16a34a; }
+            TextoIcone { txt: Tema.discreto ? "R$ •••" : Pn.fluxo-fim; font-weight: 700; color: Pn.fluxo-fim-neg ? Tema.negativo : Tema.positivo; }
         }
         if Pn.fluxo-aviso != "": TextoIcone {
             txt: Tema.discreto ? "⚠️ O dinheiro não chega até o fim." : Pn.fluxo-aviso;
@@ -240,7 +188,7 @@ component GraficoFluxo inherits Quadro {
 }
 
 component BlocoProximos inherits Quadro {
-    titulo: "Próximos 30 dias";
+    titulo: "Próximos vencimentos (30 dias)";
     if Pn.proximos.length == 0: Vazio { txt: "Nada pendente nos próximos 30 dias. 🎉"; }
     if Pn.proximos.length > 0: VerticalLayout {
         for p in Pn.proximos: HorizontalLayout {
@@ -248,8 +196,13 @@ component BlocoProximos inherits Quadro {
             padding-top: Tema.linha / 2;
             padding-bottom: Tema.linha / 2;
             TextoIcone { width: Tema.tamanho * 6; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
-            TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: p.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-            Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : #16a34a; vertical-alignment: center; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 80px;
+                alignment: center;
+                TextoIcone { txt: p.texto; color: Tema.texto; wrap: word-wrap; }
+            }
+            Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
             TextoIcone { width: Tema.tamanho * 8.5; txt: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
         }
         Rectangle { height: 6px; }
@@ -261,12 +214,12 @@ component BlocoProximos inherits Quadro {
             Dinheiro { valor: Pn.prox-pagar; font-weight: 700; color: Tema.negativo; vertical-alignment: center; }
             Rectangle { horizontal-stretch: 1; }
             Text { text: "A receber"; color: Tema.apagado; vertical-alignment: center; }
-            Dinheiro { valor: Pn.prox-receber; font-weight: 700; color: #16a34a; vertical-alignment: center; }
+            Dinheiro { valor: Pn.prox-receber; font-weight: 700; color: Tema.positivo; vertical-alignment: center; }
         }
     }
     if Pn.prox-mais > 0: HorizontalLayout {
         alignment: start;
-        Acao { texto: "+ " + Pn.prox-mais + " depois disso — ver todas"; clicked => { Pn.ir("contas", "con"); } }
+        Acao { texto: "+ " + Pn.prox-mais + " depois disso — ver todas"; clicked => { Pn.ir("contas", "proximas"); } }
     }
 }
 
@@ -411,94 +364,24 @@ component Barras inherits VerticalLayout {
     }
 }
 
-component BlocoDetalhe inherits Quadro {
-    in property <string> k;
-    min-width: 400px;
-    horizontal-stretch: 1;
-    titulo: k == "categorias" ? "Saídas do mês por categoria"
-        : k == "plataformas" ? "Entradas do mês por fonte"
-        : k == "maiores" ? "Maiores despesas do mês"
-        : k == "orcamento" ? "Orçamento do mês por categoria"
-        : k == "lojas" ? "Onde gastei no mês" : "";
-    if k == "categorias": Barras { itens: Pn.categorias; vazio: "Nenhuma conta neste mês."; }
-    if k == "plataformas": Barras { itens: Pn.fontes; vazio: "Nenhuma entrada neste mês."; }
-    if k == "maiores": Barras { itens: Pn.maiores; vazio: "Nenhuma conta neste mês."; }
-    if k == "lojas": Barras { itens: Pn.lojas; vazio: "Importe notas fiscais ou preencha a loja no clipe das contas para ver onde gastou."; }
-    if k == "orcamento": VerticalLayout {
-        spacing: 12px;
-        if Pn.orcs.length == 0: Vazio { txt: "Defina um orçamento por mês nas categorias (Configurações › 🏷️ Minhas categorias)."; }
-        for o in Pn.orcs: VerticalLayout {
-            spacing: 4px;
-            HorizontalLayout {
-                spacing: 10px;
-                TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: o.nome; color: Tema.texto; wrap: word-wrap; }
-                TextoIcone { txt: Tema.discreto ? "•••" : o.txt; color: Tema.texto; }
-            }
+component BlocoOrcamento inherits Quadro {
+    titulo: "Orçamento do mês por categoria";
+    for o in Pn.orcs: VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 10px;
+            TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: o.nome; color: Tema.texto; wrap: word-wrap; }
+            TextoIcone { txt: Tema.discreto ? "•••" : o.txt; color: Tema.texto; }
+        }
+        Rectangle {
+            height: 10px;
+            border-radius: 5px;
+            background: Tema.borda;
             Rectangle {
-                height: 10px;
+                x: 0;
+                width: parent.width * o.frac;
                 border-radius: 5px;
-                background: Tema.borda;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * o.frac;
-                    border-radius: 5px;
-                    background: o.tom == 2 ? Tema.negativo : o.tom == 1 ? #f59e0b : Tema.destaque;
-                }
-            }
-        }
-    }
-}
-
-// as linhas do "Organizar o Dashboard" (no diálogo e em Configurações › Aparência)
-export component ListaBlocos inherits VerticalLayout {
-    alignment: start;
-    for b[i] in Pn.blocos: HorizontalLayout {
-        height: 44px;
-        padding-top: 3px;
-        padding-bottom: 3px;
-        padding-right: 12px;
-        spacing: 8px;
-        Marcar {
-            horizontal-stretch: 1;
-            text: b.nome;
-            checked: b.ver;
-            toggled => { Pn.bloco-ver(b.k, self.checked); }
-        }
-        Botao { texto: "▲"; ativo: i > 0; descricao: "Subir " + b.nome; clicked => { Pn.bloco-mover(b.k, -1); } }
-        Botao { texto: "▼"; ativo: i < Pn.blocos.length - 1; descricao: "Descer " + b.nome; clicked => { Pn.bloco-mover(b.k, 1); } }
-    }
-}
-
-// dlgBlocos: o mesmo quadro de Configurações › Dashboard
-component OrganizarBlocos inherits Cortina {
-    fechar => { Pn.blocos-aberto = false; }
-    Rectangle {
-        width: min(560px, parent.width - 48px);
-        height: caixa.preferred-height;
-        border-radius: Tema.raio;
-        background: Tema.superficie;
-        TouchArea { }  // cliques na caixa não fecham
-        caixa := VerticalLayout {
-            padding: 20px;
-            spacing: 12px;
-            HorizontalLayout {
-                spacing: 10px;
-                Titulo { horizontal-stretch: 1; txt: "🧩 Organizar o Dashboard"; vertical-alignment: center; }
-                Botao { texto: "×"; descricao: "Fechar"; clicked => { Pn.blocos-aberto = false; } }
-            }
-            Text {
-                text: "Marque o que aparece no Dashboard e use ▲ ▼ para mudar a ordem. No notebook tudo continua cabendo numa tela só.";
-                color: Tema.apagado;
-                wrap: word-wrap;
-            }
-            ScrollView {
-                // cabe na janela: o que sobra rola
-                height: min(Pn.blocos.length * 44px, root.height - 280px);
-                ListaBlocos { }
-            }
-            HorizontalLayout {
-                alignment: start;
-                Botao { texto: "Restaurar dashboard padrão"; clicked => { Pn.blocos-padrao(); } }
+                background: o.tom == 2 ? Tema.negativo : o.tom == 1 ? #f59e0b : Tema.destaque;
             }
         }
     }
@@ -509,66 +392,33 @@ export component TelaPainel inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            padding-top: 14px;
+            spacing: 14px;
             alignment: start;
-            Painel {
-                HorizontalLayout {
-                    padding: 16px;
-                    spacing: 16px;
-                    if Pn.tem-foto || Pn.avatar-emoji != "": VerticalLayout {
-                        alignment: center;
-                        Avatar { emoji: Pn.avatar-emoji; foto: Pn.avatar-foto; tem-foto: Pn.tem-foto; }
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        spacing: 2px;
-                        TextoIcone { txt: Pn.ola; color: Tema.texto; font-size: Tema.tamanho * 1.3; font-weight: 700; wrap: word-wrap; }
-                        TextoIcone { txt: Pn.hoje; color: Tema.apagado; wrap: word-wrap; }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Segmento { opcoes: ["Resumo", "Detalhes"]; atual: Pn.aba; escolher(i) => { Pn.aba = i; } }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Botao { texto: "➕ Nova conta"; primario: true; clicked => { Pn.ir("contas", "cad"); } }
-                            Botao { texto: "💰 Nova entrada"; clicked => { Pn.ir("receb", "cad"); } }
-                            Botao { texto: "📑 Relatório"; clicked => { Pn.ir("relatorio", ""); } }
-                            Botao { texto: "🧩 Blocos"; clicked => { Pn.blocos-aberto = true; } }
-                        }
-                    }
-                }
-            }
-            if Pn.favs.length > 0: FlexboxLayout {
+            FlexboxLayout {
                 spacing: 8px;
+                Botao { texto: "➕ Entrada"; primario: true; clicked => { Pn.ir("receb", "cad"); } }
+                Botao { texto: "➕ Saída"; primario: true; clicked => { Pn.ir("contas", "cad"); } }
                 for f[i] in Pn.favs: Botao { texto: f; clicked => { Pn.fav(i); } }
             }
-            if Pn.aba == 0: VerticalLayout {
-                spacing: 16px;
-                if Pn.ver.alertas: BlocoAvisos { }
-                if Pn.ver.cards: Cartoes { itens: Pn.cards; }
-                if Pn.ver.bi: BlocoBi { }
-                if Pn.ver.fluxo || Pn.ver.proximos: HorizontalLayout {
-                    spacing: 16px;
-                    if Pn.ver.fluxo: GraficoFluxo { horizontal-stretch: 3; min-width: 420px; }
-                    if Pn.ver.proximos: BlocoProximos { horizontal-stretch: 2; min-width: 360px; }
-                }
-                if Pn.ver.medidor || Pn.ver.meses: HorizontalLayout {
-                    spacing: 16px;
-                    if Pn.ver.medidor: BlocoRosca { horizontal-stretch: 2; min-width: 380px; }
-                    if Pn.ver.meses: GraficoMeses { horizontal-stretch: 3; min-width: 400px; }
-                }
+            BlocoAvisos { }
+            Cartoes { itens: Pn.cards; }
+            HorizontalLayout {
+                spacing: 14px;
+                GraficoFluxo { horizontal-stretch: 3; min-width: 320px; }
+                BlocoProximos { horizontal-stretch: 2; min-width: 330px; }
             }
-            if Pn.aba == 1 && Pn.detalhes.length == 0: Vazio { txt: "Todos os quadros de Detalhes estão escondidos (Configurações › Dashboard)."; }
-            if Pn.aba == 1: FlexboxLayout {
-                spacing: 16px;
-                alignment: stretch;
-                for k in Pn.detalhes: BlocoDetalhe { k: k; }
+            HorizontalLayout {
+                spacing: 14px;
+                BlocoRosca { horizontal-stretch: 2; min-width: 330px; }
+                GraficoMeses { horizontal-stretch: 3; min-width: 320px; }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                Quadro { titulo: "Saídas do mês por categoria"; horizontal-stretch: 1; min-width: 200px; Barras { itens: Pn.categorias; vazio: "Nenhuma conta neste mês."; } }
+                Quadro { titulo: "Entradas do mês por fonte"; horizontal-stretch: 1; min-width: 200px; Barras { itens: Pn.fontes; vazio: "Nenhuma entrada neste mês."; } }
+                if Pn.orcs.length > 0: BlocoOrcamento { horizontal-stretch: 1; min-width: 200px; }
             }
         }
     }
-    if Pn.blocos-aberto: OrganizarBlocos { }
 }

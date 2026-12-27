@@ -247,7 +247,7 @@ fn escolher_pasta(ui: &Principal, est: &Estado) {
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SYNC").ok()).flatten();
     let Some(p) = teste
         .map(PathBuf::from)
-        .or_else(|| rfd::FileDialog::new().set_title("Pasta do Google Drive para a sincronização").pick_folder())
+        .or_else(|| rfd::FileDialog::new().set_title("PASTA DO GOOGLE DRIVE PARA A SINCRONIZAÇÃO").pick_folder())
     else {
         return;
     };

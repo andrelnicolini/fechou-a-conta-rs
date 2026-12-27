@@ -175,7 +175,7 @@ fn linha(p: &Produto) -> LinhaProd {
         total: p.valor().to_string().into(),
         medio: dividir(p.valor(), p.qtd()).to_string().into(),
         ultimo: dividir(u.valor, u.qtd).to_string().into(),
-        ultima: comum::dia_curto(u.data).into(),
+        ultima: comum::dia(u.data).into(),
         onde: onde.join(", ").into(),
     }
 }
@@ -298,7 +298,7 @@ fn abrir_painel(ui: &Principal, d: &Dados, k: &str) {
             .iter()
             .map(|c| CompraProd {
                 id: format!("{}:{}", c.cid.as_str(), c.idx).into(),
-                data: comum::dia_curto(c.data).into(),
+                data: comum::dia(c.data).into(),
                 loja: nome_prod(&c.loja).into(),
                 qtd: fmt_qtd(c.qtd).into(),
                 un: c.un.as_str().into(),

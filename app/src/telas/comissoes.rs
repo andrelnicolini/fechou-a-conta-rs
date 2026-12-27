@@ -324,8 +324,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 };
                 LinhaCom {
                     id: r.id.as_str().into(),
-                    validacao: validada_em(r).map_or_else(|| "—".into(), comum::dia_curto).into(),
-                    data: comum::dia_curto(recebimento(r)).into(),
+                    validacao: validada_em(r).map_or_else(|| "—".into(), comum::dia).into(),
+                    data: comum::dia(recebimento(r)).into(),
                     fonte: fonte.into(),
                     fonte_cor,
                     produto: r.produto.as_deref().or(r.desc.as_deref()).unwrap_or("").into(),
@@ -375,7 +375,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     for set in [Cm::set_produto, Cm::set_venda, Cm::set_pct, Cm::set_valor, Cm::set_validacao] {
         set(&cm, SharedString::new());
     }
-    cm.set_data(data_br(e.hoje, "%d/%m/%Y").into());
+    cm.set_data(data_br(e.hoje).into());
     cm.set_sit(0);
     cm.set_editando(false);
 }
@@ -417,8 +417,8 @@ pub fn editar(ui: &Principal, e: &AppEstado, id: Id) {
     cm.set_venda(r.venda.filter(|v| v.0 > 0).map_or_default(Centavos::numero).into());
     cm.set_pct(r.pct.filter(|p| *p > 0.0).map_or_default(|p| fmt_pct(p, 2)).into());
     cm.set_valor(r.valor.numero().into());
-    cm.set_validacao(validada_em(r).map_or_default(|v| data_br(v, "%d/%m/%Y")).into());
-    cm.set_data(data_br(recebimento(r), "%d/%m/%Y").into());
+    cm.set_validacao(validada_em(r).map_or_default(data_br).into());
+    cm.set_data(data_br(recebimento(r)).into());
     cm.set_sit(i32::from(r.recebido));
     LISTAS.with(|l| {
         let l = l.borrow();

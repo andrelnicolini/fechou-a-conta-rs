@@ -329,7 +329,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let bc = ui.global::<Bc>();
     if bc.get_dia().is_empty() {
-        bc.set_dia(data_br(primeiro_do_mes(e.hoje), "%d/%m/%Y").into());
+        bc.set_dia(data_br(primeiro_do_mes(e.hoje)).into());
         bc.set_inicial("0,00".into());
     }
     let ate = ate_quando(e.mes, e.hoje);

@@ -168,11 +168,7 @@ fn mudar(d: &mut Dados, k: &str, v: &str) -> Result<(), String> {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let c = ui.global::<CfEu>();
-    let (emoji, img) = avatar(d);
     c.set_emojis(modelo(EMOJIS.iter().map(|x| (*x).into()).collect()));
-    c.set_avatar_emoji(emoji.into());
-    c.set_tem_foto(img.is_some());
-    c.set_avatar_foto(img.unwrap_or_default());
     c.set_pj(pj(d));
     c.set_nome_completo(texto(d, "nomeCompleto").into());
     c.set_apelido(d.cfg.extras.get("nome").and_then(Value::as_str).unwrap_or("").into());
@@ -185,6 +181,15 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         ESTADO_CIVIL.iter().position(|x| *x == texto(d, "estadoCivil")).map_or(0, |i| i32::try_from(i).unwrap_or(0)),
     );
     c.set_renda(d.eu.first().and_then(|x| x.renda).map_or_default(Centavos::numero).into());
+}
+
+/// A foto do perfil, no alto de todas as telas e em Meu Perfil.
+pub fn mostrar_avatar(ui: &Principal, d: &Dados) {
+    let c = ui.global::<CfEu>();
+    let (emoji, img) = avatar(d);
+    c.set_avatar_emoji(emoji.into());
+    c.set_tem_foto(img.is_some());
+    c.set_avatar_foto(img.unwrap_or_default());
 }
 
 fn salvar_avatar(ui: &Principal, est: &Estado, a: String, aviso: &str) {
@@ -200,7 +205,7 @@ fn escolher_foto(ui: &Principal, est: &Estado) {
     // só em testes (build de depuração): FC_FOTO é a imagem escolhida, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_FOTO").ok()).flatten();
     let Some(caminho) = teste.map(std::path::PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("Foto").add_filter("Imagem", &["jpg", "jpeg", "png", "webp"]).pick_file()
+        rfd::FileDialog::new().set_title("FOTO").add_filter("Imagem", &["jpg", "jpeg", "png", "webp"]).pick_file()
     }) else {
         return;
     };

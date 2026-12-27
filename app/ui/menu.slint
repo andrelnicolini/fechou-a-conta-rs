@@ -1,8 +1,8 @@
-// Menu lateral (o #menu do notebook no original, v1.37): os itens da aba escolhida na barra de cima.
+// Barra lateral verde (ícone e nome de cada parte do app) e as abas no alto de cada tela. O que aparece vem de
+// src/registro.rs.
 import { ScrollView } from "std-widgets.slint";
-import { TextoIcone } from "icone.slint";
 import { Tema } from "tema.slint";
-import { Icone } from "icone.slint";
+import { Icone, TextoIcone } from "icone.slint";
 
 export struct ItemMenu {
     tela: string,
@@ -11,68 +11,109 @@ export struct ItemMenu {
     rotulo: string,
 }
 
+// itens: as abas da tela (uma só = sem abas)
 export struct GrupoMenu {
     titulo: string,
     icone: string,
     itens: [ItemMenu],
 }
 
-export component BotaoMenu inherits Rectangle {
-    in property <ItemMenu> item;
+component BotaoLateral inherits Rectangle {
+    in property <GrupoMenu> grupo;
     in property <bool> ativo;
-    in property <length> alto: 34px;
     callback clicado();
-    height: max(root.alto, rotulo.preferred-height + root.alto - 22px);
-    border-radius: 6px;
-    background: ativo ? #ffffff29 : toque.has-hover ? #ffffff14 : transparent;
-    toque := TouchArea { clicked => { root.clicado(); } mouse-cursor: pointer; }
-    if ativo: Rectangle { x: 0; width: 3px; height: parent.height - 12px; border-radius: 2px; background: #ffffff; }
+    height: 40px;
+    border-radius: Tema.raio;
+    background: root.ativo ? #ffffff33 : toque.has-hover ? #ffffff1a : transparent;
+    animate background { duration: Tema.menos-anim ? 0ms : 120ms; }
+    accessible-role: button;
+    accessible-label: root.grupo.titulo;
+    accessible-action-default => { root.clicado(); }
+    toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
+    if root.ativo: Rectangle { x: 0; width: 3px; height: parent.height - 14px; border-radius: 2px; background: #ffffff; }
     HorizontalLayout {
         padding-left: 12px;
-        padding-right: 8px;
-        spacing: 10px;
-        VerticalLayout { alignment: center; Icone { emoji: item.icone; lado: 18px; cor: Tema.menu-texto; } }
-        rotulo := TextoIcone {
-            txt: item.rotulo;
-            color: ativo ? Tema.menu-texto : Tema.menu-texto.with-alpha(0.85);
-            font-weight: ativo ? 600 : 400;
+        padding-right: 6px;
+        spacing: 11px;
+        VerticalLayout { alignment: center; Icone { emoji: root.grupo.icone; lado: 22px; cor: #ffffff; } }
+        Text {
+            horizontal-stretch: 1;
+            text: root.grupo.titulo;
+            color: #ffffff;
+            font-size: Tema.tamanho * 1.1;
+            font-weight: root.ativo ? 700 : 500;
             vertical-alignment: center;
-            wrap: word-wrap;
         }
     }
 }
 
-// Menu lateral estreito: só os itens do grupo (aba) atual, com o nome da aba em cima.
-export component Menu inherits Rectangle {
-    in property <GrupoMenu> grupo;
-    in property <string> tela;
-    in property <string> vis;
+export component Lateral inherits Rectangle {
+    in property <[GrupoMenu]> grupos;
+    in property <int> grupo;
+    // quantos ficam no alto; os outros ficam embaixo
+    in property <int> no-alto;
     callback ir-para(string, string);
-    width: 220px;
-    background: Tema.menu-fundo;
-    Rectangle { x: parent.width - 1px; width: 1px; background: Tema.menu-texto.with-alpha(0.12); }
-    ScrollView {
-        VerticalLayout {
-            padding: 8px;
-            padding-top: 4px;
-            spacing: 2px;
-            alignment: start;
-            VerticalLayout {
-                padding-left: 10px;
-                TextoIcone {
-                    txt: root.grupo.titulo.to-uppercase();
-                    font-size: Tema.tamanho * 0.85;
-                    font-weight: 700;
-                    color: Tema.menu-texto.with-alpha(0.58);
-                    height: 30px;
-                    vertical-alignment: center;
-                }
+    width: Tema.lateral;
+    background: Tema.verde;
+    VerticalLayout {
+        padding: 8px;
+        padding-top: 12px;
+        padding-bottom: 10px;
+        spacing: 2px;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-bottom: 10px;
+            spacing: 9px;
+            Image { source: @image-url("imagens/logo.svg"); width: 30px; height: 30px; image-fit: contain; }
+            Text { text: "Fechou a Conta!"; color: #ffffff; font-size: Tema.tamanho * 1.25; font-weight: 800; vertical-alignment: center; }
+        }
+        for g[n] in root.grupos: VerticalLayout {
+            if n < root.no-alto: BotaoLateral {
+                grupo: g;
+                ativo: n == root.grupo;
+                clicado => { root.ir-para(g.itens[0].tela, g.itens[0].vis); }
             }
-            for it in root.grupo.itens: BotaoMenu {
-                item: it;
-                ativo: it.tela == root.tela && it.vis == root.vis;
-                clicado => { root.ir-para(it.tela, it.vis); }
+        }
+        Rectangle { vertical-stretch: 1; }
+        for g[n] in root.grupos: VerticalLayout {
+            if n >= root.no-alto: BotaoLateral {
+                grupo: g;
+                ativo: n == root.grupo;
+                clicado => { root.ir-para(g.itens[0].tela, g.itens[0].vis); }
             }
+        }
+    }
+}
+
+// Abas da tela, na ordem do registro; as que não cabem continuam na linha de baixo.
+export component Abas inherits FlexboxLayout {
+    in property <[ItemMenu]> itens;
+    in property <int> atual;
+    // as de dentro de uma aba (os quatro relatórios) são menores
+    in property <bool> de-dentro;
+    callback ir-para(string, string);
+    spacing: root.de-dentro ? 6px : 2px;
+    for it[i] in root.itens: aba := Rectangle {
+        property <bool> esta: i == root.atual;
+        width: nome.preferred-width + 24px;
+        height: root.de-dentro ? 26px : 32px;
+        border-radius: root.de-dentro ? 13px : Tema.raio;
+        background: self.esta && root.de-dentro ? Tema.destaque : self.esta ? Tema.destaque.with-alpha(0.14) : toque.has-hover ? Tema.destaque.with-alpha(0.07) : transparent;
+        border-width: root.de-dentro && !self.esta ? 1px : 0;
+        border-color: Tema.borda;
+        accessible-role: tab;
+        accessible-label: it.rotulo;
+        accessible-action-default => { root.ir-para(it.tela, it.vis); }
+        toque := TouchArea { mouse-cursor: pointer; clicked => { root.ir-para(it.tela, it.vis); } }
+        if aba.esta && !root.de-dentro: Rectangle { y: parent.height - 3px; height: 3px; border-radius: 1.5px; background: Tema.destaque; }
+        nome := TextoIcone {
+            width: parent.width;
+            height: parent.height;
+            txt: it.icone + " " + it.rotulo;
+            color: parent.esta && root.de-dentro ? Tema.sobre-destaque : Tema.texto;
+            font-weight: parent.esta ? 700 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

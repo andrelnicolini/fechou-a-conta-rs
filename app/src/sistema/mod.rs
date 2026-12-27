@@ -131,7 +131,7 @@ mod win {
     pub fn frente() {
         // SAFETY: busca pelo título e confere que a janela é deste processo antes de mexer nela
         unsafe {
-            let Ok(h) = FindWindowW(None, w!("Fechou a Conta!")) else { return };
+            let Ok(h) = FindWindowW(None, w!("FECHOU A CONTA!")) else { return };
             let mut pid = 0;
             GetWindowThreadProcessId(h, Some(&raw mut pid));
             if pid == GetCurrentProcessId() && h != HWND::default() {
@@ -183,8 +183,8 @@ pub fn notificar(titulo: &str, texto: &str, fraca: slint::Weak<Principal>) -> Re
         }
         let corpo = format!(
             "<toast><visual><binding template='ToastGeneric'><text>{}</text><text>{}</text></binding></visual></toast>",
-            xml(titulo),
-            xml(texto)
+            xml(&titulo.to_uppercase()),
+            xml(&texto.to_uppercase())
         );
         let r: windows::core::Result<()> = (|| {
             let doc = XmlDocument::new()?;

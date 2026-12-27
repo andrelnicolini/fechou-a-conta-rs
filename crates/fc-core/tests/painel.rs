@@ -130,7 +130,7 @@ fn painel_igual_ao_original() {
         let lista = proximos(&d);
         let mostradas = prox.lines().filter(|l| l.as_bytes().get(2) == Some(&b'/')).count();
         for p in &lista[..mostradas] {
-            tem("proximos", &prox, &format!("{} {} {}", data_br(p.data, "num"), p.texto, p.valor));
+            tem("proximos", &prox, &format!("{} {} {}", data_br(p.data), p.texto, p.valor));
         }
         tem("proximos", &prox, &format!("+ {} — VER TODAS", lista.len() - mostradas));
     }

@@ -123,7 +123,7 @@ component Cartao inherits Caixa {
         Dinheiro { valor: root.b.saldo; horizontal-alignment: left; font-size: Tema.tamanho * 1.6; font-weight: 700; color: root.b.negativo ? Tema.negativo : Tema.texto; }
         HorizontalLayout {
             spacing: 12px;
-            Numero { rotulo: "Entrou no mês"; valor: root.b.entrou; cor: #16a34a; }
+            Numero { rotulo: "Entrou no mês"; valor: root.b.entrou; cor: Tema.positivo; }
             Numero { rotulo: "Saiu no mês"; valor: root.b.saiu; cor: Tema.negativo; }
         }
         if root.b.linhas.length > 0: Rectangle { height: 1px; background: Tema.borda; }
@@ -138,7 +138,7 @@ component Cartao inherits Caixa {
         }
         if root.b.rendimento != "": HorizontalLayout {
             spacing: 6px;
-            TextoIcone { horizontal-stretch: 1; min-width: 0; txt: "Rendimento a lançar: " + (Tema.discreto ? "•••" : root.b.rendimento); color: #16a34a; wrap: word-wrap; vertical-alignment: center; }
+            TextoIcone { horizontal-stretch: 1; min-width: 0; txt: "Rendimento a lançar: " + (Tema.discreto ? "•••" : root.b.rendimento); color: Tema.positivo; wrap: word-wrap; vertical-alignment: center; }
             Acao { texto: "➕ Lançar"; descricao: "Lançar o rendimento de " + root.b.nome; clicked => { Bc.lancar(root.b.id); } }
         }
         if root.b.para-confirmar > 0: TextoIcone {

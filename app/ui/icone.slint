@@ -1,4 +1,4 @@
-// Ícone de traço (duotone: traço na cor do texto, fundo das formas fechadas a 22% da cor de destaque) a partir de
+// Ícone de traço (duotone: traço verde, fundo das formas fechadas a 22% do verde) a partir de
 // um emoji, e um texto que troca o emoji do começo pelo ícone. Emoji sem ícone continua emoji.
 import { Tema } from "tema.slint";
 
@@ -16,7 +16,7 @@ export global Icones {
 export component Icone inherits Rectangle {
     in property <string> emoji;
     in property <length> lado: 18px;
-    in property <brush> cor: Tema.texto;
+    in property <brush> cor: Tema.destaque;
     property <string> nome: Icones.nome(root.emoji);
     property <color> ponto: Icones.ponto(root.emoji);
     width: root.lado;
@@ -27,7 +27,8 @@ export component Icone inherits Rectangle {
         viewbox-width: 24;
         viewbox-height: 24;
         commands: Icones.fundo(root.nome);
-        fill: Tema.destaque.with-alpha(0.22);
+        fill: root.cor;
+        opacity: 0.22;
     }
     if root.nome != "": Path {
         width: root.lado;
@@ -48,6 +49,7 @@ export component Icone inherits Rectangle {
     }
     if root.nome == "" && root.ponto == transparent: Text {
         text: root.emoji;
+        color: root.cor;
         font-size: root.lado * 0.8;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -56,19 +58,19 @@ export component Icone inherits Rectangle {
 
 // Um Text que troca o emoji do começo pelo ícone ("🧾 Lançar conta" → recibo + "Lançar conta") e tira os outros
 // emojis que têm ícone. Quem usa preenche `txt` no lugar de `text`; o resto (quebra, reticências, alinhamento, tamanho)
-// é o do Text: dois espaços largos guardam o lugar do ícone, desenhado por cima.
+// é o do Text: espaços que não quebram a linha guardam o lugar do ícone, desenhado por cima.
 export component TextoIcone inherits Text {
     in property <string> txt;
-    // cor do ícone (padrão: a do texto)
-    in property <brush> cor-icone: root.color;
+    // cor do ícone: verde, menos ao lado de um texto vermelho (vencido, negativo) ou branco (sobre fundo de cor)
+    in property <brush> cor-icone: root.color == Tema.negativo || root.color == #ffffff || root.color == Tema.sobre-destaque ? root.color : Tema.destaque;
     property <string> emoji: Icones.inicio(root.txt);
     property <length> lado: root.font-size * 1.25;
-    property <length> linha: root.font-size * 1.21;
+    property <length> linha: root.font-size * 1.445;
     // quantas linhas o texto ocupa, estimado pela largura: o ícone fica sempre na primeira
     property <int> linhas: root.wrap == TextWrap.no-wrap || root.width <= 0px ? 1 : max(1, ceil(root.preferred-width / root.width));
     color: Tema.texto;
     font-size: Tema.tamanho;
-    text: root.emoji == "" ? Icones.resto(root.txt, Tema.discreto) : "\u{2003}\u{2002}" + Icones.resto(root.txt, Tema.discreto);
+    text: root.emoji == "" ? Icones.resto(root.txt, Tema.discreto) : "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}" + Icones.resto(root.txt, Tema.discreto);
     if root.emoji != "": Icone {
         emoji: root.emoji;
         lado: root.lado;

@@ -78,7 +78,7 @@ fn telas_iguais_ao_original() {
             tem(
                 "relatorio",
                 &t,
-                &format!("{} {} {} {} {} {}", data_br(l.data, "num"), l.tipo, l.desc, l.grupo, l.banco, l.valor),
+                &format!("{} {} {} {} {} {}", data_br(l.data), l.tipo, l.desc, l.grupo, l.banco, l.valor),
             );
         }
         for (loja, v, q) in gastos_por_loja(&d, &m.to_string()) {

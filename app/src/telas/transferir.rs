@@ -164,12 +164,7 @@ pub fn conferir(ui: &Principal, estado: &Estado) {
             .take(CABEM)
             .map(|r| {
                 let valor = if e.discreto { String::new() } else { format!(" · {}", r.valor) };
-                format!(
-                    "• {}{valor} · {} → {}",
-                    comum::dia_curto(r.entra.dia),
-                    banco(&r.sai.banco),
-                    banco(&r.entra.banco)
-                )
+                format!("• {}{valor} · {} → {}", comum::dia(r.entra.dia), banco(&r.sai.banco), banco(&r.entra.banco))
             })
             .collect();
         if vez.len() > CABEM {
@@ -228,7 +223,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     tf.set_para(indice(&ids, &para).max(0));
     LUGARES.set(ids);
     if tf.get_dia().is_empty() {
-        tf.set_dia(data_br(e.hoje, "%d/%m/%Y").into());
+        tf.set_dia(data_br(e.hoje).into());
     }
 }
 
@@ -258,7 +253,7 @@ pub fn abrir_no_lugar(ui: &Principal, e: &AppEstado, id: &Id) {
         tf.set_para(i);
     }
     tf.set_valor(valor.numero().into());
-    tf.set_dia(data_br(dia, "%d/%m/%Y").into());
+    tf.set_dia(data_br(dia).into());
     TROCAR.set(Some(id.clone()));
 }
 

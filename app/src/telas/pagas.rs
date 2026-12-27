@@ -39,7 +39,7 @@ pub fn ao_mudar_data(ui: &Principal, e: &mut AppEstado) {
     match mudar_data(c, &ct.get_painel_pago_em(), e.hoje) {
         Ok(false) => {}
         Ok(true) => {
-            let dia = c.paga_em.map_or_else(|| "sem data".into(), comum::dia_curto);
+            let dia = c.paga_em.map_or_else(|| "sem data".into(), comum::dia);
             servicos::avisar(ui, &format!("📅 {}: pago em {dia}", c.desc));
             gravar(ui, e);
         }

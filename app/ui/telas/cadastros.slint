@@ -279,7 +279,7 @@ component BotaoLinha inherits Rectangle {
     accessible-role: button;
     accessible-label: root.descricao;
     accessible-action-default => { root.clicked(); }
-    Icone { emoji: root.icone; lado: 15px; cor: !toque.has-hover ? Tema.apagado : root.icone == "🗑️" ? #ef4444 : Tema.texto; }
+    Icone { emoji: root.icone; lado: 15px; cor: toque.has-hover && root.icone == "🗑️" ? #ef4444 : Tema.destaque; }
     toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
     Tooltip { BalaoDica { texto: root.descricao; } }
 }

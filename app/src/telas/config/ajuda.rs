@@ -15,36 +15,29 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 12] = [
-    "✨ Logo novo e tela de entrada nova, sempre com o mesmo visual. O seu tema aparece depois que você entra.",
-    "🔁 Transferir de uma conta sua para outra não conta mais como entrada no mês. Se já aconteceu, o Dashboard mostra e pergunta se pode corrigir.",
-    "📈 A mesma aplicação não fica mais lançada duas vezes: o app avisa e deixa só uma.",
-    "📅 Comissões com data de validação e data de recebimento.",
-    "📖 Livros (Amazon, Google Play e UICLAP) e programas de recompensa já vêm nas fontes de entrada. Prêmio que não cai no banco: deixe a conta em “nenhuma”.",
-    "🤝 Comissões ficam só na tela delas. Quando o dinheiro cai na conta, aparece no extrato como saque de comissões, sem contar duas vezes.",
-    "📋 Bancos, categorias, cadastros e menus de escolha em ordem alfabética.",
-    "🎨 20 temas prontos e um quadro de ícones para categorias, fontes, aplicações e a foto do perfil.",
-    "⬇️ Atualizar com um clique: quando sair uma versão nova, o app baixa, confere, faz um backup, instala e abre de novo.",
-    "↩️ Importou o arquivo errado? Em Extratos, “Desfazer a última importação” tira tudo o que ela trouxe.",
-    "📅 O formato da data escolhido em Configurações vale em todas as telas e nos PDFs.",
-    "🧾 Ao colar um boleto, o app confere os números e avisa se algum estiver errado.",
+const NOVIDADES: [&str; 9] = [
+    "🧭 Barra lateral verde com nome em cada ícone: Meu Perfil, Dashboard, Meu Movimento, Meus Bancos, Minhas Vendas, Minhas Notas Fiscais e Meu Fechamento. Embaixo: Cadastros, Configurações e Sobre.",
+    "🧾 Meu Movimento: as entradas e as saídas do mês numa lista só, com o que entrou, o que saiu e o que falta sempre à vista.",
+    "🏦 Meus Bancos: contas, aplicações, cartões, extratos e chaves PIX em abas, com o botão Transferir.",
+    "📑 Os quatro relatórios agora ficam em Meu Fechamento.",
+    "📊 Dashboard com um desenho só: quanto tenho, o que falta pagar e receber, com quanto fecho, os próximos vencimentos e os gráficos.",
+    "🌙 Só dois visuais, claro e escuro: troque no sol e na lua, no alto da tela.",
+    "✍️ Uma letra só (Jost, tamanho 11), tudo em maiúsculas nas telas e nos PDFs. O que você digitou continua guardado como estava.",
+    "📅 Toda data no formato DD/MM/AAAA.",
+    "👤 Meu Perfil: foto, dados, senha, PIN, pergunta secreta, troca de perfil, bloquear e sair no mesmo lugar.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
-const TOUR: [(&str, &str); 7] = [
-    ("Menu ao lado", "As telas da aba escolhida na barra de cima. Clique numa tela para abrir."),
+const TOUR: [(&str, &str); 6] = [
+    ("Barra ao lado", "Cada nome abre uma parte do app. Quando ela tem mais de uma tela, as abas ficam no alto."),
     (
-        "Barra de cima",
-        "Cada ícone é uma aba: passe o mouse para ver o nome. O mês (◀ ▶ ou Alt + ← / →) e a busca também ficam aqui.",
+        "No alto da tela",
+        "O dia de hoje e, nas telas que precisam, o mês (◀ ▶ ou Alt + ← / →). À direita: buscar, ocultar os valores e trocar entre claro e escuro.",
     ),
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
-    ("Indicadores do mês", "Entradas, saídas, sobra e renda comprometida, comparados com o mês anterior."),
+    ("Meu Movimento", "Tudo o que entra e sai no mês. Os botões Entrada e Saída lançam; os totais ficam embaixo."),
     ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
-    ("Blocos do Dashboard", "Escolha e ordene os quadros do Dashboard no botão de blocos."),
-    (
-        "Busca e Configurações",
-        "Ctrl + K procura em tudo. As Configurações ficam na engrenagem da barra de cima; este tour fica em Configurações › App e ajuda.",
-    ),
+    ("Busca", "Ctrl + K procura em tudo. Este tour fica em Configurações › App e ajuda."),
 ];
 
 fn tour_passo(ui: &Principal, estado: &Estado, i: usize) {

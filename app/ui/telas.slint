@@ -1,7 +1,6 @@
-// Gerado a partir de src/registro.rs: importa as 25 telas e mostra a tela atual.
+// Gerado a partir de src/registro.rs: importa as telas e mostra a tela atual.
 import { TelaPainel } from "telas/painel.slint";
-import { TelaContas } from "telas/contas.slint";
-import { TelaReceb } from "telas/receb.slint";
+import { TelaMovimento } from "telas/movimento.slint";
 import { TelaComissoes } from "telas/comissoes.slint";
 import { TelaCartoes } from "telas/cartoes.slint";
 import { TelaBancos } from "telas/bancos.slint";
@@ -27,8 +26,7 @@ export component Conteudo inherits Rectangle {
     in property <string> tela;
     in property <string> vis;
     if root.tela == "painel": TelaPainel { vis: root.vis; }
-    if root.tela == "contas": TelaContas { vis: root.vis; }
-    if root.tela == "receb": TelaReceb { vis: root.vis; }
+    if root.tela == "contas": TelaMovimento { vis: root.vis; }
     if root.tela == "comissoes": TelaComissoes { vis: root.vis; }
     if root.tela == "cartoes" && !Cd.ativo: TelaCartoes { vis: root.vis; }
     if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; ir(t) => { root.ir-para(t, "con"); } }

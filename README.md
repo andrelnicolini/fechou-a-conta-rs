@@ -22,20 +22,24 @@ Todos os prints usam os dados de exemplo do app.
 
 Você lança uma vez, e a informação aparece em todas as telas que a usam: contas, extrato, saldos, Dashboard e relatórios.
 
-- **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês e os próximos vencimentos. Dali se abrem os relatórios do mês e do ano, a projeção de 3 meses e a comparação entre meses, com PDF e planilha CSV.
-- **Minhas contas:** o que foi pago e o que está agendado, na mesma lista: vermelho em aberto ou atrasado, laranja perto de vencer, verde pago. Tem parcelas, cadastro em lote e desconto com motivo.
-- **Recebidos:** salários, vendas e Pix, pela data em que o dinheiro caiu. As comissões ficam numa tela só delas e não mexem no saldo do banco.
-- **Bancos:** um cartão para cada conta, com o saldo, as aplicações e os cartões de crédito ou vale ligados a ela, mais as faturas e as chaves Pix.
-- **Transferir:** o dinheiro sai da conta e entra na aplicação (ou o contrário, ou entre duas contas), e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu, sem contar aportes e resgates como rendimento.
-- **Saldos e extratos:** gastos e entradas digitados direto no extrato, importação do arquivo do banco (CSV ou OFX) com prévia, conciliação e fechamento do mês.
-- **Notas fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
-- **Do seu jeito:** tema claro, escuro ou automático, 20 temas prontos, 24 fontes, avisos, metas e orçamentos.
+As telas ficam na barra ao lado, na ordem do dia a dia:
+
+- **Meu Perfil:** foto, dados, senha, PIN, pergunta secreta e troca de perfil.
+- **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês, os próximos vencimentos e os gráficos.
+- **Meu Movimento:** as entradas e as saídas do mês numa lista só, por data, com o que entrou, o que saiu e o que falta sempre à vista. Tem parcelas, cadastro em lote e desconto com motivo.
+- **Meus Bancos:** contas, aplicações, cartões, extratos e chaves Pix. Em **Transferir**, o dinheiro sai de um lugar e entra no outro, e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu.
+- **Minhas Vendas:** as comissões, com data de validação e de recebimento. Elas não mexem no saldo do banco.
+- **Minhas Notas Fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
+- **Meu Fechamento:** saldos do mês, conciliação com o arquivo do banco (CSV ou OFX), fechamento e os relatórios (mês, ano, próximos 3 meses e comparação), com PDF e planilha CSV.
+- **Cadastros e Configurações:** categorias, bancos, cartões e lojas; avisos, metas, orçamentos e backup.
+
+O visual é um só, claro ou escuro, com tudo em maiúsculas.
 
 O app só **registra**: ele não se conecta ao banco e não faz pagamentos nem transferências de verdade.
 
 | | |
 |---|---|
-| ![Minhas contas](docs/prints/contas.png) | ![Meus bancos](docs/prints/bancos.png) |
+| ![Meu Movimento](docs/prints/contas.png) | ![Meus bancos](docs/prints/bancos.png) |
 | ![Relatório do mês](docs/prints/relatorio.png) | ![Configurações](docs/prints/configuracoes.png) |
 
 ## Privacidade e segurança
@@ -65,7 +69,7 @@ Baixe o `.msi` mais novo em [Releases](https://github.com/andrelnicolini/fechou-
 | Senha e chaves | Argon2id e XChaCha20-Poly1305 |
 | PDF dos relatórios | [Typst](https://typst.app/) |
 | Leitura de fotos | OCR do próprio Windows, sem internet |
-| Ícones e fontes | [Lucide](https://lucide.dev/) e Google Fonts, embutidos |
+| Ícones e letra | [Lucide](https://lucide.dev/) e [Jost](https://fonts.google.com/specimen/Jost), embutidos |
 
 ## Desenvolvimento
 

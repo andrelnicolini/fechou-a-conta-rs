@@ -118,7 +118,7 @@ fn importar_arquivo(ui: &Principal, est: &Estado) {
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ABRIR").ok()).flatten();
     let Some(arq) = teste.map(PathBuf::from).or_else(|| {
         rfd::FileDialog::new()
-            .set_title("Importar configurações")
+            .set_title("IMPORTAR CONFIGURAÇÕES")
             .add_filter("Configurações (JSON)", &["json"])
             .pick_file()
     }) else {

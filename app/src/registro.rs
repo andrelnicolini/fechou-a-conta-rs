@@ -15,12 +15,11 @@ const fn t(id: &'static str, titulo: &'static str, icone: &'static str, passo: &
     Tela { id, titulo, icone, passo }
 }
 
-/// As 24 telas: as 22 de `docs/legado/telas.md`, "Aplicações" (`data-view="aplic cofrinhos"`) e "Extratos das contas",
-/// que o original não tem.
-pub const TELAS: [Tela; 24] = [
+/// As 23 telas: as de `docs/legado/telas.md` (contas a pagar e a receber viraram uma só, "Meu Movimento"), "Aplicações"
+/// (`data-view="aplic cofrinhos"`) e "Extratos das contas", que o original não tem.
+pub const TELAS: [Tela; 23] = [
     t("painel", "Dashboard", "📊", "13e"),
-    t("contas", "Minhas contas", "🧾", "13a"),
-    t("receb", "Recebidos: salários, vendas e PIX", "📥", "13a"),
+    t("contas", "Meu Movimento: contas a pagar, salários, vendas e PIX", "🧾", "13a"),
     t("comissoes", "Comissões", "🤝", "13a"),
     t("cartoes", "Cartões", "💳", "13b"),
     t("bancos", "Meus bancos", "🏦", "13b"),
@@ -62,72 +61,65 @@ const fn i(tela: &'static str, vis: &'static str, icone: &'static str, rotulo: &
     Item { tela, vis, rotulo, icone }
 }
 
-/// Só o que se cadastra uma vez (categorias, bancos, chaves…); lançamentos ficam nas outras abas.
+/// Só o que se cadastra uma vez (categorias, bancos, chaves…); lançamentos ficam nas outras telas.
 pub const CADASTROS: &str = "Cadastros";
+/// A foto, a senha e os perfis (três seções de Configurações com item próprio na barra).
+pub const PERFIL: &str = "Meu Perfil";
 
-/// Abas da barra de cima, na ordem que o André pediu: (título, ícone, itens). O menu lateral mostra só os itens da aba
-/// atual; no Dashboard, os relatórios. O penúltimo grupo (Cadastros) e o último, sem título (Sobre e Configurações), são
-/// ícones no canto da barra.
-pub const MENU: [(&str, &str, &[Item]); 8] = [
+/// Quantos itens do `MENU` ficam no alto da barra lateral; os outros (Cadastros, Configurações e Sobre) ficam embaixo.
+pub const NO_ALTO: usize = 7;
+
+/// Barra lateral, na ordem que o André pediu: (título, ícone, abas da tela). Com uma aba só, a tela não mostra abas.
+pub const MENU: [(&str, &str, &[Item]); 10] = [
     (
-        "Dashboard",
-        "📊",
+        PERFIL,
+        "👤",
         &[
-            i("painel", "", "📊", "Dashboard"),
-            i("relatorio", "", "📑", "Relatório do mês"),
-            i("anual", "", "📆", "Relatório anual"),
-            i("projecao", "", "📈", "Projeção dos próximos 3 meses"),
-            i("comparar", "", "⚖️", "Comparar meses"),
+            i("config", "eu", "👤", "Foto e dados"),
+            i("config", "seguranca", "🔒", "Senha, PIN e pergunta secreta"),
+            i("config", "perfil", "👥", "Trocar ou criar perfil"),
         ],
     ),
+    ("Dashboard", "📊", &[i("painel", "", "📊", "Dashboard")]),
     (
-        "Minhas contas",
+        "Meu Movimento",
         "🧾",
         &[
-            i("contas", "con", "🧾", "A pagar e pagas"),
-            i("contas", "cad", "➕", "Lançar conta"),
-            i("cartoes", "compra-cad", "➕", "Nova compra no cartão"),
+            i("contas", "con", "🧾", "Entradas e saídas"),
+            i("contas", "proximas", "📅", "Próximas contas"),
+            i("contas", "agrupadas", "🗂️", "Contas agrupadas"),
         ],
     ),
     (
-        "Recebidos",
-        "📥",
-        &[
-            i("receb", "con", "📥", "Salários, vendas e PIX"),
-            i("receb", "cad", "➕", "Nova entrada"),
-            i("comissoes", "con", "🤝", "Comissões"),
-            i("comissoes", "cad", "➕", "Nova comissão"),
-        ],
-    ),
-    (
-        "Bancos",
+        "Meus Bancos",
         "🏦",
         &[
-            i("bancos", "con", "🏦", "Meus bancos"),
-            i("cartoes", "con", "💳", "Faturas dos cartões"),
+            i("bancos", "con", "🏦", "Contas"),
             i("aplic", "con", "📈", "Aplicações"),
-            i("aplic", "transferir-cad", "🔁", "Transferir"),
+            i("cartoes", "con", "💳", "Cartões"),
+            i("extratos", "", "📑", "Extratos"),
             i("pix", "con", "⚡", "Chaves PIX"),
         ],
     ),
+    ("Minhas Vendas", "🤝", &[i("comissoes", "con", "🤝", "Comissões")]),
     (
-        "Saldos e extratos",
-        "🔁",
-        &[
-            i("saldos", "", "📒", "Saldos do mês"),
-            i("extratos", "", "📑", "Extratos das contas"),
-            i("extrato", "", "🔗", "Conciliação bancária"),
-            i("fechamento", "", "✅", "Fechamento do mês"),
-        ],
-    ),
-    (
-        "Notas fiscais",
+        "Minhas Notas Fiscais",
         "🗂️",
         &[
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
             i("notas", "cad", "📤", "Enviar documentos"),
             i("gastos", "", "🛒", "Gastos por produto"),
             i("lojas", "con", "🏪", "Estabelecimentos"),
+        ],
+    ),
+    (
+        "Meu Fechamento",
+        "🔁",
+        &[
+            i("saldos", "", "📒", "Saldos do mês"),
+            i("extrato", "", "🔗", "Conciliação"),
+            i("fechamento", "", "✅", "Fechamento"),
+            i("relatorio", "", "📑", "Relatórios"),
         ],
     ),
     (
@@ -141,51 +133,120 @@ pub const MENU: [(&str, &str, &[Item]); 8] = [
             i("bancos", "cad", "🏦", "Contas bancárias"),
             i("lojas", "cad", "🏪", "Estabelecimentos"),
             i("entradas", "", "💰", "Fontes de entrada"),
-            i("bancos", "fornecedores-cad", "👥", "Fornecedores (quem eu pago)"),
+            i("bancos", "fornecedores-cad", "👥", "Fornecedores"),
             i("motivos", "", "💸", "Motivos de desconto"),
         ],
     ),
-    ("", "", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor"), i("config", "", "⚙️", "Configurações")]),
+    (
+        "Configurações",
+        "⚙️",
+        &[
+            i("config", "app", "📱", "App e ajuda"),
+            i("config", "comportamento", "⌨️", "Atalhos e comportamento"),
+            i("config", "avisos", "🔔", "Avisos"),
+            i("config", "dados", "💾", "Backup e dados"),
+            i("config", "bancos", "💳", "Bancos e cartões"),
+            i("config", "calculos", "🧮", "Cálculos e metas"),
+            i("config", "categorias", "🏷️", "Categorias e entradas"),
+            i("config", "lancar", "✍️", "Lançamentos"),
+            i("config", "listas", "📋", "Listas e telas"),
+            i("config", "relatorios", "📑", "Relatórios e planilhas"),
+            i("config", "sync", "🔄", "Sincronização"),
+        ],
+    ),
+    ("Sobre", "ℹ️", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor")]),
 ];
+
+/// O que fica dentro da aba Relatórios de Meu Fechamento.
+pub const RELATORIOS: [Item; 4] = [
+    i("relatorio", "", "📑", "Relatório do mês"),
+    i("anual", "", "📆", "Relatório anual"),
+    i("projecao", "", "📈", "Próximos 3 meses"),
+    i("comparar", "", "⚖️", "Comparar meses"),
+];
+
+/// Os lançamentos, que abrem uma janela: não são abas, mas a busca (Ctrl+K) acha.
+const LANCAR: [Item; 5] = [
+    i("contas", "cad", "➕", "Lançar conta a pagar"),
+    i("receb", "cad", "➕", "Lançar entrada"),
+    i("cartoes", "compra-cad", "➕", "Nova compra no cartão"),
+    i("comissoes", "cad", "➕", "Nova comissão"),
+    i("aplic", "transferir-cad", "🔁", "Transferir"),
+];
+
+#[must_use]
+pub fn em_relatorios(tela: &str) -> bool {
+    RELATORIOS.iter().any(|r| r.tela == tela)
+}
 
 /// Se a tela muda com o mês do topo; nas outras o mês nem aparece.
 #[must_use]
 pub fn tem_mes(tela: &str, vis: &str) -> bool {
-    MENU[grupo(tela, vis)].0 != CADASTROS && !matches!(tela, "projecao" | "comparar" | "pix" | "sobre" | "config")
+    MENU[grupo(tela, vis)].0 != CADASTROS
+        && !matches!(tela, "projecao" | "comparar" | "pix" | "sobre" | "config")
+        && !matches!(vis, "proximas" | "agrupadas")
 }
 
-/// Aba (grupo do `MENU`) de uma tela: o item com a mesma tela e vista, senão o primeiro com a mesma tela.
+/// Item da barra e aba de uma tela: a aba com a mesma tela e vista, senão a primeira com a mesma tela.
+#[must_use]
+pub fn lugar(tela: &str, vis: &str) -> (usize, usize) {
+    let tela = match tela {
+        t if em_relatorios(t) => "relatorio",
+        "receb" => "contas",
+        t => t,
+    };
+    let achar = |f: &dyn Fn(&Item) -> bool| {
+        MENU.iter().enumerate().find_map(|(g, (_, _, itens))| Some((g, itens.iter().position(f)?)))
+    };
+    achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or((1, 0))
+}
+
 #[must_use]
 pub fn grupo(tela: &str, vis: &str) -> usize {
-    let achar = |f: &dyn Fn(&Item) -> bool| MENU.iter().position(|(_, _, itens)| itens.iter().any(f));
-    achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or(0)
+    lugar(tela, vis).0
 }
 
-/// Cadastro da tela, no botão ao lado do título: (texto, id do atalho em `ATALHOS`, formulário em `Form.aberto`).
+/// Botão de cadastrar ao lado das abas: (texto, id do atalho em `ATALHOS`, formulário em `Form.aberto`).
+pub type Botao = (&'static str, &'static str, &'static str);
+
+/// Cadastro principal da tela.
 #[must_use]
-pub fn cadastro(tela: &str, vis: &str) -> Option<(&'static str, &'static str, &'static str)> {
+pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
     Some(match tela {
-        "contas" => ("➕ Lançar conta", "ctrlN", "contas"),
-        "receb" => ("➕ Nova entrada", "ctrlE", "receb"),
+        "contas" => ("➕ Saída", "ctrlN", "contas"),
+        "receb" => ("➕ Entrada", "ctrlE", "receb"),
         "comissoes" => ("➕ Nova comissão", "", "comissoes"),
         "cartoes" if vis == "cad" => ("➕ Novo cartão", "", "cartao"),
         "cartoes" => ("➕ Nova compra", "", "cartoes"),
         "bancos" if vis == "fornecedores-cad" => ("➕ Novo fornecedor", "", "favorecido"),
-        "bancos" => ("➕ Nova conta bancária", "", "bancos"),
+        "bancos" => ("➕ Nova conta", "", "bancos"),
         "pix" => ("➕ Nova chave", "", "pix"),
         "aplic" if vis == "transferir-cad" => ("🔁 Transferir", "", "transferir"),
         "aplic" => ("➕ Nova aplicação", "", "aplic"),
-        "lojas" => ("➕ Novo estabelecimento", "", "lojas"),
+        "lojas" => ("➕ Novo", "", "lojas"),
         // só pedem o nome; o resto se preenche na lista
         "categorias" => ("➕ Nova categoria", "", "nome"),
-        "entradas" => ("➕ Nova fonte de entrada", "", "nome"),
-        "motivos" => ("➕ Novo motivo de desconto", "", "nome"),
+        "entradas" => ("➕ Nova fonte", "", "nome"),
+        "motivos" => ("➕ Novo motivo", "", "nome"),
         _ => return None,
     })
 }
 
+/// Os botões da tela, da esquerda para a direita: em Meu Movimento, entrada e saída; em Contas e Aplicações, transferir.
+#[must_use]
+pub fn botoes(tela: &str, vis: &str) -> Vec<Botao> {
+    let antes = match tela {
+        "contas" => cadastro("receb", "cad"),
+        "bancos" | "aplic" if MENU[grupo(tela, vis)].0 != CADASTROS && vis != "transferir-cad" => {
+            cadastro("aplic", "transferir-cad")
+        }
+        _ => None,
+    };
+    antes.into_iter().chain(cadastro(tela, vis)).collect()
+}
+
 /// Telas que podem abrir o app (`telaInicial`, opções do original).
-pub const TELAS_INICIAIS: [&str; 6] = ["painel", "contas", "receb", "notas", "extrato", "saldos"];
+pub const TELAS_INICIAIS: [&str; 5] = ["painel", "contas", "notas", "extrato", "saldos"];
 
 /// Tira acentos e caixa para comparar ("Comissões" acha "comisso").
 #[must_use]
@@ -203,8 +264,9 @@ pub fn buscar(texto: &str) -> Vec<Item> {
         return Vec::new();
     }
     let mut achados: Vec<Item> = Vec::new();
-    for item in MENU.iter().flat_map(|(_, _, itens)| itens.iter()) {
-        let alvo = normalizar(&format!("{} {}", item.rotulo, tela(item.tela).map_or("", |t| t.titulo)));
+    for item in MENU.iter().flat_map(|(_, _, itens)| itens.iter()).chain(&RELATORIOS).chain(&LANCAR) {
+        let menu = MENU[grupo(item.tela, item.vis)].0;
+        let alvo = normalizar(&format!("{menu} {} {}", item.rotulo, tela(item.tela).map_or("", |t| t.titulo)));
         if q.split_whitespace().all(|p| alvo.contains(p))
             && !achados.iter().any(|a| a.tela == item.tela && a.vis == item.vis)
         {
@@ -263,30 +325,65 @@ mod testes {
     #[test]
     fn menu_so_aponta_para_telas_que_existem() {
         for (titulo, icone, itens) in MENU {
-            assert_eq!(titulo.is_empty(), crate::icones::nome(icone).is_empty(), "aba sem ícone: {titulo}");
+            assert!(!crate::icones::nome(icone).is_empty(), "sem ícone: {titulo}");
             for it in itens {
                 assert!(tela(it.tela).is_some(), "{}", it.tela);
+                assert!(!crate::icones::nome(it.icone).is_empty(), "aba sem ícone: {}", it.rotulo);
             }
         }
-        // toda tela aparece no menu
+        // toda tela tem um lugar no menu
         for t in TELAS {
-            assert!(MENU.iter().any(|(_, _, itens)| itens.iter().any(|i| i.tela == t.id)), "{} fora do menu", t.id);
+            let (g, a) = lugar(t.id, "");
+            assert!(MENU[g].2[a].tela == t.id || em_relatorios(t.id), "{} fora do menu", t.id);
         }
         assert!(TELAS_INICIAIS.iter().all(|t| tela(t).is_some()));
+        assert_eq!(
+            MENU.map(|g| g.0),
+            [
+                "Meu Perfil",
+                "Dashboard",
+                "Meu Movimento",
+                "Meus Bancos",
+                "Minhas Vendas",
+                "Minhas Notas Fiscais",
+                "Meu Fechamento",
+                "Cadastros",
+                "Configurações",
+                "Sobre"
+            ]
+        );
+        assert_eq!(MENU[NO_ALTO].0, CADASTROS);
     }
 
     #[test]
-    fn aba_da_tela_pela_vista() {
-        assert_eq!(grupo("painel", ""), 0);
-        assert_eq!(grupo("contas", "con"), 1);
-        assert_eq!(grupo("contas", "cad"), 1, "lançar conta não fica em Cadastros");
-        assert_eq!(grupo("contas", "outra"), 1);
-        assert_eq!(grupo("receb", "cad"), 2);
-        assert_eq!((grupo("anual", ""), grupo("aplic", "con")), (0, 3), "os relatórios ficam no Dashboard");
-        assert_eq!(grupo("notas", "cad"), 5);
-        assert_eq!((MENU[6].0, grupo("bancos", "cad"), grupo("cartoes", "compra-cad")), (CADASTROS, 6, 1));
-        assert_eq!(grupo("config", ""), 7);
+    fn lugar_da_tela_pela_vista() {
+        let nome = |t: &str, v: &str| {
+            let (g, a) = lugar(t, v);
+            (MENU[g].0, MENU[g].2[a].rotulo)
+        };
+        assert_eq!(nome("painel", "").0, "Dashboard");
+        assert_eq!(nome("contas", "con"), ("Meu Movimento", "Entradas e saídas"));
+        assert_eq!(nome("contas", "cad"), ("Meu Movimento", "Entradas e saídas"), "lançar não fica em Cadastros");
+        assert_eq!(nome("receb", "cad"), ("Meu Movimento", "Entradas e saídas"));
+        assert_eq!(nome("anual", ""), ("Meu Fechamento", "Relatórios"));
+        assert_eq!(nome("aplic", "transferir-cad"), ("Meus Bancos", "Aplicações"));
+        assert_eq!(nome("cartoes", "compra-cad"), ("Meus Bancos", "Cartões"));
+        assert_eq!(nome("bancos", "cad"), (CADASTROS, "Contas bancárias"));
+        assert_eq!(nome("notas", "cad"), ("Minhas Notas Fiscais", "Enviar documentos"));
+        assert_eq!(nome("config", "seguranca").0, PERFIL);
+        assert_eq!(nome("config", "dados").0, "Configurações");
         assert!(tem_mes("bancos", "con") && !tem_mes("bancos", "cad"));
+        assert!(tem_mes("contas", "con") && !tem_mes("contas", "proximas"));
+    }
+
+    #[test]
+    fn botoes_de_cada_tela() {
+        let textos = |t: &str, v: &str| botoes(t, v).iter().map(|b| b.0).collect::<Vec<_>>();
+        assert_eq!(textos("contas", "con"), ["➕ Entrada", "➕ Saída"]);
+        assert_eq!(textos("aplic", "con"), ["🔁 Transferir", "➕ Nova aplicação"]);
+        assert_eq!(textos("aplic", "transferir-cad"), ["🔁 Transferir"]);
+        assert_eq!(textos("aplic", "cad"), ["➕ Nova aplicação"], "em Cadastros não se transfere");
+        assert_eq!(textos("painel", ""), [""; 0]);
     }
 
     #[test]
@@ -296,6 +393,8 @@ mod testes {
         assert!(buscar("CONCILIACAO").iter().any(|i| i.tela == "extrato"));
         assert_eq!(buscar("  "), []);
         assert!(buscar("relatorio anual").iter().all(|i| i.tela == "anual"));
+        assert!(buscar("entrada").iter().any(|i| i.tela == "receb"), "lançar também se acha");
+        assert!(buscar("perfil senha").iter().any(|i| i.vis == "seguranca"));
     }
 
     #[test]

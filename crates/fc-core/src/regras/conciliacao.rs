@@ -69,10 +69,6 @@ pub struct Candidato {
     distancia: i64,
 }
 
-fn fmt_data(d: &Dados) -> &str {
-    d.cfg.extras.get("fmtData").and_then(serde_json::Value::as_str).unwrap_or("num")
-}
-
 /// O que os bancos escrevem em qualquer lançamento e, por isso, não diz de quem é.
 const COMUNS: [&str; 62] = [
     "pix",
@@ -265,7 +261,7 @@ impl<'a> Procura<'a> {
         let (alvo, saida) = (l.valor.abs(), l.valor < Centavos::ZERO);
         let (minhas, chave) = (palavras(&l.desc), chave_desc(&l.desc));
         let de_aplicacao = eh_aplicacao(&l.desc);
-        let rot = |quando: NaiveDate, nome: &str| format!("{} · {nome}", data_br(quando, fmt_data(self.d)));
+        let rot = |quando: NaiveDate, nome: &str| format!("{} · {nome}", data_br(quando));
         let mut lista: Vec<Candidato> = self
             .soltos
             .iter()

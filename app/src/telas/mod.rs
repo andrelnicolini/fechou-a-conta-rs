@@ -69,8 +69,10 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
     cadastros::mostrar(ui, e);
     transferir::mostrar(ui, e);
     match e.tela {
-        "contas" => contas::mostrar(ui, e),
-        "receb" => receb::mostrar(ui, e),
+        "contas" => {
+            contas::mostrar(ui, e);
+            receb::mostrar(ui, e);
+        }
         "comissoes" => comissoes::mostrar(ui, e),
         "bancos" => bancos::mostrar(ui, e),
         "pix" => pix::mostrar(ui, e),

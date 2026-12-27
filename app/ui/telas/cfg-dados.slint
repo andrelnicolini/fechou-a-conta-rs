@@ -125,7 +125,7 @@ export component SecaoDados inherits VerticalLayout {
                 accessible-role: button;
                 accessible-label: "Apagar todos os dados";
                 accessible-action-default => { CfDados.apagar-tudo(); }
-                rotulo := TextoIcone { txt: "🗑️ Apagar todos os dados"; color: #ef4444; font-weight: 700; }
+                rotulo := TextoIcone { txt: "🗑️ Apagar todos os dados"; color: #ef4444; cor-icone: self.color; font-weight: 700; }
                 perigo := TouchArea { mouse-cursor: pointer; clicked => { CfDados.apagar-tudo(); } }
             }
         }

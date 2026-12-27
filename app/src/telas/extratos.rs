@@ -96,7 +96,7 @@ pub fn digitar(
 ) -> Result<(String, NaiveDate), String> {
     let dia = ler_data(&f.dia).ok_or("A data tem de ser dd/mm/aaaa.")?;
     if dia > hoje {
-        return Err("No extrato só entra o que já aconteceu. Para agendar, use Minhas Contas ou Recebidos.".into());
+        return Err("No extrato só entra o que já aconteceu. Para agendar, use Meu Movimento.".into());
     }
     let valor = Centavos::ler(&f.valor).filter(|v| v.0 > 0).ok_or("Escreva um valor maior que zero.")?;
     let desc = f.desc.trim().to_owned();
@@ -111,7 +111,7 @@ pub fn digitar(
         c.cat_id = f.cat.clone().or_else(|| sugerir_cat(d, &c.desc));
         (c.paga, c.paga_em, c.banco_id) = (true, Some(dia), Some(banco.clone()));
         d.contas.push(c);
-        "✅ Gasto lançado · também está em Minhas Contas"
+        "✅ Gasto lançado · também está em Meu Movimento"
     } else if f.fonte.as_deref().is_some_and(|x| x.to_lowercase().contains("comiss")) {
         sacar(d, banco, (valor, dia), &desc, novo_id());
         "🤝 Saque de comissões lançado: entra no saldo e não conta de novo no mês"
@@ -134,7 +134,7 @@ pub fn digitar(
         };
         r.marcar(Some(dia));
         d.receb.push(r);
-        "✅ Entrada lançada · também está em Recebidos"
+        "✅ Entrada lançada · também está em Meu Movimento"
     };
     // pode ser justamente a linha do banco que estava pendente
     auto_conciliar(d);
@@ -197,7 +197,7 @@ fn linha_et(d: &Dados, p: &Procura, l: &Linha) -> LinhaEt {
     LinhaEt {
         id: id.into(),
         tipo: tipo.into(),
-        data: comum::dia_curto(l.dia).into(),
+        data: comum::dia(l.dia).into(),
         desc: desc.into(),
         no_banco: no_banco.unwrap_or("").into(),
         onde: onde.into(),
@@ -280,7 +280,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     };
     mostrar_listas(&et, d, &b.id);
     if et.get_dia().is_empty() {
-        et.set_dia(data_br(e.hoje, "%d/%m/%Y").into());
+        et.set_dia(data_br(e.hoje).into());
     }
     et.set_da_para_desfazer(extrato::ultima_importacao(d, &b.id).is_some());
     let (comeco, linhas, fim) = do_mes(d, b, e.mes, e.hoje);

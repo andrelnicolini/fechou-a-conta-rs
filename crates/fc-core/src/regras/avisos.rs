@@ -183,11 +183,10 @@ pub fn texto_aviso(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool)
         }
     }
     if ligado(d, "avNeg") {
-        let fmt_data = texto(d, "fmtData").unwrap_or("num");
         for x in previsao_negativa(d, hoje) {
             let abaixo =
                 if cf.limite_neg.0 == 0 { "negativo".to_owned() } else { format!("abaixo de {}", cf.limite_neg) };
-            p.push(format!("{} fica {abaixo} em {} ({})", x.banco.nome, data_br(x.data, fmt_data), x.saldo));
+            p.push(format!("{} fica {abaixo} em {} ({})", x.banco.nome, data_br(x.data), x.saldo));
         }
     }
     p.extend(avisos_extras(d, hoje, agora, demo).into_iter().map(|x| x.texto));
