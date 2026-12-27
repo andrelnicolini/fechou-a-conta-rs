@@ -13,7 +13,7 @@ pub mod lancar;
 pub mod listas;
 mod perfil;
 pub mod relatorios;
-mod seguranca;
+pub mod seguranca;
 pub mod sync;
 
 use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
@@ -108,13 +108,43 @@ struct Opc {
     extra: &'static Value,
 }
 
+/// "Perguntar antes de excluir": desligada, exclui na hora e oferece "Desfazer".
+pub const PERGUNTAR_EXCLUIR: &str = "perguntarExcluir";
+
+/// Opções do app antigo que não fazem nada aqui (ou, no mês financeiro, que valiam só em parte das telas).
+const SEM_EFEITO: [&str; 11] = [
+    "semFundo",
+    "centavos",
+    "arredondar",
+    "avisoQuando",
+    "continuarCad",
+    "esconderPagas",
+    "esconderCatsVazias",
+    "lembrarFiltro",
+    "avSemana",
+    "semanaDia",
+    "diaInicio",
+];
+
 /// As opções deste aparelho (as "só no celular/tablet" ficam de fora).
 fn opcs() -> impl Iterator<Item = Opc> {
     CONSTANTES["OPC"].as_array().into_iter().flatten().filter_map(|o| {
         let a = o.as_array()?;
         let txt = |i: usize| a.get(i).and_then(Value::as_str);
-        if matches!(txt(7), Some("celular" | "tablet")) {
+        if matches!(txt(7), Some("celular" | "tablet")) || SEM_EFEITO.contains(&txt(1)?) {
             return None;
+        }
+        // o app sempre perguntou, com o valor antigo guardado como "não": a chave nova começa ligada
+        if txt(1) == Some("confirmarExcluir") {
+            return Some(Opc {
+                sec: txt(0)?,
+                k: PERGUNTAR_EXCLUIR,
+                tipo: txt(2)?,
+                rot: txt(3)?,
+                dica: txt(4).unwrap_or(""),
+                padrao: &Value::Bool(true),
+                extra: &Value::Null,
+            });
         }
         Some(Opc {
             sec: txt(0)?,
@@ -261,7 +291,6 @@ fn opcao(d: &Dados, m: &Map<String, Value>, o: &Opc) -> Opcao {
 /// `aplicarOpc`: o que muda fora do `cfg` quando uma opção muda.
 fn aplicar(e: &mut AppEstado, k: &str) {
     match k {
-        "diaInicio" => e.mes = an::mes_de(&e.dados.cfg, e.hoje),
         // troca entre abrir normal e minimizado, se já abre com o Windows
         "iniciarMin" if crate::sistema::com_windows() => {
             let _ = crate::sistema::abrir_com_windows(true, ajuda::iniciar_min(e));
@@ -468,7 +497,8 @@ mod tests {
 
     #[test]
     fn tabela_do_original() {
-        assert!(opcs().count() >= 60);
+        assert_eq!(opcs().count(), 56, "as do original, sem as do tablet e as sem efeito");
+        assert!(opcs().all(|o| !SEM_EFEITO.contains(&o.k)));
         assert!(opcs().all(|o| !o.rot.is_empty() && !o.sec.is_empty()));
         assert!(opcs().all(|o| o.k != "nome"), "\"nome\" é só do celular");
         assert_eq!(secao("seguranca"), "seguranca");

@@ -89,6 +89,23 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         "bloqueado" | "clique" => clicar_no_menu(ui, secao == "bloqueado"),
         // o que o menu do relógio pede
         "pagar" => ui.invoke_bandeja("pagar".into()),
+        // a janela do dia 1º, com um saldo já digitado
+        "fins" => {
+            let fim = |nome: &str, tipo: &str, texto: &str, aplic| crate::LinhaFim {
+                id: nome.into(),
+                nome: nome.into(),
+                tipo: tipo.into(),
+                app: "R$ 1.000,00".into(),
+                texto: texto.into(),
+                aplic,
+            };
+            let linhas = vec![fim("Inter", "Corrente", "", false), fim("Reserva", "CDB", "1.008,50", true)];
+            let sd = ui.global::<crate::Sd>();
+            sd.set_fins(slint::ModelRc::new(slint::VecModel::from(linhas)));
+            sd.set_fins_mes("dezembro de 2026".into());
+            sd.set_fins_dia("31/12/2026".into());
+            ui.global::<crate::Form>().set_aberto("saldos".into());
+        }
         "busca" => {
             ui.global::<Cf>().set_busca("senha".into());
             ui.global::<Cf>().invoke_buscar();
@@ -123,6 +140,7 @@ pub fn ligar(ui: &Principal) -> bool {
         ("painel", "", "pagar"),
         ("painel", "", "bloqueado"),
         ("painel", "", "clique"),
+        ("saldos", "", "fins"),
         ("contas", "cad", "erro"),
         ("contas", "cad", "lote"),
         ("contas", "con", "mouse"),

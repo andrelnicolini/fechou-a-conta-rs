@@ -71,6 +71,29 @@ pub fn caminho(n: &str, fundo: bool) -> &'static str {
     CAMINHOS.iter().find(|(k, _, _)| *k == n).map_or("", |(_, t, f)| if fundo { f } else { t })
 }
 
+/// Troca todo valor em reais de um texto por "R$ •••".
+fn ocultar(t: &str) -> String {
+    let mut s = String::with_capacity(t.len());
+    let mut resto = t;
+    while let Some(i) = resto.find("R$") {
+        let (antes, depois) = resto.split_at(i + 2);
+        s.push_str(antes);
+        let numero =
+            depois.trim_start().trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '-'));
+        let tirado = &depois[..depois.len() - numero.len()];
+        if tirado.contains(|c: char| c.is_ascii_digit()) {
+            s.push_str(" •••");
+            // a vírgula ou o ponto do fim é da frase, não do número
+            let fim = tirado.trim_end_matches([',', '.']).len();
+            s.push_str(&tirado[fim..]);
+        } else {
+            s.push_str(tirado);
+        }
+        resto = numero;
+    }
+    s + resto
+}
+
 pub fn ligar(ui: &Principal) {
     let ic = ui.global::<Icones>();
     ic.on_nome(|e| nome(&e).into());
@@ -78,12 +101,25 @@ pub fn ligar(ui: &Principal) {
     ic.on_fundo(|n| caminho(&n, true).into());
     ic.on_ponto(|e| ponto(&e).unwrap_or_default());
     ic.on_inicio(|t| SharedString::from(separar(&t).0));
-    ic.on_resto(|t| SharedString::from(separar(&t).1));
+    ic.on_resto(|t, oculto| {
+        let resto = separar(&t).1;
+        if oculto { ocultar(&resto).into() } else { SharedString::from(resto) }
+    });
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn valores_ocultos_no_meio_do_texto() {
+        assert_eq!(
+            ocultar("O banco tem R$\u{a0}6.957,10 e o app R$ 80, faltam -R$ 5."),
+            "O banco tem R$ ••• e o app R$ •••, faltam -R$ •••."
+        );
+        assert_eq!(ocultar("Valor (R$)"), "Valor (R$)");
+        assert_eq!(ocultar("3 conta(s)"), "3 conta(s)");
+    }
 
     #[test]
     fn emoji_vira_icone_e_sai_do_texto() {

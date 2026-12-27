@@ -18,7 +18,8 @@ pub fn copiar_cifrado(origem: &Connection, destino: &Path, chave: &SecretBox<[u8
     let mut d = abrir_conexao(destino, chave)?;
     Backup::new(origem, &mut d)?.run_to_completion(256, Duration::ZERO, None)?;
     d.pragma_update(None, "journal_mode", "DELETE")?; // a cópia é um arquivo só, sem -wal ao lado
-    Ok(())
+    // uma cópia que não abre não protege nada: confere antes de dizer que deu certo
+    verificar_integridade(&d)
 }
 
 /// `cipher_integrity_check` (páginas adulteradas) + `quick_check` (estrutura).

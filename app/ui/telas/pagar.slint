@@ -1,0 +1,100 @@
+// A janela de pagar e de receber, a mesma em todas as telas: quanto, em que dia e de onde saiu (ou onde entrou) o
+// dinheiro. A lógica fica em src/telas/pagar.rs.
+import { ComboBox } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Campo, CampoTexto, CampoValor, CampoData, Janela, Segmento } from "../comum.slint";
+import { Linha } from "contas.slint";
+
+export global Pg {
+    in property <bool> visivel;
+    in property <string> titulo;
+    in property <string> detalhe;
+    in property <bool> tem-valor;
+    in-out property <string> valor;
+    in property <string> rotulo-dia;
+    in-out property <string> dia;
+    // "" = todas já têm banco
+    in property <string> rotulo-banco;
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    // pagou menos: a pergunta e a resposta (-1 nenhuma, 0 desconto, 1 ainda falta pagar)
+    in property <string> pergunta;
+    in-out property <int> resposta;
+    in-out property <string> motivo;
+    in property <[string]> motivos;
+    in property <string> nota;
+    in property <string> confirmar;
+    callback mudou();
+    callback ok();
+    callback cancelar();
+}
+
+export component JanelaPagar inherits Janela {
+    titulo: Pg.titulo;
+    largura: 560px;
+    cancelar => { Pg.cancelar(); }
+    TextoIcone { txt: Pg.detalhe; color: Tema.apagado; wrap: word-wrap; }
+    Linha {
+        if Pg.tem-valor: Campo {
+            rotulo: "Valor pago (R$)";
+            erro-se: "Escreva o valor";
+            CampoValor {
+                text <=> Pg.valor;
+                mudou => { Pg.mudou(); }
+                accepted => { Pg.ok(); }
+                init => { self.focus(); }
+            }
+        }
+        Campo {
+            rotulo: Pg.rotulo-dia;
+            erro-se: "A data";
+            CampoData {
+                text <=> Pg.dia;
+                accepted => { Pg.ok(); }
+                init => { if !Pg.tem-valor { self.focus(); } }
+            }
+        }
+    }
+    if Pg.pergunta != "": Campo {
+        rotulo: Pg.pergunta;
+        erro-se: "Diga se";
+        Segmento {
+            opcoes: ["Foi desconto", "Ainda falta pagar"];
+            atual: Pg.resposta;
+            escolher(i) => { Pg.resposta = i; Pg.mudou(); }
+        }
+    }
+    if Pg.pergunta != "" && Pg.resposta == 0: Campo {
+        rotulo: "Motivo do desconto";
+        erro-se: "Escreva o motivo";
+        HorizontalLayout {
+            spacing: 8px;
+            CampoTexto { horizontal-stretch: 1; text <=> Pg.motivo; placeholder-text: "Ex.: Pagamento antecipado"; accepted => { Pg.ok(); } }
+            ComboBox {
+                horizontal-stretch: 0;
+                min-width: 200px;
+                model: Pg.motivos;
+                current-index: 0;
+                // o item 0 é só o rótulo "Motivos prontos…"
+                selected(v) => {
+                    if self.current-index > 0 { Pg.motivo = v; }
+                    self.current-index = 0;
+                }
+            }
+        }
+    }
+    if Pg.nota != "": TextoIcone { txt: Pg.nota; color: Tema.texto; wrap: word-wrap; }
+    if Pg.rotulo-banco != "": Campo {
+        rotulo: Pg.rotulo-banco;
+        erro-se: "Escolha";
+        ComboBox { model: Pg.bancos; current-index <=> Pg.banco; }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 10px;
+        padding-top: 4px;
+        Botao { texto: "Cancelar"; clicked => { Pg.cancelar(); } }
+        Botao { texto: Pg.confirmar; primario: true; atalho: "Enter"; clicked => { Pg.ok(); } }
+    }
+}

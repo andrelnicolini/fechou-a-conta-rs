@@ -59,8 +59,16 @@ fn slug(perfil: &str) -> String {
     if s.is_empty() { "perfil".into() } else { s }
 }
 
+/// Perfis de nomes diferentes podem dar o mesmo `slug` ("Ana Maria" e "Ana.Maria"): quando o nome teve de mudar, um
+/// código curto tirado do nome inteiro separa os arquivos.
 fn prefixo(perfil: &str) -> String {
-    format!("fechou-a-conta_{}_", slug(perfil))
+    let s = slug(perfil);
+    if s == perfil {
+        return format!("fechou-a-conta_{s}_");
+    }
+    // FNV-1a: só precisa dar sempre o mesmo resultado para o mesmo nome
+    let h = perfil.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    format!("fechou-a-conta_{s}-{h:08x}_")
 }
 
 /// Pasta escolhida pelo usuário; se ela sumiu (OneDrive desconectado, pendrive), a padrão.
@@ -117,6 +125,8 @@ pub fn fazer(
         )?;
         std::io::copy(&mut fs::File::open(&tmp_db)?, &mut z)?;
         z.finish()?.sync_all()?;
+        // relê o que foi gravado (o ZIP confere a soma de cada parte) antes de o arquivo valer como backup
+        std::io::copy(&mut zip::ZipArchive::new(fs::File::open(&tmp_zip)?)?.by_name(BANCO)?, &mut std::io::sink())?;
         fs::rename(&tmp_zip, &final_)?;
         Ok(())
     })();
@@ -125,42 +135,69 @@ pub fn fazer(
         let _ = fs::remove_file(&tmp_zip);
     }
     feito?;
-    rodizio(destino, perfil, manter)?;
+    // o backup está feito: não conseguir apagar um antigo não é falha
+    rodizio(destino, perfil, manter);
     Ok(final_)
+}
+
+/// Segunda cópia: põe o backup já pronto também em `pasta` (OneDrive, Google Drive…), com o mesmo rodízio.
+///
+/// # Errors
+/// Erro de arquivo.
+pub fn copiar_para(arquivo: &Path, pasta: &Path, perfil: &str, manter: usize) -> Result<PathBuf, ErroBackup> {
+    let nome = arquivo.file_name().ok_or(ErroBackup::Invalido("sem nome"))?;
+    fs::create_dir_all(pasta)?;
+    let destino = pasta.join(nome);
+    let tmp = pasta.join(format!(".{}.tmp", nome.to_string_lossy()));
+    if let Err(e) = fs::copy(arquivo, &tmp).and_then(|_| fs::rename(&tmp, &destino)) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    rodizio(pasta, perfil, manter);
+    Ok(destino)
+}
+
+/// A data escrita no nome (`2026-12-27_153000`). `None` se o nome não é exatamente o que o app dá: um arquivo que a
+/// pessoa renomeou não entra na conta nem no rodízio.
+fn data_do_nome(nome: &str, prefixos: &[String]) -> Option<String> {
+    let meio = nome.strip_suffix(EXTENSAO)?.strip_suffix('.')?;
+    let data = prefixos.iter().find_map(|p| meio.strip_prefix(p.as_str()))?;
+    chrono::NaiveDateTime::parse_from_str(data, "%Y-%m-%d_%H%M%S").ok()?;
+    Some(data.to_owned())
 }
 
 /// Backups deste perfil na pasta, do mais antigo para o mais novo (o nome tem a data).
 #[must_use]
 pub fn listar(pasta: &Path, perfil: &str) -> Vec<PathBuf> {
-    let pre = prefixo(perfil);
-    let fim = format!(".{EXTENSAO}");
-    let mut v: Vec<PathBuf> = fs::read_dir(pasta).map_or_else(
+    // até a 0.1.5 o nome não tinha o código curto
+    let prefixos = [prefixo(perfil), format!("fechou-a-conta_{}_", slug(perfil))];
+    let mut v: Vec<(String, PathBuf)> = fs::read_dir(pasta).map_or_else(
         |_| Vec::new(),
-        |it| {
-            it.flatten()
-                .map(|e| e.path())
-                .filter(|p| {
-                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&pre) && n.ends_with(&fim))
-                })
-                .collect()
-        },
+        |it| it.flatten().filter_map(|e| Some((data_do_nome(e.file_name().to_str()?, &prefixos)?, e.path()))).collect(),
     );
     v.sort();
-    v
+    v.into_iter().map(|(_, p)| p).collect()
 }
 
-/// Apaga os backups mais antigos **deste perfil** além de `manter` (limitado a 5..=500).
-///
-/// # Errors
-/// Erro ao apagar um arquivo.
-pub fn rodizio(pasta: &Path, perfil: &str, manter: usize) -> Result<usize, ErroBackup> {
+/// Apaga os backups antigos **deste perfil** além de `manter` (limitado a 5..=500), menos o último de cada mês, que
+/// fica. Devolve quantos apagou; um arquivo preso ou de outro perfil fica onde está.
+pub fn rodizio(pasta: &Path, perfil: &str, manter: usize) -> usize {
     let manter = manter.clamp(5, 500);
-    let v = listar(pasta, perfil);
-    let sobra = v.len().saturating_sub(manter);
-    for p in &v[..sobra] {
-        fs::remove_file(p)?;
+    let mut meses = std::collections::HashSet::new();
+    let mut apagados = 0;
+    for (i, p) in listar(pasta, perfil).iter().rev().enumerate() {
+        let nome = p.file_stem().map_or_default(|n| n.to_string_lossy().into_owned());
+        let mes = nome.rsplit('_').nth(1).and_then(|d| d.get(..7)).unwrap_or_default().to_owned();
+        let primeiro_do_mes = meses.insert(mes);
+        if i < manter || primeiro_do_mes {
+            continue;
+        }
+        // o nome pode ser de outro perfil parecido: quem diz de quem é o backup é o manifesto
+        if manifesto(p).is_ok_and(|m| m.perfil == perfil) && fs::remove_file(p).is_ok() {
+            apagados += 1;
+        }
     }
-    Ok(sobra)
+    apagados
 }
 
 fn ler_parte(z: &mut zip::ZipArchive<fs::File>, nome: &str, max: u64) -> Result<Vec<u8>, ErroBackup> {

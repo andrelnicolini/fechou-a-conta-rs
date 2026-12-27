@@ -13,8 +13,8 @@ pub const PERGUNTAS: [&str; 6] = [
     "Qual foi o seu primeiro carro?",
 ];
 
-/// Menos que isso é fácil demais de adivinhar.
-pub const MINIMO: usize = 3;
+/// Menos que isso é fácil demais de adivinhar. Vale para respostas novas: as curtas de antes continuam abrindo.
+pub const MINIMO: usize = 8;
 
 /// "  São   Paulo " e "sao paulo" viram a mesma resposta.
 #[must_use]

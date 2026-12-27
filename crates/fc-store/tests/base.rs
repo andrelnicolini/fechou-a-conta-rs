@@ -122,3 +122,49 @@ fn copia_cifrada_abre_com_a_chave_e_nao_sem() {
     drop(c);
     assert!(matches!(Base::abrir(&copia, &chave(1)), Err(ErroBase::ChaveErrada)));
 }
+
+#[test]
+fn linha_estragada_nao_impede_de_abrir_o_resto() {
+    let dir = tempfile::tempdir().unwrap();
+    let arq = dir.path().join("dados.db");
+    assert!(matches!(Base::abrir_existente(&arq, &chave(6)), Err(ErroBase::Ausente)), "não cria um banco vazio");
+    let mut b = Base::abrir(&arq, &chave(6)).unwrap();
+    b.gravar_dados(&Dados::exemplo()).unwrap();
+    b.conexao().execute("UPDATE contas SET dados = json_set(dados, '$.venc', 'ontem') WHERE id = 'c3'", []).unwrap();
+    b.conexao().execute("UPDATE cfg SET valor_json = '\"ontem\"' WHERE chave = 'alerta'", []).unwrap();
+    assert!(b.carregar_dados().is_err());
+    let (d, ruins) = b.carregar_o_que_der().unwrap();
+    assert_eq!(d.contas.len(), Dados::exemplo().contas.len() - 1);
+    assert_eq!(d.bancos, Dados::exemplo().bancos);
+    let onde: Vec<&str> = ruins.iter().map(|r| r.tabela.as_str()).collect();
+    assert_eq!(onde, ["cfg.alerta", "contas"]);
+    assert!(ruins[1].dados.contains("Internet"), "o texto da linha não se perde");
+}
+
+#[test]
+fn grava_so_o_que_mudou() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut b = Base::abrir(&dir.path().join("dados.db"), &chave(6)).unwrap();
+    let antes = Dados::exemplo();
+    b.gravar_dados(&antes).unwrap();
+    let ordem = |b: &Base, t: &str| -> i64 {
+        b.conexao().query_row(&format!("SELECT max(ordem) FROM {t}"), [], |r| r.get(0)).unwrap()
+    };
+    b.conexao().execute("UPDATE bancos SET ordem = ordem + 1000", []).unwrap();
+    let marca = ordem(&b, "bancos");
+    let mut d = antes.clone();
+    d.contas[0].desc = "Mudou".into();
+    b.gravar_mudancas(&d, Some(&antes)).unwrap();
+    assert_eq!(b.carregar_dados().unwrap(), d);
+    assert_eq!(ordem(&b, "bancos"), marca, "os bancos não foram reescritos");
+}
+
+#[test]
+fn banco_de_uma_versao_mais_nova_avisa() {
+    let dir = tempfile::tempdir().unwrap();
+    let arq = dir.path().join("dados.db");
+    let b = Base::abrir(&arq, &chave(6)).unwrap();
+    b.conexao().pragma_update(None, "user_version", 99).unwrap();
+    drop(b);
+    assert!(matches!(Base::abrir(&arq, &chave(6)), Err(ErroBase::VersaoNova)));
+}

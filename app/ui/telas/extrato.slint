@@ -1,9 +1,9 @@
 // Tela "Conciliação bancária" (renderExtrato): importa o extrato (OFX ou CSV), compara o saldo do banco com o do app
 // e liga cada lançamento do extrato a uma conta paga ou entrada recebida.
-import { ComboBox, ScrollView } from "std-widgets.slint";
+import { ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Dinheiro, Campo, Moldura } from "../comum.slint";
+import { Botao, Marcar, Dinheiro, Campo, Moldura, Janela } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // tem = o banco já tem saldo de extrato; bate = diferença zero
@@ -36,12 +36,12 @@ export struct LinhaExt {
 export global Ex {
     in property <[string]> bancos;
     in-out property <int> banco;
-    in-out property <string> msg;
     in-out property <bool> so-pend: true;
     in property <[LinhaDif]> saldos;
     in property <[LinhaExt]> linhas;
     in property <string> largo;
     in property <string> vazio;
+    in property <string> fora;
     callback importar();
     callback filtrar();
     callback auto();
@@ -51,6 +51,92 @@ export global Ex {
     callback desfazer(string);
     callback criar(string);
     callback excluir(string);
+}
+
+// destino = o que a linha do arquivo vira no app
+export struct LinhaPv { data: string, desc: string, valor: string, neg: bool, destino: string }
+
+export global Pv {
+    in property <bool> visivel;
+    in property <string> arquivo;
+    in property <[string]> bancos;
+    in-out property <int> banco;
+    in-out property <bool> lancar: true;
+    in property <string> periodo;
+    in property <string> entrou;
+    in property <string> saiu;
+    in property <string> saldo;
+    in property <string> aviso;
+    in property <string> resumo;
+    in property <bool> pode;
+    in property <[LinhaPv]> linhas;
+    callback mudou();
+    callback trocar-sinais();
+    callback ok();
+    callback cancelar();
+}
+
+component Numero inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> valor;
+    in property <color> cor: Tema.texto;
+    Text { text: root.rotulo; color: Tema.apagado; }
+    Dinheiro { valor: root.valor; color: root.cor; font-weight: 700; }
+}
+
+export component JanelaPrevia inherits Janela {
+    titulo: "📥 Conferir antes de importar";
+    largura: 940px;
+    cancelar => { Pv.cancelar(); }
+    TextoIcone { txt: "Arquivo “" + Pv.arquivo + "”, " + Pv.periodo; color: Tema.apagado; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: 24px;
+        Campo {
+            rotulo: "De qual conta é?";
+            ComboBox { model: Pv.bancos; current-index <=> Pv.banco; selected => { Pv.mudou(); } }
+        }
+        Numero { rotulo: "Entrou"; valor: Pv.entrou; cor: #16a34a; }
+        Numero { rotulo: "Saiu"; valor: Pv.saiu; cor: Tema.negativo; }
+        Numero { rotulo: "Saldo no arquivo"; valor: Pv.saldo; }
+        VerticalLayout { alignment: end; Botao { texto: "Trocar os sinais"; clicked => { Pv.trocar-sinais(); } } }
+    }
+    if Pv.aviso != "": TextoIcone { txt: Pv.aviso; color: Tema.negativo; wrap: word-wrap; }
+    Rectangle {
+        height: 320px;
+        border-width: 1px;
+        border-color: Tema.borda;
+        border-radius: 8px;
+        clip: true;
+        ListView {
+            for l in Pv.linhas: Rectangle {
+                height: caixa.preferred-height;
+                width: parent.visible-width;
+                caixa := HorizontalLayout {
+                    padding: 5px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    Text { width: Tema.tamanho * 7; text: l.data; color: Tema.apagado; vertical-alignment: center; }
+                    TextoIcone { horizontal-stretch: 1; preferred-width: 0; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+                    Dinheiro { width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : #16a34a; vertical-alignment: center; }
+                    TextoIcone { width: Tema.tamanho * 17; txt: l.destino; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+    Marcar {
+        text: "Lançar em Minhas Contas e Recebidos o que ainda não está no app";
+        checked <=> Pv.lancar;
+        toggled => { Pv.mudou(); }
+    }
+    TextoIcone { txt: Pv.resumo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 10px;
+        padding-top: 4px;
+        Botao { texto: "Cancelar"; clicked => { Pv.cancelar(); } }
+        Botao { texto: "Importar"; primario: true; ativo: Pv.pode; clicked => { Pv.ok(); } }
+    }
 }
 
 component Cab inherits TextoIcone {
@@ -90,23 +176,18 @@ export component TelaExtrato inherits Rectangle {
                 VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
-                    Titulo { txt: "Importar extrato"; }
                     Linha {
                         alignment: start;
                         Campo {
                             horizontal-stretch: 0;
                             min-width: Tema.tamanho * 18;
                             rotulo: "Conta bancária";
-                            ComboBox { model: Ex.bancos; current-index <=> Ex.banco; }
+                            ComboBox { model: Ex.bancos; current-index <=> Ex.banco; selected => { Ex.filtrar(); } }
                         }
                         VerticalLayout {
                             alignment: end;
-                            Botao { texto: "📥 Escolher o arquivo (.ofx ou .csv)…"; primario: true; clicked => { Ex.importar(); } }
+                            Botao { texto: "📥 Importar o arquivo do banco (.csv ou .ofx)…"; clicked => { Ex.importar(); } }
                         }
-                    }
-                    if Ex.msg != "": TextoIcone { txt: Ex.msg; color: Tema.texto; wrap: word-wrap; }
-                    Dica {
-                        txt: "OFX ou CSV exportado no app/site do banco. O CSV é lido pelo cabeçalho (Data, Descrição/Histórico, Valor ou Crédito/Débito, Saldo); sem cabeçalho, use data;descrição;valor (ex.: 10/12/2026;Aluguel;-1500,00). Linhas de “Saldo” não viram lançamentos.";
                     }
                 }
             }
@@ -161,14 +242,14 @@ export component TelaExtrato inherits Rectangle {
                                     HorizontalLayout {
                                         width: Tema.tamanho * 6;
                                         alignment: end;
-                                        if !s.bate: Acao { texto: "Igualar"; descricao: "Igualar o saldo inicial de " + s.nome; clicked => { Ex.igualar(s.id); } }
+                                        if !s.bate: Acao { texto: "Igualar"; descricao: "Usar o saldo do extrato de " + s.nome; clicked => { Ex.igualar(s.id); } }
                                     }
                                 }
                             }
                         }
                     }
                     Dica {
-                        txt: "Diferença = saldo do extrato − (saldo no app + lançamentos do extrato ainda pendentes). Se sobrar diferença com tudo conciliado, o saldo inicial da conta está errado ou há contas pagas no app que não saíram desse banco. “Igualar” corrige o saldo inicial.";
+                        txt: "Diferença = saldo do extrato − (saldo no app + lançamentos do extrato ainda pendentes). Se sobrar diferença com tudo conciliado, faltou lançar alguma coisa ou há contas pagas no app que não saíram desse banco. “Igualar” usa o saldo do extrato como o saldo da conta nesse dia.";
                     }
                 }
             }
@@ -183,9 +264,10 @@ export component TelaExtrato inherits Rectangle {
                             checked <=> Ex.so-pend;
                             toggled => { Ex.filtrar(); }
                         }
-                        Botao { texto: "⚡ Conciliar automático"; primario: true; clicked => { Ex.auto(); } }
+                        Botao { texto: "⚡ Ligar e lançar tudo"; primario: true; clicked => { Ex.auto(); } }
                         Botao { texto: "🗑️ Apagar pendentes"; clicked => { Ex.apagar-pendentes(); } }
                     }
+                    if Ex.fora != "": TextoIcone { txt: Ex.fora; color: Tema.apagado; wrap: word-wrap; }
                     if Ex.linhas.length == 0: TextoIcone { txt: Ex.vazio; color: Tema.apagado; wrap: word-wrap; }
                     if Ex.linhas.length > 0: VerticalLayout {
                         Linha {
@@ -224,15 +306,15 @@ export component TelaExtrato inherits Rectangle {
                                         model: l.cands;
                                         current-index <=> l.cand;
                                     }
-                                    if !l.conc && l.cands.length > 0: Acao { texto: "🔗 Conciliar"; clicked => { Ex.conciliar(l.id, l.cand); } }
-                                    if !l.conc: Acao { texto: "➕ Criar lançamento"; clicked => { Ex.criar(l.id); } }
+                                    if !l.conc && l.cands.length > 0: Acao { texto: "🔗 É este"; clicked => { Ex.conciliar(l.id, l.cand); } }
+                                    if !l.conc: Acao { texto: "➕ Lançar como novo"; clicked => { Ex.criar(l.id); } }
                                     if !l.conc: Acao { texto: "🗑️"; descricao: "Excluir lançamento do extrato"; clicked => { Ex.excluir(l.id); } }
                                 }
                             }
                         }
                     }
                     Dica {
-                        txt: "Conciliar liga o lançamento do extrato a uma conta (saída) ou entrada de mesmo valor e a marca como paga/recebida. Sem par? Use “Criar lançamento”.";
+                        txt: "O que tem o mesmo valor e o nome parecido é ligado sozinho. O resto espera você dizer: “É este” liga ao que já está no app; “Lançar como novo” cria a conta paga ou a entrada. “Ligar e lançar tudo” faz isso com todos os que não deixam dúvida.";
                     }
                 }
             }

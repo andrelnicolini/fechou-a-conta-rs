@@ -32,6 +32,7 @@ thread_local! {
     static ESTADO: RefCell<Option<Estado>> = const { RefCell::new(None) };
     static PENDENTE: RefCell<Option<Pendente>> = const { RefCell::new(None) };
     static IMPORTACAO: RefCell<Importacao> = RefCell::new(Importacao::default());
+    static JANELA: RefCell<Option<slint::Weak<Principal>>> = const { RefCell::new(None) };
     static RELOGIO: Timer = Timer::default();
     static DESTRAVA: Timer = Timer::default();
 }
@@ -40,8 +41,21 @@ pub fn estado() -> Estado {
     ESTADO.with(|e| e.borrow().clone().expect("acesso::tela::ligar já rodou"))
 }
 
+/// Uma tarefa de fundo quebrou: solta as telas que esperavam por ela e avisa.
+pub fn tarefa_falhou() {
+    let Some(ui) = JANELA.with(|j| j.borrow().as_ref().and_then(slint::Weak::upgrade)) else { return };
+    ui.global::<Ac>().set_ocupado(false);
+    ui.global::<crate::CfSeg>().set_ocupado(false);
+    ui.global::<crate::Ev>().set_lendo(false);
+    servicos::alertar(
+        &ui,
+        "⚠️ Esta tarefa parou por um erro do app. Os seus dados não mudaram. Tente de novo; se repetir, o lugar do erro está em “erros.txt”, na pasta dos dados.",
+    );
+}
+
 pub fn ligar(ui: &Principal, inicial: &Estado) {
     ESTADO.with(|e| *e.borrow_mut() = Some(inicial.clone()));
+    JANELA.with(|j| *j.borrow_mut() = Some(ui.as_weak()));
     ui.global::<Ac>().set_perguntas(modelo(&fc_vault::pergunta::PERGUNTAS.map(String::from)));
     // o Windows responde rápido, mas sem travar a abertura
     let fraca = ui.as_weak();
@@ -183,6 +197,20 @@ fn ligar_recuperacao(ui: &Principal) {
     });
 }
 
+/// A pasta do último backup do perfil aberto (ou do escolhido na entrada), ou a padrão.
+fn pasta_do_backup(ui: &Principal) -> PathBuf {
+    let ac = ui.global::<Ac>();
+    let escolhido = usize::try_from(ac.get_perfil_atual())
+        .ok()
+        .and_then(|i| slint::Model::row_data(&ac.get_perfis(), i))
+        .map(|p| p.to_string());
+    let perfil = estado().borrow().sessao.as_ref().map(|s| s.perfil().to_owned()).or(escolhido);
+    perfil
+        .and_then(|p| super::ultimo_backup(&raiz().join(p)))
+        .and_then(|a| a.parent().map(std::path::Path::to_path_buf))
+        .unwrap_or_else(pasta_backups_padrao)
+}
+
 /// "Restaurar um backup" (tela de entrada e Configurações › Backup e dados): escolhe o `.fcbak`, confirma, fecha o
 /// perfil aberto (com um backup antes), restaura e volta para a entrada com o perfil escolhido.
 fn restaurar(ui: &Principal) {
@@ -192,7 +220,7 @@ fn restaurar(ui: &Principal) {
         rfd::FileDialog::new()
             .set_title("Restaurar um backup")
             .add_filter("Backup do Fechou a Conta", &["fcbak"])
-            .set_directory(pasta_backups_padrao())
+            .set_directory(pasta_do_backup(ui))
             .pick_file()
     }) else {
         return;
@@ -222,7 +250,7 @@ fn restaurar(ui: &Principal) {
             let mut e = est.borrow_mut();
             if e.sessao.is_some() {
                 // a pasta de antes também fica guardada: um backup que falhe aqui não perde nada
-                let _ = crate::telas::config::dados::fazer(&mut e);
+                let _ = crate::telas::config::dados::fazer_mantendo(&mut e, 500);
             }
             if let Err(erro) = e.salvar() {
                 return servicos::avisar(&ui, &format!("⚠️ {}", erro.0));
@@ -339,25 +367,107 @@ fn ligar_importacao(ui: &Principal) {
     });
 }
 
+/// Grava o que falta (o app já grava a cada mudança) e mostra a faixa vermelha se não deu.
+fn guardar(ui: &Principal) -> Result<(), Erro> {
+    let r = estado().borrow_mut().salvar();
+    servicos::salvou(ui, r.as_ref().err());
+    r
+}
+
+/// Sai do perfil: manda o que falta ao tablet, tira a chave da memória e volta à tela de entrada.
+fn deixar(ui: &Principal) {
+    let est = estado();
+    crate::telas::config::sync::enviar_pendente(ui, &est);
+    est.borrow_mut().fechar();
+    crate::telas::comprovante::limpar();
+    voltar_ao_acesso(ui);
+}
+
+/// "Sair": grava, e se não der, pergunta.
+fn sair(ui: &Principal) {
+    crate::telas::cadastros::terminar(ui);
+    let Err(e) = guardar(ui) else { return deixar(ui) };
+    let fraca = ui.as_weak();
+    let txt = format!("⚠️ {}\n\nSair mesmo assim? O que não foi salvo se perde.", e.0);
+    servicos::confirmar(ui, &txt, move || {
+        if let Some(ui) = fraca.upgrade() {
+            deixar(&ui);
+        }
+    });
+    servicos::rotulo_sim(ui, "Sair sem salvar");
+}
+
+/// O X da janela: o app fica perto do relógio. Com PIN ele bloqueia; sem PIN, sai do perfil. Com algo por salvar ou um
+/// formulário aberto, pergunta antes.
+pub fn ao_fechar_janela(ui: &Principal) -> slint::CloseRequestResponse {
+    if ui.global::<Ac>().get_fase() != "app" {
+        recolher(ui);
+        return slint::CloseRequestResponse::HideWindow;
+    }
+    // `recolher` esconde a janela quando tudo estiver gravado
+    servicos::depois_do_campo(ui, |ui| {
+        crate::telas::cadastros::terminar(ui);
+        let pergunta = match guardar(ui) {
+            Err(e) => Some(format!("⚠️ {}\n\nFechar mesmo assim? O que não foi salvo se perde.", e.0)),
+            Ok(()) if !ui.global::<crate::Form>().get_aberto().is_empty() => {
+                Some("Há um formulário aberto que ainda não foi salvo. Fechar mesmo assim?".into())
+            }
+            Ok(()) => None,
+        };
+        let Some(txt) = pergunta else { return recolher(ui) };
+        let fraca = ui.as_weak();
+        servicos::confirmar(ui, &txt, move || {
+            if let Some(ui) = fraca.upgrade() {
+                recolher(&ui);
+            }
+        });
+        servicos::rotulo_sim(ui, "Fechar");
+    });
+    slint::CloseRequestResponse::KeepWindowShown
+}
+
+/// Esconde a janela e deixa o ícone perto do relógio. Se o Windows não deixar pôr o ícone, fecha o app de vez.
+fn recolher(ui: &Principal) {
+    let est = estado();
+    if est.borrow().sessao.is_some() && ui.global::<Ac>().get_fase() == "app" {
+        let primeira = {
+            let mut e = est.borrow_mut();
+            let nova = e.dados.cfg.extras.insert("avisoBandeja".into(), true.into()).is_none();
+            nova && e.salvar().is_ok()
+        };
+        if primeira {
+            let _ = crate::sistema::notificar(
+                "Fechou a Conta!",
+                "O app continua aqui, perto do relógio, para avisar dos vencimentos. Para encerrar: botão direito no ícone › Sair.",
+                ui.as_weak(),
+            );
+        }
+    }
+    if est.borrow().sessao.as_ref().is_some_and(Sessao::tem_pin) {
+        crate::telas::config::sync::enviar_pendente(ui, &est);
+        bloquear(ui);
+    } else {
+        deixar(ui);
+    }
+    if crate::sistema::iniciar_bandeja(&ui.as_weak()).is_err() {
+        let _ = slint::quit_event_loop();
+    }
+    let _ = ui.hide();
+}
+
 /// Sair, bloquear, desbloquear com PIN e bloqueio por inatividade.
 fn ligar_sessao(ui: &Principal) {
     let ac = ui.global::<Ac>();
     let fraca = ui.as_weak();
     ac.on_sair(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let est = estado();
-        let r = est.borrow_mut().salvar();
-        if let Err(e) = r {
-            return servicos::avisar(&ui, &e.0);
-        }
-        est.borrow_mut().fechar();
-        voltar_ao_acesso(&ui);
+        servicos::depois_do_campo(&ui, sair);
     });
 
     let fraca = ui.as_weak();
     ac.on_bloquear(move || {
         if let Some(ui) = fraca.upgrade() {
-            bloquear(&ui);
+            servicos::depois_do_campo(&ui, bloquear);
         }
     });
 
@@ -377,8 +487,11 @@ fn ligar_sessao(ui: &Principal) {
                 est.borrow_mut().mexeu();
                 ac.set_pin_erro(SharedString::new());
                 ac.set_fase("app".into());
+                // enquanto estava bloqueado o dia pode ter virado
+                crate::mostrar(&ui, &est.borrow());
                 ui.invoke_focar();
                 crate::rotina::atender_pedido(&ui, &est);
+                crate::telas::saldos::perguntar(&ui, &est);
             }
             ResultadoPin::Errado => ac.set_pin_erro("PIN incorreto.".into()),
             ResultadoPin::Espere(s) => {
@@ -481,22 +594,23 @@ fn entrou_ou_migrar(ui: &Principal, s: Sessao, d: Dados) {
     }
 }
 
-/// Uma vez por perfil, oferece ligar o Windows Hello (se o Windows tem e o perfil ainda não ligou).
-fn oferecer_hello(ui: &Principal, e: &mut crate::estado::AppEstado) {
+/// Uma vez por perfil, oferece ligar o Windows Hello (se o Windows tem e o perfil ainda não ligou). `true` se ofereceu.
+fn oferecer_hello(ui: &Principal, e: &mut crate::estado::AppEstado) -> bool {
     if e.demo || !ui.global::<Ac>().get_hello_disponivel() || e.dados.cfg.extras.get("helloOferecido").is_some() {
-        return;
+        return false;
     }
     if e.sessao.as_ref().is_none_or(|s| s.jeitos_atuais().map_or(true, |j| j.hello)) {
-        return;
+        return false;
     }
     e.dados.cfg.extras.insert("helloOferecido".into(), true.into());
-    let _ = e.salvar();
+    servicos::salvou(ui, e.salvar().err().as_ref());
     let fraca = ui.as_weak();
     servicos::avisar_com(ui, "🔐 Quer usar o Windows Hello se esquecer a senha?", "Ligar", move || {
         if let Some(ui) = fraca.upgrade() {
-            ui.global::<crate::CfSeg>().invoke_ligar_hello();
+            crate::telas::config::seguranca::ligar_hello(&ui);
         }
     });
+    true
 }
 
 fn proximo_importado(ui: &Principal) {
@@ -524,11 +638,13 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     ac.set_tem_pin(e.sessao.as_ref().is_some_and(Sessao::tem_pin));
     ac.set_relatorio(SharedString::new());
     ac.set_fase("app".into());
+    ac.set_vista("entrar".into());
     crate::tema::atualizar(ui, &e.dados.cfg.extras);
     crate::telas::contas::reiniciar();
     crate::telas::receb::reiniciar();
     crate::telas::comissoes::reiniciar();
     crate::mostrar(ui, &e);
+    crate::telas::config::dados::ao_entrar();
     // backup automático "ao abrir o app" (se o último tem mais de backupHoras)
     crate::telas::config::dados::automatico(ui, &mut e);
     // e o PDF do mês que passou, se o "Relatório automático" está ligado
@@ -536,12 +652,16 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     // e o aviso do dia, se já deu o horário
     crate::rotina::avisar(ui, &mut e);
     // e, uma vez, o Windows Hello para recuperar a senha
-    oferecer_hello(ui, &mut e);
+    // (ou a segunda cópia do backup na nuvem: um convite de cada vez)
+    if !oferecer_hello(ui, &mut e) {
+        crate::telas::config::dados::oferecer_segunda(ui, &e);
+    }
+    let ilegiveis = e.sessao.as_ref().map_or(0, |s| s.ilegiveis);
     drop(e);
     // e o que foi pedido no ícone perto do relógio
     crate::rotina::atender_pedido(ui, &est);
     // se o tablet gravou algo mais novo na pasta da sincronização, oferece carregar
-    crate::telas::config::sync::verificar(ui, &est);
+    crate::telas::config::sync::ao_entrar(ui, &est);
     // e as novidades, na primeira vez numa versão nova
     crate::telas::config::ajuda::ao_entrar(ui, &est);
     // e se há versão nova (uma vez por dia)
@@ -549,9 +669,18 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     ui.invoke_focar();
     // nos primeiros dias do mês, a janela para digitar os saldos do mês que acabou
     crate::telas::saldos::perguntar(ui, &est);
+    if ilegiveis > 0 {
+        servicos::alertar(
+            ui,
+            &format!(
+                "⚠️ {ilegiveis} registro(s) estavam estragados e não puderam ser lidos. O resto abriu normalmente. Eles ficaram guardados à parte; se faltar alguma conta, restaure um backup em Configurações › Backup e dados."
+            ),
+        );
+    }
 }
 
 fn bloquear(ui: &Principal) {
+    crate::telas::cadastros::terminar(ui);
     let e = estado();
     let e = e.borrow();
     if !e.sessao.as_ref().is_some_and(Sessao::tem_pin) {
@@ -560,15 +689,35 @@ fn bloquear(ui: &Principal) {
     let ac = ui.global::<Ac>();
     ac.set_ola(e.primeiro_nome().map_or_else(|| "Sessão bloqueada".into(), |n| format!("Olá, {n}")).into());
     ac.set_pin_erro(SharedString::new());
-    ui.set_busca_visivel(false);
-    ui.set_confirmar_visivel(false);
+    recolher_janelas(ui);
     ac.set_fase("cadeado".into());
 }
 
+/// Nenhuma pergunta, aviso ou janela do perfil fica por cima da tela de entrada ou do cadeado.
+fn recolher_janelas(ui: &Principal) {
+    servicos::esquecer(ui);
+    crate::telas::pagar::fechar(ui);
+    crate::telas::extrato::fechar_previa(ui);
+    ui.set_busca_visivel(false);
+}
+
 pub(crate) fn voltar_ao_acesso(ui: &Principal) {
+    recolher_janelas(ui);
+    servicos::sem_pendencia(ui);
     let lista = perfis(&raiz());
     let ac = ui.global::<Ac>();
-    ac.set_vista(if lista.is_empty() { "inicio" } else { "entrar" }.into());
+    // "Criar outro perfil" sai já pedindo a vista de criar
+    let criar = ac.get_vista() == "criar";
+    ac.set_vista(
+        if lista.is_empty() {
+            "inicio"
+        } else if criar {
+            "criar"
+        } else {
+            "entrar"
+        }
+        .into(),
+    );
     ac.set_perfis(modelo(&lista));
     ac.set_perfil_atual(0);
     ac.set_erro(SharedString::new());
@@ -577,6 +726,8 @@ pub(crate) fn voltar_ao_acesso(ui: &Principal) {
     ac.set_tem_pin(false);
     ac.set_boas_vindas(false);
     servicos::esvaziar_forms(ui);
+    // as telas ficam vazias: nem escondido sobra valor ou nome do perfil que saiu
+    crate::mostrar(ui, &estado().borrow());
     // a tela de acesso não é de nenhum perfil: volta à aparência padrão
     crate::tema::atualizar(ui, &fc_core::entidades::Extras::new());
     ac.set_fase("acesso".into());

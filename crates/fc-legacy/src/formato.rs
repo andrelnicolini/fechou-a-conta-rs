@@ -50,7 +50,10 @@ pub(crate) fn de_legado_contando(v: Value) -> Result<(Dados, usize), ErroFormato
             }
             Value::from(c.0)
         }),
-        Value::String(s) => Centavos::ler(s).map(|c| Value::from(c.0)), // dado antigo com o valor em texto
+        // dado antigo com o valor em texto; "10.999" e afins arredondam, como os números
+        Value::String(s) => Centavos::ler(s)
+            .or_else(|| s.trim().parse::<f64>().ok().filter(|r| r.is_finite()).map(Centavos::de_reais))
+            .map(|c| Value::from(c.0)),
         _ => None,
     });
     let mut d = Dados::default();

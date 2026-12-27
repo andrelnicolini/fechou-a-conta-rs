@@ -1,10 +1,10 @@
 //! Peças que as telas de lançamentos (contas a pagar, a receber…) usam igual.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
-
-use fc_core::entidades::Dados;
+use chrono::{Datelike, NaiveDate};
+use fc_core::data::{AnoMes, dia_no_mes};
+use fc_core::entidades::{Dados, Extras};
 use fc_core::id::Id;
+use fc_core::regras::pagamento::{Lugar, lugar};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::estado::{AppEstado, Estado};
@@ -40,6 +40,12 @@ pub fn opcoes(v: Vec<SharedString>) -> ModelRc<SharedString> {
     modelo(v.into_iter().map(|t| crate::icones::separar(&t).1.into()).collect())
 }
 
+/// O texto escolhido numa lista que começa com `fixas` opções que não são itens ("Todos"). `None` nelas.
+pub fn escolhido(opcoes: &slint::ModelRc<SharedString>, i: i32, fixas: usize) -> Option<String> {
+    let i = usize::try_from(i).ok().filter(|i| *i >= fixas)?;
+    slint::Model::row_data(opcoes, i).map(|t| t.to_string())
+}
+
 pub fn indice<T: PartialEq>(lista: &[T], x: &T) -> i32 {
     lista.iter().position(|y| y == x).and_then(|i| i32::try_from(i).ok()).unwrap_or(0)
 }
@@ -70,95 +76,84 @@ pub fn nome_banco(d: &Dados, id: Option<&Id>) -> String {
     id.and_then(|id| d.bancos.iter().find(|b| b.id == *id)).map_or_else(|| "—".into(), |b| b.nome.clone())
 }
 
-/// Desenho .svg de `ui/imagens/`, dentro do executável.
-macro_rules! logo {
-    ($arq:literal) => {
-        include_bytes!(concat!("../../ui/imagens/", $arq, ".svg")).as_slice()
-    };
-}
-
-/// Bandeiras de cartão: a chave guardada em `cartao.bandeira`, o nome e o logo.
-pub const BANDEIRAS: [(&str, &str, &[u8]); 7] = [
-    ("visa", "Visa", logo!("bandeiras/visa")),
-    ("mastercard", "Mastercard", logo!("bandeiras/mastercard")),
-    ("elo", "Elo", logo!("bandeiras/elo")),
-    ("amex", "American Express", logo!("bandeiras/amex")),
-    ("hipercard", "Hipercard", logo!("bandeiras/hipercard")),
-    ("hiper", "Hiper", logo!("bandeiras/hiper")),
-    ("diners", "Diners Club", logo!("bandeiras/diners")),
-];
-
-/// A imagem de um logo; vazia sem logo. Cada .svg é lido uma vez só.
-pub fn imagem(svg: Option<&'static [u8]>) -> slint::Image {
-    thread_local! {
-        static LIDAS: RefCell<HashMap<*const u8, slint::Image>> = RefCell::default();
-    }
-    let Some(svg) = svg else { return slint::Image::default() };
-    LIDAS.with(|l| {
-        let ler = || slint::Image::load_from_svg_data(svg).unwrap_or_default();
-        l.borrow_mut().entry(svg.as_ptr()).or_insert_with(ler).clone()
+/// O banco de onde saiu, ou aonde entrou, o dinheiro, ou "Dinheiro"; `None` = ninguém disse.
+#[must_use]
+pub fn banco_ou_dinheiro(d: &Dados, banco: Option<&Id>, extras: &Extras) -> Option<String> {
+    Some(match lugar(banco, extras)? {
+        Lugar::Banco(b) => nome_banco(d, Some(&b)),
+        Lugar::Dinheiro => "Dinheiro".into(),
     })
 }
 
-/// O logo do banco conhecido por esse nome.
-pub fn logo_banco(nome: &str) -> Option<&'static [u8]> {
-    let n = nome.to_lowercase();
-    SELOS.iter().find(|(e, ..)| e(&n)).and_then(|s| s.4)
+/// O mesmo dia no mês seguinte, para as cópias. O dia 31 que um mês curto encolheu fica guardado nos `extras` e volta
+/// no próximo mês que o tem.
+pub fn mes_seguinte(data: NaiveDate, extras: &mut Extras) -> NaiveDate {
+    let m = AnoMes::de(data);
+    let guardado = extras.remove("diaCheio").and_then(|v| u32::try_from(v.as_u64()?).ok());
+    let dia = guardado.filter(|g| *g > data.day() && data.day() == m.dias()).unwrap_or(data.day());
+    let novo = dia_no_mes(m.somar(1), dia);
+    if novo.day() < dia {
+        extras.insert("diaCheio".into(), dia.into());
+    }
+    novo
 }
 
-/// `SELOS_BANCO`: quem é o banco pelo nome (já em minúsculas), a cor do selo, a cor da sigla, a sigla e o logo (sem
-/// logo, o selo mostra a sigla).
-type Selo = (fn(&str) -> bool, u32, u32, &'static str, Option<&'static [u8]>);
+/// Bandeiras de cartão: a chave guardada em `cartao.bandeira`, o nome e a cor.
+pub const BANDEIRAS: [(&str, &str, u32); 7] = [
+    ("visa", "Visa", 0x14_34cb),
+    ("mastercard", "Mastercard", 0xeb_001b),
+    ("elo", "Elo", 0x00_0000),
+    ("amex", "American Express", 0x25_57d6),
+    ("hipercard", "Hipercard", 0xb3_131b),
+    ("hiper", "Hiper", 0xf3_7421),
+    ("diners", "Diners Club", 0x00_79be),
+];
+
+/// `SELOS_BANCO`: quem é o banco pelo nome (já em minúsculas), a cor do ícone, a cor da letra e a inicial.
+type Selo = (fn(&str) -> bool, u32, u32, &'static str);
 const SELOS: [Selo; 21] = [
-    (|n| n.contains("nubank") || n.contains("nu pag"), 0x82_0ad1, 0xff_ffff, "nu", Some(logo!("bancos/nubank"))),
-    (|n| n.contains("itau") || n.contains("itaú"), 0xec_7000, 0xff_ffff, "itaú", Some(logo!("bancos/itau"))),
-    (|n| n.contains("bradesco"), 0xcc_092f, 0xff_ffff, "brad", Some(logo!("bancos/bradesco"))),
-    (|n| n.contains("santander"), 0xec_0000, 0xff_ffff, "sant", Some(logo!("bancos/santander"))),
-    (|n| n.contains("caixa") || n.contains("cef"), 0x00_5ca9, 0xff_ffff, "caixa", Some(logo!("bancos/caixa"))),
-    (|n| n.contains("brasil") || palavras(n).any(|p| p == "bb"), 0xfc_f000, 0x00_38a8, "bb", Some(logo!("bancos/bb"))),
-    (|n| palavras(n).any(|p| p.ends_with("inter")), 0xff_7a00, 0xff_ffff, "inter", Some(logo!("bancos/inter"))),
-    (|n| n.contains("sicredi"), 0x3f_a110, 0xff_ffff, "sicr", Some(logo!("bancos/sicredi"))),
-    (|n| n.contains("sicoob"), 0x00_a091, 0xff_ffff, "scb", Some(logo!("bancos/sicoob"))),
-    (|n| n.contains("c6"), 0x24_2424, 0xff_ffff, "C6", Some(logo!("bancos/c6"))),
-    (|n| n.contains("picpay"), 0x21_c25e, 0xff_ffff, "pic", Some(logo!("bancos/picpay"))),
-    (
-        |n| n.contains("mercado pago") || n.contains("mercadopago"),
-        0x00_b1ea,
-        0xff_ffff,
-        "mp",
-        Some(logo!("bancos/mercadopago")),
-    ),
-    (|n| n.contains("btg"), 0x0d_2b5e, 0xff_ffff, "btg", Some(logo!("bancos/btg"))),
-    (|n| n.contains("banrisul"), 0x00_64b0, 0xff_ffff, "bnr", Some(logo!("bancos/banrisul"))),
-    (|n| n.contains("next"), 0x00_c853, 0xff_ffff, "next", None),
-    (|n| n.contains("pagbank") || n.contains("pagseguro"), 0x1b_b99a, 0xff_ffff, "pag", Some(logo!("bancos/pagbank"))),
-    (|n| palavras(n).any(|p| p == "neon"), 0x0f_92ff, 0xff_ffff, "neon", Some(logo!("bancos/neon"))),
-    (|n| palavras(n).any(|p| p == "stone"), 0x00_a868, 0xff_ffff, "stone", Some(logo!("bancos/stone"))),
-    (|n| palavras(n).any(|p| p == "xp"), 0x1a_1a1a, 0xff_ffff, "xp", Some(logo!("bancos/xp"))),
-    (|n| palavras(n).any(|p| p == "safra"), 0x00_003c, 0xff_ffff, "safra", Some(logo!("bancos/safra"))),
-    (|n| n.contains("cresol"), 0x00_5c46, 0xff_ffff, "cresol", Some(logo!("bancos/cresol"))),
+    (|n| n.contains("nubank") || n.contains("nu pag"), 0x82_0ad1, 0xff_ffff, "N"),
+    (|n| n.contains("itau") || n.contains("itaú"), 0xec_7000, 0xff_ffff, "I"),
+    (|n| n.contains("bradesco"), 0xcc_092f, 0xff_ffff, "B"),
+    (|n| n.contains("santander"), 0xec_0000, 0xff_ffff, "S"),
+    (|n| n.contains("caixa") || n.contains("cef"), 0x00_5ca9, 0xff_ffff, "C"),
+    (|n| n.contains("brasil") || palavras(n).any(|p| p == "bb"), 0xfc_f000, 0x00_38a8, "B"),
+    (|n| palavras(n).any(|p| p.ends_with("inter")), 0xff_7a00, 0xff_ffff, "I"),
+    (|n| n.contains("sicredi"), 0x3f_a110, 0xff_ffff, "S"),
+    (|n| n.contains("sicoob"), 0x00_a091, 0xff_ffff, "S"),
+    (|n| n.contains("c6"), 0x24_2424, 0xff_ffff, "C"),
+    (|n| n.contains("picpay"), 0x21_c25e, 0xff_ffff, "P"),
+    (|n| n.contains("mercado pago") || n.contains("mercadopago"), 0x00_b1ea, 0xff_ffff, "M"),
+    (|n| n.contains("btg"), 0x0d_2b5e, 0xff_ffff, "B"),
+    (|n| n.contains("banrisul"), 0x00_64b0, 0xff_ffff, "B"),
+    (|n| n.contains("next"), 0x00_c853, 0xff_ffff, "N"),
+    (|n| n.contains("pagbank") || n.contains("pagseguro"), 0x1b_b99a, 0xff_ffff, "P"),
+    (|n| palavras(n).any(|p| p == "neon"), 0x0f_92ff, 0xff_ffff, "N"),
+    (|n| palavras(n).any(|p| p == "stone"), 0x00_a868, 0xff_ffff, "S"),
+    (|n| palavras(n).any(|p| p == "xp"), 0x1a_1a1a, 0xff_ffff, "X"),
+    (|n| palavras(n).any(|p| p == "safra"), 0x00_003c, 0xff_ffff, "S"),
+    (|n| n.contains("cresol"), 0x00_5c46, 0xff_ffff, "C"),
 ];
 
 fn palavras(n: &str) -> impl Iterator<Item = &str> {
     n.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty())
 }
 
-/// `bolinhaBanco`: o selo do banco conhecido (fundo, letra, sigla) ou a bolinha com a inicial. Uma cor escolhida pela
-/// pessoa vale por cima da do banco, com a letra branca.
-/// A cor do selo do banco conhecido por esse nome (`SELOS_BANCO`).
-pub fn cor_conhecida(nome: &str) -> Option<u32> {
+/// O banco conhecido por esse nome.
+pub fn conhecido(nome: &str) -> Option<&'static Selo> {
     let n = nome.to_lowercase();
-    SELOS.iter().find(|(e, ..)| e(&n)).map(|s| s.1)
+    SELOS.iter().find(|(e, ..)| e(&n))
 }
 
+/// `bolinhaBanco`: o ícone do banco (fundo, letra, inicial); desconhecido, a primeira letra do nome em cinza. Uma cor
+/// escolhida pela pessoa vale por cima da do banco, com a letra branca.
 pub fn selo(nome: &str, cor_escolhida: Option<&str>) -> (slint::Color, slint::Color, String) {
-    let n = nome.to_lowercase();
     let escolhida = cor_escolhida.and_then(crate::tema::hex);
-    match SELOS.iter().find(|(e, ..)| e(&n)) {
-        Some((_, fundo, letra, sigla, _)) => (
+    match conhecido(nome) {
+        Some((_, fundo, letra, inicial)) => (
             cor(escolhida.unwrap_or(*fundo)),
             cor(if escolhida.is_some() { 0xff_ffff } else { *letra }),
-            (*sigla).into(),
+            (*inicial).into(),
         ),
         None => (
             cor(escolhida.unwrap_or(0x64_748b)),
@@ -174,22 +169,130 @@ pub fn maior_palavra<'a>(textos: impl IntoIterator<Item = &'a str>) -> SharedStr
     textos.into_iter().flat_map(str::split_whitespace).max_by_key(|p| p.chars().count()).unwrap_or("").into()
 }
 
-/// `soltarExtrato`: a linha do extrato conciliada com o lançamento apagado volta a ficar solta.
-pub fn soltar_extrato(d: &mut Dados, id: &Id) {
-    for l in &mut d.extrato {
-        if l.conc.as_ref().is_some_and(|c| c.id == *id) {
-            l.conc = None;
-        }
-    }
+/// Os bancos de uma lista de escolha: os abertos e o do próprio lançamento, mesmo encerrado (senão, ao salvar, o
+/// lançamento ficaria sem banco).
+pub fn bancos_para(d: &Dados, proprio: Option<&Id>) -> Vec<(Id, String)> {
+    let encerrado = |b: &fc_core::entidades::Banco| b.encerrado == Some(true);
+    d.bancos
+        .iter()
+        .filter(|b| !encerrado(b) || Some(&b.id) == proprio)
+        .map(|b| (b.id.clone(), if encerrado(b) { format!("{} (encerrada)", b.nome) } else { b.nome.clone() }))
+        .collect()
 }
 
-/// Guarda a mudança e redesenha a tela aberta.
+/// A lista de banco de um formulário; a primeira opção é nenhum.
+pub fn lista_bancos(d: &Dados, proprio: Option<&Id>) -> (Vec<Option<Id>>, ModelRc<SharedString>) {
+    let (ids, nomes): (Vec<_>, Vec<String>) = bancos_para(d, proprio).into_iter().unzip();
+    (
+        std::iter::once(None).chain(ids.into_iter().map(Some)).collect(),
+        opcoes(std::iter::once("— nenhuma —".into()).chain(nomes.into_iter().map(Into::into)).collect()),
+    )
+}
+
+/// Guarda a mudança e redesenha a tela aberta. Não conseguiu guardar: `servicos::salvou` avisa até dar certo. Se ela
+/// mexeu num mês já fechado, pergunta se fica.
 pub fn gravar(ui: &Principal, e: &mut AppEstado) {
+    let antes = e.sessao.as_ref().and_then(|s| {
+        mes_fechado_mexido(s.gravado(), &e.dados).map(|m| (m, s.gravado().clone(), s.perfil().to_owned()))
+    });
+    gravar_sem_perguntar(ui, e);
+    let Some((m, copia, perfil)) = antes else { return };
+    let fraca = ui.as_weak();
+    servicos::escolher(
+        ui,
+        &format!(
+            "🔒 {} de {} já está fechado, e esta mudança alterou os lançamentos desse mês. O relatório que você guardou não vai mais bater.",
+            fc_core::data::MESES_LONGOS[m.mes as usize - 1],
+            m.ano
+        ),
+        ("Manter a mudança", || {}),
+        ("Desfazer", move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            let est = crate::acesso::tela::estado();
+            let mut e = est.borrow_mut();
+            if e.sessao.as_ref().is_some_and(|s| s.perfil() == perfil) {
+                e.dados = copia;
+                gravar_sem_perguntar(&ui, &mut e);
+                servicos::avisar(&ui, "↩️ Desfeito: o mês fechado ficou como estava");
+            }
+        }),
+    );
+}
+
+/// Como `gravar`, para o que troca tudo de uma vez (receber do tablet, apagar os dados) ou desfaz.
+pub fn gravar_sem_perguntar(ui: &Principal, e: &mut AppEstado) {
     e.mexeu();
-    if let Err(erro) = e.salvar() {
-        servicos::avisar(ui, &erro.0);
-    }
+    // o "Desfazer" volta tudo como estava antes: depois de outra mudança, levaria ela junto
+    servicos::sem_volta(ui);
+    servicos::salvou(ui, e.salvar().err().as_ref());
     crate::mostrar(ui, e);
+}
+
+/// O primeiro mês fechado cujas contas ou entradas mudaram entre `antes` e `agora`.
+fn mes_fechado_mexido(antes: &Dados, agora: &Dados) -> Option<AnoMes> {
+    let fechados = |d: &Dados| d.cfg.extras.get("fechados").and_then(serde_json::Value::as_object).cloned();
+    let (era, continua) = (fechados(antes)?, fechados(agora)?);
+    let mes = |d: &Dados, data| fc_core::regras::analises::mes_de(&d.cfg, data).to_string();
+    era.keys()
+        .filter(|k| continua.contains_key(*k))
+        .find(|k| {
+            let contas = |d: &Dados| d.contas.iter().filter(|c| mes(d, c.venc) == **k).cloned().collect::<Vec<_>>();
+            let receb = |d: &Dados| d.receb.iter().filter(|r| mes(d, r.data) == **k).cloned().collect::<Vec<_>>();
+            contas(antes) != contas(agora) || receb(antes) != receb(agora)
+        })?
+        .parse()
+        .ok()
+}
+
+/// Pergunta antes de excluir. Com "Perguntar antes de excluir" desligado, exclui na hora e oferece "Desfazer".
+pub fn confirmar_exclusao(ui: &Principal, texto: &str, excluir: impl FnOnce() + 'static) {
+    let est = crate::acesso::tela::estado();
+    let perguntar = est.try_borrow().map_or(true, |e| {
+        e.dados.cfg.extras.get(super::config::PERGUNTAR_EXCLUIR).and_then(serde_json::Value::as_bool).unwrap_or(true)
+    });
+    if perguntar {
+        return servicos::confirmar(ui, texto, excluir);
+    }
+    let fraca = ui.as_weak();
+    // na próxima volta: quem chamou ainda pode estar com os dados emprestados
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let copia = est.borrow().dados.clone();
+        excluir();
+        if est.borrow().dados == copia {
+            return;
+        }
+        let aviso = ui.get_aviso();
+        servicos::avisar_com(&ui, &aviso, servicos::DESFAZER, move || {
+            if let Some(ui) = fraca.upgrade() {
+                let mut e = est.borrow_mut();
+                e.dados = copia;
+                gravar_sem_perguntar(&ui, &mut e);
+                servicos::avisar(&ui, "↩️ Desfeito");
+            }
+        });
+    });
+}
+
+/// Faz uma mudança com "Desfazer" no aviso (volta os dados como estavam). `false` = não havia o que mudar.
+pub fn com_desfazer(
+    ui: &Principal,
+    estado: &Estado,
+    acao: impl FnOnce(&mut Dados, NaiveDate) -> Option<String>,
+) -> bool {
+    let mut e = estado.borrow_mut();
+    let (hoje, copia) = (e.hoje, e.dados.clone());
+    let Some(aviso) = acao(&mut e.dados, hoje) else { return false };
+    gravar(ui, &mut e);
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    servicos::avisar_com(ui, &aviso, servicos::DESFAZER, move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        e.dados = copia;
+        gravar_sem_perguntar(&ui, &mut e);
+        servicos::avisar(&ui, "↩️ Desfeito");
+    });
+    true
 }
 
 /// Liga um callback sem argumento a `f(ui, estado)`.
@@ -221,26 +324,13 @@ mod tests {
     #[test]
     fn selo_dos_bancos() {
         use super::{cor, selo};
-        assert_eq!(selo("Nubank", None), (cor(0x82_0ad1), cor(0xff_ffff), "nu".into()));
-        assert_eq!(selo("Banco do Brasil", None).2, "bb");
-        assert_eq!(selo("BB", None).2, "bb");
-        assert_eq!(selo("Banco Inter", None).2, "inter");
-        assert_eq!(selo("Internacional", None).2, "I", "inter só como palavra");
-        assert_eq!(selo("Itaú", Some("#00b894")), (cor(0x00_b894), cor(0xff_ffff), "itaú".into()));
+        assert_eq!(selo("Nubank", None), (cor(0x82_0ad1), cor(0xff_ffff), "N".into()));
+        assert_eq!(selo("Banco do Brasil", None), selo("BB", None));
+        assert_eq!(selo("Conta do Banco Inter", None).2, "I", "a inicial do banco, não a da conta");
+        assert_eq!(selo("Internacional", None).0, cor(0x64_748b), "inter só como palavra");
+        assert_eq!(selo("Experiência", None).0, cor(0x64_748b), "xp só como palavra");
+        assert_eq!(selo("Itaú", Some("#00b894")), (cor(0x00_b894), cor(0xff_ffff), "I".into()));
         assert_eq!(selo("  minha cooperativa", None).2, "M");
-    }
-
-    #[test]
-    fn logos_dos_bancos_e_bandeiras() {
-        use super::{BANDEIRAS, SELOS, logo_banco};
-        // todo desenho embutido abre
-        for svg in SELOS.iter().filter_map(|s| s.4).chain(BANDEIRAS.iter().map(|b| b.2)) {
-            let i = slint::Image::load_from_svg_data(svg).unwrap();
-            assert!(i.size().width > 0 && i.size().height > 0);
-        }
-        assert!(logo_banco("Conta XP").is_some() && logo_banco("Stone").is_some());
-        assert_eq!(logo_banco("Experiência"), None, "xp só como palavra");
-        assert_eq!(logo_banco("Next"), None, "sem logo: fica a sigla");
     }
 
     #[test]

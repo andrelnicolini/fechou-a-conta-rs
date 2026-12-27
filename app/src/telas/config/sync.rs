@@ -2,7 +2,7 @@
 //! (o mesmo arquivo do app antigo e do APK). O PC lê ao entrar e no "Sincronizar agora" e grava 3 s depois de cada
 //! mudança nos dados, nunca por cima do que o tablet salvou e ele ainda não viu. A lógica de decidir e de aplicar fica em `fc_sync::pasta`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -13,16 +13,63 @@ use serde_json::{Value, json};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, modelo};
+use crate::telas::comum::{gravar, gravar_sem_perguntar, modelo};
 use crate::{CfSync, LinhaSync, Principal, servicos, tema};
 
 thread_local! {
     static RELOGIO: Timer = Timer::default();
     /// O pacote lido que espera a resposta do "carregar?" (a confirmação não bloqueia).
     static PENDENTE: RefCell<Option<Value>> = const { RefCell::new(None) };
+    /// O envio está falhando e a pessoa já foi avisada (o app tenta de novo a cada minuto).
+    static FALHANDO: Cell<bool> = const { Cell::new(false) };
 }
 
-fn pasta(e: &AppEstado) -> Option<PathBuf> {
+/// Falta mandar mudanças para o tablet?
+fn falta_enviar(e: &AppEstado) -> bool {
+    e.sessao.is_some() && pasta(e).is_some() && e.dados.cfg.mudou_desde_sync == Some(true)
+}
+
+/// Antes de sair ou fechar: manda agora o que esperava os 3 segundos.
+pub fn enviar_pendente(ui: &Principal, est: &Estado) {
+    if falta_enviar(&est.borrow()) {
+        escrever(ui, est, None);
+    }
+}
+
+/// Ao entrar: se o tablet não tem novidade, manda o que ficou por enviar da última vez.
+pub fn ao_entrar(ui: &Principal, est: &Estado) {
+    FALHANDO.set(false);
+    if !verificar(ui, est) && falta_enviar(&est.borrow()) {
+        est.borrow_mut().sync.mudou(Instant::now());
+    }
+}
+
+/// Desligou a troca (ou excluiu o perfil): o arquivo que ficou na pasta não tem cifra, então oferece apagar.
+pub fn oferecer_apagar(ui: &Principal, pasta: &std::path::Path) {
+    let arq = pasta.join(sp::ARQUIVO);
+    if !arq.is_file() {
+        return;
+    }
+    let fraca = ui.as_weak();
+    let txt = format!(
+        "O arquivo da troca com o tablet continua em {}, SEM cifra: quem abrir essa pasta vê os dados. Apagar esse arquivo? (O tablet guarda a cópia dele.)",
+        pasta.display()
+    );
+    servicos::escolher(
+        ui,
+        &txt,
+        ("Apagar o arquivo", move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            match std::fs::remove_file(&arq) {
+                Ok(()) => servicos::avisar(&ui, "🗑️ Arquivo da troca apagado"),
+                Err(erro) => servicos::avisar(&ui, &format!("⚠️ Não consegui apagar {}: {erro}", arq.display())),
+            }
+        }),
+        ("Deixar lá", || {}),
+    );
+}
+
+pub fn pasta(e: &AppEstado) -> Option<PathBuf> {
     let p = e.dados.cfg.extras.get("pastaSync").and_then(Value::as_str).filter(|s| !s.is_empty())?;
     Some(PathBuf::from(p))
 }
@@ -56,6 +103,7 @@ fn escrever(ui: &Principal, est: &Estado, trocar: Option<&str>) -> bool {
     }
     match sp::escrever(&p, &e.dados, Utc::now(), trocar) {
         Ok(salvo_em) => {
+            FALHANDO.set(false);
             e.dados.cfg.extras.insert("ultimaSync".into(), salvo_em.into());
             registrar(&mut e, "📤 Enviado para a pasta");
             gravar(ui, &mut e);
@@ -77,7 +125,11 @@ fn escrever(ui: &Principal, est: &Estado, trocar: Option<&str>) -> bool {
             false
         }
         Err(erro) => {
-            servicos::avisar(ui, &format!("⚠️ Sincronização: {erro}"));
+            // tenta de novo em um minuto, sem repetir o aviso
+            e.sync.mudou(Instant::now() + Duration::from_secs(57));
+            if !FALHANDO.replace(true) {
+                servicos::avisar(ui, &format!("⚠️ Não consegui enviar para o tablet: {erro}. Vou continuar tentando."));
+            }
             false
         }
     }
@@ -103,9 +155,22 @@ fn receber(ui: &Principal, est: &Estado) {
     registrar(&mut e, "📥 Recebido do outro aparelho");
     e.mes = an::mes_de(&e.dados.cfg, e.hoje);
     // `registrar` já marcou os dados recebidos como sincronizados: gravar não conta como mudança daqui
-    gravar(ui, &mut e);
+    gravar_sem_perguntar(ui, &mut e);
     tema::atualizar(ui, &e.dados.cfg.extras);
     servicos::avisar(ui, "🔄 Dados sincronizados");
+}
+
+/// "Manter os deste computador": grava por cima do pacote do tablet que a pessoa viu (`salvo_em`).
+fn manter(ui: &Principal, est: &Estado, salvo_em: String) -> impl FnOnce() + 'static {
+    let (fraca, est) = (ui.as_weak(), est.clone());
+    move || {
+        PENDENTE.with(|x| x.borrow_mut().take());
+        if let Some(ui) = fraca.upgrade()
+            && escrever(&ui, &est, Some(&salvo_em))
+        {
+            servicos::avisar(&ui, "🔄 Mantidos os dados deste computador");
+        }
+    }
 }
 
 /// `syncVerificar`/`aplicarSync`: lê o arquivo mais novo da pasta e, se for o caso, pergunta. Devolve `true` se
@@ -122,39 +187,31 @@ pub fn verificar(ui: &Principal, est: &Estado) -> bool {
         Decisao::Novo { salvo_em } => {
             PENDENTE.with(|x| *x.borrow_mut() = Some(pacote));
             let (fraca, est) = (ui.as_weak(), est.clone());
-            servicos::confirmar(
+            servicos::escolher(
                 ui,
                 &format!(
-                    "Há dados do tablet salvos em {}. Carregar e SUBSTITUIR os dados deste computador? Antes, um backup.",
+                    "O tablet salvou dados em {}. Quem manda é este computador: os dados daqui continuam, e o tablet recebe uma cópia deles.\n\nSó carregue os do tablet se foi lá que você lançou algo novo. Eles SUBSTITUEM todos os deste computador (com um backup antes).",
                     quando(&salvo_em)
                 ),
-                move || fraca.upgrade().iter().for_each(|ui| receber(ui, &est)),
+                ("Manter os deste computador", manter(ui, &est, salvo_em.clone())),
+                ("Carregar os do tablet", move || fraca.upgrade().iter().for_each(|ui| receber(ui, &est))),
             );
             true
         }
         Decisao::Conflito { salvo_em, este, outro } => {
             PENDENTE.with(|x| *x.borrow_mut() = Some(pacote));
             let texto = format!(
-                "⚠️ Os dois aparelhos mudaram desde a última sincronização.\n\nESTE computador: {}.\nO OUTRO (salvo em {}): {}.\n\nUsar os do outro: os deste vão para o backup. Manter os deste: grava por cima na pasta.",
+                "⚠️ O tablet e este computador mudaram desde a última troca.\n\nESTE computador: {}.\nO TABLET (salvo em {}): {}.\n\nManter os deste: o tablet recebe uma cópia. Usar os do tablet: os deste computador vão para o backup.",
                 qtd(&este),
                 quando(&salvo_em),
                 qtd(&outro)
             );
-            let (fraca, est1) = (ui.as_weak(), est.clone());
-            let (fraca2, est2) = (ui.as_weak(), est.clone());
+            let (fraca, est) = (ui.as_weak(), est.clone());
             servicos::escolher(
                 ui,
                 &texto,
-                ("Usar os do outro", move || fraca.upgrade().iter().for_each(|ui| receber(ui, &est1))),
-                ("Manter os deste", move || {
-                    PENDENTE.with(|x| x.borrow_mut().take());
-                    if let Some(ui) = fraca2.upgrade() {
-                        let _ = super::dados::fazer(&mut est2.borrow_mut());
-                        if escrever(&ui, &est2, Some(&salvo_em)) {
-                            servicos::avisar(&ui, "🔄 Mantidos os dados deste computador");
-                        }
-                    }
-                }),
+                ("Manter os deste computador", manter(ui, &est, salvo_em)),
+                ("Usar os do tablet", move || fraca.upgrade().iter().for_each(|ui| receber(ui, &est))),
             );
             true
         }
@@ -225,9 +282,13 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     c.on_desligar(move || {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
+        let antiga = pasta(&e);
         e.dados.cfg.extras.remove("pastaSync");
         gravar(&ui, &mut e);
         servicos::avisar(&ui, "Sincronização desligada");
+        if let Some(p) = antiga {
+            oferecer_apagar(&ui, &p);
+        }
     });
     // grava 3 s depois da última mudança (o Atraso conta a partir de cada `salvar`)
     let (fraca, est) = (ui.as_weak(), estado.clone());

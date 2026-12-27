@@ -179,6 +179,7 @@ fn carregar(m: &mut Map<String, Value>, novo_id: &mut dyn FnMut() -> Id, correco
     }
 
     let cats = m.get_mut("cats").and_then(Value::as_array_mut).expect("cats é lista");
+    cats.retain(Value::is_object);
     if cats.iter().any(|c| vazio(&c["cor"]) || vazio(&c["icone"])) {
         for (i, c) in cats.iter_mut().enumerate() {
             if vazio(&c["cor"]) {

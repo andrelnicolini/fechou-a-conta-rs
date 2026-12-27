@@ -25,6 +25,29 @@ pub struct Saldo {
 pub struct Extrato {
     pub linhas: Vec<LinhaLida>,
     pub saldo: Option<Saldo>,
+    /// Linhas com dinheiro que não deu para ler (data ou valor estranho).
+    #[serde(skip)]
+    pub ignoradas: usize,
+    /// O arquivo é a fatura de um cartão.
+    #[serde(skip)]
+    pub cartao: bool,
+}
+
+/// Quantas contas diferentes há no arquivo.
+#[must_use]
+pub fn contas_do_ofx(txt: &str) -> usize {
+    regex!(r"(?i)<ACCTID>([^<\r\n]+)")
+        .captures_iter(txt)
+        .filter_map(Result::ok)
+        .map(|c| c[1].trim().to_owned())
+        .collect::<std::collections::HashSet<_>>()
+        .len()
+}
+
+/// "-1.234,56" e "-1234.56": alguns bancos escrevem o OFX com vírgula.
+fn valor(s: &str) -> f64 {
+    let s = if s.contains(',') { s.replace('.', "").replacen(',', ".", 1) } else { s.to_owned() };
+    round2(parse_float(&s))
 }
 
 fn data8(d: &str) -> String {
@@ -33,7 +56,7 @@ fn data8(d: &str) -> String {
 
 #[must_use]
 pub fn parse_ofx(txt: &str) -> Extrato {
-    let mut linhas = Vec::new();
+    let (mut linhas, mut ignoradas) = (Vec::new(), 0);
     for bloco in regex!(r"(?i)<STMTTRN>([\s\S]*?)</STMTTRN>").captures_iter(txt).filter_map(Result::ok) {
         let b = bloco.get(1).map_or("", |m| m.as_str());
         let tag = |t: &str| {
@@ -41,9 +64,11 @@ pub fn parse_ofx(txt: &str) -> Extrato {
         };
         let data = data8(&tag("DTPOSTED"));
         let desc = Some(tag("MEMO")).filter(|m| !m.is_empty()).unwrap_or_else(|| tag("NAME"));
-        let valor = round2(parse_float(&tag("TRNAMT").replacen(',', ".", 1)));
+        let valor = valor(&tag("TRNAMT"));
         if acha(regex!(r"^\d{4}-\d{2}-\d{2}$"), &data) && !valor.is_nan() && valor != 0.0 && !eh_saldo(&desc) {
             linhas.push(LinhaLida { data, desc, valor: centavos(valor), fitid: Some(tag("FITID")) });
+        } else if valor != 0.0 && !eh_saldo(&desc) {
+            ignoradas += 1;
         }
     }
     let saldo = regex!(r"(?i)<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]+)[\s\S]*?<DTASOF>(\d{8})")
@@ -51,10 +76,11 @@ pub fn parse_ofx(txt: &str) -> Extrato {
         .ok()
         .flatten()
         .and_then(|c| {
-            let v = round2(parse_float(&c[1].trim().replacen(',', ".", 1)));
+            let v = valor(c[1].trim());
             (!v.is_nan()).then(|| Saldo { valor: centavos(v), data: data8(&c[2]) })
         });
-    Extrato { linhas, saldo }
+    let cartao = acha(regex!(r"(?i)<CREDITCARDMSGSRSV1>"), txt) && !acha(regex!(r"(?i)<BANKMSGSRSV1>"), txt);
+    Extrato { linhas, saldo, ignoradas, cartao }
 }
 
 #[cfg(test)]

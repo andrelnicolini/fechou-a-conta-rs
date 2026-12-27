@@ -50,16 +50,12 @@ fn favs_mut(d: &mut Dados) -> &mut Vec<Value> {
     v.as_array_mut().expect("acabou de virar lista")
 }
 
-/// Lança um favorito com valor: conta paga hoje. Devolve o id para o "Desfazer" (sem valor: `None`).
-pub fn lancar_fav(d: &mut Dados, f: &Fav, novo: Id, hoje: chrono::NaiveDate) -> Option<Id> {
-    let valor = f.valor?;
-    let mut c = Conta::nova(novo.clone(), f.desc.clone(), valor, hoje);
-    c.paga = true;
-    c.paga_em = Some(hoje);
+/// A conta de um favorito, que vence hoje e ainda não está paga (`None`: o favorito não tem valor).
+pub fn conta_do_fav(f: &Fav, novo: Id, hoje: chrono::NaiveDate) -> Option<Conta> {
+    let mut c = Conta::nova(novo, f.desc.clone(), f.valor?, hoje);
     c.cat_id.clone_from(&f.cat);
-    c.banco_id = f.banco.clone().or_else(|| id(d.cfg.extras.get("bancoPadrao")));
-    d.contas.push(c);
-    Some(novo)
+    c.banco_id.clone_from(&f.banco);
+    Some(c)
 }
 
 /// `bancoCat`: vazio tira a escolha (a categoria volta a usar o banco padrão).
@@ -190,6 +186,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
 mod tests {
     use super::*;
     use crate::acesso::dados_novos;
+    use crate::telas::pagar::de_onde_sai;
+    use fc_core::regras::pagamento::Lugar;
 
     #[test]
     fn favorito_com_valor_lanca_pago_e_sem_valor_fica_para_digitar() {
@@ -201,13 +199,18 @@ mod tests {
         assert_eq!(f[0].valor, Some(Centavos(2550)));
         assert_eq!(f[1].banco, Some(Id("b2".into())));
         let hoje = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
-        let antes = d.contas.len();
-        let novo = lancar_fav(&mut d, &f[0], Id("x".into()), hoje).unwrap();
-        let c = d.contas.iter().find(|c| c.id == novo).unwrap();
-        assert!(c.paga && c.venc == hoje && c.valor == Centavos(2550));
-        assert_eq!(c.banco_id, Some(Id("b1".into())), "sem banco no favorito vai o banco padrão");
-        assert!(lancar_fav(&mut d, &f[1], Id("y".into()), hoje).is_none());
-        assert_eq!(d.contas.len(), antes + 1);
+        let c = conta_do_fav(&f[0], Id("x".into()), hoje).unwrap();
+        assert_eq!((c.paga, c.venc, c.valor), (false, hoje, Centavos(2550)));
+        let novo_banco = |id: &str, encerrado| {
+            serde_json::from_value(json!({ "id": id, "nome": id, "encerrado": encerrado })).unwrap()
+        };
+        d.bancos = vec![novo_banco("b1", false), novo_banco("b2", false)];
+        let banco = |id: &str| Some(Lugar::Banco(Id(id.into())));
+        assert_eq!(de_onde_sai(&d, &c), banco("b1"), "sem banco no favorito vai o banco padrão");
+        d.bancos[0] = novo_banco("b1", true);
+        d.bancos.push(novo_banco("b3", false));
+        assert_eq!(de_onde_sai(&d, &c), None, "o padrão foi encerrado: pergunta");
+        assert!(conta_do_fav(&f[1], Id("y".into()), hoje).is_none());
         banco_da_cat(&mut d, &Id("c1".into()), Some(&Id("b2".into())));
         assert_eq!(d.cfg.extras["bancoCat"]["c1"], "b2");
         banco_da_cat(&mut d, &Id("c1".into()), None);

@@ -11,6 +11,7 @@ pub mod cartoes;
 pub mod categorias;
 pub mod comissoes;
 pub mod comparar;
+pub mod comprovante;
 mod comum;
 pub mod config;
 pub mod contas;
@@ -23,6 +24,7 @@ pub mod gastos;
 pub mod lojas;
 pub mod motivos;
 pub mod notas;
+pub mod pagar;
 pub mod pagas;
 pub mod painel;
 pub mod pix;
@@ -31,17 +33,20 @@ pub mod receb;
 pub mod relatorio;
 pub mod saldos;
 pub mod sobre;
+pub mod transferir;
 
 /// Chamado uma vez pelo `main.rs`, depois de montar a janela.
 pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     painel::ligar(ui, estado);
     contas::ligar(ui, estado);
+    pagar::ligar(ui, estado);
     receb::ligar(ui, estado);
     comissoes::ligar(ui, estado);
     cartoes::ligar(ui, estado);
     bancos::ligar(ui, estado);
     pix::ligar(ui, estado);
     aplic::ligar(ui, estado);
+    transferir::ligar(ui, estado);
     saldos::ligar(ui, estado);
     extratos::ligar(ui, estado);
     extrato::ligar(ui, estado);
@@ -62,8 +67,9 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
 /// Redesenha a tela aberta com o estado atual; chamado pelo `main::mostrar` a cada mudança.
 pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
     cadastros::mostrar(ui, e);
+    transferir::mostrar(ui, e);
     match e.tela {
-        "contas" | "pagas" => contas::mostrar(ui, e),
+        "contas" => contas::mostrar(ui, e),
         "receb" => receb::mostrar(ui, e),
         "comissoes" => comissoes::mostrar(ui, e),
         "bancos" => bancos::mostrar(ui, e),

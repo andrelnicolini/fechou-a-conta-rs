@@ -8,7 +8,11 @@ pub fn em_segundo_plano<T: Send + 'static>(
     depois: impl FnOnce(T) + Send + 'static,
 ) {
     std::thread::spawn(move || {
-        let r = tarefa();
+        // a falha já foi para o `erros.txt`; sem o aviso, a tela esperaria para sempre
+        let Ok(r) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(tarefa)) else {
+            let _ = slint::invoke_from_event_loop(crate::acesso::tela::tarefa_falhou);
+            return;
+        };
         // só falha se o laço da interface já terminou (app fechando): aí não há a quem devolver
         let _ = slint::invoke_from_event_loop(move || depois(r));
     });

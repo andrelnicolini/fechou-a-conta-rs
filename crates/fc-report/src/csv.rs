@@ -6,7 +6,7 @@ use fc_core::data::{AnoMes, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::regras::analises::nome_cat;
-use fc_core::regras::lancamentos::status_conta;
+use fc_core::regras::lancamentos::{economia, status_conta};
 use fc_core::regras::relatorios::{Situacao, lancamentos_mes};
 
 /// Uma célula: número (vira "1234,56") ou texto.
@@ -29,14 +29,25 @@ fn separador(d: &Dados) -> &str {
     if d.cfg.csv_sep.is_empty() { ";" } else { &d.cfg.csv_sep }
 }
 
+/// Um texto que começa com `=`, `+`, `-` ou `@` viraria fórmula ao abrir no Excel: o apóstrofo diz que é texto. Um
+/// número (a diferença "-10,00") continua número.
+fn sem_formula(s: &str) -> std::borrow::Cow<'_, str> {
+    let numero = s.trim_start_matches('-').chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ','));
+    if s.starts_with(['=', '+', '-', '@', '\t', '\r']) && !(numero && s.len() > 1) {
+        format!("'{s}").into()
+    } else {
+        s.into()
+    }
+}
+
 /// `csv()` do original: entre aspas só quando tem `;`, `,`, `"` ou quebra de linha.
 fn montar(d: &Dados, linhas: &[Vec<Cel>]) -> String {
     let cel = |c: &Cel| {
         let v = match c {
             Cel::Num(x) => dinheiro(*x),
-            Cel::Txt(s) => s.clone(),
+            Cel::Txt(s) => sem_formula(s).into_owned(),
         };
-        if v.contains([';', ',', '"', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v }
+        if v.contains([';', ',', '"', '\n', '\r', '\t']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v }
     };
     let corpo: Vec<String> = linhas.iter().map(|l| l.iter().map(cel).collect::<Vec<_>>().join(separador(d))).collect();
     format!("\u{feff}{}", corpo.join("\r\n"))
@@ -104,7 +115,7 @@ pub fn lancamentos(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) ->
     let mut contas: Vec<&Conta> = d.contas.iter().filter(|c| dentro(c.venc)).collect();
     contas.sort_by_key(|c| c.venc);
     for c in contas {
-        let economia = if c.paga { c.valor_original.map(|o| o - c.valor).filter(|e| e.0 != 0) } else { None };
+        let economia = Some(economia(c)).filter(|e| e.0 > 0);
         l.push(vec![
             txt("Saída"),
             txt(data_br(c.venc, "num")),
@@ -202,7 +213,7 @@ pub fn notas_e_itens(d: &Dados, de: NaiveDate, ate: NaiveDate) -> Option<String>
 /// Planilha do relatório do mês (`relatorio-<AAAA-MM>.csv`): todas as células entre aspas, como no original.
 #[must_use]
 pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> String {
-    let cel = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+    let cel = |s: &str| format!("\"{}\"", sem_formula(s).replace('"', "\"\""));
     let mut linhas = vec![
         ["Data", "Tipo", "Descrição", "Categoria/Fonte", "Banco", "Valor", "Situação"].map(cel).join(separador(d)),
     ];
@@ -228,5 +239,14 @@ mod testes {
         assert_eq!(dinheiro(Centavos(-5)), "-0,05");
         assert_eq!(fmt_cnpj("12345678000190"), "12.345.678/0001-90");
         assert_eq!(fmt_cnpj("123"), "123");
+    }
+
+    #[test]
+    fn texto_nao_vira_formula_no_excel() {
+        use super::sem_formula;
+        assert_eq!(sem_formula("=HYPERLINK(\"x\")"), "'=HYPERLINK(\"x\")");
+        assert_eq!(sem_formula("-10,00"), "-10,00");
+        assert_eq!(sem_formula("- Mercado"), "'- Mercado");
+        assert_eq!(sem_formula("Mercado"), "Mercado");
     }
 }

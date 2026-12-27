@@ -93,6 +93,15 @@ pub fn status_receb(r: &Recebimento, hoje: NaiveDate) -> StatusReceb {
     }
 }
 
+/// Quanto uma conta já paga saiu mais barata que o valor dela. Paga com juros não é economia negativa.
+#[must_use]
+pub fn economia(c: &Conta) -> Centavos {
+    match (c.paga, c.valor_original) {
+        (true, Some(o)) => (o - c.valor).max(Centavos::ZERO),
+        _ => Centavos::ZERO,
+    }
+}
+
 /// `gerarFixas`: cria as contas das fixas ativas até o mês seguinte ao de `hoje`, avançando `gerado_ate`
 /// (um mês apagado de propósito não volta). No original só roda no celular desde a v1.36; quem chama decide.
 pub fn gerar_fixas(d: &mut Dados, hoje: NaiveDate, novo_id: &mut dyn FnMut() -> Id) -> usize {
@@ -124,12 +133,10 @@ fn texto_cfg<'a>(cfg: &'a Config, chave: &str) -> Option<&'a serde_json::Value> 
 }
 
 /// Banco que vem escolhido numa conta nova: o da categoria (`cfg.bancoCat`, se o banco ainda está ativo)
-/// ou o banco padrão (`cfg.bancoPadrao`).
+/// ou o banco padrão (`cfg.bancoPadrao`, também só se ativo).
 #[must_use]
 pub fn banco_padrao(cfg: &Config, bancos: &[Banco], cat_id: Option<&Id>) -> Option<Id> {
     let ativo = |id: &str| bancos.iter().any(|b| b.id.as_str() == id && b.encerrado != Some(true));
-    let da_cat = cat_id
-        .and_then(|c| texto_cfg(cfg, "bancoCat")?.get(c.as_str())?.as_str())
-        .filter(|b| !b.is_empty() && ativo(b));
-    da_cat.or_else(|| texto_cfg(cfg, "bancoPadrao")?.as_str().filter(|b| !b.is_empty())).map(|b| Id(b.to_owned()))
+    let da_cat = cat_id.and_then(|c| texto_cfg(cfg, "bancoCat")?.get(c.as_str())?.as_str()).filter(|b| ativo(b));
+    da_cat.or_else(|| texto_cfg(cfg, "bancoPadrao")?.as_str().filter(|b| ativo(b))).map(|b| Id(b.to_owned()))
 }

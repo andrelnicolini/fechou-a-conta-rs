@@ -1,31 +1,31 @@
-// Tela "Bancos" (renderBancos e renderFavs): cartões, nova conta bancária, a lista com saldos editáveis e o
-// rendimento a lançar, e as contas de quem eu pago.
-import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
+// Tela "Meus bancos": um cartão por conta, com o saldo, o que entrou e saiu no mês e, em linhas menores, as aplicações, os
+// cartões e as chaves PIX dela. O cadastro fica na aba Cadastros.
+import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
-import { Cartoes, Resumo, Campo, Dinheiro, Selo, Moldura, TextoData, Editavel } from "../comum.slint";
-import { Painel, Acao, Linha, Dica } from "contas.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, Selo } from "../comum.slint";
+import { Acao, Dica } from "contas.slint";
 
-// pend-sinal: 1 rendimento a lançar, -1 falta lançar alguma saída, 0 em dia ou sem saldo do banco
-export struct LinhaBanco {
+// uma aplicação, um cartão ou uma chave PIX da conta; tela: para onde o clique leva
+export struct LinhaDaConta { tela: string, texto: string, detalhe: string, valor: string }
+
+export struct CardBanco {
     id: string,
     nome: string,
     selo-fundo: color,
     selo-letra: color,
     selo: string,
-    logo: image,
-    hex: string,
-    tipo: string,
-    agconta: string,
-    inicial: string,
-    dia: string,
-    calculado: string,
+    sub: string,
+    saldo: string,
     negativo: bool,
-    real: string,
-    real-em: string,
-    pend: string,
-    pend-sinal: int,
-    lancados: string,
+    entrou: string,
+    saiu: string,
+    // conta + aplicações dela; vazio = não tem aplicação
+    total: string,
+    // linhas do banco esperando a pessoa dizer o que são
+    para-confirmar: int,
+    rendimento: string,
+    linhas: [LinhaDaConta],
 }
 
 export global Bc {
@@ -38,14 +38,13 @@ export global Bc {
     in-out property <string> inicial;
     in-out property <string> dia;
     callback adicionar();
-    // lista
-    in property <[LinhaBanco]> linhas;
+    in property <[CardBanco]> bancos;
+    in property <[LinhaDaConta]> soltos;
+    // trocar a cor de uma conta (Configurações › Bancos e cartões)
     in property <[Amostra]> cores;
     in-out property <string> cor-aberta;
-    in property <string> largo-nome;
-    in property <string> largo-agconta;
-    callback mudar(string, string, string);
     callback cor(string, string);
+    callback extrato(string);
     callback lancar(string);
     callback excluir(string);
     // contas de quem eu pago
@@ -60,176 +59,130 @@ export global Bc {
 }
 
 export global TiposConta {
-    out property <[string]> lista: ["Corrente", "Poupança", "Pagamento", "Salário"];
+    out property <[string]> lista: ["Corrente", "Poupança", "Pagamento", "Salário", "Vale-refeição"];
 }
 
-component Cab inherits TextoIcone {
-    color: Tema.apagado;
-    font-weight: 600;
-    preferred-width: 0;
-    wrap: word-wrap;
-    vertical-alignment: bottom;
-}
-
-component LinhaUma inherits VerticalLayout {
-    in property <LinhaBanco> b;
-    in property <length> w-nome;
-    in property <length> w-din;
-    in property <length> w-campo;
-    in property <length> w-ag;
-    Rectangle {
-        Moldura { }
-        Linha {
-            padding-top: Tema.linha;
-            padding-bottom: Tema.linha;
-            HorizontalLayout {
-                horizontal-stretch: 1.6; min-width: root.w-nome; preferred-width: 0;
-                spacing: 6px;
-                alignment: start;
-                VerticalLayout {
-                    alignment: center;
-                    Selo {
-                        fundo: root.b.selo-fundo;
-                        letra: root.b.selo-letra;
-                        texto: root.b.selo;
-                        logo: root.b.logo;
-                        accessible-role: button;
-                        accessible-label: "Mudar a cor de " + root.b.nome;
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { Bc.cor-aberta = Bc.cor-aberta == root.b.id ? "" : root.b.id; }
-                        }
-                    }
-                }
-                TextoIcone { txt: root.b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
-            }
-            TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: root.b.tipo; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-            TextoIcone { horizontal-stretch: 1; min-width: root.w-ag; preferred-width: 0; txt: root.b.agconta; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
-            Editavel {
-                horizontal-stretch: 1.2; min-width: root.w-campo; preferred-width: 0;
-                text: root.b.inicial;
-                accessible-label: "Saldo inicial de " + root.b.nome;
-                pronto(t) => { Bc.mudar(root.b.id, "inicial", t); }
-            }
-            TextoData {
-                horizontal-stretch: 1.2; min-width: root.w-campo; preferred-width: 0;
-                text: root.b.dia;
-                accessible-label: "Dia do saldo inicial de " + root.b.nome;
-                pronto(t) => { Bc.mudar(root.b.id, "dia", t); }
-            }
+component Secundaria inherits Rectangle {
+    in property <LinhaDaConta> l;
+    callback ir();
+    border-radius: 6px;
+    background: toque.has-hover ? Tema.destaque.with-alpha(0.08) : transparent;
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.ir(); }
+        accessible-role: button;
+        accessible-label: root.l.texto;
+        accessible-action-default => { root.ir(); }
+        HorizontalLayout {
+            padding: 4px;
+            spacing: 8px;
             VerticalLayout {
-                horizontal-stretch: 1; min-width: root.w-din; preferred-width: 0;
+                horizontal-stretch: 1;
                 alignment: center;
-                Dinheiro { valor: root.b.calculado; color: root.b.negativo ? Tema.negativo : Tema.texto; font-weight: 600; }
+                TextoIcone { txt: root.l.texto; color: Tema.texto; wrap: word-wrap; }
+                if root.l.detalhe != "": TextoIcone { txt: root.l.detalhe; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
             }
-            VerticalLayout {
-                horizontal-stretch: 1.2; min-width: root.w-campo; preferred-width: 0;
-                alignment: center;
-                spacing: 2px;
-                Editavel {
-                    min-width: root.w-campo;
-                    preferred-width: root.w-campo;
-                    text: root.b.real;
-                    placeholder-text: "R$";
-                    accessible-label: "Saldo que o banco mostra hoje em " + root.b.nome;
-                    pronto(t) => { Bc.mudar(root.b.id, "real", t); }
-                }
-                if root.b.real-em != "": TextoIcone { txt: root.b.real-em; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1.1; min-width: root.w-din; preferred-width: 0;
-                alignment: center;
-                spacing: 2px;
-                TextoIcone {
-                    txt: root.b.pend;
-                    horizontal-alignment: right;
-                    color: root.b.pend-sinal > 0 ? #16a34a : root.b.pend-sinal < 0 ? Tema.negativo : Tema.apagado;
-                    font-weight: root.b.pend-sinal == 0 ? 400 : 600;
-                    wrap: word-wrap;
-                }
-                if root.b.pend-sinal > 0: HorizontalLayout {
-                    alignment: end;
-                    Acao { texto: "➕ Lançar"; descricao: "Lançar o rendimento de " + root.b.nome; clicked => { Bc.lancar(root.b.id); } }
-                }
-                if root.b.pend-sinal < 0: Text {
-                    text: "falta lançar alguma saída (tarifa?)";
-                    color: Tema.apagado;
-                    font-size: Tema.tamanho * 0.85;
-                    horizontal-alignment: right;
-                    wrap: word-wrap;
-                }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1; min-width: root.w-din; preferred-width: 0;
-                alignment: center;
-                Dinheiro { valor: root.b.lancados; color: Tema.apagado; }
-            }
-            Acao { width: 44px; texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Bc.excluir(root.b.id); } }
+            if root.l.valor != "": Dinheiro { valor: root.l.valor; vertical-alignment: center; font-weight: 600; }
         }
     }
-    if Bc.cor-aberta == root.b.id: FlexboxLayout {
-        padding-top: 6px;
-        padding-bottom: 10px;
-        spacing: 6px;
-        for a in Bc.cores: Rectangle {
-            width: 26px;
-            height: 26px;
-            border-radius: 13px;
-            background: a.cor;
-            border-width: a.hex == root.b.hex ? 3px : 1px;
-            border-color: a.hex == root.b.hex ? Tema.texto : Tema.borda;
-            accessible-role: button;
-            accessible-label: a.hex;
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { Bc.cor(root.b.id, a.hex); Bc.cor-aberta = ""; }
+}
+
+component Numero inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> valor;
+    in property <color> cor: Tema.texto;
+    horizontal-stretch: 1;
+    TextoIcone { txt: root.rotulo; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
+    Dinheiro { valor: root.valor; color: root.cor; font-weight: 600; horizontal-alignment: left; }
+}
+
+component Caixa inherits Rectangle {
+    background: Tema.superficie;
+    border-radius: Tema.raio;
+    border-width: 1px;
+    border-color: Tema.borda;
+}
+
+component Cartao inherits Caixa {
+    in property <CardBanco> b;
+    callback ir(string);
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout { alignment: center; Selo { fundo: root.b.selo-fundo; letra: root.b.selo-letra; texto: root.b.selo; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                TextoIcone { txt: root.b.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                if root.b.sub != "": TextoIcone { txt: root.b.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
             }
         }
+        Dinheiro { valor: root.b.saldo; horizontal-alignment: left; font-size: Tema.tamanho * 1.6; font-weight: 700; color: root.b.negativo ? Tema.negativo : Tema.texto; }
+        HorizontalLayout {
+            spacing: 12px;
+            Numero { rotulo: "Entrou no mês"; valor: root.b.entrou; cor: #16a34a; }
+            Numero { rotulo: "Saiu no mês"; valor: root.b.saiu; cor: Tema.negativo; }
+        }
+        if root.b.linhas.length > 0: Rectangle { height: 1px; background: Tema.borda; }
+        if root.b.linhas.length > 0: VerticalLayout {
+            for l in root.b.linhas: Secundaria { l: l; ir => { root.ir(l.tela); } }
+        }
+        if root.b.total != "": HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            TextoIcone { horizontal-stretch: 1; txt: "Conta + aplicações"; color: Tema.texto; font-weight: 700; }
+            Dinheiro { valor: root.b.total; font-weight: 700; }
+        }
+        if root.b.rendimento != "": HorizontalLayout {
+            spacing: 6px;
+            TextoIcone { horizontal-stretch: 1; min-width: 0; txt: "Rendimento a lançar: " + (Tema.discreto ? "•••" : root.b.rendimento); color: #16a34a; wrap: word-wrap; vertical-alignment: center; }
+            Acao { texto: "➕ Lançar"; descricao: "Lançar o rendimento de " + root.b.nome; clicked => { Bc.lancar(root.b.id); } }
+        }
+        if root.b.para-confirmar > 0: TextoIcone {
+            txt: "⏳ " + root.b.para-confirmar + (root.b.para-confirmar == 1 ? " linha do extrato para confirmar" : " linhas do extrato para confirmar");
+            color: #d97706;
+            wrap: word-wrap;
+        }
+        Botao { texto: "📑 Ver o extrato"; descricao: "Ver o extrato de " + root.b.nome; clicked => { Bc.extrato(root.b.id); } }
     }
 }
 
 export component TelaBancos inherits Rectangle {
     in property <string> vis;
-    m-nome := TextoIcone { visible: false; txt: Bc.largo-nome; font-weight: 600; }
-    m-din := Text { visible: false; text: "R$ 000.000,00"; font-weight: 600; }
-    property <length> w-nome: m-nome.preferred-width + Tema.tamanho * 3.6;
-    property <length> w-din: m-din.preferred-width;
-    property <length> w-campo: Tema.tamanho * 7.5;
-    m-ag := TextoIcone { visible: false; txt: Bc.largo-agconta; }
-    property <length> w-ag: max(m-ag.preferred-width, Tema.tamanho * 5);
-    ScrollView {
+    callback ir(string);
+    // colunas iguais pela largura da tela, como em Aplicações: sem laço de layout
+    property <length> util: rolagem.visible-width - 2 * 28px - 2px;
+    property <int> colunas: max(1, floor((self.util + 12px) / 312px));
+    property <length> largura: floor((self.util - (self.colunas - 1) * 12px) / self.colunas / 1px) * 1px;
+    rolagem := ScrollView {
         VerticalLayout {
             padding: 28px;
             spacing: 16px;
             alignment: start;
-
             Cartoes { itens: Bc.cards; }
-
-            Painel {
-                VerticalLayout {
-                    padding: 20px;
-                    spacing: 0;
-                    if Bc.linhas.length == 0: Text {
-                        text: "Cadastre suas contas bancárias para acompanhar saldos e conciliar extratos.";
-                        color: Tema.apagado;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
+            if Bc.bancos.length == 0: TextoIcone {
+                txt: "Nenhuma conta ainda. Clique em “Nova conta bancária”: o saldo, o extrato e a conciliação começam por ela.";
+                color: Tema.apagado;
+                wrap: word-wrap;
+            }
+            FlexboxLayout {
+                spacing: 12px;
+                for b in Bc.bancos: Cartao { b: b; width: root.largura; ir(t) => { root.ir(t); } }
+                if Bc.soltos.length > 0: Caixa {
+                    width: root.largura;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        alignment: start;
+                        TextoIcone { txt: "Sem conta ligada"; color: Tema.texto; font-weight: 700; }
+                        VerticalLayout {
+                            for l in Bc.soltos: Secundaria { l: l; ir => { root.ir(l.tela); } }
+                        }
+                        Dica { txt: "Em Cadastros, escolha a conta de cada um: ele passa para o cartão dela."; }
                     }
-                    if Bc.linhas.length > 0: Linha {
-                        padding-bottom: 6px;
-                        Cab { horizontal-stretch: 1.6; min-width: root.w-nome; txt: "Banco"; }
-                        Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; txt: "Tipo"; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-ag; txt: "Agência / conta"; }
-                        Cab { horizontal-stretch: 1.2; min-width: root.w-campo; txt: "Saldo inicial"; }
-                        Cab { horizontal-stretch: 1.2; min-width: root.w-campo; txt: "No dia"; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-din; txt: "Saldo calculado"; horizontal-alignment: right; }
-                        Cab { horizontal-stretch: 1.2; min-width: root.w-campo; txt: "Saldo no banco hoje"; }
-                        Cab { horizontal-stretch: 1.1; min-width: root.w-din; txt: "Rendimento a lançar"; horizontal-alignment: right; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-din; txt: "Rendimentos lançados"; horizontal-alignment: right; }
-                        Rectangle { width: 44px; }
-                    }
-                    for b in Bc.linhas: LinhaUma { b: b; w-nome: root.w-nome; w-din: root.w-din; w-campo: root.w-campo; w-ag: root.w-ag; }
-                    if Bc.linhas.length > 0: Dica { txt: "Rendimentos: digite o saldo que o banco mostra hoje; a diferença para o saldo calculado é o rendimento do período, que você lança como entrada com um clique."; }
                 }
             }
         }

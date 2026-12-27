@@ -13,7 +13,8 @@ use fc_core::regras::analises::{
     bancos_ativos, contas_do_mes, entradas_por_fonte, gastos_por_loja, nome_cat, receb_do_mes, saidas_por_categoria,
     serie_meses,
 };
-use fc_core::regras::conciliacao::saldo_banco;
+use fc_core::regras::conciliacao::saldo_real;
+use fc_core::regras::lancamentos::economia;
 use fc_core::regras::relatorios::{self, Situacao, lancamentos_mes};
 use serde_json::{Value, json};
 use typst::diag::{FileError, FileResult, SourceDiagnostic};
@@ -203,7 +204,7 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate, gerado_em: NaiveDate
     let sai: Centavos = cm.iter().map(|c| c.valor).sum();
     let pago: Centavos = cm.iter().filter(|c| c.paga).map(|c| c.valor).sum();
     let receb: Centavos = rm.iter().filter(|r| r.recebido).map(|r| r.valor).sum();
-    let economia: Centavos = cm.iter().filter(|c| c.paga).filter_map(|c| c.valor_original.map(|o| o - c.valor)).sum();
+    let economia: Centavos = cm.iter().map(|c| economia(c)).sum();
     let cats = saidas_por_categoria(d, m);
     let fim_mes = add_dias(add_meses(m.primeiro_dia(), 1), -1);
     let serie: Vec<_> = serie_meses(d, m, 6)
@@ -222,7 +223,7 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate, gerado_em: NaiveDate
         "cats": tem("cats").then(|| cats.iter().map(|g| [g.nome.clone(), txt(g.previsto), txt(g.realizado), pct(g.previsto, sai)]).collect::<Vec<_>>()),
         "fontes": tem("fontes").then(|| entradas_por_fonte(d, m).iter().map(|g| [g.nome.clone(), txt(g.previsto), txt(g.realizado)]).collect::<Vec<_>>()),
         "lojas": tem("lojas").then(|| gastos_por_loja(d, &m.to_string()).into_iter().take(10).map(|(l, v, n)| [l, n.to_string(), txt(v)]).collect::<Vec<_>>()),
-        "bancos": tem("bancos").then(|| bancos_ativos(d).map(|b| [b.nome.clone(), txt(saldo_banco(d, b, Some(fim_mes)))]).collect::<Vec<_>>()),
+        "bancos": tem("bancos").then(|| bancos_ativos(d).map(|b| [b.nome.clone(), txt(saldo_real(d, b, fim_mes, hoje))]).collect::<Vec<_>>()),
         "lanc": tem("lanc").then(|| lancamentos_mes(d, m, hoje).into_iter().map(|x| [data_br(x.data, "num"), x.tipo.into(), x.desc, x.grupo, x.banco, txt(x.valor), rotulo(x.sit).into()]).collect::<Vec<_>>()),
     });
     let barras: Vec<_> = cats.iter().map(|g| (g.nome.clone(), g.previsto, cor_cat(d, &g.nome))).collect();

@@ -151,7 +151,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             "abertas" => {
                 // `verAbertas`: a lista de contas filtrada nas em aberto, de todas as categorias
                 let ct = ui.global::<Ct>();
-                ct.set_f_status(1);
+                ct.set_f_status(0);
                 ct.set_f_cat(0);
                 ui.invoke_ir_para("contas".into(), "con".into());
             }

@@ -76,6 +76,10 @@ fn demo_igual_ao_original() {
         for c in d.contas.iter_mut().filter(|c| c.nota.is_none()) {
             c.paga_em = None;
         }
+        // e o dia em que a entrada caiu
+        for r in &mut d.receb {
+            r.extras.remove("recebidoEm");
+        }
         let (a, b) = (sem_ids(&d), sem_ids(&esperado));
         for k in a.as_object().expect("objeto").keys() {
             assert_eq!(a[k], b[k], "{data}: coleção {k}");

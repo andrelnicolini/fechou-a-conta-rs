@@ -135,7 +135,12 @@ fn so_digitos(v: &str) -> String {
 
 /// `encaixa` com a máscara de telefone do original (11 dígitos = celular).
 fn mascara_tel(v: &str) -> String {
-    let d = so_digitos(v);
+    let mut d = so_digitos(v);
+    // número colado com o código do Brasil na frente
+    if (12..=13).contains(&d.len()) && d.starts_with("55") {
+        d.drain(..2);
+    }
+    let v = d.as_str();
     let m = if d.len() > 10 { "(##) #####-####" } else { "(##) ####-####" };
     super::eu::mascara(v, m)
 }

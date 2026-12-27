@@ -1,6 +1,7 @@
 //! Tela "Com o que gastei" (`renderGastos`, `prodPainel`): os itens das notas somados por produto.
 
 use chrono::NaiveDate;
+use fc_core::data::AnoMes;
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::id::Id;
@@ -9,7 +10,6 @@ use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
 use super::comum::{gravar, modelo, opcoes};
-use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{CompraProd, Gs, LinhaProd, Principal, Resumo, servicos};
 use fc_core::data::data_br;
@@ -181,17 +181,16 @@ fn linha(p: &Produto) -> LinhaProd {
     }
 }
 
-fn filtro_da_tela(ui: &Principal, d: &Dados) -> Filtro {
+fn filtro_da_tela(ui: &Principal, d: &Dados, m: AnoMes) -> Filtro {
     let gs = ui.global::<Gs>();
+    let (de, ate) = super::comissoes::periodo(&gs.get_de(), &gs.get_ate(), &gs.get_busca(), m);
     Filtro {
         busca: gs.get_busca().into(),
-        loja: usize::try_from(gs.get_loja())
-            .ok()
-            .and_then(|i| i.checked_sub(1))
-            .and_then(|i| lojas(d).into_iter().nth(i))
+        loja: super::comum::escolhido(&gs.get_lojas(), gs.get_loja(), 1)
+            .and_then(|n| lojas(d).into_iter().find(|l| *l == n))
             .unwrap_or_default(),
-        de: ler_data(&gs.get_de()),
-        ate: ler_data(&gs.get_ate()),
+        de,
+        ate,
         ordem: gs.get_ordem(),
     }
 }
@@ -213,10 +212,13 @@ fn lojas(d: &Dados) -> Vec<String> {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let gs = ui.global::<Gs>();
-    let f = filtro_da_tela(ui, d);
+    let f = filtro_da_tela(ui, d, e.mes);
     let tem_itens = |c: &Conta| c.nota.as_ref().is_some_and(|n| n.itens.as_ref().is_some_and(|i| !i.is_empty()));
     let notas = d.contas.iter().filter(|c| tem_itens(c) && f.no_periodo(c)).count();
-    gs.set_lojas(opcoes(std::iter::once("Todos".into()).chain(lojas(d).into_iter().map(SharedString::from)).collect()));
+    let nomes = lojas(d);
+    let pos = nomes.iter().position(|l| *l == f.loja).map_or(0, |i| i + 1);
+    gs.set_lojas(opcoes(std::iter::once("Todos".into()).chain(nomes.into_iter().map(SharedString::from)).collect()));
+    gs.set_loja(i32::try_from(pos).unwrap_or(0));
     let lista = filtrados(d, &f);
     let total: Centavos = lista.iter().map(Produto::valor).sum();
     let mut cards = vec![
@@ -257,7 +259,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     gs.set_cards(modelo(cards));
     gs.set_vazio(
         if d.contas.iter().any(tem_itens) {
-            "Nenhum produto com esses filtros."
+            "Nenhum produto neste período. Mude o mês no topo, escreva as datas ou busque o produto."
         } else {
             "Envie notas ou cupons em Notas fiscais: os produtos aparecem aqui, somados."
         }
@@ -354,6 +356,12 @@ pub fn salvar_produto(d: &mut Dados, novo: &str, edicoes: &[Edicao]) -> Option<S
     Some(sem_acento(novo))
 }
 
+/// Quantidade e valor em branco ficam como estavam; escritos, precisam ser números.
+fn edicao_valida(x: &Edicao) -> bool {
+    (x.qtd.trim().is_empty() || ler_qtd(&x.qtd).is_some_and(|q| q > 0.0))
+        && (x.valor.trim().is_empty() || Centavos::ler(&x.valor).is_some_and(|v| v.0 >= 0))
+}
+
 /// Tira o item da nota (o valor da conta não muda).
 pub fn excluir_item(d: &mut Dados, r: &str) -> bool {
     let Some((cid, idx)) = ler_ref(r) else { return false };
@@ -413,6 +421,11 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             .iter()
             .map(|c| Edicao { id: c.id.into(), qtd: c.qtd.into(), un: c.un.into(), valor: c.valor.into() })
             .collect();
+        if let Some(ruim) = edicoes.iter().find(|x| !edicao_valida(x)) {
+            let txt =
+                format!("⚠️ Não salvei: “{}” ou “{}” não dá para ler como quantidade e valor.", ruim.qtd, ruim.valor);
+            return servicos::avisar(&ui, &txt);
+        }
         let Some(k) = salvar_produto(&mut e.dados, &novo, &edicoes) else {
             servicos::avisar(&ui, "⚠️ Escreva o nome do produto.");
             return;
@@ -443,7 +456,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             )
         };
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, &pergunta, move || {
+        super::comum::confirmar_exclusao(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             if excluir_item(&mut e.dados, &r) {
@@ -525,6 +538,9 @@ mod tests {
             (it.desc.as_str(), it.qtd, it.un.as_deref(), it.valor),
             ("FEIJÃO", Some(2.0), Some("kg"), Centavos(950))
         );
+        let e =
+            |qtd: &str, valor: &str| edicao_valida(&Edicao { qtd: qtd.into(), valor: valor.into(), ..ed[0].clone() });
+        assert!(e("", "") && e("1,5", "9,50") && !e("dois", "9,50") && !e("1", "9,5O"));
         assert_eq!(it.extras["orig"], "feijao preto");
         assert_eq!(filtrados(&d, &Filtro::default()).len(), 2);
         assert!(excluir_item(&mut d, "a:0"));

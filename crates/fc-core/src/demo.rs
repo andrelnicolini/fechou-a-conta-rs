@@ -13,7 +13,7 @@ use crate::entidades::{Dados, SaldoEm};
 use crate::id::Id;
 use crate::regras::cartao::sincronizar_faturas;
 use crate::regras::categorizacao::aprender;
-use crate::regras::conciliacao::{auto_conciliar, saldo_banco};
+use crate::regras::conciliacao::{conciliar, saldo_real};
 
 /// Monta uma entidade a partir do JSON (mesmos campos do original; dinheiro em centavos).
 fn de<T: DeserializeOwned>(v: Value) -> T {
@@ -203,15 +203,15 @@ pub fn semear_demo(d: &mut Dados, hoje: NaiveDate, novo_id: &mut dyn FnMut() -> 
     }
     d.cfg.demo_pronto = Some(true);
     sincronizar_faturas(d, novo_id);
-    auto_conciliar(d);
+    conciliar(d, true);
     // saldo de hoje realista: Itaú ~ R$ 6.850 e Nubank ~ R$ 2.340 (o saldo inicial absorve o movimento)
     for (i, alvo) in [(0, 6850.0), (1, 2340.0)] {
-        let s = saldo_banco(d, &d.bancos[i], None);
+        let s = saldo_real(d, &d.bancos[i], hoje, hoje);
         d.bancos[i].saldo_inicial = d.bancos[i].saldo_inicial + Centavos::de_reais(alvo) - s;
     }
     // saldo do extrato que "bate" com o app (aparece como ✅ na conciliação)
     let pendente: Centavos =
         d.extrato.iter().filter(|l| l.conc.is_none() && l.banco_id.as_ref() == Some(&itau)).map(|l| l.valor).sum();
-    let valor = saldo_banco(d, &d.bancos[0], Some(hoje)) + pendente;
+    let valor = saldo_real(d, &d.bancos[0], hoje, hoje) + pendente;
     d.bancos[0].saldo_extrato = Some(SaldoEm { data: hoje, valor, extras: serde_json::Map::new() });
 }

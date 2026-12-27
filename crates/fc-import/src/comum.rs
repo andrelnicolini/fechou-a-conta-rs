@@ -112,11 +112,12 @@ pub fn parse_valor(s: &str) -> f64 {
 #[must_use]
 pub fn parse_data(s: &str) -> Option<String> {
     let s = s.trim_matches(espaco_js).replace('"', "");
-    if let Some(c) = regex!(r"^(\d{2})[/.-](\d{2})[/.-](\d{2}|\d{4})\b").captures(s.as_str()).ok().flatten() {
+    if let Some(c) = regex!(r"^([0-9]{2})[/.-]([0-9]{2})[/.-]([0-9]{4}|[0-9]{2})\b").captures(s.as_str()).ok().flatten()
+    {
         let a = &c[3];
         return Some(format!("{}-{}-{}", if a.len() == 2 { format!("20{a}") } else { a.to_owned() }, &c[2], &c[1]));
     }
-    acha(regex!(r"^\d{4}-\d{2}-\d{2}"), &s).then(|| s[..10].to_owned())
+    acha(regex!(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}"), &s).then(|| s[..10].to_owned())
 }
 
 #[must_use]

@@ -3,17 +3,21 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Dinheiro, Moldura } from "../comum.slint";
+import { Dinheiro, Moldura, Selo } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // pct < 0: sem limite cadastrado
 export struct CartaoDes {
+    // cor do texto por cima do cartão
+    tinta: color,
     id: string,
     nome: string,
     cor: color,
     escura: color,
-    logo: image,
-    bandeira: image,
+    inicial: string,
+    cor-inicial: color,
+    bandeira: string,
+    cor-bandeira: color,
     rotulo: string,
     valor: string,
     venc: string,
@@ -30,6 +34,7 @@ export struct LinhaCompra {
     cat-cor: color,
     parcela: string,
     valor: string,
+    estorno: bool,
 }
 
 export global Cc {
@@ -53,7 +58,12 @@ export global Cc {
     in-out property <string> valor;
     in-out property <string> data;
     in-out property <string> parcelas: "1";
-    callback adicionar-compra();
+    // a compra que está sendo editada ("" = nova) e se é dinheiro de volta
+    in-out property <string> editando;
+    in-out property <bool> estorno;
+    callback salvar-compra();
+    callback editar-compra(string);
+    callback estornar(string);
     callback excluir-compra(string);
     // novo cartão
     in-out property <string> nome;
@@ -65,17 +75,6 @@ export global Cc {
     callback excluir-cartao(string);
     in property <[string]> bandeiras-form;
     in-out property <int> bandeira;
-}
-
-component LogoBanco inherits Rectangle {
-    in property <image> logo;
-    width: 32px;
-    height: 32px;
-    border-radius: 7px;
-    background: #fff;
-    border-width: 1px;
-    border-color: #00000014;
-    Image { width: 27px; height: 27px; source: root.logo; image-fit: contain; }
 }
 
 component Cab inherits TextoIcone {
@@ -108,8 +107,8 @@ component Desenho inherits Rectangle {
         spacing: 3px;
         HorizontalLayout {
             spacing: 8px;
-            if root.c.logo.width > 0: LogoBanco { logo: root.c.logo; }
-            TextoIcone { horizontal-stretch: 1; txt: root.c.nome; color: #fff; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
+            Selo { width: 32px; fundo: #fff; letra: root.c.cor-inicial; texto: root.c.inicial; }
+            TextoIcone { horizontal-stretch: 1; txt: root.c.nome; color: root.c.tinta; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
             Rectangle {
                 width: 34px;
                 height: 25px;
@@ -123,23 +122,23 @@ component Desenho inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 3px;
-                TextoIcone { txt: root.c.rotulo; color: #ffffffd9; font-size: Tema.tamanho * 0.88; }
-                TextoIcone { txt: Tema.discreto ? "R$ •••" : root.c.valor; color: #fff; font-size: Tema.tamanho * 1.6; }
+                TextoIcone { txt: root.c.rotulo; color: root.c.tinta.with-alpha(0.85); font-size: Tema.tamanho * 0.88; }
+                TextoIcone { txt: Tema.discreto ? "R$ •••" : root.c.valor; color: root.c.tinta; font-size: Tema.tamanho * 1.6; }
             }
-            if root.c.bandeira.width > 0: VerticalLayout {
+            if root.c.bandeira != "": VerticalLayout {
                 alignment: end;
-                Image { width: 48px; height: 32px; source: root.c.bandeira; image-fit: contain; }
+                Selo { width: 32px; fundo: #fff; letra: root.c.cor-bandeira; texto: root.c.bandeira; }
             }
         }
-        TextoIcone { txt: root.c.venc; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
+        TextoIcone { txt: root.c.venc; color: root.c.tinta.with-alpha(0.85); font-size: Tema.tamanho * 0.88; overflow: elide; }
         if root.c.pct >= 0: Rectangle {
             height: 6px;
             border-radius: 3px;
-            background: #ffffff40;
+            background: root.c.tinta.with-alpha(0.25);
             clip: true;
-            Rectangle { x: 0; width: parent.width * min(1, root.c.pct / 100); border-radius: 3px; background: #fff; }
+            Rectangle { x: 0; width: parent.width * min(1, root.c.pct / 100); border-radius: 3px; background: root.c.tinta; }
         }
-        TextoIcone { txt: root.c.limite; color: #ffffffd9; font-size: Tema.tamanho * 0.88; overflow: elide; }
+        TextoIcone { txt: root.c.limite; color: root.c.tinta.with-alpha(0.85); font-size: Tema.tamanho * 0.88; overflow: elide; }
     }
 }
 
@@ -179,7 +178,7 @@ export component TelaCartoes inherits Rectangle {
                         Cab { horizontal-stretch: 1; min-width: root.w-cat; txt: "Categoria"; }
                         Cab { width: Tema.tamanho * 5.5; txt: "Parcela"; }
                         Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
-                        Rectangle { width: 44px; }
+                        Rectangle { width: 132px; }
                     }
                     for p in Cc.compras: Rectangle {
                         Moldura { }
@@ -202,14 +201,19 @@ export component TelaCartoes inherits Rectangle {
                             }
                             TextoIcone { width: Tema.tamanho * 5.5; txt: p.parcela; color: Tema.apagado; vertical-alignment: center; }
                             Dinheiro { width: root.w-valor; valor: p.valor; vertical-alignment: center; }
-                            Acao { width: 44px; texto: "🗑️"; descricao: "Excluir compra " + p.desc; clicked => { Cc.excluir-compra(p.id); } }
+                            HorizontalLayout {
+                                width: 132px;
+                                Acao { width: 44px; texto: "✏️"; descricao: "Editar compra " + p.desc; clicked => { Cc.editar-compra(p.id); } }
+                                Acao { width: 44px; opacity: p.estorno ? 0.25 : 1; texto: "↩️"; descricao: "Lançar o estorno de " + p.desc; clicked => { if !p.estorno { Cc.estornar(p.id); } } }
+                                Acao { width: 44px; texto: "🗑️"; descricao: "Excluir compra " + p.desc; clicked => { Cc.excluir-compra(p.id); } }
+                            }
                         }
                     }
                     if Cc.compras.length > 0: Linha {
                         padding-top: Tema.linha;
                         Text { horizontal-stretch: 1; text: "Total"; color: Tema.texto; font-weight: 700; }
                         Dinheiro { width: root.w-valor; valor: Cc.total; font-weight: 700; }
-                        Rectangle { width: 44px; }
+                        Rectangle { width: 132px; }
                     }
                 }
             }

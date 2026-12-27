@@ -13,13 +13,14 @@ use crate::{CfAjuda, Principal, servicos};
 
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
-/// `NOVIDADES` desta versão (a primeira em Rust).
-const NOVIDADES: [&str; 5] = [
-    "💰 O Dashboard começa pelo dinheiro que você tem. Saldos do mês mostra se cada conta bate com o banco, os extratos têm tela própria e, do dia 1º ao 5, o app pede os saldos do mês que acabou.",
-    "🦀 O Fechou a Conta! foi reescrito em Rust: agora é um programa só, sem navegador embutido por dentro.",
-    "🔐 Os dados ficam cifrados no computador e só abrem com a sua senha. Esqueceu? Responda à pergunta secreta ou use o Windows Hello.",
-    "💾 Os backups .fcbak também são cifrados e restauram com a senha (ou a pergunta secreta) do dia do backup.",
-    "🔁 A sincronização com o tablet continua do mesmo jeito.",
+/// `NOVIDADES` desta versão.
+const NOVIDADES: [&str; 6] = [
+    "🧭 Menu novo: o que gastei, o que recebi (comissões à parte), bancos em cartões, saldos e extratos, e notas. Os relatórios ficam no Dashboard, e o mês do topo vale para todas essas telas.",
+    "🔁 Transferir: passe dinheiro entre contas e aplicações, e os dois saldos mudam na hora. No dia 1º, digite o saldo de cada aplicação e o app calcula quanto rendeu.",
+    "📑 Digite gastos e entradas direto no extrato: eles aparecem em todas as telas. O arquivo CSV ou OFX do banco mostra uma prévia antes de entrar.",
+    "🔴 Em Minhas contas, vermelho é em aberto ou atrasada, laranja vence logo e verde está paga.",
+    "🔒 O app avisa antes de mudar um mês fechado, guarda um backup por mês e pode manter uma segunda cópia no OneDrive ou no Google Drive.",
+    "🕒 O X deixa o app perto do relógio, para os avisos continuarem. Para encerrar de vez, use Sair no ícone de lá.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
@@ -154,13 +155,18 @@ pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
             let mut e = est.borrow_mut();
             if e.sessao.is_some() {
                 e.dados.cfg.extras.insert("atualizacaoVista".into(), hoje.into());
-                let _ = e.salvar();
+                servicos::salvou(&ui, e.salvar().err().as_ref());
             }
         }
         match r {
             Ok(Some(p)) if fc_import::versao::maior(&p.versao, VERSAO) => {
                 NOVA.with(|n| *n.borrow_mut() = Some(p.versao.clone()));
-                let pagina = p.pagina;
+                // o endereço vem da internet: só abre a página deste projeto
+                let pagina = if p.pagina.starts_with("https://github.com/andrelnicolini/") {
+                    p.pagina
+                } else {
+                    "https://github.com/andrelnicolini/fechou-a-conta-rs/releases".into()
+                };
                 servicos::avisar_com(
                     &ui,
                     &format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao),

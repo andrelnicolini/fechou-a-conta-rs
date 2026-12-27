@@ -36,8 +36,10 @@ export global Ev {
     in-out property <int> cat;
     in property <[string]> bancos;
     in-out property <int> banco;
+    in-out property <string> pago-em;
     in property <[string]> contas;
     in-out property <int> conta;
+    callback conta-mudou();
     in property <bool> tem-previa;
     in property <image> previa;
     in property <string> previa-texto;
@@ -252,9 +254,10 @@ export component ConferirDoc inherits Cortina {
                         }
                         Linha {
                             Campo { rotulo: "Categoria"; ComboBox { min-width: 0; model: Ev.cats; current-index <=> Ev.cat; } }
-                            Campo { rotulo: "Banco"; ComboBox { min-width: 0; model: Ev.bancos; current-index <=> Ev.banco; } }
+                            if Ev.paga: Campo { rotulo: "Pago em"; TextoData { text <=> Ev.pago-em; min-width: 0; } }
+                            Campo { rotulo: Ev.paga ? "De onde saiu o dinheiro" : "De onde vai sair o dinheiro"; ComboBox { min-width: 0; model: Ev.bancos; current-index <=> Ev.banco; } }
                         }
-                        Campo { rotulo: "Ligar à conta"; ComboBox { min-width: 0; model: Ev.contas; current-index <=> Ev.conta; } }
+                        Campo { rotulo: "Ligar à conta"; ComboBox { min-width: 0; model: Ev.contas; current-index <=> Ev.conta; selected => { Ev.conta-mudou(); } } }
                         Campo { rotulo: "Observação"; LineEdit { text <=> Ev.obs; min-width: 0; } }
                         ItensLer { }
                     }

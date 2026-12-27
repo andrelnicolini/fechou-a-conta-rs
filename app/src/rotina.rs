@@ -33,9 +33,7 @@ pub fn avisar(ui: &Principal, e: &mut AppEstado) {
     }
     // no máximo um por dia, mesmo sem pendências; sem `mexeu()`: a rotina não conta como uso (trava por inatividade)
     e.dados.cfg.extras.insert("ultimoAviso".into(), hoje.format("%Y-%m-%d").to_string().into());
-    if let Err(erro) = e.salvar() {
-        servicos::avisar(ui, &erro.0);
-    }
+    servicos::salvou(ui, e.salvar().err().as_ref());
     let corpo = texto_aviso(&e.dados, hoje, Utc::now(), false);
     if corpo.is_empty() {
         return;

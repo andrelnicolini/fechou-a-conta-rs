@@ -6,8 +6,10 @@ use crate::config::Config;
 use crate::data::{AnoMes, add_dias, add_meses};
 use crate::dinheiro::Centavos;
 use crate::entidades::{Banco, Categoria, Conta, Dados, Recebimento};
+use crate::id::Id;
 use crate::regras::cartao::{Parcela, parcelas};
-use crate::regras::conciliacao::{saldo_banco, saldo_real};
+use crate::regras::conciliacao::saldo_real;
+use crate::regras::lancamentos::economia;
 
 /// `toFixed(0)` do JS: o inteiro mais perto; no empate, o maior.
 #[must_use]
@@ -66,18 +68,19 @@ fn mes_parcela(cfg: &Config, compra: NaiveDate, p: &Parcela) -> AnoMes {
     if cfg.cartao_mes == "compra" { AnoMes::de(compra).somar(i32::try_from(p.n).unwrap_or(1) - 1) } else { p.ym }
 }
 
-/// `gastoCat`: contas da categoria no mês (menos as faturas) + parcelas de compras no cartão que caem no mês.
+/// `gastoCat`: contas da categoria no mês (menos as faturas) + parcelas de compras no cartão que caem no mês. Com "somar
+/// as subcategorias" (padrão), o que está nelas também conta.
 #[must_use]
 pub fn gasto_cat(d: &Dados, cat: &Categoria, m: AnoMes) -> Centavos {
-    let contas: Centavos = contas_do_mes(d, m)
-        .iter()
-        .filter(|c| c.cartao_id.is_none() && c.cat_id.as_ref() == Some(&cat.id))
-        .map(|c| c.valor)
-        .sum();
+    let da_cat = |x: &&Categoria| x.id == cat.id || (d.cfg.agrupar_sub && x.pai_id.as_ref() == Some(&cat.id));
+    let ids: Vec<&Id> = d.cats.iter().filter(da_cat).map(|x| &x.id).collect();
+    let conta = |id: &Option<Id>| id.as_ref().is_some_and(|id| ids.contains(&id));
+    let contas: Centavos =
+        contas_do_mes(d, m).iter().filter(|c| c.cartao_id.is_none() && conta(&c.cat_id)).map(|c| c.valor).sum();
     let cartao: Centavos = d
         .compras
         .iter()
-        .filter(|cp| cp.cat_id.as_ref() == Some(&cat.id))
+        .filter(|cp| conta(&cp.cat_id))
         .flat_map(|cp| parcelas(cp, &d.cartoes).into_iter().map(move |p| (cp.data, p)))
         .filter(|(data, p)| mes_parcela(&d.cfg, *data, p) == m)
         .map(|(_, p)| p.valor)
@@ -124,7 +127,7 @@ pub fn previsao_negativa(d: &Dados, hoje: NaiveDate) -> Vec<SaldoNegativo<'_>> {
     let fim = add_dias(hoje, 45);
     let mut r = Vec::new();
     for b in bancos_ativos(d) {
-        let meu = |id: &Option<crate::id::Id>| id.as_ref() == Some(&b.id);
+        let meu = |id: &Option<Id>| id.as_ref() == Some(&b.id);
         let mut ev: Vec<(NaiveDate, Centavos)> = d
             .contas
             .iter()
@@ -154,7 +157,7 @@ pub fn previsao_negativa(d: &Dados, hoje: NaiveDate) -> Vec<SaldoNegativo<'_>> {
 
 /// `nomeCat`: "Moradia › Aluguel" para subcategoria; "Sem categoria" se não existe.
 #[must_use]
-pub fn nome_cat(d: &Dados, id: Option<&crate::id::Id>) -> String {
+pub fn nome_cat(d: &Dados, id: Option<&Id>) -> String {
     let Some(c) = id.and_then(|id| d.cats.iter().find(|c| c.id == *id)) else { return "Sem categoria".into() };
     match c.pai_id.as_ref().and_then(|p| d.cats.iter().find(|x| x.id == *p)) {
         Some(pai) => format!("{} › {}", pai.nome, c.nome),
@@ -164,7 +167,7 @@ pub fn nome_cat(d: &Dados, id: Option<&crate::id::Id>) -> String {
 
 /// `grupoCat`: com "somar as subcategorias" (padrão), a subcategoria conta como a categoria de cima.
 #[must_use]
-pub fn grupo_cat(d: &Dados, id: Option<&crate::id::Id>) -> String {
+pub fn grupo_cat(d: &Dados, id: Option<&Id>) -> String {
     let Some(c) = id.and_then(|id| d.cats.iter().find(|c| c.id == *id)) else { return "Sem categoria".into() };
     match c.pai_id.as_ref().and_then(|p| d.cats.iter().find(|x| x.id == *p)) {
         Some(pai) if d.cfg.agrupar_sub => pai.nome.clone(),
@@ -233,7 +236,8 @@ pub fn nome_prod(s: &str) -> String {
     c.next().map_or_else(String::new, |p| p.to_string() + &c.as_str().to_lowercase())
 }
 
-/// `gastosPorLoja(prefixo)`: contas com loja (nota fiscal ou digitada) + compras no cartão; `prefixo` é "2026-12" ou "2026".
+/// `gastosPorLoja(prefixo)`: contas com loja (nota fiscal ou digitada) + compras no cartão; `prefixo` é "2026-12" ou
+/// "2026". A conta da fatura fica de fora: o que está nela já conta pelas compras.
 #[must_use]
 pub fn gastos_por_loja(d: &Dados, prefixo: &str) -> Vec<(String, Centavos, usize)> {
     let mut g: Vec<(String, Centavos, usize)> = Vec::new();
@@ -244,7 +248,7 @@ pub fn gastos_por_loja(d: &Dados, prefixo: &str) -> Vec<(String, Centavos, usize
         }
         None => g.push((loja, v, 1)),
     };
-    for c in &d.contas {
+    for c in d.contas.iter().filter(|c| c.cartao_id.is_none()) {
         if let Some(loja) = c.nota.as_ref().and_then(|n| n.loja.as_deref()).filter(|l| !l.is_empty())
             && c.venc.to_string().starts_with(prefixo)
         {
@@ -271,7 +275,6 @@ pub struct ResumoMes {
     pub contas_pagas: usize,
     pub entradas_n: usize,
     pub entradas_recebidas: usize,
-    pub saldo_bancos: Centavos,
     pub bancos: usize,
     pub aplicado: Centavos,
     pub aplicacoes: usize,
@@ -288,7 +291,7 @@ pub fn resumo_mes(d: &Dados, m: AnoMes) -> ResumoMes {
     let pago: Centavos = cm.iter().filter(|c| c.paga).map(|c| c.valor).sum();
     let entradas: Centavos = rm.iter().map(|r| r.valor).sum();
     let recebido: Centavos = rm.iter().filter(|r| r.recebido).map(|r| r.valor).sum();
-    let economia: Centavos = cm.iter().filter(|c| c.paga).filter_map(|c| c.valor_original.map(|o| o - c.valor)).sum();
+    let economia: Centavos = cm.iter().map(|c| economia(c)).sum();
     let pct = |a: Centavos, b: Centavos| if b.0 == 0 { 0.0 } else { a.reais() / b.reais() * 100.0 };
     ResumoMes {
         saidas,
@@ -300,7 +303,6 @@ pub fn resumo_mes(d: &Dados, m: AnoMes) -> ResumoMes {
         contas_pagas: cm.iter().filter(|c| c.paga).count(),
         entradas_n: rm.len(),
         entradas_recebidas: rm.iter().filter(|r| r.recebido).count(),
-        saldo_bancos: d.bancos.iter().map(|b| saldo_banco(d, b, None)).sum(),
         bancos: d.bancos.len(),
         aplicado: d.aplic.iter().flat_map(|a| a.movs.iter()).map(|x| x.valor).sum(),
         aplicacoes: d.aplic.len(),

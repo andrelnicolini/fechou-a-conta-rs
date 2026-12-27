@@ -86,6 +86,9 @@ impl AppEstado {
         *self = Self { sessao, demo, ..Self::novo(dados, self.hoje) };
         // como o original ao abrir: as faturas dos cartões acompanham as compras (grava na próxima mudança)
         fc_core::regras::cartao::sincronizar_faturas(&mut self.dados, &mut crate::acesso::novo_id);
+        // a opção "mês financeiro" saiu: o mês é o do calendário em todas as telas
+        self.dados.cfg.dia_inicio = 1;
+        self.mes = mes_de(&self.dados.cfg, self.hoje);
         crate::telas::saldos::separar_parciais(&mut self.dados, self.hoje);
         crate::telas::categorias::categorizar_aportes(&mut self.dados);
         if let Some(s) = &self.sessao {

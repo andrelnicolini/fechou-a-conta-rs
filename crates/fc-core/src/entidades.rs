@@ -138,6 +138,23 @@ pub struct Recebimento {
     pub extras: Extras,
 }
 
+impl Recebimento {
+    /// O dia em que o dinheiro caiu na conta (`extras.recebidoEm`, que o original não tem); `data` é a previsão.
+    #[must_use]
+    pub fn recebido_em(&self) -> Option<NaiveDate> {
+        self.extras.get("recebidoEm")?.as_str()?.parse().ok()
+    }
+
+    /// Marca como recebida nesse dia; `None` volta a ser a receber.
+    pub fn marcar(&mut self, em: Option<NaiveDate>) {
+        self.recebido = em.is_some();
+        match em {
+            Some(x) => self.extras.insert("recebidoEm".into(), x.to_string().into()),
+            None => self.extras.remove("recebidoEm"),
+        };
+    }
+}
+
 #[skip_serializing_none]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -408,6 +425,13 @@ impl SaldoMes {
     pub fn parcial(&self) -> Option<(Centavos, NaiveDate)> {
         let em = self.extras.get("em")?.as_str()?.parse().ok()?;
         Some((serde_json::from_value(self.extras.get("parcial")?.clone()).ok()?, em))
+    }
+
+    /// Quanto o app já tinha lançado na conta nesse dia (`extras.doDia`), quando o saldo foi digitado no próprio dia:
+    /// o que for pago ou recebido depois, no mesmo dia, ainda muda o saldo.
+    #[must_use]
+    pub fn do_dia(&self) -> Option<Centavos> {
+        serde_json::from_value(self.extras.get("doDia")?.clone()).ok()
     }
 }
 

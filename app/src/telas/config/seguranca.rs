@@ -64,19 +64,55 @@ fn salvar_pergunta(ui: &Principal) {
     else {
         return servicos::avisar(ui, "⚠️ Escolha uma pergunta.");
     };
-    let r = estado().borrow().sessao.as_ref().map(|x| x.definir_pergunta(pergunta, &s.get_resposta()));
-    match r {
-        Some(Ok(())) => {
-            s.set_resposta(SharedString::new());
-            mostrar(ui, &estado().borrow());
-            servicos::avisar(ui, "🔑 Pergunta secreta salva.");
+    let resposta = s.get_resposta();
+    com_a_senha(ui, move |ui| {
+        let r = estado().borrow().sessao.as_ref().map(|x| x.definir_pergunta(pergunta, &resposta));
+        match r {
+            Some(Ok(())) => {
+                ui.global::<CfSeg>().set_resposta(SharedString::new());
+                mostrar(ui, &estado().borrow());
+                servicos::avisar(ui, "🔑 Pergunta secreta salva.");
+            }
+            Some(Err(e)) => servicos::avisar(ui, &format!("⚠️ {}", e.0)),
+            None => {}
         }
-        Some(Err(e)) => servicos::avisar(ui, &format!("⚠️ {}", e.0)),
-        None => {}
-    }
+    });
 }
 
-fn ligar_hello(ui: &Principal) {
+/// A pergunta e o Windows Hello abrem o perfil sem a senha: quem achou o app aberto não pode criar uma entrada dessas.
+/// Confere a senha digitada e só então roda `depois`.
+fn com_a_senha(ui: &Principal, depois: impl FnOnce(&Principal) + Send + 'static) {
+    let s = ui.global::<CfSeg>();
+    if s.get_ocupado() {
+        return;
+    }
+    let senha = s.get_senha_rec();
+    if senha.is_empty() {
+        return servicos::avisar(ui, "⚠️ Digite a senha atual no primeiro campo de “Recuperar o acesso”.");
+    }
+    let Some(perfil) = estado().borrow().sessao.as_ref().map(|x| x.perfil().to_owned()) else { return };
+    let senha = SecretString::from(senha.to_string());
+    s.set_ocupado(true);
+    let fraca = ui.as_weak();
+    trabalho::em_segundo_plano(
+        move || acesso::senha_confere(&raiz(), &perfil, &senha),
+        move |r| {
+            let Some(ui) = fraca.upgrade() else { return };
+            let s = ui.global::<CfSeg>();
+            s.set_ocupado(false);
+            match r {
+                Ok(()) => {
+                    s.set_senha_rec(SharedString::new());
+                    depois(&ui);
+                }
+                Err(erro) => servicos::avisar(&ui, &format!("⚠️ {}", erro.0)),
+            }
+        },
+    );
+}
+
+/// Direto só na oferta logo depois de entrar (a senha acabou de ser digitada).
+pub fn ligar_hello(ui: &Principal) {
     let Some(perfil) = estado().borrow().sessao.as_ref().map(|x| x.perfil().to_owned()) else { return };
     let fraca = ui.as_weak();
     ui.global::<CfSeg>().set_ocupado(true);
@@ -247,7 +283,7 @@ pub fn ligar(ui: &Principal) {
     let fraca = ui.as_weak();
     s.on_salvar_pergunta(move || fraca.upgrade().iter().for_each(salvar_pergunta));
     let fraca = ui.as_weak();
-    s.on_ligar_hello(move || fraca.upgrade().iter().for_each(ligar_hello));
+    s.on_ligar_hello(move || fraca.upgrade().iter().for_each(|ui| com_a_senha(ui, ligar_hello)));
     let fraca = ui.as_weak();
     s.on_tirar_hello(move || fraca.upgrade().iter().for_each(tirar_hello));
     let fraca = ui.as_weak();

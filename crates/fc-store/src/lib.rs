@@ -14,24 +14,59 @@ use fc_core::config::com_padrao;
 use fc_core::entidades::Dados;
 use rusqlite::{Connection, OpenFlags, Transaction};
 use secrecy::{ExposeSecret, SecretBox};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 
 pub use repositorios::Entidade;
-use repositorios::{gravar_tabela, ler_tabela};
+use repositorios::{gravar_tabela, ler_o_que_der};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ErroBase {
     #[error("chave errada ou arquivo que não é um banco do Fechou a Conta!")]
     ChaveErrada,
+    #[error("o arquivo dos dados não está na pasta do perfil")]
+    Ausente,
+    #[error("os dados foram gravados por uma versão mais nova do app")]
+    VersaoNova,
     #[error("erro no banco: {0}")]
     Sql(#[from] rusqlite::Error),
     #[error("erro de JSON: {0}")]
     Json(#[from] serde_json::Error),
     #[error("erro ao atualizar o banco: {0}")]
-    Migracao(#[from] rusqlite_migration::Error),
+    Migracao(rusqlite_migration::Error),
     #[error("banco danificado: {}", .0.join("; "))]
     Integridade(Vec<String>),
+}
+
+impl ErroBase {
+    /// O arquivo dos dados está estragado ou sumiu (com a chave certa, só um backup resolve).
+    #[must_use]
+    pub fn danificado(&self) -> bool {
+        use rusqlite::ErrorCode as C;
+        match self {
+            Self::ChaveErrada | Self::Ausente | Self::Integridade(_) => true,
+            Self::Sql(e) => matches!(e.sqlite_error_code(), Some(C::DatabaseCorrupt | C::NotADatabase)),
+            _ => false,
+        }
+    }
+}
+
+impl From<rusqlite_migration::Error> for ErroBase {
+    fn from(e: rusqlite_migration::Error) -> Self {
+        use rusqlite_migration::{Error as E, MigrationDefinitionError as D};
+        match e {
+            E::MigrationDefinition(D::DatabaseTooFarAhead) => Self::VersaoNova,
+            outro => Self::Migracao(outro),
+        }
+    }
+}
+
+/// Uma linha que esta versão não consegue ler: sai das coleções, mas o texto dela é devolvido para ser guardado.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ilegivel {
+    pub tabela: String,
+    pub dados: String,
 }
 
 /// Conexão aberta com o banco de um perfil.
@@ -50,7 +85,10 @@ pub(crate) fn abrir_conexao(caminho: &Path, chave: &SecretBox<[u8; 32]>) -> Resu
     sql.push_str("'\";");
     c.execute_batch(&sql)?;
     // chave crua (x'…'): o SQLCipher não roda PBKDF2 a cada abertura; quem deriva da senha é o cofre
-    c.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(())).map_err(|_| ErroBase::ChaveErrada)?;
+    c.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(())).map_err(|e| {
+        // só "não é um banco" quer dizer chave errada; arquivo ocupado ou erro de disco é outra coisa
+        if e.sqlite_error_code() == Some(rusqlite::ErrorCode::NotADatabase) { ErroBase::ChaveErrada } else { e.into() }
+    })?;
     Ok(c)
 }
 
@@ -64,6 +102,18 @@ impl Base {
         conn.pragma_update(None, "secure_delete", "ON")?;
         migracoes::MIGRACOES.to_latest(&mut conn)?;
         Ok(Self { conn })
+    }
+
+    /// Abre o banco de um perfil que já existe: sem o arquivo (ou com ele vazio), o SQLite criaria outro em branco e
+    /// pareceria que os dados sumiram.
+    ///
+    /// # Errors
+    /// `Ausente` e os de `abrir`.
+    pub fn abrir_existente(caminho: &Path, chave: &SecretBox<[u8; 32]>) -> Result<Self, ErroBase> {
+        if std::fs::metadata(caminho).map_or(0, |m| m.len()) == 0 {
+            return Err(ErroBase::Ausente);
+        }
+        Self::abrir(caminho, chave)
     }
 
     #[must_use]
@@ -85,34 +135,56 @@ impl Base {
     /// Todas as coleções do perfil (o equivalente ao `carregar()` do original, com os padrões de `cfg`).
     ///
     /// # Errors
-    /// Erro de SQL ou JSON.
+    /// Erro de SQL, ou `Integridade` se alguma linha não pôde ser lida.
     pub fn carregar_dados(&self) -> Result<Dados, ErroBase> {
+        let (d, ruins) = self.carregar_o_que_der()?;
+        if ruins.is_empty() {
+            Ok(d)
+        } else {
+            Err(ErroBase::Integridade(ruins.into_iter().map(|r| format!("linha ilegível em {}", r.tabela)).collect()))
+        }
+    }
+
+    /// Como `carregar_dados`, mas uma linha estragada não impede as outras de abrir: ela volta na lista.
+    ///
+    /// # Errors
+    /// Erro de SQL.
+    pub fn carregar_o_que_der(&self) -> Result<(Dados, Vec<Ilegivel>), ErroBase> {
         let c = &self.conn;
+        let mut ruins = Vec::new();
+        let r = &mut ruins;
         let mut cfg = Map::new();
         let mut st = c.prepare("SELECT chave, valor_json FROM cfg")?;
         for linha in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (k, v) = linha?;
-            cfg.insert(k, serde_json::from_str(&v)?);
+            // cada opção é conferida sozinha: uma estragada volta ao padrão sem levar as outras junto
+            match serde_json::from_str::<Value>(&v) {
+                Ok(x) if com_padrao(Value::Object(Map::from_iter([(k.clone(), x.clone())]))).is_ok() => {
+                    cfg.insert(k, x);
+                }
+                _ => r.push(Ilegivel { tabela: format!("cfg.{k}"), dados: v }),
+            }
         }
-        Ok(Dados {
-            contas: ler_tabela(c, "contas")?,
-            receb: ler_tabela(c, "receb")?,
-            bancos: ler_tabela(c, "bancos")?,
-            aplic: ler_tabela(c, "aplic")?,
-            pix: ler_tabela(c, "pix")?,
-            extrato: ler_tabela(c, "extrato")?,
-            cats: ler_tabela(c, "cats")?,
-            plats: ler_tabela(c, "plats")?,
-            fixas: ler_tabela(c, "fixas")?,
-            regras: ler_tabela(c, "regras")?,
-            cartoes: ler_tabela(c, "cartoes")?,
-            compras: ler_tabela(c, "compras")?,
-            lojas: ler_tabela(c, "lojas")?,
-            favs: ler_tabela(c, "favs")?,
-            saldos: ler_tabela(c, "saldos")?,
-            eu: ler_tabela(c, "eu")?,
+        let d = Dados {
+            contas: ler_o_que_der(c, "contas", r)?,
+            receb: ler_o_que_der(c, "receb", r)?,
+            bancos: ler_o_que_der(c, "bancos", r)?,
+            aplic: ler_o_que_der(c, "aplic", r)?,
+            pix: ler_o_que_der(c, "pix", r)?,
+            extrato: ler_o_que_der(c, "extrato", r)?,
+            cats: ler_o_que_der(c, "cats", r)?,
+            plats: ler_o_que_der(c, "plats", r)?,
+            fixas: ler_o_que_der(c, "fixas", r)?,
+            regras: ler_o_que_der(c, "regras", r)?,
+            cartoes: ler_o_que_der(c, "cartoes", r)?,
+            compras: ler_o_que_der(c, "compras", r)?,
+            lojas: ler_o_que_der(c, "lojas", r)?,
+            favs: ler_o_que_der(c, "favs", r)?,
+            saldos: ler_o_que_der(c, "saldos", r)?,
+            eu: ler_o_que_der(c, "eu", r)?,
             cfg: com_padrao(Value::Object(cfg))?,
-        })
+        };
+        Ok((d, ruins))
     }
 
     /// Substitui tudo pelo conteúdo de `d`, numa transação só.
@@ -120,24 +192,27 @@ impl Base {
     /// # Errors
     /// Erro de SQL ou JSON; nesse caso o banco fica como estava.
     pub fn gravar_dados(&mut self, d: &Dados) -> Result<(), ErroBase> {
+        self.gravar_mudancas(d, None)
+    }
+
+    /// Como `gravar_dados`, mas só reescreve as coleções diferentes das de `antes` (o que está gravado agora).
+    ///
+    /// # Errors
+    /// Como `gravar_dados`.
+    pub fn gravar_mudancas(&mut self, d: &Dados, antes: Option<&Dados>) -> Result<(), ErroBase> {
+        macro_rules! gravar {
+            ($c:ident: $($t:ident)*) => {$(
+                if antes.is_none_or(|a| a.$t != d.$t) {
+                    gravar_tabela($c, stringify!($t), &d.$t)?;
+                }
+            )*};
+        }
         self.transacao(|c| {
-            gravar_tabela(c, "contas", &d.contas)?;
-            gravar_tabela(c, "receb", &d.receb)?;
-            gravar_tabela(c, "bancos", &d.bancos)?;
-            gravar_tabela(c, "aplic", &d.aplic)?;
-            gravar_tabela(c, "pix", &d.pix)?;
-            gravar_tabela(c, "extrato", &d.extrato)?;
-            gravar_tabela(c, "cats", &d.cats)?;
-            gravar_tabela(c, "plats", &d.plats)?;
-            gravar_tabela(c, "fixas", &d.fixas)?;
-            gravar_tabela(c, "regras", &d.regras)?;
-            gravar_tabela(c, "cartoes", &d.cartoes)?;
-            gravar_tabela(c, "compras", &d.compras)?;
-            gravar_tabela(c, "lojas", &d.lojas)?;
-            gravar_tabela(c, "favs", &d.favs)?;
-            gravar_tabela(c, "saldos", &d.saldos)?;
-            gravar_tabela(c, "eu", &d.eu)?;
-            gravar_cfg(c, &d.cfg)
+            gravar!(c: contas receb bancos aplic pix extrato cats plats fixas regras cartoes compras lojas favs saldos eu);
+            if antes.is_none_or(|a| a.cfg != d.cfg) {
+                gravar_cfg(c, &d.cfg)?;
+            }
+            Ok(())
         })
     }
 

@@ -50,7 +50,9 @@ impl Centavos {
     #[must_use]
     pub fn ler(texto: &str) -> Option<Self> {
         let t: String = texto.chars().filter(|c| !matches!(c, 'R' | '$') && !c.is_whitespace()).collect();
-        let t = if t.contains(',') {
+        let t = if t.rfind(',').is_some_and(|v| t.rfind('.').is_some_and(|p| p > v)) {
+            t.replace(',', "") // "1,500.00", como escrevem os sites de fora
+        } else if t.contains(',') {
             t.replace('.', "").replacen(',', ".", 1)
         } else if milhar_sem_virgula(&t) {
             t.replace('.', "") // "1.234" = mil duzentos e trinta e quatro
@@ -60,7 +62,8 @@ impl Centavos {
         let corpo = t.strip_prefix('-').unwrap_or(&t);
         let (int, frac) = corpo.split_once('.').map_or((corpo, None), |(a, b)| (a, Some(b)));
         let digitos = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-        if !digitos(int) || frac.is_some_and(|f| !digitos(f)) {
+        // mais de duas casas ("12,345", "1,500.00") ou mais de 12 dígitos é erro de digitação, não um valor a arredondar
+        if !digitos(int) || int.len() > 12 || frac.is_some_and(|f| !digitos(f) || f.len() > 2) {
             return None;
         }
         t.parse::<f64>().ok().map(Self::de_reais)
@@ -155,7 +158,9 @@ mod testes {
         assert_eq!(Centavos::ler("abc"), None);
         assert_eq!(Centavos::ler(""), None);
         assert_eq!(Centavos::ler("1,2,3"), None);
-        assert_eq!(Centavos::ler("12,345"), Some(Centavos(1235)));
+        assert_eq!(Centavos::ler("12,345"), None, "três casas: erro de digitação");
+        assert_eq!(Centavos::ler("1,500.00"), Some(Centavos(150_000)));
+        assert_eq!(Centavos::ler("12345678901234567890"), None);
     }
 
     #[test]
@@ -163,6 +168,10 @@ mod testes {
         let g: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(include_str!("../../../fixtures/golden/funcoes/lerDinheiro/soltos.json")).unwrap();
         for (texto, v) in g {
+            // de propósito diferente do original, que arredondava "12,345" para 12,35
+            if texto == "12,345" {
+                continue;
+            }
             assert_eq!(Centavos::ler(&texto), v.as_f64().map(Centavos::de_reais), "{texto:?}");
         }
     }

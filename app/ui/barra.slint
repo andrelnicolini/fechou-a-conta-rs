@@ -138,7 +138,7 @@ export component Barra inherits Rectangle {
                 ir-para(t, v) => { root.ir-para(t, v); }
             }
             Rectangle { horizontal-stretch: 1; min-width: 8px; }
-            HorizontalLayout {
+            if root.mes-rotulo != "": HorizontalLayout {
                 spacing: 2px;
                 horizontal-stretch: 0;
                 BotaoBarra { texto: "◀"; dica: "Mês anterior (Alt + ←)"; clicado => { root.mudar-mes(-1); } }

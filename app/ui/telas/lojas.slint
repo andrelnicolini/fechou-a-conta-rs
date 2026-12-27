@@ -6,7 +6,7 @@ import { Botao, Campo, Dinheiro, Moldura } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // cat: índice em cats (0 = sem categoria)
-export struct LinhaLoja { id: string, nome: string, cnpj: string, cat: int, qtd: string, total: string }
+export struct LinhaLoja { id: string, nome: string, cnpj: string, cat: int, qtd: string, total: string, no-mes: string }
 
 export global Lj {
     in property <[LinhaLoja]> linhas;
@@ -51,6 +51,7 @@ export component TelaLojas inherits Rectangle {
                         Cab { width: m-cnpj.preferred-width; txt: "CNPJ"; }
                         Cab { width: Tema.tamanho * 16; txt: "Categoria das compras"; }
                         Cab { width: Tema.tamanho * 6; txt: "Compras"; horizontal-alignment: right; }
+                        Cab { width: m-valor.preferred-width; txt: "Neste mês"; horizontal-alignment: right; }
                         Cab { width: m-valor.preferred-width; txt: "Total gasto"; horizontal-alignment: right; }
                         Rectangle { width: 44px; }
                     }
@@ -69,6 +70,7 @@ export component TelaLojas inherits Rectangle {
                                 selected(_) => { Lj.mudar-cat(l.id, self.current-index); }
                             }
                             TextoIcone { width: Tema.tamanho * 6; txt: l.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
+                            Dinheiro { width: m-valor.preferred-width; valor: l.no-mes; vertical-alignment: center; }
                             Dinheiro { width: m-valor.preferred-width; valor: l.total; vertical-alignment: center; }
                             Acao { width: 44px; texto: "🗑️"; descricao: "Excluir " + l.nome; clicked => { Lj.excluir(l.id); } }
                         }

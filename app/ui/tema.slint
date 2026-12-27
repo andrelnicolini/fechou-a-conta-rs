@@ -14,6 +14,8 @@ export global Tema {
     // recebido, pago: mais claro no escuro para dar leitura
     out property <color> positivo: self.escuro ? #22c55e : #15803d;
     in-out property <string> fonte: "Inter";
+    // a cópia só com maiúsculas da mesma fonte: a tela de entrada usa sempre (as senhas não, lá a letra importa)
+    in-out property <string> fonte-caixa: "Caixa Alta 07";
     in-out property <length> tamanho: 12px;
     // espaço em cima e embaixo de cada linha das listas (Compacto 3, Normal 6, Confortável 11)
     in-out property <length> linha: 6px;

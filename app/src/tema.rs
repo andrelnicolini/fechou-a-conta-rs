@@ -323,6 +323,7 @@ fn aplicar(ui: &Principal, v: &Visual) {
     t.set_menu_texto(cor(v.menu_texto));
     t.set_escuro(v.escuro);
     t.set_fonte(v.fonte.into());
+    t.set_fonte_caixa(FONTES.iter().find(|f| f[1..].contains(&v.fonte)).unwrap_or(&FONTES[1])[2].into());
     t.set_tamanho(v.tamanho);
     // metade do original (pedido do André: textos mais juntos)
     t.set_linha(v.linha / 2.0);
@@ -412,9 +413,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
 
 fn gravar(ui: &Principal, e: &mut crate::estado::AppEstado) {
     e.mexeu();
-    if let Err(erro) = e.salvar() {
-        servicos::avisar(ui, &erro.0);
-    }
+    servicos::sem_volta(ui);
+    servicos::salvou(ui, e.salvar().err().as_ref());
     atualizar(ui, &e.dados.cfg.extras);
 }
 

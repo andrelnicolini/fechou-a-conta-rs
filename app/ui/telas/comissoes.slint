@@ -72,6 +72,7 @@ component Cabecalho inherits TextoIcone {
 
 component Titulos inherits Linha {
     in property <LargCom> w;
+    spacing: 6px;
     padding-bottom: 6px;
     Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: "Data"; }
     Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; txt: "Plataforma"; }
@@ -89,6 +90,7 @@ component LinhaUma inherits Rectangle {
     in property <LargCom> w;
     Moldura { }
     Linha {
+        spacing: 6px;
         padding-top: Tema.linha;
         padding-bottom: Tema.linha;
         TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
@@ -146,8 +148,8 @@ export component TelaComissoes inherits Rectangle {
     m-valor := TextoIcone { visible: false; txt: Cm.largo-valor; font-weight: 700; }
     property <LargCom> w: {
         fonte: m-fonte.preferred-width + 14px,
-        produto: m-produto.preferred-width,
-        banco: max(m-banco.preferred-width, Tema.tamanho * 3),
+        produto: max(m-produto.preferred-width, Tema.tamanho * 4.5),
+        banco: max(m-banco.preferred-width, Tema.tamanho * 3.8),
         valor: m-valor.preferred-width,
     };
     rolagem := ScrollView {
@@ -163,12 +165,16 @@ export component TelaComissoes inherits Rectangle {
                     padding: 20px;
                     spacing: 0;
                     Linha {
-                        padding-bottom: 14px;
+                        padding-bottom: 10px;
                         Campo { horizontal-stretch: 2; rotulo: "Buscar produto"; LineEdit { text <=> Cm.busca; placeholder-text: "Produto"; edited => { Cm.filtrar(); } } }
                         Campo { rotulo: "Plataforma"; ComboBox { model: Cm.f-fontes; current-index <=> Cm.f-fonte; selected => { Cm.filtrar(); } } }
-                        Campo { rotulo: "De"; CampoData { text <=> Cm.de; mudou => { Cm.filtrar(); } } }
-                        Campo { rotulo: "Até"; CampoData { text <=> Cm.ate; mudou => { Cm.filtrar(); } } }
                         Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "Recebidas", "A receber"]; current-index <=> Cm.f-sit; selected => { Cm.filtrar(); } } }
+                    }
+                    Linha {
+                        padding-bottom: 14px;
+                        Campo { horizontal-stretch: 0; rotulo: "De"; CampoData { text <=> Cm.de; mudou => { Cm.filtrar(); } } }
+                        Campo { horizontal-stretch: 0; rotulo: "Até"; CampoData { text <=> Cm.ate; mudou => { Cm.filtrar(); } } }
+                        Rectangle { horizontal-stretch: 1; }
                     }
                     Titulos { w: root.w; }
                     for l in Cm.linhas: LinhaUma { l: l; w: root.w; }

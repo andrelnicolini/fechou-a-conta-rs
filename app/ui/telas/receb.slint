@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { Icones, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Sit, Etiqueta } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, CampoData, Dinheiro, Moldura, Sit, Etiqueta } from "../comum.slint";
 import { Painel, Acao, Chip, Linha, LinhaPainel, PainelLado } from "contas.slint";
 
 // sit: 0 previsto, 1 recebido, 2 atrasado
@@ -46,6 +46,11 @@ export global Rb {
     in property <int> painel-sit;
     in property <bool> painel-editavel;
     in property <[LinhaPainel]> painel-linhas;
+    // entrada recebida: o dia e o lugar em que caiu, que podem ser corrigidos
+    in-out property <string> painel-dia;
+    in property <[string]> painel-lugares;
+    in-out property <int> painel-lugar;
+    callback corrigir();
     callback abrir(string);
     callback fechar-painel();
     callback editar(string);
@@ -93,7 +98,7 @@ component LinhaUma inherits Rectangle {
         if Rb.ver-sit: HorizontalLayout {
             horizontal-stretch: 1.1; min-width: Tema.tamanho * 7; preferred-width: 0;
             alignment: start;
-            VerticalLayout { alignment: center; Etiqueta { texto: Icones.resto(root.l.sit-texto); cor: Sit.cor(root.l.sit); } }
+            VerticalLayout { alignment: center; Etiqueta { texto: Icones.resto(root.l.sit-texto, false); cor: Sit.cor(root.l.sit); } }
         }
         if Rb.painel-id == "": HorizontalLayout {
             horizontal-stretch: 0;
@@ -172,5 +177,20 @@ export component TelaReceb inherits Rectangle {
         duplicar => { Rb.duplicar(Rb.painel-id); }
         excluir => { Rb.excluir(Rb.painel-id); }
         fechar => { Rb.fechar-painel(); }
+        if Rb.painel-sit == 1: VerticalLayout {
+            spacing: 10px;
+            Campo {
+                rotulo: "Caiu em";
+                CampoData {
+                    text <=> Rb.painel-dia;
+                    mudou => { if self.text.character-count == 10 { Rb.corrigir(); } }
+                    saiu => { Rb.corrigir(); }
+                }
+            }
+            Campo {
+                rotulo: "Onde o dinheiro entrou";
+                ComboBox { min-width: 0; model: Rb.painel-lugares; current-index <=> Rb.painel-lugar; selected => { Rb.corrigir(); } }
+            }
+        }
     }
 }

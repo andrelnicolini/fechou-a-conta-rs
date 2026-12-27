@@ -9,7 +9,7 @@ use fc_core::entidades::{Compra, Dados};
 use fc_core::id::Id;
 use fc_core::regras::cartao::{parcelas, sincronizar_faturas};
 use fc_core::regras::categorizacao::sugerir_cat;
-use fc_core::regras::conciliacao::{auto_conciliar, candidatos, saldo_banco};
+use fc_core::regras::conciliacao::{auto_conciliar, candidatos, conciliar, saldo_real};
 use fc_core::regras::lancamentos::{gerar_fixas, status_conta, status_receb};
 use proptest::prelude::*;
 use serde_json::{Map, Value, json};
@@ -196,7 +196,7 @@ fn conciliacao_e_saldos() {
             .collect();
         confere(&format!("candidatos {data}"), &Value::Object(pend), &ler(&format!("regras/{data}/candidatos.json")));
         let saldos: Map<String, Value> =
-            d.bancos.iter().map(|b| (b.id.0.clone(), reais(saldo_banco(&d, b, None)))).collect();
+            d.bancos.iter().map(|b| (b.id.0.clone(), reais(saldo_real(&d, b, hoje(data), hoje(data))))).collect();
         confere(&format!("saldoBanco {data}"), &Value::Object(saldos), &ler(&format!("regras/{data}/saldoBanco.json")));
 
         // o demo terminou com autoConciliar: o que está ligado bate, e rodar de novo não liga mais nada
@@ -207,7 +207,7 @@ fn conciliacao_e_saldos() {
         for l in &mut d.extrato {
             l.conc = None;
         }
-        auto_conciliar(&mut d);
+        conciliar(&mut d, true);
         confere(&format!("autoConciliar refeito {data}"), &conciliados(&d), &esperado);
     }
 }

@@ -54,7 +54,7 @@ pub fn renomear(d: &mut Dados, i: usize, nome: &str) -> Result<bool, &'static st
 pub fn ao_excluir(ui: &Principal, est: &Estado, i: &str) {
     let Some(nome) = i.parse::<usize>().ok().and_then(|i| motivos(&est.borrow().dados).get(i).cloned()) else { return };
     let (fraca, est) = (ui.as_weak(), est.clone());
-    servicos::confirmar(ui, &format!("Excluir o motivo “{nome}”?"), move || {
+    super::comum::confirmar_exclusao(ui, &format!("Excluir o motivo “{nome}”?"), move || {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
         let mut l = motivos(&e.dados);

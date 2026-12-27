@@ -7,43 +7,58 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Banco, Conciliacao, Conta, Dados, Extras, LinhaExtrato, Recebimento, SaldoEm};
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
-use fc_core::regras::categorizacao::sugerir_cat;
-use fc_core::regras::conciliacao::{auto_conciliar, candidatos, ligar as ligar_linha, saldo_banco};
+use fc_core::regras::categorizacao::{eh_aporte, sem_acento, sugerir_cat};
+use fc_core::regras::conciliacao::{
+    Procura, auto_conciliar, candidatos, conciliar, desligar, dia_da_partida, eh_aplicacao, feita_a_mao,
+    ligar as ligar_linha, nomes_combinam, saldo_real,
+};
 use fc_import::ofx::{Extrato, LinhaLida};
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{gravar, maior_palavra, modelo, nome_banco, opcoes};
-use super::saldos::{guardar_fim, ultimo_dia};
+use super::comum::{self, maior_palavra, modelo, nome_banco, opcoes};
+use super::saldos::{guardar_fim, guardar_parcial, ultimo_dia};
 use crate::estado::{AppEstado, Estado};
-use crate::{Ex, LinhaDif, LinhaExt, Principal, servicos};
+use crate::{Ex, LinhaDif, LinhaExt, LinhaPv, Principal, Pv, servicos};
 
 fn iso(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
 }
 
-/// O que a importação fez, para a mensagem abaixo do formulário.
-#[derive(Debug, PartialEq)]
+/// O que a importação fez, para a prévia e a mensagem.
+#[derive(Debug, Default, PartialEq)]
 pub struct Importado {
     pub lidas: usize,
     pub novas: usize,
+    /// Ligadas a uma conta ou entrada que já estava no app.
     pub auto: usize,
+    /// Viraram conta paga ou entrada recebida.
+    pub lancadas: usize,
+    /// Podem ser uma conta que já existe: a pessoa confirma.
+    pub confirmar: usize,
     /// Meses que ganharam o saldo do último dia em "Saldos do mês".
     pub saldos: usize,
+    /// Por linha do arquivo: a linha do extrato que ela virou (`None` = já estava).
+    pub linhas: Vec<Option<Id>>,
 }
 
 impl Importado {
     #[must_use]
     pub fn mensagem(&self) -> String {
-        if self.lidas == 0 {
-            return "Nenhum lançamento reconhecido no arquivo. Confira o formato.".into();
+        let mut t = vec![format!("{} lançamento(s) importado(s)", self.novas)];
+        let mut diz = |n: usize, texto: &str| {
+            if n > 0 {
+                t.push(format!("{n} {texto}"));
+            }
+        };
+        diz(self.lidas - self.novas, "já estava(m) aqui");
+        diz(self.auto, "ligado(s) ao que você já tinha lançado");
+        diz(self.lancadas, "lançado(s) em Minhas Contas e Recebidos");
+        diz(self.confirmar, "para você confirmar");
+        if self.saldos > 0 {
+            t.push("saldo do último dia do mês preenchido".into());
         }
-        let ja = self.lidas - self.novas;
-        let ja = if ja > 0 { format!(", {ja} já existia(m)") } else { String::new() };
-        let auto =
-            if self.auto > 0 { format!(" · ⚡ {} conciliado(s) automaticamente", self.auto) } else { String::new() };
-        let saldos = if self.saldos > 0 { " · 📒 saldo do último dia do mês preenchido" } else { "" };
-        format!("{} lançamento(s) importado(s){ja}{auto}{saldos}.", self.novas)
+        t.join(" · ") + "."
     }
 }
 
@@ -52,19 +67,19 @@ impl Importado {
 fn preencher_saldos(
     d: &mut Dados,
     banco: &Id,
-    linhas: &[LinhaLida],
+    linhas: &[(NaiveDate, LinhaLida)],
     (de, ate): (NaiveDate, NaiveDate),
     saldo: Centavos,
+    hoje: NaiveDate,
     novo_id: &mut dyn FnMut() -> Id,
 ) -> usize {
     let mut n = 0;
     let mut mes = AnoMes::de(de);
     while ultimo_dia(mes) <= ate {
         let fim = ultimo_dia(mes);
-        let depois: Centavos =
-            linhas.iter().filter(|l| iso(&l.data).is_some_and(|x| x > fim && x <= ate)).map(|l| l.valor).sum();
+        let depois: Centavos = linhas.iter().filter(|l| l.0 > fim && l.0 <= ate).map(|l| l.1.valor).sum();
         let vazio = !d.saldos.iter().any(|s| s.referencia == *banco && s.mes == mes && s.fim.is_some());
-        if vazio && guardar_fim(d, banco, mes, Some(saldo - depois), &mut *novo_id) {
+        if vazio && guardar_fim(d, banco, mes, Some(saldo - depois), hoje, &mut *novo_id) {
             n += 1;
         }
         mes = mes.somar(1);
@@ -72,51 +87,99 @@ fn preencher_saldos(
     n
 }
 
-/// O `submit` de "Importar extrato": guarda o saldo do extrato (se for o mais novo), junta só as linhas que ainda não
-/// estão no app (pelo FITID do OFX ou por data+valor+descrição) e concilia o que der sozinho.
-pub fn importar(d: &mut Dados, banco: &Id, ex: Extrato, agora: &str, novo_id: &mut dyn FnMut() -> Id) -> Importado {
-    let saldo = ex.saldo.as_ref().and_then(|s| iso(&s.data).map(|data| (data, s.valor)));
+/// Se a linha do app é a mesma do arquivo (com o dia dela).
+type Regra<'a> = &'a dyn Fn(&LinhaExtrato, NaiveDate, &LinhaLida) -> bool;
+
+/// Para cada linha do arquivo, a do app que é a mesma: pelo número do banco e o valor, por dia, valor e descrição e, por
+/// último, pelo nome (o CSV e o OFX do mesmo banco escrevem diferente, e a transferência pode ter sido digitada). Cada
+/// linha do app serve a uma só: duas compras iguais no mesmo dia são duas.
+fn ja_no_app(d: &Dados, banco: &Id, linhas: &[(NaiveDate, LinhaLida)]) -> Vec<Option<usize>> {
+    let mut livres: Vec<usize> =
+        (0..d.extrato.len()).filter(|i| d.extrato[*i].banco_id.as_ref() == Some(banco)).collect();
+    let mut achadas = vec![None; linhas.len()];
+    let sem_numero = |f: Option<&str>| f.is_none_or(str::is_empty);
+    let regras: [Regra; 3] = [
+        &|a, _, l| !sem_numero(l.fitid.as_deref()) && a.fitid == l.fitid && a.valor == l.valor,
+        &|a, dia, l| a.data == dia && a.valor == l.valor && a.desc == l.desc,
+        &|a, dia, l| {
+            a.valor == l.valor
+                && if feita_a_mao(a) {
+                    (a.data - dia).num_days().abs() <= 3
+                } else {
+                    a.data == dia
+                        && sem_numero(a.fitid.as_deref()) != sem_numero(l.fitid.as_deref())
+                        && nomes_combinam(&a.desc, &l.desc)
+                }
+        },
+    ];
+    for regra in regras {
+        for (k, (dia, l)) in linhas.iter().enumerate().filter(|x| x.1.1.valor.0 != 0) {
+            if achadas[k].is_none()
+                && let Some(p) = livres.iter().position(|i| regra(&d.extrato[*i], *dia, l))
+            {
+                achadas[k] = Some(livres.swap_remove(p));
+            }
+        }
+    }
+    achadas
+}
+
+/// Importa o extrato: guarda o saldo dele (se for o mais novo), junta só as linhas que ainda não estão no app, liga as
+/// que já têm conta ou entrada e, com `lancar`, transforma as outras em contas pagas e entradas recebidas.
+pub fn importar(
+    d: &mut Dados,
+    banco: &Id,
+    ex: Extrato,
+    (hoje, agora): (NaiveDate, &str),
+    lancar: bool,
+    novo_id: &mut dyn FnMut() -> Id,
+) -> Importado {
+    // alguns bancos datam o saldo do fim do período, que ainda não chegou: é o de agora
+    let saldo = ex.saldo.as_ref().and_then(|s| iso(&s.data).map(|data| (data.min(hoje), s.valor)));
     if let Some(s) = saldo
         && let Some(b) = d.bancos.iter_mut().find(|b| b.id == *banco)
         && b.saldo_extrato.as_ref().is_none_or(|atual| atual.data <= s.0)
     {
         b.saldo_extrato = Some(SaldoEm { data: s.0, valor: s.1, extras: Extras::default() });
     }
-    let chave = |b: Option<&Id>, data: NaiveDate, valor: Centavos, desc: &str, fitid: Option<&str>| {
-        let b = b.map_or("", Id::as_str);
-        fitid.map_or_else(|| format!("{b}|{data}|{}|{desc}", valor.0), |f| format!("{b}|{f}"))
-    };
-    let existentes: std::collections::HashSet<String> =
-        d.extrato.iter().map(|l| chave(l.banco_id.as_ref(), l.data, l.valor, &l.desc, l.fitid.as_deref())).collect();
-    let lidas = ex.linhas.len();
-    let mut linhas = ex.linhas;
+    let mut linhas: Vec<(NaiveDate, LinhaLida)> =
+        ex.linhas.into_iter().filter_map(|l| Some((iso(&l.data)?, l))).collect();
     // do mais antigo para o mais novo, para os lançamentos do mesmo dia ficarem na ordem em que o saldo andou
-    if linhas.first().zip(linhas.last()).is_some_and(|(a, b)| a.data > b.data) {
+    if linhas.first().zip(linhas.last()).is_some_and(|(a, b)| a.0 > b.0) {
         linhas.reverse();
     }
-    let primeiro = linhas.iter().filter_map(|l| iso(&l.data)).min();
+    let primeiro = linhas.iter().map(|l| l.0).min();
     let cobre = saldo.zip(primeiro).map(|((ate, valor), de)| (de, ate, valor));
     let saldos =
-        cobre.map_or(0, |(de, ate, valor)| preencher_saldos(d, banco, &linhas, (de, ate), valor, &mut *novo_id));
-    let mut novas = 0;
-    for l in linhas {
-        let Some(data) = iso(&l.data) else { continue };
-        if existentes.contains(&chave(Some(banco), data, l.valor, &l.desc, l.fitid.as_deref())) {
+        cobre.map_or(0, |(de, ate, valor)| preencher_saldos(d, banco, &linhas, (de, ate), valor, hoje, &mut *novo_id));
+    let achadas = ja_no_app(d, banco, &linhas);
+    let mut r = Importado { lidas: linhas.len(), saldos, ..Importado::default() };
+    for ((data, l), achada) in linhas.into_iter().zip(achadas) {
+        if let Some(i) = achada {
+            let a = &mut d.extrato[i];
+            if feita_a_mao(a) {
+                // a transferência digitada agora tem o lançamento do banco
+                a.extras.remove("manual");
+                (a.data, a.desc, a.fitid) = (data, l.desc, l.fitid);
+            }
+            r.linhas.push(None);
             continue;
         }
+        let id = novo_id();
+        r.linhas.push(Some(id.clone()));
         d.extrato.push(LinhaExtrato {
-            id: novo_id(),
+            id,
             banco_id: Some(banco.clone()),
             data,
             desc: l.desc,
             valor: l.valor,
-            fitid: l.fitid,
+            fitid: l.fitid.filter(|f| !f.is_empty()),
             conc: None,
             extras: Extras::default(),
         });
-        novas += 1;
+        r.novas += 1;
     }
-    // o saldo que veio no arquivo fica no último lançamento dele: é dele que "Extratos das contas" calcula os outros
+    // o saldo que veio no arquivo fica no último lançamento dele
     if let Some((de, ate, valor)) = cobre
         && let Some(l) = d
             .extrato
@@ -127,67 +190,136 @@ pub fn importar(d: &mut Dados, banco: &Id, ex: Extrato, agora: &str, novo_id: &m
         l.extras.insert("saldo".into(), serde_json::to_value(valor).unwrap_or_default());
     }
     d.cfg.extras.insert("ultimaImportacao".into(), Value::String(agora.to_owned()));
-    Importado { lidas, novas, auto: auto_conciliar(d), saldos }
+    r.auto = auto_conciliar(d);
+    let minhas: Vec<Id> = r.linhas.iter().flatten().cloned().collect();
+    if lancar {
+        r.lancadas = lancar_novas(d, &minhas, hoje, novo_id);
+    }
+    r.confirmar = d.extrato.iter().filter(|l| l.conc.is_none() && minhas.contains(&l.id)).count();
+    r
 }
 
-/// `difSaldo`: saldo do app e pendentes na data do saldo do extrato; `None` sem saldo de extrato.
+/// Transforma em conta paga ou entrada recebida cada uma destas linhas que não tem nenhum par possível no app. As que
+/// têm ficam para a pessoa confirmar: lançar repetiria a conta. Devolve quantas lançou.
+pub fn lancar_novas(d: &mut Dados, linhas: &[Id], hoje: NaiveDate, novo_id: &mut dyn FnMut() -> Id) -> usize {
+    let sem_par: Vec<Id> = {
+        let p = Procura::nova(d);
+        (0..d.extrato.len())
+            .filter(|i| d.extrato[*i].conc.is_none() && linhas.contains(&d.extrato[*i].id))
+            .filter(|i| p.candidatos(*i).is_empty())
+            .map(|i| d.extrato[i].id.clone())
+            .collect()
+    };
+    for id in &sem_par {
+        criar_lancamento(d, id, hoje, novo_id());
+    }
+    sem_par.len()
+}
+
+/// `difSaldo`: saldo do app e pendentes na data do saldo do extrato, e a diferença; `None` sem saldo de extrato.
 #[must_use]
-pub fn dif_saldo(d: &Dados, b: &Banco) -> Option<(Centavos, Centavos, Centavos)> {
+pub fn dif_saldo(d: &Dados, b: &Banco, hoje: NaiveDate) -> Option<(Centavos, Centavos, Centavos)> {
     let s = b.saldo_extrato.as_ref()?;
-    let app = saldo_banco(d, b, Some(s.data));
+    let app = saldo_real(d, b, s.data, hoje);
+    // o que é de antes do último saldo digitado já está dentro dele
+    let partida = dia_da_partida(d, b, s.data);
+    let falta = |l: &&LinhaExtrato| l.data <= s.data && partida.is_none_or(|x| l.data > x);
     let pend: Centavos = d
         .extrato
         .iter()
-        .filter(|l| l.conc.is_none() && l.banco_id.as_ref() == Some(&b.id) && l.data <= s.data)
+        .filter(|l| l.conc.is_none() && l.banco_id.as_ref() == Some(&b.id))
+        .filter(falta)
         .map(|l| l.valor)
         .sum();
     Some((app, pend, s.valor - app - pend))
 }
 
-/// `igualarSaldo`: corrige o saldo inicial pela diferença. Devolve o nome do banco e o ajuste.
-pub fn igualar(d: &mut Dados, banco: &Id) -> Option<(String, Centavos)> {
-    let b = d.bancos.iter().find(|b| b.id == *banco)?;
-    let (_, _, dif) = dif_saldo(d, b)?;
-    let b = d.bancos.iter_mut().find(|b| b.id == *banco)?;
-    b.saldo_inicial += dif;
-    Some((b.nome.clone(), dif))
+/// `igualarSaldo`: o saldo do extrato passa a ser o da conta nesse dia, como se digitado em "Saldos do mês". O de antes
+/// desse dia não muda.
+///
+/// # Errors
+/// Já há um saldo digitado mais novo que o extrato: trocar perderia ele.
+pub fn igualar(d: &mut Dados, banco: &Id, hoje: NaiveDate, novo_id: impl FnOnce() -> Id) -> Result<bool, String> {
+    let Some(b) = d.bancos.iter().find(|b| b.id == *banco) else { return Ok(false) };
+    let Some(s) = b.saldo_extrato.clone() else { return Ok(false) };
+    if let Some(x) = dia_da_partida(d, b, hoje).filter(|x| *x > s.data) {
+        let (novo, do_extrato) = (data_br(x, "%d/%m/%Y"), data_br(s.data, "%d/%m/%Y"));
+        return Err(format!(
+            "O saldo digitado em {novo} é mais novo que o do extrato ({do_extrato}): vale o digitado."
+        ));
+    }
+    let mes = AnoMes::de(s.data);
+    Ok(if s.data == ultimo_dia(mes) {
+        guardar_fim(d, banco, mes, Some(s.valor), hoje, novo_id)
+    } else {
+        guardar_parcial(d, banco, Some(s.valor), s.data, hoje, novo_id)
+    })
 }
 
 fn criado(c: &Conciliacao) -> bool {
     c.extras.get("criado").and_then(Value::as_bool) == Some(true)
 }
 
-/// `desconciliar`: solta a linha; o lançamento criado por ela é apagado, o que já existia volta como estava.
-pub fn desconciliar(d: &mut Dados, linha: &Id) {
-    let Some(l) = d.extrato.iter_mut().find(|l| l.id == *linha) else { return };
-    let Some(c) = l.conc.take() else { return };
-    let conta = c.tipo == "conta";
-    if criado(&c) {
-        if conta {
-            d.contas.retain(|x| x.id != c.id);
-        } else {
-            d.receb.retain(|x| x.id != c.id);
-        }
-    } else if let Some(antes) = c.antes {
-        if conta {
-            if let Some(x) = d.contas.iter_mut().find(|x| x.id == c.id) {
-                if !antes.ok {
-                    x.paga_em = None;
-                }
-                (x.paga, x.banco_id) = (antes.ok, antes.banco_id);
-            }
-        } else if let Some(x) = d.receb.iter_mut().find(|x| x.id == c.id) {
-            (x.recebido, x.banco_id) = (antes.ok, antes.banco_id);
-        }
+/// A fonte da entrada pelo que o banco escreveu: a da última com esse nome ou, sem ela, comissão ou salário.
+fn fonte_pelo_extrato(d: &Dados, desc: &str) -> (Option<String>, bool, Option<Id>) {
+    let igual = d
+        .receb
+        .iter()
+        .filter(|r| {
+            nomes_combinam(desc, &format!("{} {}", r.desc.as_deref().unwrap_or(""), r.origem.as_deref().unwrap_or("")))
+        })
+        .max_by_key(|r| r.data);
+    if let Some(r) = igual {
+        return (r.origem.clone(), r.comissao == Some(true), r.cat_id.clone());
+    }
+    let t = sem_acento(desc);
+    let tem = |l: &[&str]| l.iter().any(|p| t.contains(p));
+    if tem(&["shopee", "emana", "comiss", "afiliad"]) {
+        (Some("Comissão".into()), true, None)
+    } else if tem(&["salario", "folha", "provento"]) {
+        (Some("Salário".into()), false, None)
+    } else {
+        (Some("Outra".into()), false, None)
     }
 }
 
-/// `criarLanc`: a linha sem par vira uma conta paga (saída) ou uma entrada recebida, já conciliada.
-pub fn criar_lancamento(d: &mut Dados, linha: &Id, novo: Id) {
-    let Some(l) = d.extrato.iter().find(|l| l.id == *linha) else { return };
-    let (valor, data, banco, desc) = (Centavos(l.valor.0.abs()), l.data, l.banco_id.clone(), l.desc.clone());
-    let saida = l.valor.0 < 0;
-    if saida {
+/// Guardou ou resgatou de uma aplicação cadastrada: o movimento vai para ela. `None` se não dá para saber de qual.
+fn lancar_na_aplicacao(d: &mut Dados, linha: &LinhaExtrato, hoje: NaiveDate) -> Option<Id> {
+    if !eh_aplicacao(&linha.desc) {
+        return None;
+    }
+    let minhas: Vec<&fc_core::entidades::Aplicacao> =
+        d.aplic.iter().filter(|a| a.banco_id == linha.banco_id && a.banco_id.is_some()).collect();
+    let pelo_nome: Vec<_> = minhas.iter().filter(|a| nomes_combinam(&a.nome, &linha.desc)).collect();
+    let id = match (&minhas[..], &pelo_nome[..]) {
+        ([a], _) => a.id.clone(),
+        (_, [a]) => a.id.clone(),
+        _ => return None,
+    };
+    let antes = d.aplic.iter().find(|a| a.id == id)?.movs.clone();
+    let sinal = if eh_aporte(&linha.desc) { 1 } else { -1 };
+    let data = data_br(linha.data, "%d/%m/%Y");
+    super::aplic::mover(d, &id, &linha.valor.abs().numero(), &data, sinal, hoje).ok()?;
+    // o que entrou agora: é ele que fica ligado à linha
+    let a = d.aplic.iter_mut().find(|a| a.id == id)?;
+    let novo = a.movs.iter().position(|m| {
+        m.data == linha.data && m.valor == -linha.valor && !m.rendimento() && {
+            let n = |l: &[fc_core::entidades::Movimento]| l.iter().filter(|x| *x == m).count();
+            n(&a.movs) > n(&antes)
+        }
+    })?;
+    a.movs[novo].extras.insert("linha".into(), linha.id.as_str().into());
+    Some(id)
+}
+
+/// `criarLanc`: a linha sem par vira uma conta paga (saída), uma entrada recebida ou um movimento da aplicação, já
+/// ligada.
+pub fn criar_lancamento(d: &mut Dados, linha: &Id, hoje: NaiveDate, novo: Id) {
+    let Some(l) = d.extrato.iter().find(|l| l.id == *linha).cloned() else { return };
+    let (valor, data, banco, desc) = (l.valor.abs(), l.data, l.banco_id.clone(), l.desc.clone());
+    let (tipo, id) = if let Some(a) = lancar_na_aplicacao(d, &l, hoje) {
+        ("aplic", a)
+    } else if l.valor.0 < 0 {
         let nome = if desc.is_empty() { "Débito do extrato".to_owned() } else { desc.clone() };
         let mut c = Conta::nova(novo.clone(), nome, valor, data);
         c.paga = true;
@@ -195,47 +327,57 @@ pub fn criar_lancamento(d: &mut Dados, linha: &Id, novo: Id) {
         c.banco_id = banco;
         c.cat_id = sugerir_cat(d, &desc);
         d.contas.push(c);
+        ("conta", novo)
     } else {
-        d.receb.push(Recebimento {
+        let (origem, comissao, cat_id) = fonte_pelo_extrato(d, &desc);
+        let mut r = Recebimento {
             id: novo.clone(),
             desc: Some(desc),
             valor,
             data,
             recebido: true,
-            origem: Some("Outra".into()),
+            origem,
             banco_id: banco,
-            cat_id: None,
+            cat_id,
             obs: None,
-            comissao: None,
+            comissao: comissao.then_some(true),
             produto: None,
             venda: None,
             pct: None,
             extras: Extras::default(),
-        });
-    }
-    let mut extras = Extras::default();
-    extras.insert("criado".into(), Value::Bool(true));
-    if let Some(l) = d.extrato.iter_mut().find(|l| l.id == *linha) {
-        l.conc =
-            Some(Conciliacao { tipo: if saida { "conta" } else { "receb" }.into(), id: novo, antes: None, extras });
-    }
-}
-
-fn alvo_desc(d: &Dados, c: &Conciliacao) -> String {
-    let desc = if c.tipo == "conta" {
-        d.contas.iter().find(|x| x.id == c.id).map(|x| x.desc.clone())
-    } else {
-        d.receb
-            .iter()
-            .find(|x| x.id == c.id)
-            .map(|x| x.desc.clone().filter(|s| !s.is_empty()).or_else(|| x.origem.clone()).unwrap_or_default())
+        };
+        r.marcar(Some(data));
+        d.receb.push(r);
+        ("receb", novo)
     };
-    desc.unwrap_or_else(|| "?".into())
+    let extras = std::iter::once(("criado".to_owned(), Value::Bool(true))).collect();
+    if let Some(l) = d.extrato.iter_mut().find(|l| l.id == *linha) {
+        l.conc = Some(Conciliacao { tipo: tipo.into(), id, antes: None, extras });
+    }
 }
 
-fn linha_dif(d: &Dados, b: &Banco) -> LinhaDif {
+/// Com o que a linha está ligada: ("Conta", "Aluguel").
+pub fn alvo(d: &Dados, c: &Conciliacao) -> (&'static str, String) {
+    let (qual, nome) = match c.tipo.as_str() {
+        "conta" => ("Conta", d.contas.iter().find(|x| x.id == c.id).map(|x| x.desc.clone())),
+        "aplic" => ("Aplicação", d.aplic.iter().find(|x| x.id == c.id).map(|x| x.nome.clone())),
+        "transf" => {
+            ("Entre minhas contas", d.extrato.iter().find(|x| x.id == c.id).map(|x| nome_banco(d, x.banco_id.as_ref())))
+        }
+        _ => (
+            "Entrada",
+            d.receb
+                .iter()
+                .find(|x| x.id == c.id)
+                .map(|x| x.desc.clone().filter(|s| !s.is_empty()).or_else(|| x.origem.clone()).unwrap_or_default()),
+        ),
+    };
+    (qual, nome.unwrap_or_else(|| "?".into()))
+}
+
+fn linha_dif(d: &Dados, b: &Banco, hoje: NaiveDate) -> LinhaDif {
     let mut l = LinhaDif { id: b.id.as_str().into(), nome: b.nome.as_str().into(), ..LinhaDif::default() };
-    if let (Some(s), Some((app, pend, dif))) = (b.saldo_extrato.as_ref(), dif_saldo(d, b)) {
+    if let (Some(s), Some((app, pend, dif))) = (b.saldo_extrato.as_ref(), dif_saldo(d, b, hoje)) {
         l.tem = true;
         l.extrato = s.valor.to_string().into();
         l.em = format!("em {}", data_br(s.data, "%d/%m/%Y")).into();
@@ -247,14 +389,14 @@ fn linha_dif(d: &Dados, b: &Banco) -> LinhaDif {
     l
 }
 
-fn linha_ext(d: &Dados, i: usize) -> LinhaExt {
+fn linha_ext(d: &Dados, p: &Procura, i: usize) -> LinhaExt {
     let l = &d.extrato[i];
     let (sit, cands) = match &l.conc {
         Some(c) => {
-            let qual = if c.tipo == "conta" { "Conta" } else { "Entrada" };
-            (format!("✅ conciliado · {qual}: {}", alvo_desc(d, c)), Vec::new())
+            let (qual, nome) = alvo(d, c);
+            (format!("✅ conciliado · {qual}: {nome}"), Vec::new())
         }
-        None => ("⏳ pendente".to_owned(), candidatos(d, i).into_iter().map(|c| SharedString::from(c.rot)).collect()),
+        None => ("⏳ pendente".to_owned(), p.candidatos(i).into_iter().map(|c| SharedString::from(c.rot)).collect()),
     };
     LinhaExt {
         id: l.id.as_str().into(),
@@ -270,86 +412,282 @@ fn linha_ext(d: &Dados, i: usize) -> LinhaExt {
     }
 }
 
+/// As linhas do extrato desta conta (`None` = todas) no mês, da mais nova para a mais antiga. As pendentes de outros
+/// meses são contadas à parte, para nenhuma ficar esquecida.
+fn do_mes(d: &Dados, banco: Option<&Id>, mes: AnoMes, so_pend: bool) -> (Vec<usize>, usize) {
+    let da_conta = |i: &usize| banco.is_none_or(|b| d.extrato[*i].banco_id.as_ref() == Some(b));
+    let todas = || (0..d.extrato.len()).filter(da_conta).filter(|i| !so_pend || d.extrato[*i].conc.is_none());
+    let mut v: Vec<usize> = todas().filter(|i| AnoMes::de(d.extrato[*i].data) == mes).collect();
+    v.sort_by_key(|i| std::cmp::Reverse(d.extrato[*i].data));
+    let fora = todas().filter(|i| d.extrato[*i].conc.is_none() && AnoMes::de(d.extrato[*i].data) != mes).count();
+    (v, fora)
+}
+
+/// A conta escolhida no alto da tela; `None` = todas.
+fn banco_da_tela(ui: &Principal, d: &Dados) -> Option<Id> {
+    let i = usize::try_from(ui.global::<Ex>().get_banco() - 1).ok()?;
+    bancos_ativos(d).nth(i).map(|b| b.id.clone())
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ex = ui.global::<Ex>();
     let nomes: Vec<SharedString> = bancos_ativos(d).map(|b| b.nome.as_str().into()).collect();
-    ex.set_bancos(opcoes(std::iter::once("— escolha a conta —".into()).chain(nomes).collect()));
-    ex.set_saldos(modelo(d.bancos.iter().map(|b| linha_dif(d, b)).collect()));
-    let so_pend = ex.get_so_pend();
-    let mut idx: Vec<usize> = (0..d.extrato.len()).filter(|i| !so_pend || d.extrato[*i].conc.is_none()).collect();
-    idx.sort_by_key(|i| std::cmp::Reverse(d.extrato[*i].data));
+    ex.set_bancos(opcoes(std::iter::once("Todas as contas".into()).chain(nomes).collect()));
+    let banco = banco_da_tela(ui, d);
+    let na_tela = |b: &&Banco| banco.as_ref().is_none_or(|x| b.id == *x) && b.encerrado != Some(true);
+    ex.set_saldos(modelo(d.bancos.iter().filter(na_tela).map(|b| linha_dif(d, b, e.hoje)).collect()));
+    let (idx, fora) = do_mes(d, banco.as_ref(), e.mes, ex.get_so_pend());
     ex.set_largo(maior_palavra(idx.iter().map(|i| d.extrato[*i].desc.as_str())));
-    ex.set_vazio(if d.extrato.is_empty() { "Importe um extrato para começar." } else { "Tudo conciliado 🎉" }.into());
-    ex.set_linhas(modelo(idx.into_iter().map(|i| linha_ext(d, i)).collect()));
+    let vazio = if d.extrato.is_empty() {
+        "Importe um extrato em “Extratos das contas” para começar.".to_owned()
+    } else if ex.get_so_pend() {
+        format!("Nada para confirmar em {} 🎉", e.rotulo_mes())
+    } else {
+        format!("Nenhuma linha de extrato em {}.", e.rotulo_mes())
+    };
+    ex.set_vazio(vazio.into());
+    let fora = if fora > 0 { format!("⏳ Há {fora} pendente(s) em outros meses.") } else { String::new() };
+    ex.set_fora(fora.into());
+    let p = Procura::nova(d);
+    ex.set_linhas(modelo(idx.into_iter().map(|i| linha_ext(d, &p, i)).collect()));
 }
 
-/// Roda uma ação com "Desfazer" no aviso (volta contas, entradas, extrato, bancos e saldos como estavam).
-/// `false` = a ação não mudou nada (devolveu `None`).
-fn com_desfazer(ui: &Principal, estado: &Estado, acao: impl FnOnce(&mut Dados) -> Option<String>) -> bool {
-    let mut e = estado.borrow_mut();
-    let d = &e.dados;
-    let copia = (d.contas.clone(), d.receb.clone(), d.extrato.clone(), d.bancos.clone(), d.saldos.clone());
-    let Some(aviso) = acao(&mut e.dados) else {
-        // auto_conciliar sem nada a fazer não mexe nos dados; as outras ações também não
-        return false;
+/// Uma ação do extrato com "Desfazer" no aviso. `false` = não mudou nada.
+pub fn com_desfazer(ui: &Principal, estado: &Estado, acao: impl FnOnce(&mut Dados) -> Option<String>) -> bool {
+    comum::com_desfazer(ui, estado, |d, _| {
+        let aviso = acao(d)?;
+        super::categorias::categorizar_aportes(d);
+        Some(aviso)
+    })
+}
+
+/// O que acontece com o lançamento ligado a uma linha do extrato quando ela é excluída.
+fn efeito_de_excluir(d: &Dados, l: &LinhaExtrato) -> Option<String> {
+    let c = l.conc.as_ref()?;
+    let (_, nome) = alvo(d, c);
+    let aberto = if c.tipo == "conta" { "volta a ficar em aberto" } else { "volta a ser a receber" };
+    Some(if c.tipo == "transf" {
+        format!("A transferência com “{nome}” também é desfeita.")
+    } else if criado(c) {
+        format!("“{nome}”, que foi criado a partir dela, também é excluído.")
+    } else if c.antes.as_ref().is_some_and(|a| !a.ok) {
+        format!("“{nome}” {aberto}.")
+    } else {
+        format!("“{nome}” continua como está.")
+    })
+}
+
+/// Tira a linha do extrato, soltando o que estava ligado a ela.
+pub fn excluir_linha(d: &mut Dados, id: &Id) {
+    desligar(d, id);
+    d.extrato.retain(|l| l.id != *id);
+}
+
+/// Exclui com a pergunta, quando mexe em outro lançamento.
+pub fn perguntar_excluir(ui: &Principal, estado: &Estado, id: Id) {
+    let efeito = {
+        let d = &estado.borrow().dados;
+        d.extrato.iter().find(|l| l.id == id).and_then(|l| efeito_de_excluir(d, l))
     };
-    super::categorias::categorizar_aportes(&mut e.dados);
-    gravar(ui, &mut e);
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    servicos::avisar_com(ui, &aviso, "Desfazer", move || {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        let d = &mut e.dados;
-        (d.contas, d.receb, d.extrato, d.bancos, d.saldos) = copia;
-        gravar(&ui, &mut e);
-        servicos::avisar(&ui, "↩️ Desfeito");
+    let (f, est) = (ui.as_weak(), estado.clone());
+    let excluir = move || {
+        let Some(ui) = f.upgrade() else { return };
+        com_desfazer(&ui, &est, |d| {
+            excluir_linha(d, &id);
+            Some("🗑️ Excluído".into())
+        });
+    };
+    match efeito {
+        Some(e) => super::comum::confirmar_exclusao(ui, &format!("Excluir esta linha do extrato? {e}"), excluir),
+        None => excluir(),
+    }
+}
+
+/// Liga a linha ao par escolhido na lista dela.
+pub fn confirmar_par(ui: &Principal, estado: &Estado, id: &str, cand: i32) {
+    com_desfazer(ui, estado, |d| {
+        let i = d.extrato.iter().position(|l| l.id.as_str() == id)?;
+        let c = candidatos(d, i).into_iter().nth(usize::try_from(cand).ok()?)?;
+        ligar_linha(d, i, c.tipo, &c.id);
+        Some("🔗 Conferido com o extrato".into())
     });
-    true
 }
 
-/// Escolhe o arquivo e importa para a conta `banco` (`None`: nenhuma escolhida). Usado também em "Extratos das contas".
-pub fn escolher_e_importar(ui: &Principal, estado: &Estado, banco: Option<Id>) {
-    let ex = ui.global::<Ex>();
-    let Some(banco) = banco else {
-        servicos::avisar(ui, "⚠️ Escolha a conta bancária do extrato.");
-        return;
+/// "Lançar": a linha vira uma conta paga ou uma entrada.
+pub fn lancar_linha(ui: &Principal, estado: &Estado, id: &str) {
+    let hoje = estado.borrow().hoje;
+    com_desfazer(ui, estado, |d| {
+        criar_lancamento(d, &Id(id.to_owned()), hoje, crate::acesso::novo_id());
+        Some("➕ Lançado".into())
+    });
+}
+
+thread_local! {
+    /// O arquivo lido, esperando a pessoa conferir a prévia.
+    static PREVIA: std::cell::RefCell<Option<Extrato>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A importação feita numa cópia: o que a prévia mostra é o que vai acontecer.
+fn mostrar_previa(ui: &Principal, e: &AppEstado) {
+    let pv = ui.global::<Pv>();
+    let Some(ex) = PREVIA.with_borrow(Clone::clone) else { return };
+    let d = &e.dados;
+    let banco = usize::try_from(pv.get_banco() - 1).ok().and_then(|i| bancos_ativos(d).nth(i)).map(|b| b.id.clone());
+    let soma = |sinal: i64| ex.linhas.iter().map(|l| l.valor).filter(|v| v.0 * sinal > 0).sum::<Centavos>();
+    pv.set_entrou(soma(1).to_string().into());
+    pv.set_saiu(soma(-1).to_string().into());
+    let dias: Vec<NaiveDate> = ex.linhas.iter().filter_map(|l| iso(&l.data)).collect();
+    let br = |x: Option<&NaiveDate>| x.map_or_else(String::new, |x| data_br(*x, "%d/%m/%Y"));
+    pv.set_periodo(format!("de {} a {}", br(dias.iter().min()), br(dias.iter().max())).into());
+    let saldo = ex.saldo.as_ref().map(|s| format!("{} em {}", s.valor, br(iso(&s.data).as_ref())));
+    pv.set_saldo(saldo.unwrap_or_else(|| "o arquivo não traz".into()).into());
+    let mut avisos = Vec::new();
+    if ex.ignoradas > 0 {
+        avisos.push(format!("⚠️ {} linha(s) do arquivo não deu para ler e ficam de fora.", ex.ignoradas));
+    }
+    if ex.linhas.len() > 2 && (soma(1).0 == 0 || soma(-1).0 == 0) {
+        avisos.push("⚠️ Só há um tipo de lançamento. Se os gastos vieram como entrada, use “Trocar os sinais”.".into());
+    }
+    pv.set_aviso(avisos.join("\n").into());
+    let lidas = ex.linhas.clone();
+    let (mut copia, mut n) = (d.clone(), 0);
+    let r = banco.as_ref().map(|b| {
+        importar(&mut copia, b, ex, (e.hoje, ""), pv.get_lancar(), &mut || {
+            n += 1;
+            Id(format!("previa-{n}"))
+        })
+    });
+    pv.set_resumo(r.as_ref().map_or_else(|| "Escolha a conta deste extrato.".into(), |r| r.mensagem().into()));
+    pv.set_pode(r.as_ref().is_some_and(|r| r.novas > 0 || r.saldos > 0));
+    let mut lidas: Vec<LinhaLida> = lidas.into_iter().filter(|l| iso(&l.data).is_some()).collect();
+    if lidas.first().zip(lidas.last()).is_some_and(|(a, b)| a.data > b.data) {
+        lidas.reverse();
+    }
+    let destino = |k: usize| match r.as_ref().and_then(|r| r.linhas.get(k)) {
+        None => String::new(),
+        Some(None) => "já estava aqui".into(),
+        Some(Some(id)) => match copia.extrato.iter().find(|l| l.id == *id).and_then(|l| l.conc.as_ref()) {
+            Some(c) if criado(c) => format!(
+                "➕ novo em {}",
+                if c.tipo == "conta" {
+                    "Minhas Contas"
+                } else if c.tipo == "aplic" {
+                    "Aplicações"
+                } else {
+                    "Recebidos"
+                }
+            ),
+            Some(c) => format!("🔗 {}", alvo(&copia, c).1),
+            None => "⏳ você confirma depois".into(),
+        },
     };
+    pv.set_linhas(modelo(
+        lidas
+            .iter()
+            .enumerate()
+            .map(|(k, l)| LinhaPv {
+                data: iso(&l.data).map_or_else(String::new, |x| data_br(x, "%d/%m/%Y")).into(),
+                desc: l.desc.as_str().into(),
+                valor: l.valor.to_string().into(),
+                neg: l.valor.0 < 0,
+                destino: destino(k).into(),
+            })
+            .collect(),
+    ));
+}
+
+/// Escolhe o arquivo do banco e abre a prévia, já na conta `banco`.
+pub fn escolher_e_importar(ui: &Principal, estado: &Estado, banco: Option<Id>) {
     // só em testes (build de depuração): FC_ARQUIVOS pula o diálogo, como em Enviar documentos
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ARQUIVOS").ok()).flatten();
     let Some(caminho) = teste.map(std::path::PathBuf::from).or_else(|| {
         rfd::FileDialog::new()
             .set_title("Importar extrato")
-            .add_filter("Extrato (OFX ou CSV)", &["ofx", "csv", "txt"])
+            .add_filter("Extrato (CSV ou OFX)", &["csv", "ofx", "txt"])
+            .add_filter("Todos os arquivos", &["*"])
             .pick_file()
     }) else {
         return;
     };
-    let txt = match std::fs::read(&caminho) {
-        Ok(b) => fc_import::texto::ler_texto(&b),
-        Err(erro) => {
-            servicos::avisar(ui, &format!("⚠️ Não consegui abrir o arquivo: {erro}"));
-            return;
-        }
-    };
-    let lido = if txt.to_uppercase().contains("<OFX>") {
-        fc_import::ofx::parse_ofx(&txt)
-    } else {
-        fc_import::csv::parse_csv(&txt)
-    };
-    let agora = chrono::Local::now().to_rfc3339();
-    // em "Extratos das contas", a lista vai para o mês do arquivo
-    if let Some(ultimo) = lido.linhas.iter().filter_map(|l| iso(&l.data)).max() {
-        let mut e = estado.borrow_mut();
-        if e.tela == "extratos" {
-            e.mes = AnoMes::de(ultimo);
-        }
+    // um extrato de anos tem menos de 5 MB
+    if std::fs::metadata(&caminho).is_ok_and(|m| m.len() > 25 * 1024 * 1024) {
+        return servicos::alertar(ui, "Este arquivo é grande demais para ser um extrato.");
     }
-    com_desfazer(ui, estado, |d| {
-        let r = importar(d, &banco, lido, &agora, &mut crate::acesso::novo_id);
-        let msg = r.mensagem();
-        ex.set_msg(msg.as_str().into());
-        (r.novas > 0 || r.lidas > 0).then_some(format!("📥 {msg}"))
+    let lido = std::fs::read(&caminho)
+        .map_err(|e| format!("Não consegui abrir o arquivo: {e}"))
+        .and_then(|b| fc_import::csv::ler_extrato(&b));
+    let lido = match lido {
+        Ok(l) => l,
+        Err(erro) => return servicos::alertar(ui, &erro),
+    };
+    let e = estado.borrow();
+    let pv = ui.global::<Pv>();
+    let nome = caminho.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
+    pv.set_arquivo(nome.as_str().into());
+    // sem conta escolhida, a que tem o nome no arquivo ou a única que há
+    let ativos: Vec<&Banco> = bancos_ativos(&e.dados).collect();
+    let i = banco
+        .and_then(|b| ativos.iter().position(|x| x.id == b))
+        .or_else(|| ativos.iter().position(|x| nomes_combinam(&x.nome, &nome)))
+        .or_else(|| (ativos.len() == 1).then_some(0));
+    let nomes = ativos.iter().map(|b| b.nome.as_str().into());
+    pv.set_bancos(opcoes(std::iter::once("— escolha a conta —".into()).chain(nomes).collect()));
+    pv.set_banco(i.and_then(|i| i32::try_from(i + 1).ok()).unwrap_or(0));
+    pv.set_lancar(true);
+    PREVIA.set(Some(lido));
+    mostrar_previa(ui, &e);
+    pv.set_visivel(true);
+}
+
+pub fn fechar_previa(ui: &Principal) {
+    PREVIA.set(None);
+    ui.global::<Pv>().set_visivel(false);
+}
+
+fn ligar_previa(ui: &Principal, estado: &Estado) {
+    let pv = ui.global::<Pv>();
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pv.on_mudou(move || {
+        if let Some(ui) = fraca.upgrade() {
+            mostrar_previa(&ui, &est.borrow());
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pv.on_trocar_sinais(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        PREVIA.with_borrow_mut(|p| p.iter_mut().flat_map(|x| &mut x.linhas).for_each(|l| l.valor = -l.valor));
+        mostrar_previa(&ui, &est.borrow());
+    });
+    let fraca = ui.as_weak();
+    pv.on_cancelar(move || {
+        if let Some(ui) = fraca.upgrade() {
+            fechar_previa(&ui);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pv.on_ok(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let pv = ui.global::<Pv>();
+        let (banco, hoje) = {
+            let e = est.borrow();
+            let i = usize::try_from(pv.get_banco() - 1).ok();
+            (i.and_then(|i| bancos_ativos(&e.dados).nth(i)).map(|b| b.id.clone()), e.hoje)
+        };
+        let (Some(banco), true) = (banco, pv.get_pode()) else { return };
+        let Some(ex) = PREVIA.take() else { return };
+        pv.set_visivel(false);
+        // a lista vai para o mês e a conta do arquivo
+        if let Some(ultimo) = ex.linhas.iter().filter_map(|l| iso(&l.data)).max() {
+            est.borrow_mut().mes = AnoMes::de(ultimo);
+        }
+        super::extratos::escolher(&ui, &est.borrow(), &banco);
+        let agora = chrono::Local::now().to_rfc3339();
+        com_desfazer(&ui, &est, |d| {
+            let r = importar(d, &banco, ex, (hoje, &agora), pv.get_lancar(), &mut crate::acesso::novo_id);
+            Some(format!("📥 {}", r.mensagem()))
+        });
+        crate::mostrar(&ui, &est.borrow());
     });
 }
 
@@ -357,37 +695,29 @@ fn ligar_linhas(ui: &Principal, estado: &Estado) {
     let ex = ui.global::<Ex>();
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_conciliar(move |id, cand| {
-        let Some(ui) = fraca.upgrade() else { return };
-        com_desfazer(&ui, &est, |d| {
-            let i = d.extrato.iter().position(|l| l.id.as_str() == id.as_str())?;
-            let c = candidatos(d, i).into_iter().nth(usize::try_from(cand).ok()?)?;
-            ligar_linha(d, i, c.tipo, &c.id);
-            Some("🔗 Conciliado".into())
-        });
+        if let Some(ui) = fraca.upgrade() {
+            confirmar_par(&ui, &est, &id, cand);
+        }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_desfazer(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         com_desfazer(&ui, &est, |d| {
-            desconciliar(d, &Id(id.to_string()));
+            desligar(d, &Id(id.to_string()));
             Some("✅ Conciliação desfeita".into())
         });
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_criar(move |id| {
-        let Some(ui) = fraca.upgrade() else { return };
-        com_desfazer(&ui, &est, |d| {
-            criar_lancamento(d, &Id(id.to_string()), crate::acesso::novo_id());
-            Some("🔗 Lançamento criado e conciliado".into())
-        });
+        if let Some(ui) = fraca.upgrade() {
+            lancar_linha(&ui, &est, &id);
+        }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_excluir(move |id| {
-        let Some(ui) = fraca.upgrade() else { return };
-        com_desfazer(&ui, &est, |d| {
-            d.extrato.retain(|l| l.id.as_str() != id.as_str());
-            Some("🗑️ Excluído".into())
-        });
+        if let Some(ui) = fraca.upgrade() {
+            perguntar_excluir(&ui, &est, Id(id.to_string()));
+        }
     });
 }
 
@@ -396,11 +726,7 @@ fn ligar_topo(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_importar(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let banco = {
-            let e = est.borrow();
-            let i = usize::try_from(ui.global::<Ex>().get_banco() - 1).ok();
-            i.and_then(|i| bancos_ativos(&e.dados).nth(i)).map(|b| b.id.clone())
-        };
+        let banco = banco_da_tela(&ui, &est.borrow().dados);
         escolher_e_importar(&ui, &est, banco);
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -412,27 +738,36 @@ fn ligar_topo(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_auto(move || {
         let Some(ui) = fraca.upgrade() else { return };
+        let hoje = est.borrow().hoje;
         let feito = com_desfazer(&ui, &est, |d| {
-            let n = auto_conciliar(d);
-            (n > 0).then(|| format!("⚡ {n} conciliado(s) automaticamente"))
+            let ligadas = conciliar(d, true);
+            let todas: Vec<Id> = d.extrato.iter().filter(|l| l.conc.is_none()).map(|l| l.id.clone()).collect();
+            let novas = lancar_novas(d, &todas, hoje, &mut crate::acesso::novo_id);
+            (ligadas + novas > 0).then(|| format!("⚡ {ligadas} ligado(s) · {novas} lançado(s) no app"))
         });
         if !feito {
-            servicos::avisar(&ui, "Nenhum lançamento com um único par possível.");
+            servicos::avisar(&ui, "Os que faltam têm mais de um par possível: escolha na lista.");
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_apagar_pendentes(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let n = est.borrow().dados.extrato.iter().filter(|l| l.conc.is_none()).count();
+        // só as que estão na tela: as de outro mês ou de outra conta a pessoa não está vendo
+        let ids: Vec<Id> = {
+            let e = est.borrow();
+            let banco = banco_da_tela(&ui, &e.dados);
+            do_mes(&e.dados, banco.as_ref(), e.mes, true).0.into_iter().map(|i| e.dados.extrato[i].id.clone()).collect()
+        };
+        let n = ids.len();
         if n == 0 {
             return;
         }
         let (fraca, est) = (fraca.clone(), est.clone());
-        let pergunta = format!("Apagar {n} lançamento(s) pendente(s) do extrato? Os conciliados ficam. Depois é só importar o arquivo de novo.");
+        let pergunta = format!("Apagar {n} lançamento(s) pendente(s) deste mês? Os conciliados ficam. Depois é só importar o arquivo de novo.");
         servicos::confirmar(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
             com_desfazer(&ui, &est, |d| {
-                d.extrato.retain(|l| l.conc.is_some());
+                d.extrato.retain(|l| !ids.contains(&l.id));
                 Some(format!("🗑️ {n} pendente(s) apagado(s)"))
             });
         });
@@ -441,16 +776,29 @@ fn ligar_topo(ui: &Principal, estado: &Estado) {
     ex.on_igualar(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let id = Id(id.to_string());
-        let dif = {
-            let e = est.borrow();
-            e.dados.bancos.iter().find(|b| b.id == id).and_then(|b| Some((b.nome.clone(), dif_saldo(&e.dados, b)?.2)))
+        let hoje = est.borrow().hoje;
+        // numa cópia: diz antes se não dá, sem fazer a pergunta à toa
+        let pergunta = {
+            let d = &est.borrow().dados;
+            let Some(b) = d.bancos.iter().find(|b| b.id == id) else { return };
+            let (Some(s), Some((app, ..))) = (&b.saldo_extrato, dif_saldo(d, b, hoje)) else { return };
+            igualar(&mut d.clone(), &id, hoje, crate::acesso::novo_id).map(|_| {
+                let (nome, quando, saldo) = (&b.nome, data_br(s.data, "%d/%m/%Y"), s.valor);
+                format!(
+                    "Usar o saldo do extrato ({saldo}) como o saldo de “{nome}” em {quando}? No app ele está em {app}."
+                )
+            })
         };
-        let Some((nome, dif)) = dif else { return };
+        let pergunta = match pergunta {
+            Ok(p) => p,
+            Err(erro) => return servicos::avisar(&ui, &format!("⚠️ {erro}")),
+        };
         let (fraca, est) = (fraca.clone(), est.clone());
-        let pergunta = format!("Ajustar o saldo inicial de “{nome}” em {dif} para o app bater com o extrato?");
         servicos::confirmar(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
-            com_desfazer(&ui, &est, |d| igualar(d, &id).map(|_| "🏦 Saldo ajustado".to_owned()));
+            com_desfazer(&ui, &est, |d| {
+                igualar(d, &id, hoje, crate::acesso::novo_id).ok()?.then(|| "🏦 Saldo ajustado".to_owned())
+            });
         });
     });
 }
@@ -458,6 +806,7 @@ fn ligar_topo(ui: &Principal, estado: &Estado) {
 pub fn ligar(ui: &Principal, estado: &Estado) {
     ligar_topo(ui, estado);
     ligar_linhas(ui, estado);
+    ligar_previa(ui, estado);
 }
 
 #[cfg(test)]
@@ -482,6 +831,14 @@ mod tests {
         }
     }
 
+    fn vazio() -> Extrato {
+        Extrato { linhas: Vec::new(), saldo: None, ignoradas: 0, cartao: false }
+    }
+
+    fn hoje() -> NaiveDate {
+        "2027-01-05".parse().expect("data")
+    }
+
     fn lida(data: &str, desc: &str, valor: i64, fitid: Option<&str>) -> LinhaLida {
         LinhaLida { data: data.into(), desc: desc.into(), valor: Centavos(valor), fitid: fitid.map(Into::into) }
     }
@@ -498,33 +855,33 @@ mod tests {
                 lida("2026-12-11", "PIX RECEBIDO", 20_000, Some("f2")),
             ],
             saldo: Some(Saldo { valor: Centavos(-30_000), data: "2026-12-11".into() }),
+            ..vazio()
         };
         let mut seq = 0;
         let mut id = || {
             seq += 1;
             Id(format!("x{seq}"))
         };
-        let r = importar(&mut d, &Id("b".into()), ex(), "agora", &mut id);
-        assert_eq!(r, Importado { lidas: 2, novas: 2, auto: 1, saldos: 0 });
-        assert_eq!(r.mensagem(), "2 lançamento(s) importado(s) · ⚡ 1 conciliado(s) automaticamente.");
+        let r = importar(&mut d, &Id("b".into()), ex(), (hoje(), "agora"), false, &mut id);
+        assert_eq!((r.lidas, r.novas, r.auto, r.lancadas, r.confirmar, r.saldos), (2, 2, 1, 0, 1, 0));
         assert!(d.contas[0].paga || !d.cfg.pagar_ao_conciliar, "conciliar marca como paga");
         assert_eq!(d.bancos[0].saldo_extrato.as_ref().map(|s| s.valor), Some(Centavos(-30_000)));
         // de novo: nada novo
-        let r = importar(&mut d, &Id("b".into()), ex(), "agora", &mut id);
-        assert_eq!((r.novas, r.mensagem().as_str()), (0, "0 lançamento(s) importado(s), 2 já existia(m)."));
+        let r = importar(&mut d, &Id("b".into()), ex(), (hoje(), "agora"), false, &mut id);
+        assert_eq!((r.novas, r.mensagem().as_str()), (0, "0 lançamento(s) importado(s) · 2 já estava(m) aqui."));
         // saldo: extrato −300 = app (1.000 − 1.500 pago) + pendente (+200) − 0 → diferença −0
-        let (app, pend, dif) = dif_saldo(&d, &d.bancos[0]).expect("tem saldo");
+        let (app, pend, dif) = dif_saldo(&d, &d.bancos[0], hoje()).expect("tem saldo");
         assert_eq!((app, pend), (Centavos(-50_000), Centavos(20_000)));
         assert_eq!(dif, Centavos(0));
         // a linha sem par vira entrada recebida; desfazer apaga a entrada criada
         let pix = d.extrato.iter().find(|l| l.conc.is_none()).expect("pendente").id.clone();
-        criar_lancamento(&mut d, &pix, Id("r1".into()));
+        criar_lancamento(&mut d, &pix, hoje(), Id("r1".into()));
         assert_eq!((d.receb.len(), d.receb[0].recebido), (1, true));
-        desconciliar(&mut d, &pix);
+        desligar(&mut d, &pix);
         assert_eq!(d.receb.len(), 0);
         // desconciliar a conta existente devolve o estado de antes
         let alug = d.extrato.iter().find(|l| l.conc.is_some()).expect("conciliada").id.clone();
-        desconciliar(&mut d, &alug);
+        desligar(&mut d, &alug);
         assert!(!d.contas[0].paga && d.contas[0].banco_id.is_none());
     }
 
@@ -541,9 +898,10 @@ mod tests {
                 lida("2026-11-28", "LUZ", -10_000, None),
             ],
             saldo: Some(Saldo { valor: Centavos(100_000), data: "2027-01-04".into() }),
+            ..vazio()
         };
-        guardar_fim(&mut d, &b, AnoMes::new(2026, 11), Some(Centavos(1)), crate::acesso::novo_id);
-        let r = importar(&mut d, &b, ex(), "agora", &mut id);
+        guardar_fim(&mut d, &b, AnoMes::new(2026, 11), Some(Centavos(1)), hoje(), crate::acesso::novo_id);
+        let r = importar(&mut d, &b, ex(), (hoje(), "agora"), false, &mut id);
         assert_eq!((r.saldos, r.novas), (1, 3));
         let fins: Vec<_> = d.saldos.iter().map(|s| (s.mes, s.fim)).collect();
         // novembro já estava digitado; janeiro não acabou
@@ -553,21 +911,78 @@ mod tests {
         );
         assert_eq!(d.extrato[0].desc, "LUZ", "guarda do mais antigo para o mais novo");
         assert!(d.extrato[2].extras.contains_key("saldo"));
-        assert_eq!(importar(&mut d, &b, ex(), "agora", &mut id).saldos, 0);
+        assert_eq!(importar(&mut d, &b, ex(), (hoje(), "agora"), false, &mut id).saldos, 0);
     }
 
     #[test]
-    fn igualar_corrige_o_saldo_inicial() {
-        let mut d = Dados::default();
-        let mut b = banco();
-        b.saldo_extrato = Some(SaldoEm {
-            data: NaiveDate::from_ymd_opt(2026, 12, 15).expect("data"),
-            valor: Centavos(98_000),
-            extras: Extras::default(),
-        });
-        d.bancos.push(b);
-        assert_eq!(igualar(&mut d, &Id("b".into())), Some(("Itaú".into(), Centavos(-2_000))));
-        assert_eq!(d.bancos[0].saldo_inicial, Centavos(98_000));
-        assert_eq!(dif_saldo(&d, &d.bancos[0]).map(|x| x.2), Some(Centavos(0)));
+    fn igualar_usa_o_saldo_do_extrato_a_partir_desse_dia() {
+        let (id, hoje) = (Id("b".into()), "2026-12-20".parse::<NaiveDate>().expect("data"));
+        let dia = |x: u32| NaiveDate::from_ymd_opt(2026, 12, x).expect("data");
+        let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
+        d.bancos[0].saldo_extrato = Some(SaldoEm { data: dia(15), valor: Centavos(98_000), extras: Extras::default() });
+        assert_eq!(dif_saldo(&d, &d.bancos[0], hoje).map(|x| x.2), Some(Centavos(-2_000)));
+        assert_eq!(igualar(&mut d, &id, hoje, crate::acesso::novo_id), Ok(true));
+        assert_eq!(dif_saldo(&d, &d.bancos[0], hoje).map(|x| x.2), Some(Centavos(0)));
+        let saldo = |d: &Dados, x: u32| saldo_real(d, &d.bancos[0], dia(x), hoje);
+        assert_eq!((saldo(&d, 14), saldo(&d, 20)), (Centavos(100_000), Centavos(98_000)), "o de antes não muda");
+        // um saldo digitado depois do extrato não se perde
+        guardar_parcial(&mut d, &id, Some(Centavos(90_000)), dia(18), hoje, crate::acesso::novo_id);
+        assert!(igualar(&mut d, &id, hoje, crate::acesso::novo_id).unwrap_err().contains("18/12/2026"));
+        assert_eq!(saldo(&d, 20), Centavos(90_000));
+    }
+
+    #[test]
+    fn entrada_conciliada_cai_no_dia_do_extrato() {
+        let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
+        d.receb = serde_json::from_value(serde_json::json!([
+            { "id": "r", "desc": "Salário", "valor": 300_000, "data": "2026-12-05" }
+        ]))
+        .expect("entrada");
+        let ex = Extrato { linhas: vec![lida("2026-12-07", "SALARIO", 300_000, None)], ..vazio() };
+        importar(&mut d, &Id("b".into()), ex, (hoje(), "agora"), false, &mut crate::acesso::novo_id);
+        assert_eq!((d.receb[0].recebido, d.receb[0].recebido_em()), (true, "2026-12-07".parse().ok()));
+        let linha = d.extrato[0].id.clone();
+        desligar(&mut d, &linha);
+        assert_eq!((d.receb[0].recebido, d.receb[0].recebido_em()), (false, None));
+    }
+
+    /// Uma importação preenche o resto: gasto, entrada, comissão e aplicação, cada um no seu lugar, e o saldo bate.
+    #[test]
+    fn importar_lanca_em_todas_as_telas() {
+        let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
+        let b = Id("b".into());
+        d.aplic = serde_json::from_value(serde_json::json!([{ "id": "a", "nome": "Porquinho", "bancoId": "b" }]))
+            .expect("aplicação");
+        let venc = "2026-12-12".parse().expect("data");
+        d.contas.push(Conta::nova(Id("diarista".into()), "Diarista".into(), Centavos(15_000), venc));
+        let ex = || Extrato {
+            linhas: vec![
+                lida("2026-12-10", "PADARIA CENTRAL", -1_000, None),
+                lida("2026-12-10", "PADARIA CENTRAL", -1_000, None),
+                lida("2026-12-11", "PIX RECEBIDO SHOPEE", 5_000, None),
+                lida("2026-12-12", "PIX ENVIADO MARIA", -15_000, None),
+                lida("2026-12-13", "APLICACAO RDB", -20_000, None),
+            ],
+            saldo: Some(Saldo { valor: Centavos(68_000), data: "2026-12-13".into() }),
+            ..vazio()
+        };
+        let mut id = crate::acesso::novo_id;
+        let r = importar(&mut d, &b, ex(), (hoje(), "agora"), true, &mut id);
+        assert_eq!((r.novas, r.lancadas, r.confirmar), (5, 4, 1), "a de R$ 150 pode ser a diarista");
+        assert_eq!((d.contas.len(), d.receb.len(), d.aplic[0].movs.len()), (3, 1, 1));
+        assert_eq!(d.receb[0].comissao, Some(true));
+        assert_eq!(dif_saldo(&d, &d.bancos[0], hoje()).map(|x| x.2), Some(Centavos(0)));
+        // o mesmo arquivo de novo, e o OFX do mesmo período com outras palavras: nada repete
+        assert_eq!(importar(&mut d, &b, ex(), (hoje(), "agora"), true, &mut id).novas, 0);
+        let mut ofx = ex();
+        for (i, l) in ofx.linhas.iter_mut().enumerate() {
+            l.fitid = Some(format!("f{i}"));
+        }
+        ofx.linhas[0].desc = "COMPRA PADARIA CENTRAL 10/12".into();
+        assert_eq!(importar(&mut d, &b, ofx, (hoje(), "agora"), true, &mut id).novas, 0);
+        // excluir a linha tira também o que ela criou
+        let aplicada = d.extrato.iter().find(|l| l.desc.contains("RDB")).expect("linha").id.clone();
+        excluir_linha(&mut d, &aplicada);
+        assert_eq!((d.aplic[0].movs.len(), d.extrato.len()), (0, 4));
     }
 }

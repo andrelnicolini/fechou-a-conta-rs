@@ -1,7 +1,6 @@
 // Gerado a partir de src/registro.rs: importa as 25 telas e mostra a tela atual.
 import { TelaPainel } from "telas/painel.slint";
 import { TelaContas } from "telas/contas.slint";
-import { TelaPagas } from "telas/pagas.slint";
 import { TelaReceb } from "telas/receb.slint";
 import { TelaComissoes } from "telas/comissoes.slint";
 import { TelaCartoes } from "telas/cartoes.slint";
@@ -24,15 +23,15 @@ import { TelaSobre } from "telas/sobre.slint";
 import { TelaConfig } from "telas/config.slint";
 
 export component Conteudo inherits Rectangle {
+    callback ir-para(string, string);
     in property <string> tela;
     in property <string> vis;
     if root.tela == "painel": TelaPainel { vis: root.vis; }
     if root.tela == "contas": TelaContas { vis: root.vis; }
-    if root.tela == "pagas": TelaPagas { vis: root.vis; }
     if root.tela == "receb": TelaReceb { vis: root.vis; }
     if root.tela == "comissoes": TelaComissoes { vis: root.vis; }
     if root.tela == "cartoes" && !Cd.ativo: TelaCartoes { vis: root.vis; }
-    if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; }
+    if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; ir(t) => { root.ir-para(t, "con"); } }
     if root.tela == "pix" && !Cd.ativo: TelaPix { vis: root.vis; }
     if root.tela == "aplic" && !Cd.ativo: TelaAplic { vis: root.vis; }
     if root.tela == "saldos": TelaSaldos { vis: root.vis; }

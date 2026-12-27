@@ -17,6 +17,12 @@ export global CfDados {
     callback backup-agora();
     callback escolher-pasta();
     callback abrir-pasta();
+    // segunda cópia: a pasta ("" = desligada) e o nome da nuvem achada neste computador ("" = nenhuma)
+    in property <string> segunda;
+    in property <string> nuvem;
+    callback segunda-nuvem();
+    callback segunda-escolher();
+    callback segunda-desligar();
     callback exportar-json();
     callback apagar-tudo();
 }
@@ -44,7 +50,18 @@ export component SecaoDados inherits VerticalLayout {
             Botao { texto: "📁 Escolher pasta…"; clicked => { CfDados.escolher-pasta(); } }
             Botao { texto: "📂 Abrir pasta dos backups"; clicked => { CfDados.abrir-pasta(); } }
         }
-        if CfDados.com-sessao: Dica { txt: "Dica: escolha uma pasta do Google Drive ou do OneDrive para ter uma cópia fora deste computador."; }
+        if CfDados.com-sessao: Info {
+            txt: CfDados.segunda == ""
+                ? "☁️ Segunda cópia: desligada. Se este computador quebrar, os backups daqui vão junto. Guarde uma cópia também no OneDrive ou no Google Drive."
+                : "☁️ Segunda cópia: " + CfDados.segunda;
+        }
+        if CfDados.com-sessao: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            if CfDados.nuvem != "" && CfDados.segunda == "": Botao { texto: "☁️ Guardar também no " + CfDados.nuvem; clicked => { CfDados.segunda-nuvem(); } }
+            Botao { texto: CfDados.segunda == "" ? "📁 Escolher a pasta da segunda cópia…" : "📁 Trocar a pasta da segunda cópia…"; clicked => { CfDados.segunda-escolher(); } }
+            if CfDados.segunda != "": Botao { texto: "Desligar"; clicked => { CfDados.segunda-desligar(); } }
+        }
         if !CfDados.com-sessao: Info { txt: "Nos dados de exemplo não há backup: nada aqui é gravado."; }
         HorizontalLayout {
             alignment: start;

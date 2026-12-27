@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/fc-core", "crates/fc-vault", "crates/fc-store", "crates/fc-legacy", "crates/fc-import", "crates/fc-sync", "crates/fc-report", "app", "tools/fontes"]
 
 [workspace.package]
-version = "0.1.5"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 authors = ["André Luiz Nicolini"]
@@ -68,6 +68,8 @@ missing_panics_doc = "allow"
 must_use_candidate = "allow"
 # texto em português cita nomes como SQLCipher, NF-e e CNPJ o tempo todo
 doc_markdown = "allow"
+# d, e, m, l… são os mesmos dados, estado, mês e linha no projeto todo
+many_single_char_names = "allow"
 
 [profile.release]
 lto = true

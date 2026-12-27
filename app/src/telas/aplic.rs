@@ -3,9 +3,10 @@
 use chrono::{Datelike, NaiveDate};
 use fc_core::data::{AnoMes, MESES, data_br};
 use fc_core::dinheiro::Centavos;
-use fc_core::entidades::{Aplicacao, Dados, Extras, Movimento};
+use fc_core::entidades::{Aplicacao, Dados, Extras, Movimento, SaldoMes};
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
+use fc_core::regras::conciliacao::saldo_real;
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::{com, gravar, modelo, nome_banco, opcoes};
@@ -57,6 +58,12 @@ pub fn render(a: &mut Aplicacao, dif: Centavos, data: NaiveDate) {
     }
 }
 
+/// O rendimento lançado nesse dia (zero se não há).
+#[must_use]
+pub fn rendeu_em(a: &Aplicacao, dia: NaiveDate) -> Centavos {
+    a.movs.iter().filter(|m| m.data == dia && m.rendimento()).map(|m| m.valor).sum()
+}
+
 /// O saldo digitado: a diferença vira rendimento de hoje. `Ok(false)` = já era esse.
 ///
 /// # Errors
@@ -105,16 +112,57 @@ pub fn mudar_abertura(a: &mut Aplicacao, texto: &str, hoje: NaiveDate) -> Result
     Ok(true)
 }
 
+/// O menor saldo da aplicação de `dia` em diante.
+fn menor_saldo_desde(a: &Aplicacao, dia: NaiveDate) -> Centavos {
+    let dias = a.movs.iter().map(|m| m.data).filter(|x| *x > dia);
+    dias.chain([dia]).map(|x| saldo_em(a, x)).min().unwrap_or_default()
+}
+
+/// Um aporte ou resgate de `v` que faltava (ou, com o sinal trocado, sobrava) no dia `data`. O saldo digitado depois
+/// desse dia já tinha esse dinheiro, que entrou como rendimento: sai dele. Sem um rendimento que o explique, vai para
+/// os saldos de fim de mês já digitados; senão apareceria como rendimento, negativo num mês e positivo no outro.
+/// Devolve o dia do rendimento corrigido.
+fn acertar(d: &mut Dados, id: &Id, data: NaiveDate, v: Centavos, hoje: NaiveDate) -> Option<NaiveDate> {
+    let a = d.aplic.iter_mut().find(|a| a.id == *id)?;
+    let depois = |x: NaiveDate| x > data || (x == data && data < hoje);
+    let explica = a
+        .movs
+        .iter()
+        .find(|m| m.rendimento() && depois(m.data))
+        .filter(|m| (m.valor.0 < 0) == (v.0 < 0) && m.valor.abs() >= v.abs())
+        .map(|m| m.data);
+    if let Some(dia) = explica {
+        render(a, -v, dia);
+    } else {
+        somar_nos_fins(&mut d.saldos, id, data, v);
+    }
+    explica
+}
+
+/// Soma `v` aos saldos de fim de mês digitados de `data` em diante.
+fn somar_nos_fins(saldos: &mut [SaldoMes], id: &Id, data: NaiveDate, v: Centavos) {
+    for s in saldos.iter_mut().filter(|s| s.referencia == *id && s.mes >= AnoMes::de(data)) {
+        s.fim = s.fim.map(|f| f + v);
+    }
+}
+
 /// Apaga um movimento lançado errado.
 ///
 /// # Errors
-/// Sem ele o saldo ficaria negativo.
-pub fn excluir_mov(d: &mut Dados, id: &Id, i: usize) -> Result<(), String> {
-    let Some(a) = d.aplic.iter_mut().find(|a| a.id == *id && i < a.movs.len()) else { return Ok(()) };
-    if saldo(a).0 < a.movs[i].valor.0 {
+/// Sem ele o saldo ficaria negativo, hoje ou num dia que já passou (e nada muda).
+pub fn excluir_mov(d: &mut Dados, id: &Id, i: usize, hoje: NaiveDate) -> Result<(), String> {
+    let Some(p) = d.aplic.iter().position(|a| a.id == *id && i < a.movs.len()) else { return Ok(()) };
+    let antes = (d.aplic[p].clone(), d.saldos.clone());
+    let m = d.aplic[p].movs.remove(i);
+    if m.rendimento() {
+        somar_nos_fins(&mut d.saldos, id, m.data, -m.valor);
+    } else {
+        acertar(d, id, m.data, -m.valor, hoje);
+    }
+    if menor_saldo_desde(&d.aplic[p], m.data).0 < 0 {
+        (d.aplic[p], d.saldos) = antes;
         return Err("Sem este movimento o saldo ficaria negativo: apague antes o resgate.".into());
     }
-    a.movs.remove(i);
     Ok(())
 }
 
@@ -217,41 +265,50 @@ pub fn adicionar(d: &mut Dados, f: &NovaAplic, hoje: NaiveDate, id: Id) -> Resul
     Ok(if f.tipo == CAIXINHA { "🐷 Cofrinho adicionado" } else { "📈 Aplicação adicionada" })
 }
 
-/// `mover`: aporte (`sinal` 1) ou resgate (-1) no dia `data` (dd/mm/aaaa).
+/// `mover`: aporte (`sinal` 1) ou resgate (-1) no dia `data` (dd/mm/aaaa). Devolve o aviso.
 ///
 /// # Errors
-/// Valor zero ou ilegível, resgate maior que o saldo, ou data ilegível ou no futuro (o valor já entraria no saldo).
-pub fn mover(
-    d: &mut Dados,
-    id: &Id,
-    texto: &str,
-    data: &str,
-    sinal: i64,
-    hoje: NaiveDate,
-) -> Result<&'static str, String> {
-    let Some(a) = d.aplic.iter_mut().find(|a| a.id == *id) else { return Err("Aplicação não encontrada.".into()) };
+/// Valor zero ou ilegível, resgate maior que o saldo (nesse dia ou depois dele), ou data ilegível ou no futuro (o valor
+/// já entraria no saldo).
+pub fn mover(d: &mut Dados, id: &Id, texto: &str, data: &str, sinal: i64, hoje: NaiveDate) -> Result<String, String> {
+    let Some(p) = d.aplic.iter().position(|a| a.id == *id) else { return Err("Aplicação não encontrada.".into()) };
     let v = Centavos::ler(texto).filter(|v| v.0 > 0).ok_or("Informe um valor maior que zero.")?;
-    if sinal < 0 && v > saldo(a) {
-        return Err("O resgate é maior que o saldo da aplicação.".into());
-    }
     let data = ler_data(data).ok_or("Escreva a data do movimento no formato dd/mm/aaaa.")?;
     if data > hoje {
         return Err("A data do movimento não pode ser depois de hoje.".into());
     }
-    inserir(a, Movimento { data, valor: Centavos(sinal * v.0), extras: Extras::default() });
-    Ok(if sinal > 0 { "➕ Aporte registrado" } else { "➖ Resgate registrado" })
+    let v = Centavos(sinal * v.0);
+    let antes = (d.aplic[p].clone(), d.saldos.clone());
+    inserir(&mut d.aplic[p], Movimento { data, valor: v, extras: Extras::default() });
+    let explicado = acertar(d, id, data, v, hoje);
+    if menor_saldo_desde(&d.aplic[p], data).0 < 0 {
+        (d.aplic[p], d.saldos) = antes;
+        return Err("O resgate é maior que o saldo da aplicação.".into());
+    }
+    let feito = if sinal > 0 { "➕ Aporte registrado" } else { "➖ Resgate registrado" };
+    Ok(explicado.map_or_else(
+        || feito.to_owned(),
+        |x| {
+            format!(
+                "{feito}. O saldo digitado em {} já tinha esse dinheiro: ele saiu do rendimento.",
+                x.format("%d/%m")
+            )
+        },
+    ))
 }
 
 /// O `change` da meta e do prazo no cartão. Devolve o nome se mudou.
 ///
 /// # Errors
-/// Prazo que não dá para ler.
+/// Meta ou prazo que não dá para ler.
 pub fn mudar(d: &mut Dados, id: &Id, campo: &str, texto: &str) -> Result<Option<String>, String> {
     let Some(a) = d.aplic.iter_mut().find(|a| a.id == *id) else { return Ok(None) };
     let antes = (a.meta, a.prazo);
     if campo == "meta" {
-        // como o original: meta ilegível ou zero vira "sem meta"
-        a.meta = Centavos::ler(texto).filter(|v| v.0 > 0);
+        a.meta = match texto.trim() {
+            "" => None,
+            t => Some(Centavos::ler(t).ok_or("Escreva a meta como valor (ex.: 1.234,56).")?).filter(|v| v.0 > 0),
+        };
     } else {
         a.prazo =
             if texto.trim().is_empty() { None } else { Some(ler_mes(texto).ok_or("Escreva o prazo como mm/aaaa.")?) };
@@ -259,19 +316,35 @@ pub fn mudar(d: &mut Dados, id: &Id, campo: &str, texto: &str) -> Result<Option<
     Ok(((a.meta, a.prazo) != antes).then(|| a.nome.clone()))
 }
 
-fn linha(d: &Dados, a: &Aplicacao, hoje: NaiveDate) -> LinhaAplic {
-    let s = saldo(a);
+/// O que perguntar antes de excluir a aplicação: os aportes e resgates dela somem também da conta do banco.
+fn pergunta_excluir(d: &Dados, id: &Id, hoje: NaiveDate) -> String {
+    let base = "Excluir esta aplicação e todo o seu histórico de movimentos?";
+    let banco = d.aplic.iter().find(|a| a.id == *id).and_then(|a| a.banco_id.as_ref());
+    let Some(b) = d.bancos.iter().find(|b| Some(&b.id) == banco) else { return base.into() };
+    let mut sem = d.clone();
+    sem.aplic.retain(|a| a.id != *id);
+    let (antes, depois) = (saldo_real(d, b, hoje, hoje), saldo_real(&sem, b, hoje, hoje));
+    if antes == depois {
+        return base.into();
+    }
+    format!("{base} Os aportes e resgates dela somem também de {}: o saldo passa de {antes} para {depois}.", b.nome)
+}
+
+/// `ate`: o dia do saldo à mostra (hoje ou o fim do mês do topo).
+fn linha(d: &Dados, a: &Aplicacao, ate: NaiveDate, hoje: NaiveDate) -> LinhaAplic {
+    let s = saldo_em(a, ate);
     // percentual inteiro, como o Math.floor do original
     let pct = a.meta.map(|m| i32::try_from((s.0.saturating_mul(100) / m.0.max(1)).clamp(0, 100)).unwrap_or(0));
     let alcancou = pct.is_some_and(|p| p >= 100);
-    let (txt_plano, nivel) = if alcancou { (String::new(), 0) } else { plano(a, hoje) };
+    let (txt_plano, nivel) = if alcancou || ate < hoje { (String::new(), 0) } else { plano(a, hoje) };
     let tipo = rotulo(a.tipo.as_deref().unwrap_or(""));
     LinhaAplic {
         id: a.id.as_str().into(),
         nome: a.nome.as_str().into(),
         sub: format!("{tipo} · {}", nome_banco(d, a.banco_id.as_ref())).into(),
         saldo: s.to_string().into(),
-        saldo_num: s.numero().into(),
+        // o campo de corrigir é sempre o saldo de hoje
+        saldo_num: saldo(a).numero().into(),
         abertura: a.abertura().map_or_default(|x| data_br(x, "%d/%m/%Y")).into(),
         meta_txt: match (a.meta, alcancou) {
             (None, _) => "sem meta".into(),
@@ -314,16 +387,31 @@ fn linha(d: &Dados, a: &Aplicacao, hoje: NaiveDate) -> LinhaAplic {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let ap = ui.global::<Ap>();
+    let ate = super::bancos::ate_quando(e.mes, e.hoje);
     let com_meta: Vec<&Aplicacao> = d.aplic.iter().filter(|a| a.meta.is_some()).collect();
     let mut cards = vec![Resumo {
         rotulo: "Total em aplicações".into(),
-        valor: d.aplic.iter().map(saldo).sum::<Centavos>().to_string().into(),
-        detalhe: format!("{} cadastrada(s)", d.aplic.len()).into(),
+        valor: d.aplic.iter().map(|a| saldo_em(a, ate)).sum::<Centavos>().to_string().into(),
+        detalhe: format!("{} cadastrada(s) · em {}", d.aplic.len(), data_br(ate, "%d/%m/%Y")).into(),
         dinheiro: true,
         ..Resumo::default()
     }];
+    let do_mes = |quais: fn(&Movimento) -> bool| -> Centavos {
+        let movs = d.aplic.iter().flat_map(|a| &a.movs);
+        movs.filter(|m| AnoMes::de(m.data) == e.mes && quais(m)).map(|m| m.valor).sum()
+    };
+    let movimento = |rotulo: &str, valor: Centavos| Resumo {
+        rotulo: rotulo.into(),
+        valor: valor.to_string().into(),
+        detalhe: format!("em {}", e.rotulo_mes()).into(),
+        dinheiro: true,
+        ..Resumo::default()
+    };
+    cards.push(movimento("Guardei", do_mes(|m| m.valor.0 > 0 && !m.rendimento())));
+    cards.push(movimento("Resgatei", do_mes(|m| m.valor.0 < 0 && !m.rendimento()).abs()));
+    cards.push(movimento("Rendeu", do_mes(Movimento::rendimento)));
     if !com_meta.is_empty() {
-        let feitas = com_meta.iter().filter(|a| a.meta.is_some_and(|m| saldo(a) >= m)).count();
+        let feitas = com_meta.iter().filter(|a| a.meta.is_some_and(|m| saldo_em(a, ate) >= m)).count();
         cards.push(Resumo {
             rotulo: "Metas".into(),
             valor: format!("{feitas} de {} alcançada(s)", com_meta.len()).into(),
@@ -342,7 +430,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     ap.set_bancos(opcoes(
         std::iter::once("—".into()).chain(bancos_ativos(d).map(|b| b.nome.as_str().into())).collect(),
     ));
-    ap.set_linhas(modelo(d.aplic.iter().map(|a| linha(d, a, e.hoje)).collect()));
+    ap.set_linhas(modelo(d.aplic.iter().map(|a| linha(d, a, ate, e.hoje)).collect()));
 }
 
 fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
@@ -381,7 +469,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let hoje = e.hoje;
         match mover(&mut e.dados, &Id(id.to_string()), &texto, &data, i64::from(sinal), hoje) {
             Ok(aviso) => {
-                servicos::avisar(&ui, aviso);
+                servicos::avisar(&ui, &aviso);
                 gravar(&ui, &mut e);
             }
             Err(erro) => servicos::avisar(&ui, &format!("⚠️ {erro}")),
@@ -421,20 +509,26 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     ap.on_excluir_mov(move |id, i| {
         let Some(ui) = fraca.upgrade() else { return };
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Excluir este movimento? O saldo da aplicação muda junto.", move || {
-            let Some(ui) = fraca.upgrade() else { return };
-            let mut e = est.borrow_mut();
-            match excluir_mov(&mut e.dados, &Id(id.to_string()), usize::try_from(i).unwrap_or(usize::MAX)) {
-                Ok(()) => gravar(&ui, &mut e),
-                Err(erro) => servicos::avisar(&ui, &format!("⚠️ {erro}")),
-            }
-        });
+        super::comum::confirmar_exclusao(
+            &ui,
+            "Excluir este movimento? O saldo da aplicação muda junto.",
+            move || {
+                let Some(ui) = fraca.upgrade() else { return };
+                let mut e = est.borrow_mut();
+                let hoje = e.hoje;
+                match excluir_mov(&mut e.dados, &Id(id.to_string()), usize::try_from(i).unwrap_or(usize::MAX), hoje) {
+                    Ok(()) => gravar(&ui, &mut e),
+                    Err(erro) => servicos::avisar(&ui, &format!("⚠️ {erro}")),
+                }
+            },
+        );
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ap.on_excluir(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Excluir esta aplicação e todo o seu histórico de movimentos?", move || {
+        let pergunta = pergunta_excluir(&est.borrow().dados, &Id(id.to_string()), est.borrow().hoje);
+        super::comum::confirmar_exclusao(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             e.dados.aplic.retain(|a| a.id.as_str() != id.as_str());
@@ -491,13 +585,17 @@ mod tests {
         for ruim in ["", "10/12/26", "31/02/2026", "23/12/2026"] {
             assert!(mover(&mut dados, &a, "50", ruim, -1, hoje).is_err(), "{ruim}");
         }
-        mover(&mut dados, &a, "50", "05/12/2026", -1, hoje).unwrap();
+        assert!(mover(&mut dados, &a, "50", "05/12/2026", -1, hoje).is_err(), "nesse dia ainda não havia dinheiro");
+        mover(&mut dados, &a, "50", "05/12/2026", 1, hoje).unwrap();
         assert_eq!(dados.aplic[0].movs[0].data, d("2026-12-05"), "o mais antigo vai para o começo do histórico");
+        mover(&mut dados, &a, "100", "22/12/2026", -1, hoje).unwrap();
         assert_eq!(saldo(&dados.aplic[0]), Centavos(115_000));
         assert_eq!(mudar(&mut dados, &a, "prazo", "11/2026").unwrap().as_deref(), Some("Viagem"));
         assert_eq!(plano(&dados.aplic[0], hoje), ("O prazo (nov/26) passou: faltam R$\u{a0}50,00.".into(), 2));
-        assert_eq!(mudar(&mut dados, &a, "meta", "abc").unwrap().as_deref(), Some("Viagem"), "ilegível vira sem meta");
-        assert_eq!(dados.aplic[0].meta, None);
+        let meta = dados.aplic[0].meta;
+        assert!(meta.is_some() && mudar(&mut dados, &a, "meta", "abc").is_err(), "ilegível avisa");
+        assert_eq!(dados.aplic[0].meta, meta, "e não apaga a meta");
+        assert_eq!(mudar(&mut dados, &a, "meta", "").unwrap().as_deref(), Some("Viagem"));
         assert_eq!(mudar(&mut dados, &a, "meta", "").unwrap(), None, "já estava sem meta");
     }
 
@@ -540,9 +638,90 @@ mod tests {
         assert_eq!(mudar_saldo(a, "1.200", hoje), Ok(true), "voltar ao saldo de antes tira o rendimento");
         assert_eq!(a.movs.len(), 2);
         mover(&mut dados, &id, "1.100", "01/12/2026", -1, hoje).unwrap();
-        assert!(excluir_mov(&mut dados, &id, 0).is_err(), "sem o inicial, o resgate deixaria negativo");
-        excluir_mov(&mut dados, &id, 2).unwrap();
+        assert!(excluir_mov(&mut dados, &id, 0, hoje).is_err(), "sem o inicial, o resgate deixaria negativo");
+        excluir_mov(&mut dados, &id, 2, hoje).unwrap();
         assert_eq!(saldo(&dados.aplic[0]), Centavos(120_000));
+    }
+
+    /// Aporte lembrado depois de o saldo já ter sido digitado.
+    #[test]
+    fn movimento_com_data_de_antes_do_saldo_digitado() {
+        let (hoje, id) = (d("2026-12-24"), Id("a".into()));
+        let nova = || {
+            let f = NovaAplic {
+                nome: "Reserva".into(),
+                tipo: CAIXINHA.into(),
+                abertura: "01/10/2026".into(),
+                inicial: "1.000,00".into(),
+                ..NovaAplic::default()
+            };
+            let mut dados = Dados::default();
+            adicionar(&mut dados, &f, hoje, id.clone()).unwrap();
+            dados
+        };
+        let nov = AnoMes::new(2026, 11);
+        let fechar = |dados: &mut Dados, v: &str| {
+            super::super::saldos::mudar(dados, &id, (nov, hoje), "saldo", v, crate::acesso::novo_id).unwrap();
+        };
+        let rendeu = |dados: &Dados| {
+            let r = |m| {
+                let i = &super::super::saldos::aplicacoes(dados, m, hoje)[0];
+                (i.saldo.unwrap() - i.deveria()).0 / 100
+            };
+            (r(nov), r(AnoMes::new(2026, 12)))
+        };
+
+        // digitou 1.510 no fim de novembro ("rendeu 510") e lembrou do aporte de 500
+        let mut dados = nova();
+        fechar(&mut dados, "1.510,00");
+        assert_eq!(rendeu(&dados), (510, 0));
+        let aviso = mover(&mut dados, &id, "500", "15/11/2026", 1, hoje).unwrap();
+        assert!(aviso.contains("30/11 já tinha esse dinheiro"), "{aviso}");
+        assert_eq!((saldo(&dados.aplic[0]), rendeu(&dados)), (Centavos(151_000), (10, 0)));
+
+        // o saldo digitado não tinha o aporte: ele entra no saldo, sem virar rendimento
+        let mut dados = nova();
+        fechar(&mut dados, "1.010,00");
+        assert_eq!(mover(&mut dados, &id, "500", "15/11/2026", 1, hoje).unwrap(), "➕ Aporte registrado");
+        assert_eq!((saldo(&dados.aplic[0]), rendeu(&dados)), (Centavos(151_000), (10, 0)));
+        // e apagar o movimento volta ao que era
+        let i = dados.aplic[0].movs.iter().position(|m| m.valor.0 == 50_000).unwrap();
+        excluir_mov(&mut dados, &id, i, hoje).unwrap();
+        assert_eq!((saldo(&dados.aplic[0]), rendeu(&dados)), (Centavos(101_000), (10, 0)));
+
+        // apagar o saldo digitado errado tira o rendimento que ele criou
+        fechar(&mut dados, "9.999,00");
+        fechar(&mut dados, "");
+        assert_eq!((saldo(&dados.aplic[0]), dados.aplic[0].movs.len()), (Centavos(100_000), 1));
+
+        // o resgate não pode ser de antes de haver dinheiro
+        mover(&mut dados, &id, "500", "20/12/2026", 1, hoje).unwrap();
+        assert!(mover(&mut dados, &id, "1.200", "10/12/2026", -1, hoje).is_err());
+        assert!(mover(&mut dados, &id, "1.200", "21/12/2026", -1, hoje).is_ok());
+    }
+
+    #[test]
+    fn excluir_aplicacao_diz_o_que_muda_no_banco() {
+        let hoje = d("2026-12-24");
+        let mut dados = Dados {
+            bancos: serde_json::from_value(serde_json::json!([
+                { "id": "b", "nome": "Inter", "saldoInicial": 100_000, "dataSaldo": "2026-12-01" }
+            ]))
+            .unwrap(),
+            ..Dados::default()
+        };
+        let f = NovaAplic {
+            nome: "Reserva".into(),
+            tipo: CAIXINHA.into(),
+            banco_id: Some(Id("b".into())),
+            abertura: "10/12/2026".into(),
+            inicial: "300".into(),
+            ..NovaAplic::default()
+        };
+        let id = Id("a".into());
+        adicionar(&mut dados, &f, hoje, id.clone()).unwrap();
+        let p = pergunta_excluir(&dados, &id, hoje).replace('\u{a0}', " ");
+        assert!(p.ends_with("somem também de Inter: o saldo passa de R$ 700,00 para R$ 1.000,00."), "{p}");
     }
 
     #[test]

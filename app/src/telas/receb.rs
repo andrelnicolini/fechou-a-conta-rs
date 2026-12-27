@@ -1,20 +1,24 @@
-//! Tela "A receber" (`renderReceb`): cartões do mês, formulário de entrada e lista com o painel ao lado. O "✏️ Editar"
-//! de uma comissão abre a tela Comissões com ela no formulário (`editarReceb` do original).
+//! Tela "Recebidos" (`renderReceb`): salários, vendas e PIX do mês, com o formulário e o painel ao lado. As comissões
+//! têm a tela delas (`comissoes.rs`); aqui aparece só o total.
 
 use std::cell::RefCell;
 
 use chrono::NaiveDate;
-use fc_core::data::{add_meses, data_br};
+use fc_core::data::data_br;
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Dados, Extras, Recebimento};
 use fc_core::id::Id;
-use fc_core::regras::analises::{bancos_ativos, mes_de, receb_do_mes};
+use fc_core::regras::analises::{mes_de, receb_do_mes};
+use fc_core::regras::conciliacao::soltar;
 use fc_core::regras::lancamentos::{StatusReceb, banco_padrao, status_receb};
+use fc_core::regras::pagamento::{guardar_lugar, lugar};
 use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
-use super::comum::{self, com, com_id, cor_hex, gravar, indice, modelo, nome_banco, opcoes, pegar};
+use super::comum::{self, com, com_id, cor_hex, gravar, indice, lista_bancos, modelo, nome_banco, opcoes, pegar};
 use super::contas::{InfoPainel, data_no_dia, ler_data, mais_um_tanto, por_pagina, sem_sufixo};
+use super::pagar::{self, lugares};
+use super::pagas::ler_pago_em;
 use crate::estado::{AppEstado, Estado};
 use crate::{LinhaPainel, LinhaReceb, Principal, Rb, Resumo, servicos};
 use fc_core::regras::categorizacao::sem_acento;
@@ -51,7 +55,8 @@ pub fn cards(d: &Dados, rm: &[&Recebimento], hoje: NaiveDate) -> Vec<(String, St
             rm.iter().copied().filter(|r| r.origem.as_deref() == Some(p.nome.as_str())).collect();
         v.push((rotulo_fonte(d, Some(&p.nome)).0, soma(&l).to_string(), recebido(&l), true));
     }
-    let atrasadas = d.receb.iter().filter(|r| status_receb(r, hoje) == StatusReceb::Atrasado).count();
+    let atrasadas =
+        d.receb.iter().filter(|r| r.comissao != Some(true) && status_receb(r, hoje) == StatusReceb::Atrasado).count();
     v.push(("Atrasadas (todos os meses)".into(), atrasadas.to_string(), String::new(), false));
     v
 }
@@ -135,19 +140,13 @@ pub fn pelo_ultimo<'a>(d: &'a Dados, desc: &str) -> Option<&'a Recebimento> {
         .max_by_key(|r| r.data)
 }
 
-/// `receber`: marca ou desmarca como recebida; devolve como ficou.
-pub fn alternar(d: &mut Dados, id: &Id) -> Option<bool> {
-    let r = d.receb.iter_mut().find(|r| r.id == *id)?;
-    r.recebido = !r.recebido;
-    Some(r.recebido)
-}
-
 /// `duplicarReceb`: a mesma entrada um mês depois, a receber.
 pub fn duplicar(d: &mut Dados, id: &Id, novo_id: Id) -> Option<NaiveDate> {
     let mut n = d.receb.iter().find(|r| r.id == *id)?.clone();
     n.id = novo_id;
-    n.recebido = false;
-    n.data = add_meses(n.data, 1);
+    n.marcar(None);
+    n.extras.remove("dinheiro");
+    n.data = comum::mes_seguinte(n.data, &mut n.extras);
     let data = n.data;
     d.receb.push(n);
     Some(data)
@@ -156,7 +155,7 @@ pub fn duplicar(d: &mut Dados, id: &Id, novo_id: Id) -> Option<NaiveDate> {
 /// `excluirReceb` (depois da confirmação).
 pub fn excluir(d: &mut Dados, id: &Id) {
     d.receb.retain(|r| r.id != *id);
-    comum::soltar_extrato(d, id);
+    soltar(d, id);
 }
 
 /// `abrirItemPainel` para uma entrada.
@@ -165,9 +164,10 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
     let r = d.receb.iter().find(|r| r.id == *id)?;
     let st = status_receb(r, hoje);
     let linhas = [
-        ("Data", Some(data_br(r.data, "%d/%m/%Y"))),
+        ("Prevista para", Some(data_br(r.data, "%d/%m/%Y"))),
         ("Fonte", r.origem.as_deref().map(|o| rotulo_fonte(d, Some(o)).0)),
-        ("Cai na conta", r.banco_id.as_ref().map(|b| nome_banco(d, Some(b)))),
+        // recebida: o dia e o lugar são os dois campos do painel
+        ("Cai na conta", r.banco_id.as_ref().filter(|_| !r.recebido).map(|b| nome_banco(d, Some(b)))),
         ("Observação", r.obs.clone().filter(|o| !o.is_empty())),
     ];
     Some(InfoPainel {
@@ -177,6 +177,46 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
         linhas: linhas.into_iter().filter_map(|(rot, v)| v.map(|v| (rot.to_owned(), v))).collect(),
         editavel: true,
     })
+}
+
+/// Corrige o dia em que a entrada caiu na conta; `false` se já era esse.
+///
+/// # Errors
+/// A data não existe ou é depois de hoje.
+fn mudar_dia(r: &mut Recebimento, texto: &str, hoje: NaiveDate) -> Result<bool, String> {
+    let dia = ler_pago_em(texto, hoje)?;
+    let mudou = r.recebido_em().unwrap_or(r.data) != dia;
+    r.marcar(Some(dia));
+    Ok(mudou)
+}
+
+/// Os campos "Caiu em" e "Onde o dinheiro entrou" do painel, numa entrada recebida.
+fn ao_corrigir(ui: &Principal, e: &mut AppEstado) {
+    let rb = ui.global::<Rb>();
+    let id = Id(rb.get_painel_id().to_string());
+    let Some(r) = e.dados.receb.iter().find(|r| r.id == id && r.recebido) else { return };
+    let escolhido = usize::try_from(rb.get_painel_lugar())
+        .ok()
+        .and_then(|i| lugares(&e.dados, r.banco_id.as_ref(), true).into_iter().nth(i))
+        .and_then(|x| x.1);
+    let hoje = e.hoje;
+    let Some(r) = e.dados.receb.iter_mut().find(|r| r.id == id) else { return };
+    let mudou_dia = match mudar_dia(r, &rb.get_painel_dia(), hoje) {
+        Ok(m) => m,
+        Err(erro) => {
+            servicos::avisar(ui, &format!("⚠️ {erro}"));
+            mostrar_painel(ui, e);
+            return;
+        }
+    };
+    let mudou_lugar = escolhido.is_some() && escolhido != lugar(r.banco_id.as_ref(), &r.extras);
+    if let Some(l) = escolhido {
+        guardar_lugar(&mut r.banco_id, &mut r.extras, &l);
+    }
+    if mudou_dia || mudou_lugar {
+        servicos::avisar(ui, "💾 Salvo");
+        gravar(ui, e);
+    }
 }
 
 fn num_sit(s: StatusReceb) -> i32 {
@@ -221,13 +261,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         (pegar(&l.fontes, rb.get_fonte()), pegar(&l.bancos, rb.get_banco()))
     });
     let fontes: Vec<Option<String>> = d.plats.iter().map(|p| Some(p.nome.clone())).collect();
-    let bancos: Vec<Option<Id>> = std::iter::once(None).chain(bancos_ativos(d).map(|b| Some(b.id.clone()))).collect();
+    let editada = LISTAS.with(|l| l.borrow().editando.clone());
+    let banco_dela = d.receb.iter().find(|r| Some(&r.id) == editada.as_ref()).and_then(|r| r.banco_id.as_ref());
+    let (bancos, nomes_bancos) = lista_bancos(d, banco_dela);
     rb.set_fontes(opcoes(d.plats.iter().map(|p| rotulo_fonte(d, Some(&p.nome)).0.into()).collect()));
-    rb.set_bancos(opcoes(
-        std::iter::once(SharedString::from("— nenhuma —"))
-            .chain(bancos_ativos(d).map(|b| SharedString::from(b.nome.as_str())))
-            .collect(),
-    ));
+    rb.set_bancos(nomes_bancos);
     rb.set_fonte(indice(&fontes, &fonte));
     rb.set_banco(indice(&bancos, &banco));
     LISTAS.with(|l| {
@@ -239,10 +277,16 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     if primeira {
         limpar_form(ui, e);
     }
-    let rm = receb_do_mes(d, e.mes);
+    // as comissões têm a tela delas; aqui só o total, para o mês fechar
+    let (com, rm): (Vec<&Recebimento>, Vec<&Recebimento>) =
+        receb_do_mes(d, e.mes).into_iter().partition(|r| r.comissao == Some(true));
+    let recebidas = soma(&com.iter().copied().filter(|r| r.recebido).collect::<Vec<_>>());
+    let comissoes =
+        ("🤝 Comissões (na tela delas)".into(), soma(&com).to_string(), format!("Recebido: {recebidas}"), true);
     rb.set_cards(modelo(
         cards(d, &rm, e.hoje)
             .into_iter()
+            .chain((!com.is_empty()).then_some(comissoes))
             .map(|(rotulo, valor, detalhe, dinheiro)| Resumo {
                 rotulo: rotulo.into(),
                 valor: valor.into(),
@@ -269,7 +313,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     fonte_cor,
                     desc: r.desc.as_deref().unwrap_or("").into(),
                     data: data_br(r.data, "%d/%m/%Y").into(),
-                    banco: nome_banco(d, r.banco_id.as_ref()).into(),
+                    banco: comum::banco_ou_dinheiro(d, r.banco_id.as_ref(), &r.extras)
+                        .unwrap_or_else(|| "—".into())
+                        .into(),
                     valor: r.valor.to_string().into(),
                     sit: num_sit(st),
                     sit_texto: format!("{} {}", st.icone(), st.rotulo()).into(),
@@ -290,7 +336,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     rb.set_largo_valor(linhas.iter().map(|l| l.valor).max_by_key(|v| v.chars().count()).unwrap_or_default());
     let resto = lista.len() - ver.len();
     rb.set_mais(if resto > 0 { format!("Mostrar mais ({resto})") } else { String::new() }.into());
-    rb.set_vazio(if lista.is_empty() { "Nenhuma entrada prevista neste mês." } else { "" }.into());
+    rb.set_vazio(if lista.is_empty() { "Nenhum salário, venda ou PIX neste mês." } else { "" }.into());
     mostrar_painel(ui, e);
 }
 
@@ -310,6 +356,10 @@ fn mostrar_painel(ui: &Principal, e: &AppEstado) {
     rb.set_painel_sit_texto(info.situacao.into());
     rb.set_painel_sit(num_sit(status_receb(r, e.hoje)));
     rb.set_painel_editavel(info.editavel);
+    rb.set_painel_dia(data_br(r.recebido_em().unwrap_or(r.data), "%d/%m/%Y").into());
+    let (nomes, onde): (Vec<String>, Vec<_>) = lugares(&e.dados, r.banco_id.as_ref(), true).into_iter().unzip();
+    rb.set_painel_lugares(opcoes(nomes.into_iter().map(Into::into).collect()));
+    rb.set_painel_lugar(indice(&onde, &lugar(r.banco_id.as_ref(), &r.extras)));
     rb.set_painel_linhas(modelo(
         info.linhas.into_iter().map(|(r, v)| LinhaPainel { rotulo: r.into(), valor: v.into() }).collect(),
     ));
@@ -377,42 +427,27 @@ fn ao_sair_da_desc(ui: &Principal, e: &mut AppEstado) {
     servicos::avisar(ui, "🕘 Preenchido pelo último lançamento igual");
 }
 
-fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
+pub(super) fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     let Some(r) = e.dados.receb.iter().find(|r| r.id == id) else { return };
+    // a lista de bancos passa a ter o dela, mesmo encerrado
+    LISTAS.with(|l| l.borrow_mut().editando = Some(id));
+    mostrar(ui, e);
     let rb = ui.global::<Rb>();
     rb.set_desc(r.desc.as_deref().unwrap_or("").into());
     rb.set_valor(r.valor.numero().into());
     rb.set_data(data_br(r.data, "%d/%m/%Y").into());
     LISTAS.with(|l| {
-        let mut l = l.borrow_mut();
+        let l = l.borrow();
         rb.set_fonte(indice(&l.fontes, &r.origem));
         rb.set_banco(indice(&l.bancos, &r.banco_id));
-        l.editando = Some(id);
     });
     rb.set_editando(true);
     ui.global::<crate::Form>().set_aberto("receb".into());
 }
 
-pub(super) fn ao_receber(ui: &Principal, estado: &Estado, id: Id) {
-    let mut e = estado.borrow_mut();
-    let Some(recebeu) = alternar(&mut e.dados, &id) else { return };
-    let texto = if recebeu { "✅ Entrada recebida" } else { "↩️ Recebimento desfeito" };
-    if recebeu {
-        servicos::tocar(&e.dados, servicos::Som::Recebido);
-    }
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    servicos::avisar_com(ui, texto, "Desfazer", move || {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        alternar(&mut e.dados, &id);
-        gravar(&ui, &mut e);
-    });
-    gravar(ui, &mut e);
-}
-
 pub(super) fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
-    servicos::confirmar(ui, "Excluir esta entrada?", move || {
+    super::comum::confirmar_exclusao(ui, "Excluir esta entrada?", move || {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
         excluir(&mut e.dados, &id);
@@ -424,18 +459,13 @@ pub(super) fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let rb = ui.global::<Rb>();
     rb.on_salvar(com(ui, estado, ao_salvar));
-    rb.on_cancelar(com(ui, estado, |ui, e| limpar_form(ui, e)));
-    rb.on_desc_pronta(com(ui, estado, ao_sair_da_desc));
-    rb.on_editar(com_id(ui, estado, |ui, e, id| {
-        if e.dados.receb.iter().any(|r| r.id == id && r.comissao == Some(true)) {
-            ui.global::<Rb>().set_painel_id(SharedString::new());
-            e.ir_para("comissoes", "con");
-            crate::mostrar(ui, e);
-            super::comissoes::editar(ui, e, id);
-        } else {
-            ao_editar(ui, e, id);
-        }
+    rb.on_cancelar(com(ui, estado, |ui, e| {
+        limpar_form(ui, e);
+        mostrar(ui, e);
     }));
+    rb.on_corrigir(com(ui, estado, ao_corrigir));
+    rb.on_desc_pronta(com(ui, estado, ao_sair_da_desc));
+    rb.on_editar(com_id(ui, estado, ao_editar));
     rb.on_duplicar(com_id(ui, estado, |ui, e, id| {
         if let Some(data) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
             servicos::avisar(ui, &format!("📋 Entrada copiada para {}", data_br(data, "%d/%m/%Y")));
@@ -445,7 +475,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     rb.on_receber(move |id| {
         if let Some(ui) = fraca.upgrade() {
-            ao_receber(&ui, &est, Id(id.to_string()));
+            pagar::ao_receber(&ui, &est, Id(id.to_string()));
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -525,12 +555,17 @@ mod tests {
         assert_eq!(c[1].0, "💼 Emprego");
         assert_eq!(c.last().unwrap().1, "1", "passou do dia 5: atrasada");
 
-        assert_eq!(alternar(&mut dados, &Id("1".into())), Some(true));
+        dados.receb[0].marcar(Some(hoje));
+        assert_eq!(mudar_dia(&mut dados.receb[0], "07/12/2026", hoje), Ok(true));
+        assert_eq!((dados.receb[0].recebido_em(), dados.receb[0].data), (Some(d("2026-12-07")), d("2026-12-05")));
+        assert_eq!(mudar_dia(&mut dados.receb[0], "07/12/2026", hoje), Ok(false));
+        assert!(mudar_dia(&mut dados.receb[0], "11/12/2026", hoje).is_err(), "depois de hoje");
         let p = info_painel(&dados, &Id("1".into()), hoje).unwrap();
         assert_eq!((p.titulo.as_str(), p.situacao.as_str()), ("Salário", "✅ Recebido"));
 
         assert_eq!(duplicar(&mut dados, &Id("1".into()), Id("2".into())), Some(d("2027-01-05")));
-        assert!(!dados.receb[1].recebido, "a cópia volta a ser a receber");
+        let copia = &dados.receb[1];
+        assert_eq!((copia.recebido, copia.recebido_em()), (false, None), "a cópia volta a ser a receber");
         excluir(&mut dados, &Id("1".into()));
         assert_eq!(dados.receb.len(), 1);
     }

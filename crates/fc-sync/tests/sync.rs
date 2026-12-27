@@ -171,10 +171,11 @@ fn grava_tres_segundos_depois_da_ultima_mudanca() {
 fn perfil_novo(pasta_perfil: &std::path::Path, senha: &str) -> (Base, Cofre, String) {
     let pergunta = fc_vault::pergunta::PERGUNTAS[1];
     let cofre =
-        Cofre::criar_com(pasta_perfil, "Casa", &SecretString::from(senha), Kdf::MINIMO, pergunta, "Ijuí").unwrap();
+        Cofre::criar_com(pasta_perfil, "Casa", &SecretString::from(senha), Kdf::MINIMO, pergunta, "resposta inventada")
+            .unwrap();
     let mut base = Base::abrir(&pasta_perfil.join("dados.db"), cofre.chave_banco()).unwrap();
     base.gravar_dados(&Dados::exemplo()).unwrap();
-    (base, cofre, "ijui".into())
+    (base, cofre, "resposta inventada".into())
 }
 
 fn hora(h: u32, m: u32) -> DateTime<Local> {
@@ -235,7 +236,41 @@ fn rodizio_por_perfil() {
     assert_eq!(casa.len(), 5, "o mínimo é 5");
     assert!(casa[0].to_string_lossy().contains("2026-12-15_090300"), "ficam os 5 mais novos: {casa:?}");
     assert_eq!(backup::listar(&destino, "Loja da Ana").len(), 3, "o rodízio de um perfil não apaga os do outro");
-    assert_eq!(backup::rodizio(&destino, "Casa", 1000).unwrap(), 0);
+    assert_eq!(backup::rodizio(&destino, "Casa", 1000), 0);
+}
+
+#[test]
+fn rodizio_guarda_um_por_mes_e_nunca_o_de_outro_perfil() {
+    let dir = tempfile::tempdir().unwrap();
+    let perfil = dir.path().join("perfil");
+    let destino = dir.path().join("backups");
+    let (base, cofre, _) = perfil_novo(&perfil, "s");
+    let em = |mes, dia| Local.with_ymd_and_hms(2026, mes, dia, 10, 0, 0).unwrap();
+    let faz = |nome: &str, q| backup::fazer(&base, cofre.chave_banco(), &perfil, &destino, nome, q, 5).unwrap();
+    for (mes, dia) in [(9, 1), (9, 30), (10, 5), (10, 31), (11, 2)] {
+        faz("Casa", em(mes, dia));
+    }
+    for dia in 1..=5 {
+        faz("Casa", em(12, dia));
+    }
+    let nomes: Vec<String> = backup::listar(&destino, "Casa")
+        .iter()
+        .map(|p| p.file_stem().unwrap().to_string_lossy()[20..27].into())
+        .collect();
+    assert_eq!(nomes, ["2026-09", "2026-10", "2026-11", "2026-12", "2026-12", "2026-12", "2026-12", "2026-12"]);
+    // nomes parecidos não se misturam
+    let a = faz("Ana Maria", em(12, 6));
+    let b = faz("Ana.Maria", em(12, 6));
+    assert_ne!(a, b);
+    // um arquivo com o nome deste perfil, mas de outro por dentro, não é apagado
+    let alheio = destino.join("fechou-a-conta_Casa_2026-12-01_080000.fcbak");
+    fs::copy(&a, &alheio).unwrap();
+    backup::rodizio(&destino, "Casa", 5);
+    assert!(alheio.exists());
+    // segunda cópia
+    let nuvem = dir.path().join("nuvem/Fechou a Conta");
+    let c = backup::copiar_para(&a, &nuvem, "Ana Maria", 5).unwrap();
+    assert_eq!(backup::manifesto(&c).unwrap().perfil, "Ana Maria");
 }
 
 #[test]

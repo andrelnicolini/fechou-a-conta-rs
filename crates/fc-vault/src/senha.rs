@@ -31,7 +31,13 @@ impl Tentativas {
     }
 
     pub(crate) fn conferir(dir: &Path, agora: u64) -> Result<(), ErroCofre> {
-        match Self::ler(dir).falta(agora) {
+        let mut t = Self::ler(dir);
+        if t.ultimo > agora {
+            // o relógio do computador voltou: sem isto, a espera duraria até ele alcançar a hora do último erro
+            t.ultimo = agora;
+            gravar_atomico(&dir.join(ARQUIVO), &serde_json::to_vec(&t)?)?;
+        }
+        match t.falta(agora) {
             0 => Ok(()),
             segundos => Err(ErroCofre::Espere { segundos }),
         }
@@ -52,6 +58,14 @@ impl Tentativas {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn relogio_atrasado_nao_prende_ninguem() {
+        let dir = tempfile::tempdir().unwrap();
+        Tentativas::errou(dir.path(), 1_000_000).unwrap();
+        assert!(Tentativas::conferir(dir.path(), 100).is_err(), "a espera normal continua");
+        assert!(Tentativas::conferir(dir.path(), 105).is_ok());
+    }
 
     #[test]
     fn espera_dobra_ate_30s() {

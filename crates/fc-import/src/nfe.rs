@@ -49,6 +49,10 @@ pub(crate) fn arvore(txt: &str) -> Option<No> {
                         .map_or_else(|_| String::new(), std::borrow::Cow::into_owned);
                     n.attrs.push((AsRef::<str>::as_ref(&a.key).to_owned(), v));
                 }
+                // notas de verdade têm uns 10 níveis; milhares deles, feitos de propósito, derrubariam o app
+                if pilha.len() > 200 {
+                    return None;
+                }
                 pilha.push(n);
             }
             Event::Empty(e) => {

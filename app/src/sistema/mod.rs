@@ -45,7 +45,8 @@ mod win {
         WaitForSingleObject,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        ASFW_ANY, AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId, SetForegroundWindow,
+        ASFW_ANY, AllowSetForegroundWindow, FindWindowW, GetForegroundWindow, GetWindowThreadProcessId,
+        SetForegroundWindow,
     };
     use windows::core::{HSTRING, PCWSTR, w};
 
@@ -87,6 +88,16 @@ mod win {
     }
 
     /// Põe na frente a janela deste processo.
+    /// A janela em uso é de outro programa? (uma janela de escolher arquivo é deste)
+    pub fn em_outro_programa() -> bool {
+        let mut pid = 0;
+        // SAFETY: só consulta; sem janela em uso, `pid` continua 0
+        unsafe {
+            GetWindowThreadProcessId(GetForegroundWindow(), Some(&raw mut pid));
+            pid != 0 && pid != GetCurrentProcessId()
+        }
+    }
+
     pub fn frente() {
         // SAFETY: busca pelo título e confere que a janela é deste processo antes de mexer nela
         unsafe {
@@ -222,6 +233,15 @@ pub fn atender_chamadas(fraca: slint::Weak<Principal>) {
     }
     #[cfg(not(windows))]
     let _ = fraca;
+}
+
+/// A pessoa está usando outro programa?
+#[must_use]
+pub fn em_outro_programa() -> bool {
+    #[cfg(windows)]
+    return win::em_outro_programa();
+    #[cfg(not(windows))]
+    false
 }
 
 /// `--minimizado`: só o ícone perto do relógio, com o menu; clicar nele abre a janela.

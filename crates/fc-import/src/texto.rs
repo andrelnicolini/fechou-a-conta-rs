@@ -15,6 +15,12 @@ use crate::cupom::parse_cupom_texto;
 /// `lerTexto`: UTF-8 (sem BOM) e, se não for UTF-8 válido, windows-1252 (extratos de bancos brasileiros).
 #[must_use]
 pub fn ler_texto(bytes: &[u8]) -> String {
+    // "Texto Unicode" do Excel e de alguns bancos
+    for (marca, enc) in [(b"\xff\xfe", encoding_rs::UTF_16LE), (b"\xfe\xff", encoding_rs::UTF_16BE)] {
+        if bytes.starts_with(marca) {
+            return enc.decode_with_bom_removal(bytes).0.into_owned();
+        }
+    }
     match std::str::from_utf8(bytes) {
         Ok(s) => s.strip_prefix('\u{feff}').unwrap_or(s).to_owned(),
         Err(_) => encoding_rs::WINDOWS_1252.decode_without_bom_handling(bytes).0.into_owned(),

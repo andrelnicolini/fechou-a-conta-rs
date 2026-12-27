@@ -26,6 +26,8 @@ export global CfSeg {
     in property <string> pergunta-texto;
     in-out property <int> pergunta-atual: 0;
     in-out property <string> resposta;
+    // a senha de agora, para mudar a pergunta ou ligar o Windows Hello
+    in-out property <string> senha-rec;
     in property <bool> hello-ligado;
     callback salvar-pergunta();
     callback ligar-hello();
@@ -101,16 +103,19 @@ export component SecaoSeguranca inherits VerticalLayout {
         titulo: "🔑 Recuperar o acesso";
         Info { txt: "Se esquecer a senha, a tela de entrada tem \"Esqueci a senha\": você cria uma senha nova respondendo à pergunta secreta ou com o Windows Hello."; }
         Rotulo { txt: "Pergunta secreta (agora: " + (CfSeg.pergunta-texto == "" ? "nenhuma" : CfSeg.pergunta-texto) + ")"; wrap: word-wrap; }
+        HorizontalLayout {
+            Campo { rotulo: "Senha atual (para mudar o que está aqui embaixo)"; texto <=> CfSeg.senha-rec; ativo: !CfSeg.ocupado; ok => { CfSeg.salvar-pergunta(); } }
+        }
         ComboBox { model: Ac.perguntas; current-index <=> CfSeg.pergunta-atual; }
         HorizontalLayout {
             spacing: 12px;
             LineEdit {
-                placeholder-text: "Resposta nova";
+                placeholder-text: "Resposta nova (8 letras ou mais)";
                 text <=> CfSeg.resposta;
                 horizontal-stretch: 1;
                 accepted => { CfSeg.salvar-pergunta(); }
             }
-            Botao { texto: "Salvar pergunta"; clicked => { CfSeg.salvar-pergunta(); } }
+            Botao { texto: "Salvar pergunta"; ativo: !CfSeg.ocupado; clicked => { CfSeg.salvar-pergunta(); } }
         }
         HorizontalLayout {
             alignment: start;

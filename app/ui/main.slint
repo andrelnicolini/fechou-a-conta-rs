@@ -63,19 +63,21 @@ import { Acesso, Cadeado, Ac, PerfilAntigo } from "telas/acesso.slint";
 import { BoasVindas } from "telas/primeira.slint";
 
 import { Ct, BlocoConta, ParcelaConta } from "telas/contas.slint";
+import { Pg, JanelaPagar } from "telas/pagar.slint";
 import { Rb } from "telas/receb.slint";
 import { Cd, CelCad, ColCad, LinhaCad } from "telas/cadastros.slint";
 import { Cm } from "telas/comissoes.slint";
 import { Bc } from "telas/bancos.slint";
 import { Px } from "telas/pix.slint";
 import { Ap } from "telas/aplic.slint";
+import { Tf } from "telas/transferir.slint";
 import { Cc } from "telas/cartoes.slint";
 import { Lj } from "telas/lojas.slint";
 import { Gs } from "telas/gastos.slint";
 import { Nt } from "telas/notas.slint";
 import { Ev } from "telas/envio.slint";
 import { Sd } from "telas/saldos.slint";
-import { Ex } from "telas/extrato.slint";
+import { Ex, Pv, JanelaPrevia } from "telas/extrato.slint";
 import { Et } from "telas/extratos.slint";
 import { Pn, ItemBloco } from "telas/painel.slint";
 import { Rl, LinhaRl } from "telas/relatorio.slint";
@@ -99,7 +101,7 @@ import { CfAjuda } from "telas/cfg-ajuda.slint";
 import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, ListaEuV } from "telas/cfg-eu.slint";
 import { Resumo } from "comum.slint";
 
-export { Form, Mascara, Digitado, Icones, Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
+export { Tf, Form, Mascara, Digitado, Icones, Tema, Aparencia, TemaPronto, Amostra, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
 
 export component Principal inherits Window {
     title: "Fechou a Conta!";
@@ -108,7 +110,7 @@ export component Principal inherits Window {
     preferred-height: 820px;
     min-width: 960px;
     min-height: 600px;
-    default-font-family: Tema.fonte;
+    default-font-family: Ac.fase == "app" ? Tema.fonte : Tema.fonte-caixa;
     default-font-size: Tema.tamanho;
     background: Tema.fundo;
 
@@ -128,6 +130,10 @@ export component Principal inherits Window {
     in property <string> novo-atalho;
     in property <string> novo-form;
     callback ir-para(string, string);
+    // o mesmo, vindo de um clique: espera o campo que estava em uso gravar o que foi digitado
+    callback navegar(string, string);
+    callback navegar-mes(int);
+    callback ocultar();
     callback mudar-mes(int);
     // tecla, ctrl, alt → true se virou atalho
     callback tecla(string, bool, bool) -> bool;
@@ -136,6 +142,10 @@ export component Principal inherits Window {
     in property <bool> aviso-visivel;
     in property <string> aviso-rotulo;
     callback aviso-acao();
+
+    // por que as últimas mudanças ainda não foram salvas ("" = está tudo salvo)
+    in property <string> por-salvar;
+    callback salvar-de-novo();
 
     in property <string> confirmar-texto;
     in property <string> confirmar-sim: "Confirmar";
@@ -167,6 +177,25 @@ export component Principal inherits Window {
             reject
         }
         VerticalLayout {
+            if root.por-salvar != "": Rectangle {
+                vertical-stretch: 0;
+                background: #b91c1c;
+                HorizontalLayout {
+                    padding: 8px;
+                    padding-left: 28px;
+                    padding-right: 28px;
+                    spacing: 14px;
+                    TextoIcone {
+                        horizontal-stretch: 1;
+                        txt: "⚠️ As últimas mudanças ainda não foram salvas. " + root.por-salvar;
+                        color: #ffffff;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    Botao { texto: "Tentar de novo"; clicked => { root.salvar-de-novo(); } }
+                }
+            }
             Barra {
                 grupos: root.menu;
                 grupo: root.grupo;
@@ -177,19 +206,19 @@ export component Principal inherits Window {
                 perfil-foto: root.perfil-foto;
                 perfil-tem-foto: root.perfil-tem-foto;
                 largura: root.largura;
-                ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
-                mudar-mes(d) => { root.mudar-mes(d); teclado.focus(); }
-                ocultar => { root.tecla("d", true, false); teclado.focus(); }
+                ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
+                mudar-mes(d) => { teclado.focus(); root.navegar-mes(d); }
+                ocultar => { root.ocultar(); teclado.focus(); }
                 buscar => { root.busca-visivel = true; }
             }
             HorizontalLayout {
                 vertical-stretch: 1;
-                // sem lateral no Dashboard (aba 0) e em Sobre e Configurações (último grupo)
-                if root.grupo > 0 && root.grupo < root.menu.length - 1: Menu {
+                // sem lateral no Dashboard e em Sobre e Configurações (último grupo); os relatórios têm
+                if root.tela != "painel" && root.grupo < root.menu.length - 1: Menu {
                     grupo: root.menu[root.grupo];
                     tela: root.tela;
                     vis: root.vis;
-                    ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
+                    ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                 }
                 if root.tela == "config": MenuConfig { }
                 VerticalLayout {
@@ -210,6 +239,7 @@ export component Principal inherits Window {
                                 vertical-alignment: center;
                                 wrap: word-wrap;
                             }
+                            if root.tela == "painel": Botao { texto: "📈 Relatórios"; clicked => { teclado.focus(); root.navegar("relatorio", ""); } }
                             if root.novo != "": Botao {
                                 texto: root.novo;
                                 atalho: root.novo-atalho;
@@ -222,11 +252,11 @@ export component Principal inherits Window {
                         padding-left: 28px;
                         padding-right: 28px;
                         BoasVindas {
-                            ir-para(t, v) => { root.ir-para(t, v); teclado.focus(); }
+                            ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                             demo => { Ac.demo(); }
                         }
                     }
-                    Conteudo { tela: root.tela; vis: root.vis; vertical-stretch: 1; }
+                    Conteudo { tela: root.tela; vis: root.vis; vertical-stretch: 1; ir-para(t, v) => { teclado.focus(); root.navegar(t, v); } }
                 }
             }
         }
@@ -244,18 +274,20 @@ export component Principal inherits Window {
         drop-shadow-offset-y: 4px;
         drop-shadow-color: #00000055;
         animate background { duration: Tema.menos-anim ? 0 : 120ms; }
-        fab := TouchArea { clicked => { root.ir-para("contas", "cad"); teclado.focus(); } mouse-cursor: pointer; }
+        fab := TouchArea { clicked => { teclado.focus(); root.navegar("contas", "cad"); } mouse-cursor: pointer; }
         Text { text: "+"; color: Tema.sobre-destaque; font-size: 30px; font-weight: 400; horizontal-alignment: center; vertical-alignment: center; }
     }
 
     if Ac.fase == "app": Formularios { }
-    property <string> formulario: Form.aberto;
+    if Ac.fase == "app" && Pg.visivel: JanelaPagar { }
+    if Ac.fase == "app" && Pv.visivel: JanelaPrevia { }
+    property <string> formulario: Pg.visivel ? "pagar" : Pv.visivel ? "previa" : Form.aberto;
     changed formulario => { if self.formulario == "" { teclado.focus(); } }
 
     if root.busca-visivel: Busca {
         resultados: root.resultados;
         buscar(t) => { root.buscar(t); }
-        escolher(t, v) => { root.busca-visivel = false; root.ir-para(t, v); teclado.focus(); }
+        escolher(t, v) => { root.busca-visivel = false; teclado.focus(); root.navegar(t, v); }
         fechar => { root.busca-visivel = false; teclado.focus(); }
     }
     if Ac.fase == "cadeado": Cadeado { }

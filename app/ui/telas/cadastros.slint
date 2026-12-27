@@ -3,12 +3,12 @@
 import { ScrollView } from "std-widgets.slint";
 import { Icone, TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
-import { Botao, Mascara, BalaoDica } from "../comum.slint";
+import { Botao, Mascara, BalaoDica, Selo } from "../comum.slint";
 import { Amostras } from "../aparencia.slint";
 import { Painel, Dica } from "contas.slint";
 
 // alerta: 0 normal, 1 perto do limite, 2 passou
-export struct CelCad { texto: string, cor: color, logo: image, indice: int, alerta: int }
+export struct CelCad { texto: string, cor: color, letra: color, inicial: string, indice: int, alerta: int }
 export struct LinhaCad { id: string, nome: string, celulas: [CelCad] }
 // tipo: 0 só ler, 1 texto, 2 data, 3 mês e ano, 4 lista, 5 cor, 6 valor, 7 valor só para ler
 // largo: as opções, uma por linha, para medir a mais comprida
@@ -221,14 +221,14 @@ component Celula inherits VerticalLayout {
     min-width: Tema.tamanho * root.k.min;
     preferred-width: 0;
     if root.marca: Rectangle {
-        Rectangle {
+        Selo {
             width: Tema.tamanho * 1.5;
-            height: self.width;
-            border-radius: root.c.logo.width > 0 ? 4px : self.width / 2;
-            background: root.c.logo.width > 0 ? #ffffff : root.c.cor;
-            border-width: Cd.cor-aberta == root.linha ? 2px : 1px;
-            border-color: Cd.cor-aberta == root.linha ? Tema.texto : root.c.logo.width > 0 ? root.c.cor : Tema.borda;
-            Image { width: parent.width - 4px; height: self.width; source: root.c.logo; image-fit: contain; }
+            border-radius: root.c.inicial != "" ? self.width / 4 : self.width / 2;
+            fundo: root.c.cor;
+            letra: root.c.letra;
+            texto: root.c.inicial;
+            border-width: Cd.cor-aberta == root.linha ? 2px : root.c.inicial != "" ? 0px : 1px;
+            border-color: Cd.cor-aberta == root.linha ? Tema.texto : Tema.borda;
             if root.k.tipo == 5: TouchArea {
                 accessible-role: button;
                 accessible-label: "Mudar a cor de " + root.nome;

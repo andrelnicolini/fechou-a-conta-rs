@@ -1,0 +1,11 @@
+// Janela "Transferir": dinheiro que passa entre contas e aplicações, sem contar como gasto nem como entrada.
+
+export global Tf {
+    // contas e aplicações, com o saldo de hoje; a primeira opção é "Escolha…"
+    in property <[string]> lugares;
+    in-out property <int> de;
+    in-out property <int> para;
+    in-out property <string> valor;
+    in-out property <string> dia;
+    callback ok();
+}

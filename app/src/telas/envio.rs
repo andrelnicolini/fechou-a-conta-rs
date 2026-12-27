@@ -9,9 +9,8 @@ use fc_core::data::{add_dias, data_br, dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Anexo, Conta, Dados, Extras, ItemNota, Nota};
 use fc_core::id::Id;
-use fc_core::regras::analises::bancos_ativos;
 use fc_core::regras::categorizacao::sugerir_cat;
-use fc_core::regras::lancamentos::banco_padrao;
+use fc_core::regras::pagamento::{self, Diferenca, Lugar, guardar_lugar, lugar};
 use fc_import::comum::{chave_valida, cnpj_valido, cpf_valido};
 use fc_import::documento::Leitura;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, SharedString};
@@ -20,7 +19,11 @@ use super::bancos::fmt_doc;
 use super::comum::{gravar, indice, modelo, opcoes};
 use super::contas::{cats_em_ordem, ler_data};
 use super::lojas::acha_loja;
-use super::notas::{MODELOS, atualizar, editar_item, eh_doc, grupo, linhas_itens, mover_item, texto_soma, vazio};
+use super::notas::{
+    MODELOS, atualizar, editar_item, eh_doc, grupo, linhas_itens, mover_item, novo_valor, texto_soma, vazio,
+};
+use super::pagar::{de_onde_sai, lugares};
+use super::pagas::ler_pago_em;
 use crate::estado::Estado;
 use crate::{Ev, Principal, leitura, servicos, trabalho};
 
@@ -40,8 +43,10 @@ struct Fila {
     itens: Vec<ItemNota>,
     // as opções dos combos, na ordem mostrada (em categoria e banco o índice 0 é "nenhum")
     cats: Vec<Id>,
-    bancos: Vec<Id>,
+    lugares: Vec<Option<Lugar>>,
     contas: Vec<Option<Id>>,
+    /// O que não deu certo, para dizer no fim: um aviso no meio some quando o próximo documento abre.
+    falhas: Vec<String>,
 }
 
 thread_local! {
@@ -125,8 +130,12 @@ pub struct FormLer {
     pub venc: String,
     pub total: String,
     pub cat: Option<Id>,
-    pub banco: Option<Id>,
+    /// De onde saiu (ou vai sair) o dinheiro.
+    pub de: Option<Lugar>,
+    pub pago_em: String,
     pub conta: Option<Id>,
+    /// O documento diz outro valor, e é ele que fica na conta ligada.
+    pub trocar: bool,
     pub obs: String,
     pub itens: Vec<ItemNota>,
 }
@@ -137,6 +146,16 @@ pub struct Salvo {
     pub conta: Id,
     pub anexo: Id,
     pub resumo: String,
+}
+
+/// O valor do documento e o da conta ligada, quando não são iguais.
+#[must_use]
+pub fn valores_diferentes(d: &Dados, f: &FormLer) -> Option<(Centavos, Centavos)> {
+    let c = d.contas.iter().find(|c| Some(&c.id) == f.conta.as_ref())?;
+    // o valor da fatura do cartão vem das compras lançadas
+    let doc = Centavos::ler(&f.total).filter(|t| t.0 > 0 && c.cartao_id.is_none())?;
+    let atual = c.valor_original.unwrap_or(c.valor);
+    (doc != atual).then_some((doc, atual))
 }
 
 fn data_do_form(v: &str) -> Result<Option<NaiveDate>, String> {
@@ -150,7 +169,8 @@ fn data_do_form(v: &str) -> Result<Option<NaiveDate>, String> {
 /// O "Salvar" da conferência (`lerSalvar`): cria a conta ou liga à escolhida, com a nota, os itens e o arquivo.
 ///
 /// # Errors
-/// O aviso quando falta o emitente ou o valor, o CNPJ/CPF não confere ou o documento já foi enviado.
+/// O aviso quando falta o emitente, o valor ou, se já está paga, o dia e de onde saiu o dinheiro; quando o CNPJ/CPF não
+/// confere ou o documento já foi enviado.
 pub fn salvar_lido(
     d: &mut Dados,
     l: &Leitura,
@@ -172,8 +192,13 @@ pub fn salvar_lido(
     let venc_lido = data_do_form(&f.venc)?;
     let data = data_do_form(&f.data)?.or(venc_lido).unwrap_or(hoje);
     let venc = venc_lido.unwrap_or(data);
-    // cupom: pago na hora da compra; numa fatura não dá para saber o dia (fica sem data)
-    let pago_em = Some(data).filter(|p| *p == venc && *p <= hoje);
+    let ja_paga = d.contas.iter().any(|c| Some(&c.id) == f.conta.as_ref() && c.paga);
+    let pago = if f.paga && !ja_paga {
+        let em = ler_pago_em(&f.pago_em, hoje).map_err(|erro| format!("Pago em: {erro}"))?;
+        Some((em, f.de.clone().ok_or("Escolha de onde saiu o dinheiro.")?))
+    } else {
+        None
+    };
     let num = f.numero.trim();
     let num_dig = digitos(num);
     let chave = if chave_valida(&num_dig) {
@@ -191,28 +216,26 @@ pub fn salvar_lido(
         return Err("Este documento já foi enviado.".into());
     }
     let pos = if let Some(id) = &f.conta {
-        let pos = d.contas.iter().position(|c| c.id == *id).ok_or("A conta escolhida não existe mais.")?;
-        let c = &mut d.contas[pos];
-        if f.cat.is_some() {
-            c.cat_id.clone_from(&f.cat);
-        }
-        if f.banco.is_some() {
-            c.banco_id.clone_from(&f.banco);
-        }
-        if f.paga && !c.paga {
-            c.paga = true;
-            c.paga_em = pago_em;
-        }
-        pos
+        d.contas.iter().position(|c| c.id == *id).ok_or("A conta escolhida não existe mais.")?
     } else {
-        let mut c = Conta::nova(novo_id(), loja.to_owned(), total, venc);
-        c.paga = f.paga;
-        c.paga_em = pago_em.filter(|_| f.paga);
-        c.cat_id.clone_from(&f.cat);
-        c.banco_id.clone_from(&f.banco);
-        d.contas.push(c);
+        d.contas.push(Conta::nova(novo_id(), loja.to_owned(), total, venc));
         d.contas.len() - 1
     };
+    let c = &mut d.contas[pos];
+    // numa conta que já existia, a categoria e o banco dela não mudam sozinhos
+    if c.cat_id.is_none() {
+        c.cat_id.clone_from(&f.cat);
+    }
+    if let Some(de) = f.de.as_ref().filter(|_| lugar(c.banco_id.as_ref(), &c.extras).is_none()) {
+        guardar_lugar(&mut c.banco_id, &mut c.extras, de);
+    }
+    if f.trocar {
+        novo_valor(c, total);
+    }
+    let (id, valor) = (c.id.clone(), c.valor);
+    if let Some((em, de)) = pago {
+        pagamento::pagar(d, &id, (valor, em), &de, Diferenca::FaltaPagar, &mut *novo_id);
+    }
     let anexo = novo_id();
     let c = &mut d.contas[pos];
     let obs = f.obs.trim();
@@ -358,11 +381,8 @@ fn mostrar_lido(ui: &Principal) {
             std::iter::once("— sem categoria —".into()).chain(cats.iter().map(|(_, n)| n.into())).collect(),
         ));
         ev.set_cat(pos_mais_um(&cats, cat));
-        let bancos: Vec<(Id, String)> = bancos_ativos(d).map(|b| (b.id.clone(), b.nome.clone())).collect();
-        ev.set_bancos(opcoes(
-            std::iter::once("— nenhum —".into()).chain(bancos.iter().map(|(_, n)| n.into())).collect(),
-        ));
-        ev.set_banco(pos_mais_um(&bancos, banco_padrao(&d.cfg, &d.bancos, None)));
+        let emissao = ler_iso(l.d.data.as_deref()).filter(|x| *x <= e.hoje);
+        ev.set_pago_em(data_br(emissao.unwrap_or(e.hoje), "%d/%m/%Y").into());
         let contas = opcoes_conta(d, l, e.hoje);
         ev.set_contas(opcoes(contas.iter().map(|(_, r)| r.into()).collect()));
         ev.set_conta(0);
@@ -385,7 +405,6 @@ fn mostrar_lido(ui: &Principal) {
                 .collect();
         fila.itens = itens;
         fila.cats = cats.into_iter().map(|(id, _)| id).collect();
-        fila.bancos = bancos.into_iter().map(|(id, _)| id).collect();
         fila.contas = contas.into_iter().map(|(id, _)| id).collect();
         false
     });
@@ -396,7 +415,25 @@ fn mostrar_lido(ui: &Principal) {
     }
     ev.set_itens(modelo(Vec::new()));
     mostrar_itens(ui);
+    de_sempre(ui);
     ev.set_aberto(true);
+}
+
+/// De onde costuma sair o dinheiro da conta ligada ou, sem ela, das contas desta loja.
+fn de_sempre(ui: &Principal) {
+    let ev = ui.global::<Ev>();
+    let f = form(ui);
+    let est = estado();
+    let e = est.borrow();
+    let d = &e.dados;
+    let ligada = d.contas.iter().find(|c| Some(&c.id) == f.conta.as_ref());
+    let mut nova = Conta::nova(Id(String::new()), f.loja.trim().to_owned(), Centavos::ZERO, e.hoje);
+    nova.cat_id = f.cat;
+    let c = ligada.unwrap_or(&nova);
+    let (nomes, onde): (Vec<String>, Vec<_>) = lugares(d, c.banco_id.as_ref(), false).into_iter().unzip();
+    ev.set_bancos(opcoes(nomes.into_iter().map(Into::into).collect()));
+    ev.set_banco(indice(&onde, &de_onde_sai(d, c)));
+    FILA.with(|f| f.borrow_mut().lugares = onde);
 }
 
 fn mostrar_itens(ui: &Principal) {
@@ -418,9 +455,12 @@ fn fechar_ler(ui: &Principal) {
     let ev = ui.global::<Ev>();
     ev.set_aberto(false);
     ev.set_previa(Image::default());
-    let salvos = FILA.with(|f| std::mem::take(&mut *f.borrow_mut()).salvos);
-    if !salvos.is_empty() {
-        servicos::avisar(ui, &format!("✅ {} documento(s) salvo(s): {}", salvos.len(), salvos.join(" · ")));
+    let Fila { salvos, falhas, .. } = FILA.with(|f| std::mem::take(&mut *f.borrow_mut()));
+    let feito = format!("✅ {} documento(s) salvo(s): {}", salvos.len(), salvos.join(" · "));
+    match (salvos.is_empty(), falhas.is_empty()) {
+        (true, true) => {}
+        (false, true) => servicos::avisar(ui, &feito),
+        (_, false) => servicos::alertar(ui, &format!("{}\n\n{feito}", falhas.join("\n"))),
     }
 }
 
@@ -437,7 +477,8 @@ fn ler_proximo(
     let Some((nome, bytes)) = resto.pop_front() else {
         ev.set_status(SharedString::new());
         ev.set_lendo(false);
-        FILA.with(|f| *f.borrow_mut() = Fila { lidos: feitos, ..Fila::default() });
+        // as falhas ao abrir os arquivos já estão na fila
+        FILA.with(|f| f.borrow_mut().lidos = feitos);
         mostrar_lido(&ui);
         return;
     };
@@ -464,6 +505,18 @@ fn ler_proximo(
     );
 }
 
+/// Um comprovante maior que isto deixa todo backup pesado; uma foto de celular tem de 3 a 8 MB.
+const LIMITE_MB: u64 = 25;
+
+fn abrir_arquivo(p: &std::path::Path) -> Result<Vec<u8>, String> {
+    let tamanho = std::fs::metadata(p).map_err(|e| format!("não consegui abrir ({e})."))?.len();
+    if tamanho > LIMITE_MB * 1024 * 1024 {
+        return Err(format!("ele tem mais de {LIMITE_MB} MB. Mande uma foto menor ou o PDF."));
+    }
+    let bytes = std::fs::read(p).map_err(|e| format!("não consegui abrir ({e})."))?;
+    if bytes.is_empty() { Err("o arquivo está vazio.".into()) } else { Ok(bytes) }
+}
+
 fn escolher(ui: &Principal) {
     if ui.global::<Ev>().get_lendo() {
         return;
@@ -482,17 +535,28 @@ fn escolher(ui: &Principal) {
             .pick_files()
     };
     let Some(arqs) = arqs else { return };
-    let lista: VecDeque<(String, Vec<u8>)> = arqs
-        .iter()
-        .map(|p| {
-            let nome = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-            // arquivo que não abre segue vazio: a leitura avisa e a pessoa preenche
-            (nome, std::fs::read(p).unwrap_or_default())
-        })
-        .collect();
+    let (mut lista, mut falhas) = (VecDeque::new(), Vec::new());
+    for p in &arqs {
+        let nome = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        // sem o arquivo inteiro na mão não há o que guardar: fica de fora, e a pessoa é avisada
+        match abrir_arquivo(p) {
+            Ok(bytes) => lista.push_back((nome, bytes)),
+            Err(erro) => falhas.push(format!("⚠️ “{nome}” ficou de fora: {erro}")),
+        }
+    }
+    FILA.with(|f| *f.borrow_mut() = Fila { falhas, ..Fila::default() });
     let hoje = estado().borrow().hoje;
     let n = lista.len();
     ler_proximo(ui.as_weak(), lista, n, Vec::new(), hoje);
+}
+
+/// Saiu do perfil: nada do documento que estava na tela fica para o próximo.
+pub fn esvaziar(ui: &Principal) {
+    FILA.with(|f| *f.borrow_mut() = Fila::default());
+    let ev = ui.global::<Ev>();
+    for limpar in [Ev::set_loja, Ev::set_cnpj, Ev::set_numero, Ev::set_data, Ev::set_venc, Ev::set_total, Ev::set_obs] {
+        limpar(&ev, SharedString::new());
+    }
 }
 
 fn form(ui: &Principal) -> FormLer {
@@ -515,7 +579,9 @@ fn form(ui: &Principal) -> FormLer {
             venc: ev.get_venc().into(),
             total: ev.get_total().into(),
             cat: pega(&f.cats, ev.get_cat()),
-            banco: pega(&f.bancos, ev.get_banco()),
+            de: usize::try_from(ev.get_banco()).ok().and_then(|i| f.lugares.get(i).cloned()).flatten(),
+            pago_em: ev.get_pago_em().into(),
+            trocar: false,
             conta: usize::try_from(ev.get_conta()).ok().and_then(|i| f.contas.get(i).cloned()).flatten(),
             obs: ev.get_obs().into(),
             itens: f.itens.clone(),
@@ -523,8 +589,29 @@ fn form(ui: &Principal) -> FormLer {
     })
 }
 
+/// "Salvar". O documento diz outro valor que o da conta ligada: pergunta qual fica.
 fn salvar(ui: &Principal) {
     let f = form(ui);
+    let Some((doc, atual)) = valores_diferentes(&estado().borrow().dados, &f) else { return salvar_com(ui, &f) };
+    let trocada = FormLer { trocar: true, ..f.clone() };
+    let (a, b) = (ui.as_weak(), ui.as_weak());
+    servicos::escolher(
+        ui,
+        &format!("O documento é de {doc}, mas a conta escolhida está com {atual}. Qual valor fica na conta?"),
+        (&format!("Trocar para {doc}"), move || {
+            if let Some(ui) = a.upgrade() {
+                salvar_com(&ui, &trocada);
+            }
+        }),
+        (&format!("Manter {atual}"), move || {
+            if let Some(ui) = b.upgrade() {
+                salvar_com(&ui, &f);
+            }
+        }),
+    );
+}
+
+fn salvar_com(ui: &Principal, f: &FormLer) {
     let est = estado();
     let mut e = est.borrow_mut();
     let hoje = e.hoje;
@@ -532,25 +619,32 @@ fn salvar(ui: &Principal) {
         let fila = fila.borrow();
         let lido = fila.lidos.get(fila.i)?;
         let mime = leitura::mime(&lido.nome);
-        let r = salvar_lido(&mut e.dados, &lido.l, &f, (&lido.nome, mime), hoje, &mut crate::acesso::novo_id);
+        let r = salvar_lido(&mut e.dados, &lido.l, f, (&lido.nome, mime), hoje, &mut crate::acesso::novo_id);
         Some(r.map(|s| {
             // demo não tem sessão: o arquivo não é guardado (os dados da demo não vão para o disco)
-            let guardou = e.sessao.as_ref().is_none_or(|sess| {
-                sess.guardar_anexo(s.anexo.as_str(), s.conta.as_str(), &lido.nome, mime, &lido.bytes).is_ok()
+            let r = e.sessao.as_ref().map_or(Ok(()), |sess| {
+                sess.guardar_anexo(s.anexo.as_str(), s.conta.as_str(), &lido.nome, mime, &lido.bytes)
             });
-            (s.resumo, guardou)
+            if r.is_err() {
+                // o arquivo não entrou: a conta não pode dizer que o tem
+                for c in e.dados.contas.iter_mut().filter(|c| c.id == s.conta) {
+                    c.anexos.iter_mut().for_each(|a| a.retain(|a| a.id != s.anexo));
+                }
+            }
+            let falha = r.err().map(|erro| {
+                format!("⚠️ A conta “{}” foi salva, mas o arquivo “{}” não: {}", s.resumo, lido.nome, erro.0)
+            });
+            (s.resumo, falha)
         }))
     });
     match feito {
         None => {}
         Some(Err(msg)) => servicos::avisar(ui, &format!("⚠️ {msg}")),
-        Some(Ok((resumo, guardou))) => {
-            if !guardou {
-                servicos::avisar(ui, "⚠️ A conta foi salva, mas o arquivo não pôde ser guardado.");
-            }
+        Some(Ok((resumo, falha))) => {
             FILA.with(|f| {
                 let mut f = f.borrow_mut();
                 f.salvos.push(resumo);
+                f.falhas.extend(falha);
                 f.i += 1;
             });
             gravar(ui, &mut e);
@@ -596,6 +690,7 @@ pub fn ligar(ui: &Principal, inicial: &Estado) {
     ev.on_salvar(com_ui(salvar));
     ev.on_fechar(com_ui(fechar));
     ev.on_recalcular(com_ui(mostrar_itens));
+    ev.on_conta_mudou(com_ui(de_sempre));
     ev.on_pular(com_ui(|ui| {
         FILA.with(|f| f.borrow_mut().i += 1);
         mostrar_lido(ui);
@@ -655,6 +750,8 @@ mod tests {
         FormLer {
             tipo: "NFC-e".into(),
             paga: true,
+            pago_em: "10/12/2026".into(),
+            de: Some(Lugar::Dinheiro),
             loja: "Mercado Teste".into(),
             cnpj: "11.222.333/0001-81".into(),
             data: "10/12/2026".into(),
@@ -710,9 +807,16 @@ mod tests {
         );
         let cnpj_ruim = FormLer { cnpj: "123".into(), ..form("20,00") };
         assert!(salvar_lido(&mut d, &l, &cnpj_ruim, arq, hoje(), &mut novo_id).is_err());
+        let sem_banco = FormLer { de: None, ..form("20,00") };
+        assert!(salvar_lido(&mut d, &l, &sem_banco, arq, hoje(), &mut novo_id).unwrap_err().starts_with("Escolha"));
+        let amanha = FormLer { pago_em: "16/12/2026".into(), ..form("20,00") };
+        assert!(salvar_lido(&mut d, &l, &amanha, arq, hoje(), &mut novo_id).unwrap_err().starts_with("Pago em"));
+        assert!(d.contas.is_empty(), "com erro, nada é criado");
         let s = salvar_lido(&mut d, &l, &form("20,00"), arq, hoje(), &mut novo_id).unwrap();
         let c = &d.contas[0];
         assert_eq!((&c.id, c.desc.as_str(), c.valor, c.paga), (&s.conta, "Mercado Teste", Centavos(2_000), true));
+        assert_eq!(c.paga_em, NaiveDate::from_ymd_opt(2026, 12, 10));
+        assert_eq!(lugar(c.banco_id.as_ref(), &c.extras), Some(Lugar::Dinheiro));
         let nota = c.nota.as_ref().unwrap();
         assert_eq!(nota.chave.as_deref(), Some(chave));
         assert_eq!(nota.cidade.as_deref(), Some("Campinas/SP"));
@@ -736,12 +840,29 @@ mod tests {
         assert_eq!(op[0].0, Some(Id("luz".into())), "a conta par vem primeiro");
         assert!(op[0].1.starts_with("🔗 Conta de luz"), "{}", op[0].1);
         assert_eq!(op[1].0, None, "depois, criar conta nova");
-        let f = FormLer { conta: op[0].0.clone(), tipo: "Fatura".into(), numero: "123".into(), ..form("150,00") };
+        (d.contas[0].banco_id, d.contas[0].cat_id) = (Some(Id("itau".into())), Some(Id("casa".into())));
+        let f = FormLer {
+            conta: op[0].0.clone(),
+            tipo: "Fatura".into(),
+            numero: "123".into(),
+            cat: Some(Id("outra".into())),
+            paga: false,
+            ..form("163,20")
+        };
+        assert_eq!(valores_diferentes(&d, &f), Some((Centavos(16_320), Centavos(15_000))));
+        assert_eq!(valores_diferentes(&d, &FormLer { total: "150,00".into(), ..f.clone() }), None);
+        let mut trocada = d.clone();
         let mut novo_id = || Id("x".into());
+        let com_troca = FormLer { trocar: true, ..f.clone() };
+        salvar_lido(&mut trocada, &l, &com_troca, ("a.pdf", "application/pdf"), hoje(), &mut novo_id).unwrap();
+        assert_eq!(trocada.contas[0].valor, Centavos(16_320));
         salvar_lido(&mut d, &l, &f, ("luz.pdf", "application/pdf"), hoje(), &mut novo_id).unwrap();
         assert_eq!(d.contas.len(), 1, "não criou outra conta");
         let c = &d.contas[0];
         assert_eq!((c.desc.as_str(), c.doc_fatura), ("Conta de luz", Some(true)));
+        assert_eq!((c.valor, c.paga), (Centavos(15_000), false), "sem mandar trocar, o valor fica");
+        let (banco, cat) = (c.banco_id.as_ref().map(Id::as_str), c.cat_id.as_ref().map(Id::as_str));
+        assert_eq!((banco, cat), (Some("itau"), Some("casa")), "o banco e a categoria não mudam sozinhos");
         let nota = c.nota.as_ref().unwrap();
         assert_eq!(nota.chave.as_deref(), Some("Fatura-11222333000181-123"));
         assert_eq!(nota.numero.as_deref(), Some("123"));

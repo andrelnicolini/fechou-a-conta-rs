@@ -26,6 +26,8 @@ jobs:
           $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq "fechou-a-conta" | ForEach-Object version
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} diferente da versão $v do Cargo.toml" }
           "VERSAO=$v" | Out-File -Append $env:GITHUB_ENV
+      - name: Testes (sem passar, não há instalador)
+        run: cargo test --workspace
       - name: Gerar o .msi
         working-directory: app
         run: cargo wix -p fechou-a-conta --bin-path C:\wix314 --nocapture --output "..\FechouAConta-$env:VERSAO.msi"

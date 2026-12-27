@@ -26,12 +26,14 @@ export struct LinhaSaldo {
 }
 
 // uma linha da janela do dia 1º; app: o saldo pelas contas do app
-export struct LinhaFim { id: string, nome: string, tipo: string, app: string, texto: string }
+export struct LinhaFim { id: string, nome: string, tipo: string, app: string, texto: string, aplic: bool }
 
 export global Sd {
     in property <[Resumo]> cards;
     in property <[LinhaSaldo]> contas;
     in property <[LinhaSaldo]> aplics;
+    // na janela do dia 1º: quanto a aplicação rendeu com o saldo que está sendo digitado (saldo no app, digitado)
+    pure callback rendeu(string, string) -> string;
     in property <string> largo;
     // "No banco hoje" ou "No banco em 31/12"
     in property <string> titulo-saldo;
@@ -70,6 +72,7 @@ component Quadro inherits Painel {
         Dica { txt: root.dica; }
         VerticalLayout {
             Linha {
+                spacing: 8px;
                 padding-top: 6px;
                 padding-bottom: 4px;
                 Cab { horizontal-stretch: 2; min-width: max(m-nome.preferred-width, Tema.tamanho * 8); txt: root.aplic ? "Aplicação" : "Conta"; }
@@ -78,11 +81,12 @@ component Quadro inherits Painel {
                 Cab { width: root.w-valor; txt: root.aplic ? "Resgates" : "Saiu"; horizontal-alignment: right; }
                 if !root.aplic: Cab { width: root.w-valor; txt: "Deveria ter"; horizontal-alignment: right; }
                 Cab { width: root.w-valor; txt: root.aplic ? "Saldo" : Sd.titulo-saldo; horizontal-alignment: right; }
-                Cab { horizontal-stretch: root.aplic ? 1 : 2; min-width: Tema.tamanho * (root.aplic ? 8 : 14); txt: root.aplic ? "Rendeu" : "Situação"; horizontal-alignment: root.aplic ? right : left; }
+                Cab { horizontal-stretch: root.aplic ? 1 : 2; min-width: Tema.tamanho * (root.aplic ? 8 : 13); txt: root.aplic ? "Rendeu" : "Situação"; horizontal-alignment: root.aplic ? right : left; }
             }
             for s in root.linhas: VerticalLayout {
                 Rectangle { height: 1px; background: Tema.borda; }
                 Linha {
+                    spacing: 8px;
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
                     VerticalLayout {
@@ -129,7 +133,7 @@ component Quadro inherits Painel {
                     }
                     if !root.aplic: HorizontalLayout {
                         horizontal-stretch: 2;
-                        min-width: Tema.tamanho * 14;
+                        min-width: Tema.tamanho * 13;
                         preferred-width: 0;
                         spacing: 8px;
                         TextoIcone {

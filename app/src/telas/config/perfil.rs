@@ -69,9 +69,34 @@ fn importar(atual: &Config, texto: &str) -> Result<Config, &'static str> {
         .map_err(|_| "As configurações desse arquivo têm valores que não dá para ler.")
 }
 
+/// As configurações de outro perfil apontam para bancos e categorias que não existem neste: essas escolhas saem.
+fn tirar_estranhos(d: &mut Dados) {
+    let banco = |v: &Value| d.bancos.iter().any(|b| v.as_str() == Some(b.id.as_str()));
+    let cat = |v: &Value| d.cats.iter().any(|c| v.as_str() == Some(c.id.as_str()));
+    let x = &mut d.cfg.extras;
+    if x.get("bancoPadrao").is_some_and(|v| !banco(v)) {
+        x.remove("bancoPadrao");
+    }
+    if x.get("catPadrao").is_some_and(|v| !cat(v)) {
+        x.remove("catPadrao");
+    }
+    if let Some(m) = x.get_mut("bancoCat").and_then(Value::as_object_mut) {
+        m.retain(|c, b| cat(&Value::from(c.as_str())) && banco(b));
+    }
+    for f in x.get_mut("favLanc").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        if f.get("bancoId").is_some_and(|v| !banco(v)) {
+            f.remove("bancoId");
+        }
+        if f.get("catId").is_some_and(|v| !cat(v)) {
+            f.remove("catId");
+        }
+    }
+}
+
 fn aplicar(ui: &Principal, est: &Estado, cfg: Config) {
     let mut e = est.borrow_mut();
     e.dados.cfg = cfg;
+    tirar_estranhos(&mut e.dados);
     e.mes = an::mes_de(&e.dados.cfg, e.hoje);
     gravar(ui, &mut e);
     tema::atualizar(ui, &e.dados.cfg.extras);
@@ -121,11 +146,12 @@ fn apagar_perfil(ui: &Principal) {
     let mut e = est.borrow_mut();
     let Some(nome) = e.sessao.as_ref().map(|s| s.perfil().to_owned()) else { return };
     let arq = match super::dados::fazer(&mut e) {
-        Ok(a) => a,
+        Ok((a, _)) => a,
         Err(erro) => {
             return servicos::avisar(ui, &format!("⚠️ Não apaguei: o backup antes de apagar falhou ({}).", erro.0));
         }
     };
+    let troca = super::sync::pasta(&e);
     e.fechar();
     drop(e);
     let r = std::fs::remove_dir_all(raiz().join(&nome));
@@ -138,6 +164,9 @@ fn apagar_perfil(ui: &Principal) {
                 .into(),
         ),
         Err(erro) => ac.set_erro(format!("Não consegui apagar toda a pasta do perfil “{nome}”: {erro}.").into()),
+    }
+    if let Some(p) = troca {
+        super::sync::oferecer_apagar(ui, &p);
     }
 }
 

@@ -10,6 +10,7 @@ import { Cm } from "telas/comissoes.slint";
 import { Cc } from "telas/cartoes.slint";
 import { Bc, TiposConta } from "telas/bancos.slint";
 import { Ap } from "telas/aplic.slint";
+import { Tf } from "telas/transferir.slint";
 import { Px } from "telas/pix.slint";
 import { Lj } from "telas/lojas.slint";
 import { Cd } from "telas/cadastros.slint";
@@ -218,7 +219,7 @@ component FormComissao inherits Janela {
             }
         }
     }
-    Dica { txt: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). Cada comissão também entra em “A receber” e nos relatórios."; }
+    Dica { txt: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). Cada comissão também entra no saldo do banco quando recebida e nos relatórios."; }
     Rodape {
         salvar: Cm.editando ? "Salvar alteração" : "Adicionar";
         ok => { Cm.salvar(); }
@@ -227,8 +228,8 @@ component FormComissao inherits Janela {
 }
 
 component FormCompra inherits Janela {
-    titulo: "💳 Nova compra no cartão";
-    cancelar => { Form.aberto = ""; }
+    titulo: Cc.editando != "" ? "✏️ Editar compra" : Cc.estorno ? "↩️ Estorno no cartão" : "💳 Nova compra no cartão";
+    cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 1; rotulo: "Cartão"; erro-se: "Cadastre um cartão"; ComboBox { model: Cc.cartoes-form; current-index <=> Cc.cartao; } }
         Campo { horizontal-stretch: 2; rotulo: "Descrição"; erro-se: "Escreva a descrição"; CampoTexto { primeiro: true; text <=> Cc.desc; placeholder-text: "Ex.: Mercado"; } }
@@ -236,16 +237,16 @@ component FormCompra inherits Janela {
     }
     Linha {
         Campo { rotulo: "Valor total (R$)"; erro-se: "Informe o valor"; CampoValor { text <=> Cc.valor; } }
-        Campo { rotulo: "Data da compra"; erro-se: "Escreva a data"; CampoData { text <=> Cc.data; } }
-        Campo { rotulo: "Parcelas"; CampoTexto { text <=> Cc.parcelas; input-type: number; accepted => { Cc.adicionar-compra(); } } }
+        Campo { rotulo: Cc.estorno ? "Data do estorno" : "Data da compra"; erro-se: "Escreva a data"; CampoData { text <=> Cc.data; } }
+        if !Cc.estorno: Campo { rotulo: "Parcelas"; erro-se: "Escreva as parcelas"; CampoTexto { text <=> Cc.parcelas; input-type: number; accepted => { Cc.salvar-compra(); } } }
     }
-    Dica { txt: "A compra cai na fatura certa pelo dia de fechamento do cartão. Cada fatura vira uma conta a pagar automática (“💳 Fatura …”), com o valor sempre atualizado."; }
-    Rodape { ok => { Cc.adicionar-compra(); } cancelar => { root.cancelar(); } }
+    Dica { txt: Cc.estorno ? "O estorno desconta da fatura da data dele. Se for maior que ela, a sobra desconta da seguinte." : "A compra cai na fatura certa pelo dia de fechamento do cartão. Cada fatura vira uma conta a pagar automática (“💳 Fatura …”), com o valor sempre atualizado."; }
+    Rodape { salvar: Cc.editando != "" ? "Salvar alteração" : "Adicionar"; ok => { Cc.salvar-compra(); } cancelar => { root.cancelar(); } }
 }
 
 component FormCartao inherits Janela {
     titulo: "💳 Novo cartão";
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome do cartão"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Cc.nome; placeholder-text: "Ex.: Nubank Roxinho"; } }
         Campo { horizontal-stretch: 1; rotulo: "Limite (R$, opcional)"; erro-se: "Escreva o limite"; CampoValor { text <=> Cc.limite; } }
@@ -261,7 +262,7 @@ component FormCartao inherits Janela {
 
 component FormBanco inherits Janela {
     titulo: "🏦 Nova conta bancária";
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Banco / apelido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Bc.nome; placeholder-text: "Ex.: Nubank"; } }
         Campo { rotulo: "Tipo"; ComboBox { model: TiposConta.lista; current-index <=> Bc.tipo; } }
@@ -272,13 +273,13 @@ component FormBanco inherits Janela {
         Campo { rotulo: "Saldo inicial (R$)"; erro-se: "Escreva o saldo"; CampoValor { text <=> Bc.inicial; } }
         Campo { rotulo: "Saldo do dia (início do controle)"; erro-se: "Escreva o dia"; CampoData { text <=> Bc.dia; accepted => { Bc.adicionar(); } } }
     }
-    Dica { txt: "Saldo atual = saldo inicial + entradas recebidas − contas pagas − valor guardado em aplicações e caixinhas desta conta, contando só a partir do dia do saldo inicial."; }
+    Dica { txt: "O app parte do último saldo digitado (este ou o de Saldos do mês) e soma o que entrou e saiu depois dele, pelo dia em que o dinheiro se moveu. Aportes em aplicações e cofrinhos também saem daqui."; }
     Rodape { ok => { Bc.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
 component FormFavorecido inherits Janela {
     titulo: "👥 Novo fornecedor (quem eu pago)";
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Bc.f-nome; placeholder-text: "Ex.: João Pintor"; } }
         Campo { rotulo: "CPF ou CNPJ"; erro-se: "CPF tem 11"; CampoTexto { text <=> Bc.f-doc; } }
@@ -294,7 +295,7 @@ component FormFavorecido inherits Janela {
 
 component FormAplic inherits Janela {
     titulo: "📈 Nova aplicação";
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Ap.nome; placeholder-text: "Ex.: Reserva de emergência"; } }
         Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
@@ -314,7 +315,7 @@ component FormAplic inherits Janela {
 
 component FormPix inherits Janela {
     titulo: "⚡ Nova chave PIX";
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Px.nome; } }
         Campo { rotulo: "Esta chave é"; ComboBox { model: ["Minha chave", "De terceiros"]; current-index <=> Px.dono; } }
@@ -330,7 +331,7 @@ component FormPix inherits Janela {
 
 component FormLoja inherits Janela {
     titulo: "🏪 Novo estabelecimento";
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Campo { rotulo: "Nome"; erro-se: "Es"; CampoTexto { primeiro: true; text <=> Lj.nome; placeholder-text: "Ex.: Supermercado Bom Preço"; } }
     Linha {
         Campo { rotulo: "CNPJ (opcional)"; erro-se: "O CNPJ"; CampoTexto { text <=> Lj.cnpj; placeholder-text: "00.000.000/0000-00"; accepted => { Lj.adicionar(); } } }
@@ -344,7 +345,7 @@ component FormLoja inherits Janela {
 component FormNome inherits Janela {
     titulo: Cd.novo-titulo;
     largura: 460px;
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Campo { rotulo: "Nome"; erro-se: "E"; CampoTexto { primeiro: true; text <=> Cd.novo; accepted => { Cd.adicionar(); } } }
     Rodape { ok => { Cd.adicionar(); } cancelar => { root.cancelar(); } }
 }
@@ -353,7 +354,7 @@ component FormNome inherits Janela {
 component FormSaldos inherits Janela {
     titulo: "📒 Saldos do fim de " + Sd.fins-mes;
     largura: 640px;
-    cancelar => { Form.aberto = ""; }
+    cancelar => { Form.cancelar(); }
     Dica { txt: "Digite quanto cada conta e aplicação tinha em " + Sd.fins-dia + ". O que ficar em branco o app pede de novo quando você voltar, até o dia 5. Nas aplicações, a diferença entra como rendimento."; }
     if Form.erro != "": TextoIcone { txt: Form.erro; color: Tema.negativo; wrap: word-wrap; }
     for s[i] in Sd.fins: Linha {
@@ -364,6 +365,7 @@ component FormSaldos inherits Janela {
             alignment: center;
             TextoIcone { txt: s.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
             TextoIcone { txt: s.tipo + " · no app: " + (Tema.discreto ? "R$ •••" : s.app); color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
+            if s.aplic && s.texto != "": TextoIcone { txt: Sd.rendeu(s.app, s.texto); color: #16a34a; font-weight: 600; wrap: word-wrap; }
         }
         CampoValor {
             width: 170px;
@@ -380,6 +382,21 @@ component FormSaldos inherits Janela {
     }
 }
 
+component FormTransferir inherits Janela {
+    titulo: "🔁 Transferir entre contas e aplicações";
+    cancelar => { Form.cancelar(); }
+    Linha {
+        Campo { rotulo: "Sai de"; erro-se: "Escolha de onde"; ComboBox { model: Tf.lugares; current-index <=> Tf.de; } }
+        Campo { rotulo: "Vai para"; erro-se: "Escolha para onde"; ComboBox { model: Tf.lugares; current-index <=> Tf.para; } }
+    }
+    Linha {
+        Campo { rotulo: "Valor (R$)"; erro-se: "Informe um valor"; CampoValor { text <=> Tf.valor; accepted => { Tf.ok(); } init => { self.focus(); } } }
+        Campo { rotulo: "Data"; erro-se: "A data"; CampoData { text <=> Tf.dia; } }
+    }
+    Dica { txt: "O valor sai de um lado e entra no outro na mesma hora, e aparece no extrato. O rendimento é calculado sozinho quando você digita o saldo da aplicação no dia 1º."; }
+    Rodape { salvar: "Transferir"; ok => { Tf.ok(); } cancelar => { root.cancelar(); } }
+}
+
 export component Formularios inherits Rectangle {
     if Form.aberto == "contas": FormConta { }
     if Form.aberto == "receb": FormReceb { }
@@ -393,4 +410,5 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "lojas": FormLoja { }
     if Form.aberto == "nome": FormNome { }
     if Form.aberto == "saldos": FormSaldos { }
+    if Form.aberto == "transferir": FormTransferir { }
 }

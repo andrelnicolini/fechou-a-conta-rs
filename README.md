@@ -14,30 +14,35 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Em fase final de testes (versão 0.1.5).** Todas as telas estão prontas; falta a revisão final. Até lá, o app original continua sendo o oficial. O tablet Android segue com o app original.
+> **Versão 0.2.0, em fase final de testes.** O menu e as telas foram reorganizados. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
 
 Todos os prints usam os dados de exemplo do app.
 
 ## O que ele faz
 
-- **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês, o saldo dia a dia e os próximos vencimentos.
-- **Contas a pagar e a receber:** parcelas agrupadas, cadastro em lote, situação por cor, desconto com motivo e comissões. As pagas vão para uma tela própria, com a data do pagamento.
-- **Cartões e bancos:** faturas com limite usado, saldo de cada conta, chaves Pix (só cadastro, o app não faz pagamentos), aplicações e cofrinhos com o rendimento.
+Você lança uma vez, e a informação aparece em todas as telas que a usam: contas, extrato, saldos, Dashboard e relatórios.
+
+- **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês e os próximos vencimentos. Dali se abrem os relatórios do mês e do ano, a projeção de 3 meses e a comparação entre meses, com PDF e planilha CSV.
+- **Minhas contas:** o que foi pago e o que está agendado, na mesma lista: vermelho em aberto ou atrasado, laranja perto de vencer, verde pago. Tem parcelas, cadastro em lote e desconto com motivo.
+- **Recebidos:** salários, vendas e Pix, pela data em que o dinheiro caiu. As comissões ficam numa tela só delas.
+- **Bancos:** um cartão para cada conta, com o saldo, as aplicações e os cartões de crédito ou vale ligados a ela, mais as faturas e as chaves Pix.
+- **Transferir:** o dinheiro sai da conta e entra na aplicação (ou o contrário, ou entre duas contas), e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu, sem contar aportes e resgates como rendimento.
+- **Saldos e extratos:** gastos e entradas digitados direto no extrato, importação do arquivo do banco (CSV ou OFX) com prévia, conciliação e fechamento do mês.
 - **Notas fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
-- **Movimento:** saldos do mês (se cada conta bate com o banco), extratos das contas (CSV ou OFX), conciliação e fechamento do mês.
-- **Relatórios:** do mês e do ano, projeção de 3 meses, comparação entre meses, PDF e planilha CSV.
 - **Do seu jeito:** tema claro, escuro ou automático, 9 temas prontos, 24 fontes, avisos, metas e orçamentos.
+
+O app só **registra**: ele não se conecta ao banco e não faz pagamentos nem transferências de verdade.
 
 | | |
 |---|---|
-| ![Contas a pagar](docs/prints/contas.png) | ![Cartões](docs/prints/cartoes.png) |
+| ![Minhas contas](docs/prints/contas.png) | ![Meus bancos](docs/prints/bancos.png) |
 | ![Relatório do mês](docs/prints/relatorio.png) | ![Configurações](docs/prints/configuracoes.png) |
 
 ## Privacidade e segurança
 
 - Cada perfil tem o seu banco de dados **cifrado** (SQLCipher), aberto com a senha. Para recuperar o acesso, há a pergunta secreta e o Windows Hello.
 - Um **PIN** opcional bloqueia o app depois de um tempo sem uso.
-- O **backup** é automático e também cifrado (`.fcbak`), na pasta que você escolher.
+- O **backup** é automático e também cifrado (`.fcbak`), na pasta que você escolher. Dá para manter uma segunda cópia no OneDrive ou no Google Drive.
 - A **sincronização com o tablet** é opcional e usa uma pasta sua (Google Drive, OneDrive…). Esse arquivo **não é cifrado**, porque o app do tablet só lê assim.
 - O app não tem servidor. Ele usa a internet só para buscar o endereço pelo CEP (ViaCEP), consultar na SEFAZ a nota do QR Code e ver se há versão nova no GitHub.
 
@@ -47,7 +52,7 @@ Baixe o `.msi` mais novo em [Releases](https://github.com/andrelnicolini/fechou-
 
 - Instala só para o seu usuário, sem pedir administrador, com atalhos no Menu Iniciar e na área de trabalho.
 - Sem certificado de assinatura, o Windows pode mostrar o aviso do SmartScreen: **Mais informações › Executar assim mesmo**.
-- Uma versão maior substitui a anterior. Desinstalar **não** apaga os dados, que ficam em `%APPDATA%\andrelnicolini\Fechou a Conta`.
+- Uma versão maior substitui a anterior. O X deixa o app perto do relógio: antes de atualizar, feche por lá, em **Sair**. Desinstalar **não** apaga os dados, que ficam em `%APPDATA%\andrelnicolini\Fechou a Conta`.
 
 **Já usa o app original?** Na tela de entrada, escolha **Trazer do app antigo** para importar os seus dados.
 
@@ -80,7 +85,7 @@ cd app
 cargo wix -p fechou-a-conta --bin-path C:\caminho\do\wix314
 ```
 
-O `.msi` sai em `target/wix/`. No GitHub, o `ci.yml` confere o código a cada envio para a `main`, e o `release.yml` gera o `.msi` quando chega uma tag `v*` igual à versão do `Cargo.toml`.
+O `.msi` sai em `target/wix/`. No GitHub, o `ci.yml` confere o código a cada envio para a `main`, e o `release.yml` roda os testes e gera o `.msi` quando chega uma tag `v*` igual à versão do `Cargo.toml`.
 
 | Pasta | O que tem |
 |---|---|

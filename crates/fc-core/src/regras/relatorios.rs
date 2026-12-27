@@ -10,8 +10,8 @@ use crate::regras::analises::{
     saidas_por_categoria,
 };
 use crate::regras::categorizacao::sem_acento;
-use crate::regras::conciliacao::saldo_banco;
-use crate::regras::lancamentos::{StatusConta, StatusReceb, status_conta, status_receb};
+use crate::regras::conciliacao::saldo_real;
+use crate::regras::lancamentos::{StatusConta, StatusReceb, economia, status_conta, status_receb};
 
 /// `SUFIXO_PARCELA` (`/\s*\((\d+)\/(\d+)\)\s*$/`): a descrição termina em "(3/10)".
 #[must_use]
@@ -146,12 +146,7 @@ pub fn relatorio(d: &Dados, m: AnoMes) -> Relatorio {
     let cm = contas_do_mes(d, m);
     let rm = receb_do_mes(d, m);
     let saidas: Centavos = cm.iter().map(|c| c.valor).sum();
-    let economias: Vec<Centavos> = cm
-        .iter()
-        .filter(|c| c.paga)
-        .filter_map(|c| c.valor_original.map(|o| o - c.valor))
-        .filter(|e| e.0 > 0)
-        .collect();
+    let economias: Vec<Centavos> = cm.iter().map(|c| economia(c)).filter(|e| e.0 > 0).collect();
     Relatorio {
         entradas: rm.iter().map(|r| r.valor).sum(),
         recebido: rm.iter().filter(|r| r.recebido).map(|r| r.valor).sum(),
@@ -279,12 +274,18 @@ pub struct SaidaPrevista {
 pub fn projecao(d: &Dados, hoje: NaiveDate) -> (Centavos, Vec<MesProjecao>, Vec<SaidaPrevista>) {
     let mh = AnoMes::de(hoje);
     let fim_mes = add_dias(mh.somar(1).primeiro_dia(), -1);
-    let bancos: Centavos = d.bancos.iter().map(|b| saldo_banco(d, b, Some(hoje))).sum();
+    let bancos: Centavos = bancos_ativos(d).map(|b| saldo_real(d, b, hoje, hoje)).sum();
     let a_receber: Centavos = d.receb.iter().filter(|r| !r.recebido && r.data <= fim_mes).map(|r| r.valor).sum();
     let a_pagar: Centavos = d.contas.iter().filter(|c| !c.paga && c.venc <= fim_mes).map(|c| c.valor).sum();
     let mut saldo = bancos + a_receber - a_pagar;
-    let tres: Centavos = (1..=3).map(|i| receb_do_mes(d, mh.somar(-i)).iter().map(|r| r.valor).sum::<Centavos>()).sum();
-    let media = Centavos::de_reais(tres.reais() / 3.0);
+    // dos três meses anteriores, só os que têm entrada: quem começou a usar o app há um mês não recebe um terço
+    let tres: Vec<Centavos> = (1..=3)
+        .map(|i| receb_do_mes(d, mh.somar(-i)).iter().map(|r| r.valor).sum())
+        .filter(|v: &Centavos| v.0 > 0)
+        .collect();
+    let media = Centavos::de_reais(
+        tres.iter().copied().sum::<Centavos>().reais() / f64::from(u8::try_from(tres.len().max(1)).unwrap_or(1)),
+    );
     let mut linhas = Vec::new();
     let mut maiores = Vec::new();
     for i in 1..=3 {

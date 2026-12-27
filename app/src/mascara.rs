@@ -37,10 +37,18 @@ fn cursor(t: &str, direita: usize) -> usize {
         .unwrap_or(t.len())
 }
 
+/// Entrou mais de um caractere de uma vez, mesmo por cima do que estava escrito?
+fn colou(antes: &str, novo: &str) -> bool {
+    let (n, a) = (novo.chars().count(), antes.chars().count());
+    let inicio = antes.chars().zip(novo.chars()).take_while(|(x, y)| x == y).count();
+    let fim = antes.chars().rev().zip(novo.chars().rev()).take_while(|(x, y)| x == y).count();
+    n - inicio - fim.min(n - inicio).min(a - inicio) > 1
+}
+
 /// "1500" → "1.500"; "1500,5" → "1.500,5". Ponto digitado (teclado numérico) vira vírgula; texto colado
 /// ("1500.50", "R$ 80") é lido como o app lê os valores. Devolve também a posição do cursor.
 fn valor(antes: &str, novo: &str) -> (String, usize) {
-    if novo.chars().count() > antes.chars().count() + 1
+    if colou(antes, novo)
         && let Some(c) = Centavos::ler(novo)
     {
         let t = if c.0 < 0 { format!("-{}", c.abs().numero()) } else { c.numero() };
@@ -191,6 +199,7 @@ mod testes {
         assert_eq!(digitar(valor, "-20a"), "-20");
         assert_eq!(valor("", "1500.50").0, "1.500,50", "colado");
         assert_eq!(valor("", "R$ 80").0, "80,00", "colado");
+        assert_eq!(valor("1.234,00", "1500.50").0, "1.500,50", "colado por cima de outro valor");
         assert_eq!(valor("1.500", "1.50"), ("150".into(), 3), "apagar no fim");
         assert_eq!(valor("1.500", "1500"), ("1.500".into(), 1), "apagar o ponto anda o cursor");
         assert_eq!(valor("1.500", "12.500"), ("12.500".into(), 2), "no meio");

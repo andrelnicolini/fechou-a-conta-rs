@@ -4,7 +4,7 @@ import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData, TextoData, Editavel } from "../comum.slint";
-import { Painel, Acao, Linha, Prazo } from "contas.slint";
+import { Painel, Acao, Linha, Prazo, Ct } from "contas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
 
 export struct LinhaNota { id: string, data: string, titulo: string, itens: string, tipo: string, total: string, sit: string, urgente: bool, paga: bool }
@@ -69,6 +69,7 @@ export global Nt {
     callback acao-item(string, int);
     callback arq-nome(string, string);
     callback arq-tirar(string, string);
+    callback arq-abrir(string);
     callback tirar-nota();
     callback excluir();
 }
@@ -166,7 +167,7 @@ component PainelNota inherits Rectangle {
                 CampoNp { rotulo: "Valor da nota (R$)"; campo: "valor"; valor <=> Nt.p-valor; dica: "0,00"; }
                 Campo {
                     rotulo: "Situação";
-                    Marcar { text: "Paga"; checked <=> Nt.p-paga; toggled => { Nt.mudar("paga", self.checked ? "1" : ""); } }
+                    Marcar { text: "Paga"; checked <=> Nt.p-paga; toggled => { Ct.pagar(Nt.aberto); } }
                 }
             }
             if Nt.p-paga: HorizontalLayout {
@@ -259,6 +260,7 @@ component PainelNota inherits Rectangle {
                 spacing: 8px;
                 TextoIcone { txt: a.icone; vertical-alignment: center; }
                 Editavel { horizontal-stretch: 1; min-width: 0; text <=> a.nome; pronto(t) => { Nt.arq-nome(a.id, t); } }
+                Acao { width: 36px; texto: "👁️"; descricao: "Abrir " + a.nome; clicked => { Nt.arq-abrir(a.id); } }
                 Acao { width: 36px; texto: "🗑️"; descricao: "Excluir " + a.nome; clicked => { Nt.arq-tirar(a.id, a.nome); } }
             }
 

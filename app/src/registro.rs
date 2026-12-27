@@ -15,16 +15,15 @@ const fn t(id: &'static str, titulo: &'static str, icone: &'static str, passo: &
     Tela { id, titulo, icone, passo }
 }
 
-/// As 25 telas: as 22 de `docs/legado/telas.md`, "Aplicações" (`data-view="aplic cofrinhos"`) e "Contas pagas" e
-/// "Extratos das contas", que o original não tem.
-pub const TELAS: [Tela; 25] = [
+/// As 24 telas: as 22 de `docs/legado/telas.md`, "Aplicações" (`data-view="aplic cofrinhos"`) e "Extratos das contas",
+/// que o original não tem.
+pub const TELAS: [Tela; 24] = [
     t("painel", "Dashboard", "📊", "13e"),
-    t("contas", "Contas a pagar", "🧾", "13a"),
-    t("pagas", "Contas pagas", "✅", "13a"),
-    t("receb", "Contas a receber", "📥", "13a"),
+    t("contas", "Minhas contas", "🧾", "13a"),
+    t("receb", "Recebidos: salários, vendas e PIX", "📥", "13a"),
     t("comissoes", "Comissões", "🤝", "13a"),
     t("cartoes", "Cartões", "💳", "13b"),
-    t("bancos", "Bancos", "🏦", "13b"),
+    t("bancos", "Meus bancos", "🏦", "13b"),
     t("pix", "Chaves PIX", "⚡", "13b"),
     t("aplic", "Aplicações", "📈", "13b"),
     t("saldos", "Saldos do mês", "📒", "13d"),
@@ -66,59 +65,59 @@ const fn i(tela: &'static str, vis: &'static str, icone: &'static str, rotulo: &
 /// Só o que se cadastra uma vez (categorias, bancos, chaves…); lançamentos ficam nas outras abas.
 pub const CADASTROS: &str = "Cadastros";
 
-/// Grupos do menu, na ordem do HTML do original (no notebook `menuOrdem`, `menuOcultos` e `menuCurto` não valem).
-/// (título, ícone, itens): cada grupo com título é uma aba da barra de cima; o menu lateral mostra só os itens da aba atual. O penúltimo
-/// grupo (Cadastros) e o último, sem título (Sobre e Configurações), são ícones no canto da barra.
-pub const MENU: [(&str, &str, &[Item]); 9] = [
-    ("Dashboard", "📊", &[i("painel", "", "📊", "Dashboard")]),
+/// Abas da barra de cima, na ordem que o André pediu: (título, ícone, itens). O menu lateral mostra só os itens da aba
+/// atual; no Dashboard, os relatórios. O penúltimo grupo (Cadastros) e o último, sem título (Sobre e Configurações), são
+/// ícones no canto da barra.
+pub const MENU: [(&str, &str, &[Item]); 8] = [
     (
-        "A pagar",
+        "Dashboard",
+        "📊",
+        &[
+            i("painel", "", "📊", "Dashboard"),
+            i("relatorio", "", "📑", "Relatório do mês"),
+            i("anual", "", "📆", "Relatório anual"),
+            i("projecao", "", "📈", "Projeção dos próximos 3 meses"),
+            i("comparar", "", "⚖️", "Comparar meses"),
+        ],
+    ),
+    (
+        "Minhas contas",
         "🧾",
         &[
-            i("contas", "con", "🧾", "Contas a pagar"),
-            i("pagas", "", "✅", "Contas pagas"),
+            i("contas", "con", "🧾", "A pagar e pagas"),
             i("contas", "cad", "➕", "Lançar conta"),
             i("cartoes", "compra-cad", "➕", "Nova compra no cartão"),
         ],
     ),
     (
-        "A receber",
+        "Recebidos",
         "📥",
         &[
-            i("receb", "con", "📥", "Contas a receber"),
+            i("receb", "con", "📥", "Salários, vendas e PIX"),
             i("receb", "cad", "➕", "Nova entrada"),
             i("comissoes", "con", "🤝", "Comissões"),
             i("comissoes", "cad", "➕", "Nova comissão"),
         ],
     ),
     (
-        "Consultas",
+        "Bancos",
         "🏦",
         &[
+            i("bancos", "con", "🏦", "Meus bancos"),
             i("cartoes", "con", "💳", "Faturas dos cartões"),
-            i("bancos", "con", "🏦", "Saldos dos bancos"),
-            i("pix", "con", "⚡", "Chaves PIX"),
             i("aplic", "con", "📈", "Aplicações"),
+            i("aplic", "transferir-cad", "🔁", "Transferir"),
+            i("pix", "con", "⚡", "Chaves PIX"),
         ],
     ),
     (
-        "Movimento",
+        "Saldos e extratos",
         "🔁",
         &[
             i("saldos", "", "📒", "Saldos do mês"),
             i("extratos", "", "📑", "Extratos das contas"),
             i("extrato", "", "🔗", "Conciliação bancária"),
             i("fechamento", "", "✅", "Fechamento do mês"),
-        ],
-    ),
-    (
-        "Relatórios",
-        "📈",
-        &[
-            i("relatorio", "", "📑", "Relatório do mês"),
-            i("anual", "", "📆", "Relatório anual"),
-            i("projecao", "", "📈", "Projeção dos próximos 3 meses"),
-            i("comparar", "", "⚖️", "Comparar meses"),
         ],
     ),
     (
@@ -149,6 +148,12 @@ pub const MENU: [(&str, &str, &[Item]); 9] = [
     ("", "", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor"), i("config", "", "⚙️", "Configurações")]),
 ];
 
+/// Se a tela muda com o mês do topo; nas outras o mês nem aparece.
+#[must_use]
+pub fn tem_mes(tela: &str, vis: &str) -> bool {
+    MENU[grupo(tela, vis)].0 != CADASTROS && !matches!(tela, "projecao" | "comparar" | "pix" | "sobre" | "config")
+}
+
 /// Aba (grupo do `MENU`) de uma tela: o item com a mesma tela e vista, senão o primeiro com a mesma tela.
 #[must_use]
 pub fn grupo(tela: &str, vis: &str) -> usize {
@@ -168,6 +173,7 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<(&'static str, &'static str, &'
         "bancos" if vis == "fornecedores-cad" => ("➕ Novo fornecedor", "", "favorecido"),
         "bancos" => ("➕ Nova conta bancária", "", "bancos"),
         "pix" => ("➕ Nova chave", "", "pix"),
+        "aplic" if vis == "transferir-cad" => ("🔁 Transferir", "", "transferir"),
         "aplic" => ("➕ Nova aplicação", "", "aplic"),
         "lojas" => ("➕ Novo estabelecimento", "", "lojas"),
         // só pedem o nome; o resto se preenche na lista
@@ -276,9 +282,11 @@ mod testes {
         assert_eq!(grupo("contas", "cad"), 1, "lançar conta não fica em Cadastros");
         assert_eq!(grupo("contas", "outra"), 1);
         assert_eq!(grupo("receb", "cad"), 2);
-        assert_eq!(grupo("notas", "cad"), 6);
-        assert_eq!((MENU[7].0, grupo("bancos", "cad"), grupo("cartoes", "compra-cad")), (CADASTROS, 7, 1));
-        assert_eq!(grupo("config", ""), 8);
+        assert_eq!((grupo("anual", ""), grupo("aplic", "con")), (0, 3), "os relatórios ficam no Dashboard");
+        assert_eq!(grupo("notas", "cad"), 5);
+        assert_eq!((MENU[6].0, grupo("bancos", "cad"), grupo("cartoes", "compra-cad")), (CADASTROS, 6, 1));
+        assert_eq!(grupo("config", ""), 7);
+        assert!(tem_mes("bancos", "con") && !tem_mes("bancos", "cad"));
     }
 
     #[test]

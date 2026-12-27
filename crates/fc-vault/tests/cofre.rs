@@ -65,10 +65,10 @@ fn pergunta_secreta_grava_senha_nova() {
     assert!(matches!(Cofre::recuperar_pergunta(dir.path(), "p1", "Rio", &s("x")), Err(ErroCofre::SenhaErrada)));
     limpa_tentativas(dir.path());
     // trocar a pergunta invalida a resposta antiga
-    r.definir_pergunta(dir.path(), "Qual foi o seu primeiro carro?", "Fusca").unwrap();
+    r.definir_pergunta(dir.path(), "Qual foi o seu primeiro carro?", "Fusca azul").unwrap();
     assert!(matches!(Cofre::recuperar_pergunta(dir.path(), "p1", "sao paulo", &s("x")), Err(ErroCofre::SenhaErrada)));
     limpa_tentativas(dir.path());
-    assert!(Cofre::recuperar_pergunta(dir.path(), "p1", "fusca", &s("x")).is_ok());
+    assert!(Cofre::recuperar_pergunta(dir.path(), "p1", "fusca azul", &s("x")).is_ok());
     assert!(matches!(r.definir_pergunta(dir.path(), PERGUNTA, " a "), Err(ErroCofre::RespostaCurta)));
 }
 
@@ -128,12 +128,12 @@ fn nunca_sobrescreve_nem_aceita_parametros_fracos() {
     let dir = tempfile::tempdir().unwrap();
     criar(dir.path());
     assert!(matches!(
-        Cofre::criar_com(dir.path(), "p1", &s("x"), Kdf::MINIMO, PERGUNTA, "abc"),
+        Cofre::criar_com(dir.path(), "p1", &s("x"), Kdf::MINIMO, PERGUNTA, "Rex Pastor"),
         Err(ErroCofre::JaExiste)
     ));
     let outro = tempfile::tempdir().unwrap();
     assert!(matches!(
-        Cofre::criar_com(outro.path(), "p1", &s("x"), Kdf { m: 1024, t: 1, p: 1 }, PERGUNTA, "abc"),
+        Cofre::criar_com(outro.path(), "p1", &s("x"), Kdf { m: 1024, t: 1, p: 1 }, PERGUNTA, "Rex Pastor"),
         Err(ErroCofre::ParametrosFracos)
     ));
     assert!(!outro.path().join("chaves.json").exists());

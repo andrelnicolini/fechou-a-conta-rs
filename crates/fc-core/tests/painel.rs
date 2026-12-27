@@ -6,11 +6,13 @@ use std::path::PathBuf;
 
 use chrono::NaiveDate;
 use fc_core::data::data_br;
+use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises::{
     cada_100, entradas_por_fonte, gastos_por_loja, indicadores, maiores_do_mes, mes_de, proximos, resumo_mes,
     saidas_por_categoria, to_fixed0,
 };
+use fc_core::regras::conciliacao::saldo_real;
 use serde_json::Value;
 
 const DATAS: [&str; 3] = ["2026-12-15", "2026-12-31", "2027-01-01"];
@@ -76,7 +78,8 @@ fn painel_igual_ao_original() {
         let cards = bloco("cards");
         tem("cards", &cards, &format!("{}\n{} de {} já pago", r.saidas - r.pago, r.pago, r.saidas));
         tem("cards", &cards, &format!("{}\n{} de {} já recebido", r.entradas - r.recebido, r.recebido, r.entradas));
-        tem("cards", &cards, &format!("SALDO NAS CONTAS\n{}\n{} conta(s) bancária(s)", r.saldo_bancos, r.bancos));
+        let saldo: Centavos = d.bancos.iter().map(|b| saldo_real(&d, b, hoje, hoje)).sum();
+        tem("cards", &cards, &format!("SALDO NAS CONTAS\n{saldo}\n{} conta(s) bancária(s)", r.bancos));
         tem("cards", &cards, &format!("APLICAÇÕES\n{}\n{} cadastrado(s)", r.aplicado, r.aplicacoes));
 
         let cats = bloco("categorias");

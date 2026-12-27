@@ -294,7 +294,7 @@ mod testes {
         let nova: SecretString = "nova".to_owned().into();
         let c = Cofre::recuperar_codigo(dir.path(), "p1", "abcd-efgh-ijkl", &nova).unwrap();
         assert_eq!(*c.chave_banco().expose_secret(), chave);
-        c.definir_pergunta(dir.path(), pergunta::PERGUNTAS[0], "Rex").unwrap();
+        c.definir_pergunta(dir.path(), pergunta::PERGUNTAS[0], "Rex Pastor").unwrap();
         let j = Cofre::jeitos(dir.path(), "p1").unwrap();
         assert!(!j.codigo_antigo && j.pergunta.is_some());
         assert!(matches!(

@@ -10,8 +10,8 @@ use slint::ComponentHandle;
 
 use super::comum::gravar;
 use super::entradas::cores;
+use crate::Principal;
 use crate::estado::{AppEstado, Estado};
-use crate::{Principal, servicos};
 
 /// `fCatNova`.
 ///
@@ -107,7 +107,7 @@ pub fn ao_excluir(ui: &Principal, est: &Estado, id: &str) {
         "Excluir esta categoria?".into()
     };
     let (fraca, est) = (ui.as_weak(), est.clone());
-    servicos::confirmar(ui, &pergunta, move || {
+    super::comum::confirmar_exclusao(ui, &pergunta, move || {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
         excluir(&mut e.dados, &id);

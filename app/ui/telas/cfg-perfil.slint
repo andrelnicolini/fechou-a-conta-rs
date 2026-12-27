@@ -29,7 +29,7 @@ export component SecaoPerfil inherits VerticalLayout {
             alignment: start;
             spacing: 10px;
             Botao { texto: "🔁 Trocar de perfil"; clicked => { Ac.sair(); } }
-            Botao { texto: "➕ Criar outro perfil"; clicked => { Ac.sair(); Ac.vista = "criar"; } }
+            Botao { texto: "➕ Criar outro perfil"; clicked => { Ac.vista = "criar"; Ac.sair(); } }
             Rectangle {
                 border-radius: Tema.raio;
                 border-width: 1px;

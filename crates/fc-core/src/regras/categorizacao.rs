@@ -55,6 +55,41 @@ pub fn aprender(d: &mut crate::entidades::Dados, desc: &str, cat_id: &crate::id:
     }
 }
 
+/// Palavras que aparecem em qualquer lançamento de banco: sozinhas, não dizem com o que foi o gasto.
+const GENERICAS: [&str; 26] = [
+    "pix",
+    "ted",
+    "doc",
+    "transf",
+    "transferencia",
+    "transferido",
+    "pagamento",
+    "pagto",
+    "pgto",
+    "compra",
+    "debito",
+    "credito",
+    "cartao",
+    "boleto",
+    "conta",
+    "enviado",
+    "enviada",
+    "recebido",
+    "recebida",
+    "qr",
+    "code",
+    "no",
+    "de",
+    "da",
+    "do",
+    "para",
+];
+
+/// `a` tem todas as palavras de `b`, seguidas ("luz" está em "conta de luz", mas não em "luzia"), e `b` diz algo.
+fn tem_palavras(a: &str, b: &str) -> bool {
+    a == b || (format!(" {a} ").contains(&format!(" {b} ")) && b.split(' ').any(|p| !GENERICAS.contains(&p)))
+}
+
 /// `sugerirCat`: a regra cuja chave contém ou está contida na da descrição (e cuja categoria existe); a mais longa ganha.
 #[must_use]
 pub fn sugerir_cat(d: &crate::entidades::Dados, desc: &str) -> Option<crate::id::Id> {
@@ -65,7 +100,9 @@ pub fn sugerir_cat(d: &crate::entidades::Dados, desc: &str) -> Option<crate::id:
     let mut achadas: Vec<&crate::entidades::RegraCategoria> = d
         .regras
         .iter()
-        .filter(|r| d.cats.iter().any(|c| c.id == r.cat_id) && (k.contains(&r.chave) || r.chave.contains(&k)))
+        .filter(|r| {
+            d.cats.iter().any(|c| c.id == r.cat_id) && (tem_palavras(&k, &r.chave) || tem_palavras(&r.chave, &k))
+        })
         .collect();
     achadas.sort_by_key(|r| std::cmp::Reverse(tamanho_js(&r.chave))); // estável, como o sort do JS
     achadas.first().map(|r| r.cat_id.clone())
@@ -124,5 +161,20 @@ mod testes {
             assert_eq!(chave_desc(&d), v.as_str().unwrap(), "{d:?}");
         }
         assert_eq!(sem_acento("  Água São João  "), "agua sao joao");
+    }
+}
+
+#[cfg(test)]
+mod testes_palavras {
+    use super::tem_palavras;
+
+    #[test]
+    fn so_palavra_inteira_e_que_diga_algo() {
+        assert!(tem_palavras("conta de luz", "luz") && tem_palavras("pix enel", "enel") && tem_palavras("pix", "pix"));
+        assert!(!tem_palavras("luzia manicure", "luz"));
+        assert!(
+            !tem_palavras("pix joao da silva", "pix")
+                && !tem_palavras("pagamento de boleto agua", "pagamento de boleto")
+        );
     }
 }

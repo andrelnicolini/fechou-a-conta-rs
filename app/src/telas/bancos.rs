@@ -1,44 +1,32 @@
-//! Tela "Bancos" (`renderBancos`, `renderFavs`): contas bancárias com o saldo calculado, o saldo que o banco mostra
-//! e o rendimento a lançar, e as contas de quem eu pago (`favs`).
+//! Tela "Meus bancos" (`renderBancos`): um cartão por conta, com o saldo no mês do topo, o que entrou e saiu e, embaixo,
+//! as aplicações, os cartões e as chaves PIX dela. Aqui também ficam as regras do cadastro de contas e fornecedores.
 
 use chrono::{Datelike, NaiveDate};
-use fc_core::data::data_br;
+use fc_core::data::{AnoMes, data_br};
 use fc_core::dinheiro::Centavos;
-use fc_core::entidades::{Banco, Dados, Extras, Favorecido, Fonte, Recebimento, SaldoEm};
+use fc_core::entidades::{Banco, ChavePix, Dados, Extras, Favorecido, Fonte, Recebimento, SaldoEm};
 use fc_core::id::Id;
-use fc_core::regras::conciliacao::saldo_banco;
+use fc_core::regras::analises::bancos_ativos;
+use fc_core::regras::cartao::{totais, venc_fatura};
+use fc_core::regras::categorizacao::sem_acento;
+use fc_core::regras::conciliacao::saldo_esperado;
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{self, com, cor_hex, gravar, imagem, logo_banco, modelo, selo};
+use super::comum::{com, gravar, modelo, selo};
 use super::contas::ler_data;
-use super::entradas::cores;
 use crate::estado::{AppEstado, Estado};
-use crate::{Amostra, Bc, LinhaBanco, Principal, Resumo, servicos};
+use crate::{Bc, CardBanco, LinhaDaConta, Principal, Resumo, servicos};
 
 /// Fonte de entrada dos rendimentos lançados por aqui (`ORIGEM_REND`).
 pub const ORIGEM_REND: &str = "Rendimentos";
-pub const TIPOS: [&str; 4] = ["Corrente", "Poupança", "Pagamento", "Salário"];
+pub const TIPOS: [&str; 5] = ["Corrente", "Poupança", "Pagamento", "Salário", "Vale-refeição"];
 
-/// `rendLancados`: rendimentos recebidos nesta conta desde o dia do saldo inicial.
+/// `rendPendente`: o saldo que o banco mostra menos o que os lançamentos do app explicam no mesmo dia (zero sem o saldo
+/// do banco).
 #[must_use]
-pub fn rend_lancados(d: &Dados, b: &Banco) -> Centavos {
-    d.receb
-        .iter()
-        .filter(|r| {
-            r.origem.as_deref() == Some(ORIGEM_REND)
-                && r.banco_id.as_ref() == Some(&b.id)
-                && r.recebido
-                && b.data_saldo.is_none_or(|ds| r.data >= ds)
-        })
-        .map(|r| r.valor)
-        .sum()
-}
-
-/// `rendPendente`: o saldo que o banco mostra menos o calculado no mesmo dia (zero sem o saldo do banco).
-#[must_use]
-pub fn rend_pendente(d: &Dados, b: &Banco) -> Centavos {
-    b.saldo_real.as_ref().map_or_default(|s| s.valor - saldo_banco(d, b, Some(s.data)))
+pub fn rend_pendente(d: &Dados, b: &Banco, hoje: NaiveDate) -> Centavos {
+    b.saldo_real.as_ref().map_or_default(|s| s.valor - saldo_esperado(d, b, s.data, hoje))
 }
 
 fn primeiro_do_mes(hoje: NaiveDate) -> NaiveDate {
@@ -130,9 +118,9 @@ pub fn mudar(d: &mut Dados, id: &Id, campo: &str, texto: &str, hoje: NaiveDate) 
 }
 
 /// `lancarRend`: a diferença entre o saldo do banco e o calculado vira uma entrada "Rendimentos" recebida.
-pub fn lancar_rend(d: &mut Dados, id: &Id, mut novo_id: impl FnMut() -> Id) -> Option<String> {
+pub fn lancar_rend(d: &mut Dados, id: &Id, hoje: NaiveDate, mut novo_id: impl FnMut() -> Id) -> Option<String> {
     let b = d.bancos.iter().find(|b| b.id == *id)?;
-    let v = rend_pendente(d, b);
+    let v = rend_pendente(d, b, hoje);
     let data = b.saldo_real.as_ref()?.data;
     if v.0 <= 0 {
         return None;
@@ -174,9 +162,10 @@ pub fn impedimento(d: &Dados, id: &Id) -> Option<String> {
     let usos = d.contas.iter().filter(|c| meu(&c.banco_id)).count()
         + d.receb.iter().filter(|r| meu(&r.banco_id)).count()
         + d.aplic.iter().filter(|a| meu(&a.banco_id)).count()
-        + d.extrato.iter().filter(|l| meu(&l.banco_id)).count();
+        + d.extrato.iter().filter(|l| meu(&l.banco_id)).count()
+        + d.cartoes.iter().filter(|c| meu(&c.banco_id)).count();
     (usos > 0).then(|| {
-        format!("Esta conta bancária está ligada a {usos} registro(s). Exclua ou altere esses registros antes.")
+        format!("Esta conta bancária está ligada a {usos} registro(s): contas, entradas, extrato, aplicações ou cartões. Para não perder o histórico, marque a conta como encerrada em vez de excluir.")
     })
 }
 
@@ -185,6 +174,20 @@ pub fn excluir(d: &mut Dados, id: &Id) {
     for p in &mut d.pix {
         if p.extras.get("bancoId").and_then(Value::as_str) == Some(id.as_str()) {
             p.extras.remove("bancoId");
+        }
+    }
+    // nada continua apontando para uma conta que não existe
+    d.saldos.retain(|s| s.referencia != *id);
+    let x = &mut d.cfg.extras;
+    if x.get("bancoPadrao").and_then(Value::as_str) == Some(id.as_str()) {
+        x.remove("bancoPadrao");
+    }
+    if let Some(m) = x.get_mut("bancoCat").and_then(Value::as_object_mut) {
+        m.retain(|_, b| b.as_str() != Some(id.as_str()));
+    }
+    for f in x.get_mut("favLanc").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+        if f.get("bancoId").and_then(Value::as_str) == Some(id.as_str()) {
+            f.remove("bancoId");
         }
     }
     d.bancos.retain(|b| b.id != *id);
@@ -242,6 +245,86 @@ fn agconta(ag: Option<&str>, conta: Option<&str>) -> Option<String> {
     (ag.is_some() || conta.is_some()).then(|| format!("{} / {}", ag.unwrap_or(""), conta.unwrap_or("")))
 }
 
+/// O último dia que conta na tela: hoje ou, num mês que já passou, o fim dele.
+pub(super) fn ate_quando(m: AnoMes, hoje: NaiveDate) -> NaiveDate {
+    super::saldos::ultimo_dia(m).min(hoje)
+}
+
+/// Se a chave PIX é desta conta: a chave guarda só o nome do banco, escrito à mão.
+fn do_banco(p: &ChavePix, b: &Banco) -> bool {
+    let (x, y) = (sem_acento(p.banco.as_deref().unwrap_or("").trim()), sem_acento(&b.nome));
+    !x.is_empty() && (x == y || y.starts_with(&format!("{x} ")) || x.starts_with(&format!("{y} ")))
+}
+
+/// As linhas de baixo do cartão: aplicações, faturas dos cartões e chaves PIX da conta. `None` = o que não está ligado a
+/// conta nenhuma.
+fn da_conta(d: &Dados, b: Option<&Banco>, m: AnoMes, hoje: NaiveDate) -> Vec<LinhaDaConta> {
+    let e_dela = |id: Option<&Id>| match b {
+        Some(b) => id == Some(&b.id),
+        None => id.is_none_or(|id| !d.bancos.iter().any(|b| b.id == *id)),
+    };
+    let ate = ate_quando(m, hoje);
+    let aplic = d.aplic.iter().filter(|a| e_dela(a.banco_id.as_ref())).map(|a| LinhaDaConta {
+        tela: "aplic".into(),
+        texto: format!("📈 {}", a.nome).into(),
+        detalhe: SharedString::new(),
+        valor: super::aplic::saldo_em(a, ate).to_string().into(),
+    });
+    let faturas = totais(d);
+    let cartoes = d.cartoes.iter().filter(|c| e_dela(c.banco_id.as_ref())).map(|c| LinhaDaConta {
+        tela: "cartoes".into(),
+        texto: format!("💳 {}", c.nome).into(),
+        detalhe: format!("fatura vence {}", data_br(venc_fatura(c, m), "%d/%m/%Y")).into(),
+        valor: faturas
+            .iter()
+            .find(|((id, ym), _)| *id == c.id && *ym == m)
+            .map_or(Centavos::ZERO, |x| x.1)
+            .to_string()
+            .into(),
+    });
+    let minhas = d.pix.iter().filter(|p| p.dono.as_deref() == Some("minha"));
+    let pix =
+        minhas.filter(|p| b.map_or_else(|| !d.bancos.iter().any(|b| do_banco(p, b)), |b| do_banco(p, b))).map(|p| {
+            LinhaDaConta {
+                tela: "pix".into(),
+                texto: format!("⚡ {}", p.chave).into(),
+                detalhe: p.tipo.as_deref().unwrap_or("").into(),
+                valor: SharedString::new(),
+            }
+        });
+    aplic.chain(cartoes).chain(pix).collect()
+}
+
+fn cartao(d: &Dados, b: &Banco, m: AnoMes, hoje: NaiveDate) -> CardBanco {
+    let (fundo, letra, inicial) = selo(&b.nome, b.cor.as_deref());
+    // a mesma conta da tela de extratos: os dois sempre batem
+    let (_, linhas, saldo) = super::extratos::do_mes(d, b, m, hoje);
+    let soma = |sinal: i64| -> Centavos {
+        linhas.iter().filter(|l| l.de.is_some() && l.valor.0 * sinal > 0).map(|l| l.valor).sum()
+    };
+    let ate = ate_quando(m, hoje);
+    let guardado: Centavos =
+        d.aplic.iter().filter(|a| a.banco_id.as_ref() == Some(&b.id)).map(|a| super::aplic::saldo_em(a, ate)).sum();
+    let pend = rend_pendente(d, b, hoje);
+    let sub = [b.tipo.clone(), agconta(b.agencia.as_deref(), b.conta.as_deref())];
+    CardBanco {
+        id: b.id.as_str().into(),
+        nome: b.nome.as_str().into(),
+        selo_fundo: fundo,
+        selo_letra: letra,
+        selo: inicial.into(),
+        sub: sub.into_iter().flatten().collect::<Vec<_>>().join(" · ").into(),
+        saldo: saldo.to_string().into(),
+        negativo: saldo.0 < 0,
+        entrou: soma(1).to_string().into(),
+        saiu: soma(-1).to_string().into(),
+        total: if guardado.0 == 0 { String::new() } else { (saldo + guardado).to_string() }.into(),
+        para_confirmar: i32::try_from(linhas.iter().filter(|l| l.de.is_none()).count()).unwrap_or(0),
+        rendimento: if pend.0 > 0 { pend.to_string() } else { String::new() }.into(),
+        linhas: modelo(da_conta(d, Some(b), m, hoje)),
+    }
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let bc = ui.global::<Bc>();
@@ -249,86 +332,33 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         bc.set_dia(data_br(primeiro_do_mes(e.hoje), "%d/%m/%Y").into());
         bc.set_inicial("0,00".into());
     }
-    let total: Centavos = d.bancos.iter().map(|b| saldo_banco(d, b, None)).sum();
-    let lancados: Centavos = d.bancos.iter().map(|b| rend_lancados(d, b)).sum();
-    let a_lancar: Centavos = d.bancos.iter().map(|b| rend_pendente(d, b).max(Centavos(0))).sum();
-    let sem_dia = d.bancos.iter().filter(|b| b.data_saldo.is_none()).count();
-    let mut cards = Vec::new();
-    if !d.bancos.is_empty() {
-        cards.push(Resumo {
-            rotulo: "Saldo nas contas".into(),
-            valor: total.to_string().into(),
-            detalhe: format!("{} conta(s)", d.bancos.len()).into(),
-            dinheiro: true,
-            ..Resumo::default()
-        });
-        cards.push(Resumo {
-            rotulo: "Rendimentos lançados".into(),
-            valor: lancados.to_string().into(),
-            detalhe: if a_lancar.0 > 0 { format!("{a_lancar} a lançar") } else { "tudo lançado".into() }.into(),
-            dinheiro: true,
-            ..Resumo::default()
-        });
-        if sem_dia > 0 {
-            cards.push(Resumo {
-                rotulo: "⚠️ Falta o dia do saldo inicial".into(),
-                valor: format!("{sem_dia} conta(s)").into(),
-                detalhe: "preencha a coluna “No dia”".into(),
-                dinheiro: false,
-                ..Resumo::default()
-            });
-        }
-    }
-    bc.set_cards(modelo(cards));
-    bc.set_cores(modelo(cores().into_iter().map(|h| Amostra { hex: h.into(), cor: cor_hex(Some(h)) }).collect()));
-    bc.set_linhas(modelo(
-        d.bancos
-            .iter()
-            .map(|b| {
-                let (fundo, letra, sigla) = selo(&b.nome, b.cor.as_deref());
-                let s = saldo_banco(d, b, None);
-                let pend = rend_pendente(d, b);
-                LinhaBanco {
-                    id: b.id.as_str().into(),
-                    nome: b.nome.as_str().into(),
-                    selo_fundo: fundo,
-                    selo_letra: letra,
-                    selo: sigla.into(),
-                    logo: imagem(logo_banco(&b.nome)),
-                    hex: b.cor.as_deref().unwrap_or("").into(),
-                    tipo: b.tipo.as_deref().unwrap_or("—").into(),
-                    agconta: agconta(b.agencia.as_deref(), b.conta.as_deref()).unwrap_or_else(|| "—".into()).into(),
-                    inicial: b.saldo_inicial.numero().into(),
-                    dia: b.data_saldo.map_or_default(|d| data_br(d, "%d/%m/%Y")).into(),
-                    calculado: s.to_string().into(),
-                    negativo: s.0 < 0,
-                    real: b.saldo_real.as_ref().map_or_default(|r| r.valor.numero()).into(),
-                    real_em: b
-                        .saldo_real
-                        .as_ref()
-                        .map_or_default(|r| format!("em {}", data_br(r.data, "%d/%m/%Y")))
-                        .into(),
-                    pend: match (&b.saldo_real, pend.0) {
-                        (None, _) => "—".into(),
-                        (Some(_), 0) => "✅ em dia".into(),
-                        _ => pend.to_string().into(),
-                    },
-                    pend_sinal: if b.saldo_real.is_none() { 0 } else { i32::from(pend.0 > 0) - i32::from(pend.0 < 0) },
-                    lancados: rend_lancados(d, b).to_string().into(),
-                }
-            })
-            .collect(),
-    ));
-    bc.set_largo_nome(comum::maior_palavra(d.bancos.iter().map(|b| b.nome.as_str())));
-    let ags: Vec<String> = d.bancos.iter().filter_map(|b| agconta(b.agencia.as_deref(), b.conta.as_deref())).collect();
-    bc.set_largo_agconta(comum::maior_palavra(ags.iter().map(String::as_str)));
+    let ate = ate_quando(e.mes, e.hoje);
+    let contas: Centavos = bancos_ativos(d).map(|b| super::extratos::do_mes(d, b, e.mes, e.hoje).2).sum();
+    let guardado: Centavos = d.aplic.iter().map(|a| super::aplic::saldo_em(a, ate)).sum();
+    let faturas: Centavos = totais(d).iter().filter(|((_, ym), _)| *ym == e.mes).map(|x| x.1).sum();
+    let r = |rotulo: &str, valor: Centavos, detalhe: String| Resumo {
+        rotulo: rotulo.into(),
+        valor: valor.to_string().into(),
+        detalhe: detalhe.into(),
+        dinheiro: true,
+        ..Resumo::default()
+    };
+    let em = format!("em {}", data_br(ate, "%d/%m/%Y"));
+    bc.set_cards(modelo(vec![
+        r("Nas contas", contas, em.clone()),
+        r("Em aplicações", guardado, em.clone()),
+        r("Contas + aplicações", contas + guardado, em),
+        r("Faturas dos cartões", faturas, format!("de {}", e.rotulo_mes())),
+    ]));
+    bc.set_bancos(modelo(bancos_ativos(d).map(|b| cartao(d, b, e.mes, e.hoje)).collect()));
+    bc.set_soltos(modelo(da_conta(d, None, e.mes, e.hoje)));
 }
 
 fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
     let bc = ui.global::<Bc>();
     let f = NovoBanco {
         nome: bc.get_nome().into(),
-        tipo: TIPOS[usize::try_from(bc.get_tipo()).unwrap_or(0).min(3)].into(),
+        tipo: TIPOS[usize::try_from(bc.get_tipo()).unwrap_or(0).min(4)].into(),
         agencia: bc.get_agencia().into(),
         conta: bc.get_conta().into(),
         inicial: bc.get_inicial().into(),
@@ -354,7 +384,7 @@ fn ao_adicionar_fav(ui: &Principal, e: &mut AppEstado) {
         nome: bc.get_f_nome().into(),
         doc: bc.get_f_doc().into(),
         banco: bc.get_f_banco().into(),
-        tipo: TIPOS[usize::try_from(bc.get_f_tipo()).unwrap_or(0).min(3)].into(),
+        tipo: TIPOS[usize::try_from(bc.get_f_tipo()).unwrap_or(0).min(4)].into(),
         agencia: bc.get_f_agencia().into(),
         conta: bc.get_f_conta().into(),
     };
@@ -377,25 +407,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     bc.on_adicionar(com(ui, estado, ao_adicionar));
     bc.on_adicionar_fav(com(ui, estado, ao_adicionar_fav));
     let (fraca, est) = (ui.as_weak(), estado.clone());
-    bc.on_mudar(move |id, campo, texto| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        let hoje = e.hoje;
-        let id = Id(id.to_string());
-        match mudar(&mut e.dados, &id, &campo, &texto, hoje) {
-            Ok(true) => {
-                let nome = e.dados.bancos.iter().find(|b| b.id == id).map_or_default(|b| b.nome.clone());
-                servicos::avisar(&ui, &format!("🏦 {nome} atualizado"));
-                gravar(&ui, &mut e);
-            }
-            Ok(false) => mostrar(&ui, &e),
-            Err(erro) => {
-                servicos::avisar(&ui, &format!("⚠️ {erro}"));
-                mostrar(&ui, &e);
-            }
-        }
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
     bc.on_cor(move |id, hex| {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
@@ -406,11 +417,18 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             gravar(&ui, &mut e);
         }
     });
+    let fraca = ui.as_weak();
+    bc.on_extrato(move |id| {
+        if let Some(ui) = fraca.upgrade() {
+            super::extratos::abrir(&ui, &id);
+        }
+    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     bc.on_lancar(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
-        if let Some(aviso) = lancar_rend(&mut e.dados, &Id(id.to_string()), crate::acesso::novo_id) {
+        let hoje = e.hoje;
+        if let Some(aviso) = lancar_rend(&mut e.dados, &Id(id.to_string()), hoje, crate::acesso::novo_id) {
             servicos::avisar(&ui, &aviso);
             gravar(&ui, &mut e);
         }
@@ -424,7 +442,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             return;
         }
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Excluir esta conta bancária?", move || {
+        super::comum::confirmar_exclusao(&ui, "Excluir esta conta bancária?", move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             excluir(&mut e.dados, &id);
@@ -442,7 +460,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             if n > 0 { format!("Excluir {} e suas {n} chave(s) PIX?", f.nome) } else { format!("Excluir {}?", f.nome) };
         drop(e);
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, &pergunta, move || {
+        super::comum::confirmar_exclusao(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             e.dados.pix.retain(|p| p.fav_id.as_ref() != Some(&id));
@@ -474,22 +492,22 @@ mod tests {
         assert!(adicionar(&mut dados, &NovoBanco { dia: "32/12".into(), ..f.clone() }, Id("x".into())).is_err());
         let b = Id("b".into());
         let hoje = d("2026-12-20");
-        assert_eq!(rend_pendente(&dados, &dados.bancos[0]), Centavos(0), "sem o saldo do banco");
+        assert_eq!(rend_pendente(&dados, &dados.bancos[0], hoje), Centavos(0), "sem o saldo do banco");
         assert!(mudar(&mut dados, &b, "real", "1.012,34", hoje).unwrap());
-        assert_eq!(rend_pendente(&dados, &dados.bancos[0]), Centavos(1_234));
+        assert_eq!(rend_pendente(&dados, &dados.bancos[0], hoje), Centavos(1_234));
         let mut n = 0;
-        let aviso = lancar_rend(&mut dados, &b, || {
+        let aviso = lancar_rend(&mut dados, &b, hoje, || {
             n += 1;
             Id(format!("n{n}"))
         })
         .unwrap();
         assert_eq!(aviso, "📈 Rendimento de R$\u{a0}12,34 lançado em Nubank");
         assert_eq!(dados.plats[0].nome, ORIGEM_REND, "a fonte Rendimentos é criada");
-        assert_eq!(rend_pendente(&dados, &dados.bancos[0]), Centavos(0), "lançado: em dia");
-        assert_eq!(rend_lancados(&dados, &dados.bancos[0]), Centavos(1_234));
+        assert_eq!(rend_pendente(&dados, &dados.bancos[0], hoje), Centavos(0), "lançado: em dia");
+        assert_eq!(dados.receb.last().unwrap().valor, Centavos(1_234));
         assert_eq!(
             impedimento(&dados, &b).unwrap(),
-            "Esta conta bancária está ligada a 1 registro(s). Exclua ou altere esses registros antes."
+            "Esta conta bancária está ligada a 1 registro(s): contas, entradas, extrato, aplicações ou cartões. Para não perder o histórico, marque a conta como encerrada em vez de excluir."
         );
         assert!(mudar(&mut dados, &b, "real", "", hoje).unwrap(), "apagar o saldo do banco");
         assert!(mudar(&mut dados, &b, "dia", "abc", hoje).is_err());
@@ -505,5 +523,36 @@ mod tests {
         assert_eq!(adicionar_fav(&mut dados, &f, Id("f".into())).unwrap(), "👥 João Pintor cadastrado");
         assert_eq!(fmt_doc(dados.favs[0].doc.as_deref().unwrap()), "123.456.789-09");
         assert_eq!(fmt_doc("12345678000199"), "12.345.678/0001-99");
+    }
+
+    #[test]
+    fn cartao_do_banco_junta_tudo_e_segue_o_mes() {
+        let d = Dados {
+            bancos: serde_json::from_value(serde_json::json!([
+                { "id": "b", "nome": "Nubank", "saldoInicial": 100_000, "dataSaldo": "2026-11-01" }
+            ]))
+            .unwrap(),
+            aplic: serde_json::from_value(serde_json::json!([
+                { "id": "a", "nome": "Viagem", "bancoId": "b", "movs": [{ "data": "2026-12-05", "valor": 20_000 }] },
+                { "id": "s", "nome": "Tesouro", "movs": [] }
+            ]))
+            .unwrap(),
+            pix: serde_json::from_value(serde_json::json!([
+                { "id": "p", "dono": "minha", "tipo": "E-mail", "chave": "eu@exemplo.com", "banco": "nubank" }
+            ]))
+            .unwrap(),
+            ..Dados::default()
+        };
+        let hoje = self::d("2026-12-20");
+        let dez = cartao(&d, &d.bancos[0], AnoMes::new(2026, 12), hoje);
+        assert_eq!((dez.saldo.as_str(), dez.total.as_str()), ("R$\u{a0}800,00", "R$\u{a0}1.000,00"));
+        assert_eq!(da_conta(&d, Some(&d.bancos[0]), AnoMes::new(2026, 12), hoje).len(), 2, "aplicação e chave PIX");
+        assert_eq!(da_conta(&d, None, AnoMes::new(2026, 12), hoje).len(), 1, "a aplicação sem conta não some");
+        let nov = cartao(&d, &d.bancos[0], AnoMes::new(2026, 11), hoje);
+        assert_eq!(
+            (nov.saldo.as_str(), nov.total.as_str()),
+            ("R$\u{a0}1.000,00", ""),
+            "novembro ainda não tinha guardado"
+        );
     }
 }

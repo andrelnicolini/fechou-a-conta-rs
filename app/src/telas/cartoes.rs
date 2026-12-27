@@ -6,11 +6,13 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Cartao, Compra, Dados, Extras};
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
-use fc_core::regras::cartao::{fatura_de, limite_usado, parcelas, sincronizar_faturas, venc_fatura};
+use fc_core::regras::cartao::{
+    fatura_inicial, fatura_paga, limite_usado, parcelas, sincronizar_faturas, totais, venc_fatura,
+};
 use fc_core::regras::categorizacao::aprender;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{self, BANDEIRAS, com, cor, cor_conhecida, gravar, imagem, logo_banco, modelo, opcoes, rotulo_cat};
+use super::comum::{self, BANDEIRAS, com, com_id, conhecido, cor, gravar, modelo, opcoes, rotulo_cat, selo};
 use super::contas::{cats_em_ordem, ler_data};
 use crate::estado::{AppEstado, Estado};
 use crate::{CartaoDes, Cc, LinhaCompra, Principal, servicos};
@@ -19,19 +21,13 @@ fn nome_mes(m: AnoMes) -> String {
     format!("{} de {}", MESES_LONGOS[m.mes as usize - 1], m.ano)
 }
 
-/// `corCartao`: banco conhecido pelo nome do cartão usa a cor dele (ou a escolhida para o banco que paga);
-/// senão a cor do banco que paga, ou cinza.
+/// `corCartao`: o ícone do banco conhecido pelo nome do cartão; senão, o do banco que paga a fatura. A cor escolhida
+/// para o banco que paga vale por cima.
 #[must_use]
-pub fn cor_cartao(d: &Dados, c: &Cartao) -> u32 {
+pub fn selo_cartao(d: &Dados, c: &Cartao) -> (Color, Color, String) {
     let b = c.banco_id.as_ref().and_then(|id| d.bancos.iter().find(|b| b.id == *id));
-    let escolhida = b.and_then(|b| b.cor.as_deref()).and_then(crate::tema::hex);
-    escolhida.or_else(|| cor_conhecida(&c.nome)).or_else(|| b.and_then(|b| cor_conhecida(&b.nome))).unwrap_or(0x64_748b)
-}
-
-/// O logo do banco pelo nome do cartão; senão, pelo do banco que paga a fatura.
-pub fn logo_cartao(d: &Dados, c: &Cartao) -> Option<&'static [u8]> {
-    let b = c.banco_id.as_ref().and_then(|id| d.bancos.iter().find(|b| b.id == *id));
-    logo_banco(&c.nome).or_else(|| b.and_then(|b| logo_banco(&b.nome)))
+    let nome = b.filter(|_| conhecido(&c.nome).is_none()).map_or(&c.nome, |b| &b.nome);
+    selo(nome, b.and_then(|b| b.cor.as_deref()))
 }
 
 /// Posição em `BANDEIRAS` da bandeira escolhida para o cartão.
@@ -46,12 +42,6 @@ pub fn por_bandeira(c: &mut Cartao, qual: Option<usize>) {
         Some(b) => c.extras.insert("bandeira".into(), b.0.into()),
         None => c.extras.remove("bandeira"),
     };
-}
-
-/// O fim do degradê do cartão: a cor com 55% dela e o resto de preto (`color-mix` do original).
-fn escura(rgb: u32) -> Color {
-    let c = |desloc: u32| u8::try_from((rgb >> desloc & 0xff) * 55 / 100).unwrap_or(0);
-    Color::from_rgb_u8(c(16), c(8), c(0))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -120,7 +110,7 @@ pub fn mexe_em_fatura_paga(d: &Dados, id: &Id, t: &str) -> bool {
     let (Some(fecha), Some(c)) = (ler_dia(t), d.cartoes.iter().find(|c| c.id == *id)) else { return false };
     let novo = Cartao { fecha, ..c.clone() };
     d.contas.iter().any(|f| f.paga && f.cartao_id.as_ref() == Some(id))
-        && d.compras.iter().any(|cp| cp.cartao_id == *id && fatura_de(c, cp.data) != fatura_de(&novo, cp.data))
+        && d.compras.iter().any(|cp| cp.cartao_id == *id && fatura_inicial(c, cp) != fatura_inicial(&novo, cp))
 }
 
 /// Troca a conta que paga a fatura; as faturas em aberto que saíam da antiga acompanham.
@@ -144,14 +134,16 @@ pub struct NovaCompra {
     pub valor: String,
     pub data: String,
     pub parcelas: String,
+    /// Dinheiro de volta: entra na fatura com sinal de menos.
+    pub estorno: bool,
 }
 
-/// `aoEnviar("fCompra")`: lança, atualiza as faturas e devolve a fatura em que a compra caiu.
+/// `aoEnviar("fCompra")`: confere o que foi escrito. `antes` é a compra que está sendo editada.
 ///
 /// # Errors
-/// Sem cartão, sem descrição, valor ou data ilegíveis.
-pub fn adicionar_compra(d: &mut Dados, f: &NovaCompra, mut novo_id: impl FnMut() -> Id) -> Result<AnoMes, String> {
-    let Some(c) = f.cartao_id.as_ref().and_then(|id| d.cartoes.iter().find(|c| c.id == *id)).cloned() else {
+/// Sem cartão, sem descrição, ou valor, data ou parcelas que não dá para ler.
+pub fn ler_compra(d: &Dados, f: &NovaCompra, antes: Option<&Compra>, novo: Id) -> Result<Compra, String> {
+    let Some(cartao) = f.cartao_id.clone().filter(|id| d.cartoes.iter().any(|c| c.id == *id)) else {
         return Err("Cadastre um cartão primeiro (em Cadastros › Cartões).".into());
     };
     let desc = f.desc.trim();
@@ -160,22 +152,59 @@ pub fn adicionar_compra(d: &mut Dados, f: &NovaCompra, mut novo_id: impl FnMut()
     }
     let valor = Centavos::ler(&f.valor).filter(|v| v.0 > 0).ok_or("Informe o valor da compra.")?;
     let data = ler_data(&f.data).ok_or("Escreva a data da compra no formato dd/mm/aaaa.")?;
-    let parcelas = f.parcelas.trim().parse::<u32>().unwrap_or(1).clamp(1, 48);
-    d.compras.push(Compra {
-        id: novo_id(),
-        cartao_id: c.id.clone(),
+    let parcelas = match f.parcelas.trim() {
+        _ if f.estorno => 1,
+        "" => 1,
+        t => t.parse().ok().filter(|n| (1..=99).contains(n)).ok_or("Escreva as parcelas: de 1 a 99.")?,
+    };
+    let mut extras = antes.map_or_else(Extras::default, |a| a.extras.clone());
+    if antes.is_some_and(|a| a.data != data || a.cartao_id != cartao) {
+        // a fatura volta a ser a da data
+        extras.remove("fatura");
+    }
+    Ok(Compra {
+        id: antes.map_or(novo, |a| a.id.clone()),
+        cartao_id: cartao,
         desc: desc.to_owned(),
         cat_id: f.cat_id.clone(),
-        valor,
+        valor: if f.estorno { -valor } else { valor },
         data,
         parcelas,
-        extras: Extras::default(),
-    });
-    if let Some(cat) = &f.cat_id {
-        aprender(d, desc, cat);
+        extras,
+    })
+}
+
+/// A primeira fatura já paga em que a compra cairia. `None`: nenhuma, ou a edição não mudou o valor nem as faturas.
+#[must_use]
+pub fn cai_em_paga(d: &Dados, cp: &Compra, antes: Option<&Compra>) -> Option<AnoMes> {
+    let ps = parcelas(cp, &d.cartoes);
+    if antes.is_some_and(|a| a.cartao_id == cp.cartao_id && parcelas(a, &d.cartoes) == ps) {
+        return None;
+    }
+    ps.into_iter().map(|p| p.ym).find(|m| fatura_paga(d, &cp.cartao_id, *m))
+}
+
+/// A primeira fatura do cartão ainda não paga, a partir desta.
+fn proxima_aberta(d: &Dados, cartao: &Id, mut m: AnoMes) -> AnoMes {
+    while fatura_paga(d, cartao, m) {
+        m = m.somar(1);
+    }
+    m
+}
+
+/// Guarda a compra, nova ou editada, e atualiza as faturas. Devolve a fatura em que ela começa.
+pub fn guardar_compra(d: &mut Dados, cp: Compra, mut novo_id: impl FnMut() -> Id) -> AnoMes {
+    if let Some(cat) = cp.cat_id.clone().filter(|_| cp.valor.0 > 0) {
+        aprender(d, &cp.desc, &cat);
+    }
+    let cartao = d.cartoes.iter().find(|c| c.id == cp.cartao_id);
+    let fatura = cartao.map_or_else(|| AnoMes::de(cp.data), |c| fatura_inicial(c, &cp));
+    match d.compras.iter_mut().find(|x| x.id == cp.id) {
+        Some(x) => *x = cp,
+        None => d.compras.push(cp),
     }
     sincronizar_faturas(d, &mut novo_id);
-    Ok(fatura_de(&c, data))
+    fatura
 }
 
 /// `excluirCartao` antes da confirmação.
@@ -197,20 +226,33 @@ fn cartoes_ids(d: &Dados) -> Vec<Id> {
 
 /// `cartoesDesenhados`: um cartão por cartão, com a fatura do mês e o limite.
 fn desenhos(d: &Dados, m: AnoMes, do_mes: &[(&Compra, u32, Centavos)]) -> Vec<CartaoDes> {
-    let do_cartao = |id: &Id| do_mes.iter().filter(|(cp, ..)| cp.cartao_id == *id).map(|(.., v)| *v).sum::<Centavos>();
+    let faturas = totais(d);
+    let do_cartao = |id: &Id| {
+        // com o estorno que sobrou da fatura anterior, como na conta a pagar
+        faturas.iter().find(|((c, ym), _)| c == id && *ym == m).map_or_else(
+            || do_mes.iter().filter(|(cp, ..)| cp.cartao_id == *id).map(|(.., v)| *v).sum::<Centavos>(),
+            |x| x.1,
+        )
+    };
     d.cartoes
         .iter()
         .map(|c| {
-            let rgb = cor_cartao(d, c);
+            let (fundo, letra, inicial) = selo_cartao(d, c);
+            let marca = bandeira(c).map(|i| BANDEIRAS[i]);
             let usado = limite_usado(d, c);
             let pct = c.limite.map(|l| (usado.0.saturating_mul(100) / l.0.max(1)).clamp(0, 100));
             CartaoDes {
                 id: c.id.as_str().into(),
                 nome: c.nome.as_str().into(),
-                cor: cor(rgb),
-                escura: escura(rgb),
-                logo: imagem(logo_cartao(d, c)),
-                bandeira: imagem(bandeira(c).map(|i| BANDEIRAS[i].2)),
+                cor: fundo,
+                // o fim do degradê (`color-mix` do original)
+                escura: fundo.mix(&cor(0), if letra == cor(0xff_ffff) { 0.55 } else { 0.85 }),
+                tinta: letra,
+                inicial: inicial.into(),
+                // no cartão o ícone é branco, com a letra na cor do banco
+                cor_inicial: if letra == cor(0xff_ffff) { fundo } else { letra },
+                bandeira: marca.map_or_default(|b| b.1[..1].into()),
+                cor_bandeira: marca.map_or_default(|b| cor(b.2)),
                 rotulo: format!("Fatura de {}", MESES[m.mes as usize - 1]).into(),
                 valor: do_cartao(&c.id).to_string().into(),
                 venc: format!("vence {} · fecha dia {}", data_br(venc_fatura(c, m), "%d/%m/%Y"), c.fecha).into(),
@@ -272,6 +314,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     cat_cor,
                     parcela: if cp.parcelas > 1 { format!("{n}/{}", cp.parcelas) } else { "à vista".into() }.into(),
                     valor: v.to_string().into(),
+                    estorno: v.0 < 0,
                 }
             })
             .collect(),
@@ -295,31 +338,94 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cc.set_bancos_form(nomes(Some("— nenhuma —"), bancos_ativos(d).map(|b| b.nome.clone()).collect()));
 }
 
-fn ao_adicionar_compra(ui: &Principal, e: &mut AppEstado) {
+/// "Adicionar" ou "Salvar alteração" da compra. Se ela cairia numa fatura já paga, pergunta antes o que fazer.
+fn ao_salvar_compra(ui: &Principal, estado: &Estado) {
     let cc = ui.global::<Cc>();
+    let e = estado.borrow();
+    let d = &e.dados;
     let cat = usize::try_from(cc.get_cat()).unwrap_or(0);
     let f = NovaCompra {
-        cartao_id: cartoes_ids(&e.dados).get(usize::try_from(cc.get_cartao()).unwrap_or(0)).cloned(),
+        cartao_id: cartoes_ids(d).get(usize::try_from(cc.get_cartao()).unwrap_or(0)).cloned(),
         desc: cc.get_desc().into(),
-        cat_id: cat.checked_sub(1).and_then(|i| cats_em_ordem(&e.dados).into_iter().nth(i)).map(|(id, _)| id),
+        cat_id: cat.checked_sub(1).and_then(|i| cats_em_ordem(d).into_iter().nth(i)).map(|(id, _)| id),
         valor: cc.get_valor().into(),
         data: cc.get_data().into(),
         parcelas: cc.get_parcelas().into(),
+        estorno: cc.get_estorno(),
     };
-    match adicionar_compra(&mut e.dados, &f, crate::acesso::novo_id) {
-        Ok(fatura) => {
-            // continua no mesmo cartão e na mesma data; mostra o mês da fatura em que a compra caiu
-            cc.set_desc(SharedString::new());
-            cc.set_valor(SharedString::new());
-            cc.set_parcelas("1".into());
-            cc.set_cat(0);
-            e.mes = fatura;
-            servicos::fechar_form(ui);
-            servicos::avisar(ui, &format!("💳 Compra lançada na fatura de {}", nome_mes(fatura)));
-            gravar(ui, e);
-        }
-        Err(erro) => servicos::erro_form(ui, &erro),
-    }
+    let antes = d.compras.iter().find(|cp| cp.id.as_str() == cc.get_editando().as_str());
+    let mut cp = match ler_compra(d, &f, antes, crate::acesso::novo_id()) {
+        Ok(cp) => cp,
+        Err(erro) => return servicos::erro_form(ui, &erro),
+    };
+    let paga = cai_em_paga(d, &cp, antes);
+    let prox = paga.map(|m| proxima_aberta(d, &cp.cartao_id, m));
+    drop(e);
+    let (Some(paga), Some(prox)) = (paga, prox) else { return terminar_compra(ui, estado, cp) };
+    let o_que = if cp.valor.0 < 0 { "Este estorno já estava descontado no" } else { "Esta compra já estava no" };
+    let pergunta = format!("A fatura de {} já está paga. {o_que} valor que você pagou?", nome_mes(paga));
+    let (fraca, est, como_esta) = (ui.as_weak(), estado.clone(), cp.clone());
+    cp.extras.insert("fatura".into(), prox.to_string().into());
+    let (fraca2, est2) = (fraca.clone(), est.clone());
+    servicos::escolher(
+        ui,
+        &pergunta,
+        ("Sim, já estava", move || {
+            if let Some(ui) = fraca.upgrade() {
+                terminar_compra(&ui, &est, como_esta);
+            }
+        }),
+        (&format!("Não: vai para a de {}", nome_mes(prox)), move || {
+            if let Some(ui) = fraca2.upgrade() {
+                terminar_compra(&ui, &est2, cp);
+            }
+        }),
+    );
+}
+
+fn terminar_compra(ui: &Principal, estado: &Estado, cp: Compra) {
+    let cc = ui.global::<Cc>();
+    let feito = match (cc.get_editando().is_empty(), cp.valor.0 < 0) {
+        (false, _) => "✏️ Compra atualizada: está",
+        (true, true) => "↩️ Estorno lançado",
+        (true, false) => "💳 Compra lançada",
+    };
+    let mut e = estado.borrow_mut();
+    let fatura = guardar_compra(&mut e.dados, cp, crate::acesso::novo_id);
+    // continua no mesmo cartão e na mesma data; mostra o mês da fatura em que a compra caiu
+    limpar_compra(&cc);
+    e.mes = fatura;
+    servicos::fechar_form(ui);
+    servicos::avisar(ui, &format!("{feito} na fatura de {}", nome_mes(fatura)));
+    gravar(ui, &mut e);
+}
+
+/// O formulário de compra em branco, menos o cartão e a data.
+pub fn limpar_compra(cc: &Cc) {
+    cc.set_desc(SharedString::new());
+    cc.set_valor(SharedString::new());
+    cc.set_parcelas("1".into());
+    cc.set_cat(0);
+    cc.set_editando(SharedString::new());
+    cc.set_estorno(false);
+}
+
+/// Abre o formulário com uma compra: para editar, ou para lançar o estorno dela.
+fn abrir_compra(ui: &Principal, e: &AppEstado, id: &Id, estornar: bool) {
+    let d = &e.dados;
+    let Some(cp) = d.compras.iter().find(|cp| cp.id == *id) else { return };
+    let pos = |p: Option<usize>| p.and_then(|i| i32::try_from(i).ok());
+    let cc = ui.global::<Cc>();
+    cc.set_cartao(pos(cartoes_ids(d).iter().position(|c| *c == cp.cartao_id)).unwrap_or(0));
+    let cat = cats_em_ordem(d).iter().position(|(c, _)| Some(c) == cp.cat_id.as_ref());
+    cc.set_cat(pos(cat).map_or(0, |i| i + 1));
+    cc.set_desc(if estornar { format!("Estorno · {}", cp.desc) } else { cp.desc.clone() }.into());
+    cc.set_valor(cp.valor.abs().numero().into());
+    cc.set_data(data_br(if estornar { e.hoje } else { cp.data }, "%d/%m/%Y").into());
+    cc.set_parcelas(if estornar { 1 } else { cp.parcelas }.to_string().into());
+    cc.set_estorno(estornar || cp.valor.0 < 0);
+    cc.set_editando(if estornar { SharedString::new() } else { id.as_str().into() });
+    ui.global::<crate::Form>().set_aberto("cartoes".into());
 }
 
 fn ao_adicionar_cartao(ui: &Principal, e: &mut AppEstado) {
@@ -350,7 +456,14 @@ fn ao_adicionar_cartao(ui: &Principal, e: &mut AppEstado) {
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let cc = ui.global::<Cc>();
-    cc.on_adicionar_compra(com(ui, estado, ao_adicionar_compra));
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    cc.on_salvar_compra(move || {
+        if let Some(ui) = fraca.upgrade() {
+            ao_salvar_compra(&ui, &est);
+        }
+    });
+    cc.on_editar_compra(com_id(ui, estado, |ui, e, id| abrir_compra(ui, e, &id, false)));
+    cc.on_estornar(com_id(ui, estado, |ui, e, id| abrir_compra(ui, e, &id, true)));
     cc.on_adicionar_cartao(com(ui, estado, ao_adicionar_cartao));
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cc.on_filtrar(move |id| {
@@ -370,7 +483,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             format!("Excluir a compra “{}” ({}{vezes})? Todas as parcelas saem das faturas.", cp.desc, cp.valor)
         };
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, &pergunta, move || {
+        super::comum::confirmar_exclusao(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             excluir_compra(&mut e.dados, &id, crate::acesso::novo_id);
@@ -386,7 +499,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             return;
         }
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Excluir este cartão?", move || {
+        super::comum::confirmar_exclusao(&ui, "Excluir este cartão?", move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             e.dados.cartoes.retain(|c| c.id != id);
@@ -430,10 +543,15 @@ mod tests {
             parcelas: "3".into(),
             ..NovaCompra::default()
         };
-        assert!(adicionar_compra(&mut dados, &sem, &mut ids).unwrap_err().starts_with("Cadastre um cartão"));
+        assert!(ler_compra(&dados, &sem, None, ids()).unwrap_err().starts_with("Cadastre um cartão"));
         let f = NovaCompra { cartao_id: Some(Id("c".into())), ..sem };
+        for n in ["0", "100", "x"] {
+            let f = NovaCompra { parcelas: n.into(), ..f.clone() };
+            assert!(ler_compra(&dados, &f, None, ids()).unwrap_err().starts_with("Escreva as parcelas"), "{n}");
+        }
         // dia 10 é depois do fechamento (5): cai na fatura de janeiro
-        assert_eq!(adicionar_compra(&mut dados, &f, &mut ids).unwrap(), AnoMes::new(2027, 1));
+        let cp = ler_compra(&dados, &f, None, ids()).unwrap();
+        assert_eq!(guardar_compra(&mut dados, cp, &mut ids), AnoMes::new(2027, 1));
         let faturas: Vec<&str> = dados.contas.iter().map(|c| c.desc.as_str()).collect();
         assert_eq!(faturas, ["💳 Fatura Nubank (jan/27)", "💳 Fatura Nubank (fev/27)", "💳 Fatura Nubank (mar/27)"]);
         assert_eq!(dados.contas[0].venc, d("2027-01-12"));
@@ -449,7 +567,56 @@ mod tests {
     }
 
     #[test]
-    fn bandeira_e_logo_do_cartao() {
+    fn compra_em_fatura_paga_edicao_e_estorno() {
+        let mut dados = Dados::default();
+        let nc = NovoCartao { nome: "Nubank".into(), fecha: "5".into(), vence: "12".into(), ..NovoCartao::default() };
+        adicionar_cartao(&mut dados, &nc, Id("c".into())).unwrap();
+        let mut n = 0;
+        let mut ids = || {
+            n += 1;
+            Id(format!("n{n}"))
+        };
+        let f = |valor: &str, data: &str| NovaCompra {
+            cartao_id: Some(Id("c".into())),
+            desc: "TV".into(),
+            valor: valor.into(),
+            data: data.into(),
+            ..NovaCompra::default()
+        };
+        let valores = |d: &Dados| d.contas.iter().map(|c| (c.fatura.unwrap().mes, c.valor.0)).collect::<Vec<_>>();
+        let cp = ler_compra(&dados, &f("100", "10/11/2026"), None, ids()).unwrap();
+        assert_eq!(cai_em_paga(&dados, &cp, None), None);
+        guardar_compra(&mut dados, cp, &mut ids);
+        dados.contas[0].paga = true;
+        // outra compra na fatura já paga: a pessoa diz que não estava no valor
+        let mut cp = ler_compra(&dados, &f("50", "12/11/2026"), None, ids()).unwrap();
+        let dez = AnoMes::new(2026, 12);
+        assert_eq!(cai_em_paga(&dados, &cp, None), Some(dez));
+        assert_eq!(proxima_aberta(&dados, &cp.cartao_id, dez), AnoMes::new(2027, 1));
+        cp.extras.insert("fatura".into(), "2027-01".into());
+        assert_eq!(guardar_compra(&mut dados, cp.clone(), &mut ids), AnoMes::new(2027, 1));
+        assert_eq!(valores(&dados), [(12, 10_000), (1, 5_000)], "a fatura paga não muda");
+        // mudar só a descrição não pergunta de novo; mudar a data volta à fatura dela
+        let igual = NovaCompra { desc: "TV nova".into(), ..f("50", "12/11/2026") };
+        let editada = ler_compra(&dados, &igual, Some(&cp), ids()).unwrap();
+        assert_eq!((cai_em_paga(&dados, &editada, Some(&cp)), &editada.id), (None, &cp.id));
+        let outra = ler_compra(&dados, &f("80", "10/12/2026"), Some(&cp), ids()).unwrap();
+        guardar_compra(&mut dados, outra, &mut ids);
+        assert_eq!((dados.compras.len(), valores(&dados)), (2, vec![(12, 10_000), (1, 8_000)]));
+        // estorno maior que a fatura: ela some, e a sobra desconta da seguinte
+        let estorno = NovaCompra { estorno: true, parcelas: "3".into(), ..f("100", "11/12/2026") };
+        let cp = ler_compra(&dados, &estorno, None, ids()).unwrap();
+        assert_eq!((cp.valor, cp.parcelas), (Centavos(-10_000), 1));
+        guardar_compra(&mut dados, cp, &mut ids);
+        assert_eq!(valores(&dados), [(12, 10_000)]);
+        let cp = ler_compra(&dados, &f("70", "10/01/2027"), None, ids()).unwrap();
+        guardar_compra(&mut dados, cp, &mut ids);
+        assert_eq!(valores(&dados), [(12, 10_000), (2, 5_000)]);
+        assert_eq!(limite_usado(&dados, &dados.cartoes[0]), Centavos(5_000));
+    }
+
+    #[test]
+    fn bandeira_do_cartao() {
         let mut dados = Dados::default();
         let nc = NovoCartao {
             nome: "Itaú Black".into(),
@@ -466,9 +633,6 @@ mod tests {
         assert_eq!(bandeira(&dados.cartoes[0]), Some(1));
         por_bandeira(&mut dados.cartoes[0], None);
         assert_eq!(bandeira(&dados.cartoes[0]), None);
-        assert_eq!(logo_cartao(&dados, &dados.cartoes[0]), logo_banco("Itaú"));
-        dados.cartoes[0].nome = "Black".into();
-        assert_eq!(logo_cartao(&dados, &dados.cartoes[0]), None);
     }
 
     #[test]
@@ -477,9 +641,12 @@ mod tests {
         let nc =
             NovoCartao { nome: "Nubank Roxinho".into(), fecha: "1".into(), vence: "8".into(), ..NovoCartao::default() };
         adicionar_cartao(&mut dados, &nc, Id("c".into())).unwrap();
-        assert_eq!(cor_cartao(&dados, &dados.cartoes[0]), 0x82_0ad1, "o roxo do Nubank pelo nome");
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]), selo("Nubank", None), "o do Nubank pelo nome");
         dados.cartoes[0].nome = "Black".into();
-        assert_eq!(cor_cartao(&dados, &dados.cartoes[0]), 0x64_748b, "desconhecido e sem banco: cinza");
-        assert_eq!(escura(0xff_ffff), Color::from_rgb_u8(140, 140, 140));
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]).0, cor(0x64_748b), "desconhecido e sem banco: cinza");
+        let bb = serde_json::from_value(serde_json::json!({ "id": "b", "nome": "BB", "cor": "#00b894" })).unwrap();
+        dados.bancos.push(bb);
+        dados.cartoes[0].banco_id = Some(Id("b".into()));
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]), selo("BB", Some("#00b894")), "o do banco que paga");
     }
 }

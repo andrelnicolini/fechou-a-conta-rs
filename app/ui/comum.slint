@@ -124,7 +124,11 @@ export global Sit {
         return sit == 1 ? #16a34a : sit == 2 ? #dc2626 : sit == 3 ? #d97706 : #64748b;
     }
     public pure function conta(sit: int) -> string {
-        return sit == 1 ? "Paga" : sit == 2 ? "Vencida" : sit == 3 ? "Hoje" : "Em aberto";
+        return sit == 1 ? "Paga" : sit == 2 ? "Em atraso" : sit == 3 ? "Vence logo" : "Em aberto";
+    }
+    // em Minhas contas o que está em aberto também é vermelho (pedido do André)
+    public pure function cor-conta(sit: int) -> color {
+        return sit == 0 ? #dc2626 : root.cor(sit);
     }
 }
 
@@ -169,32 +173,19 @@ export component Moldura inherits Rectangle {
     }
 }
 
-// selo do banco (`bolinhaBanco`): o logo do banco conhecido (sem logo, a sigla) num retângulo arredondado, ou a inicial numa bolinha
+// ícone do banco ou da bandeira do cartão (`bolinhaBanco`): só a inicial, chapado, na cor da marca
 export component Selo inherits Rectangle {
     in property <color> fundo;
     in property <color> letra;
     in property <string> texto;
-    in property <image> logo;
-    property <bool> com-logo: root.logo.width > 0;
-    property <bool> sigla: root.com-logo || root.texto.character-count > 1;
-    height: Tema.tamanho * (root.com-logo ? 2.3 : 1.9);
-    width: root.com-logo ? self.height : max(self.height, rot.preferred-width + Tema.tamanho * 0.8);
-    border-radius: root.sigla ? Tema.tamanho * 0.55 : self.height / 2;
-    // os logos oficiais são feitos para fundo branco; a cor escolhida para o banco fica na borda
-    background: root.com-logo ? #ffffff : root.fundo;
-    border-width: 1px;
-    border-color: root.com-logo ? root.fundo : #00000014;
-    if root.com-logo: Image {
-        width: parent.width - 5px;
-        height: parent.height - 5px;
-        source: root.logo;
-        image-fit: contain;
-    }
-    rot := TextoIcone {
-        visible: !root.com-logo;
+    width: Tema.tamanho * 2;
+    height: self.width;
+    border-radius: self.width / 4;
+    background: root.fundo;
+    TextoIcone {
         txt: root.texto;
         color: root.letra;
-        font-size: Tema.tamanho * (root.sigla ? 0.78 : 0.9);
+        font-size: root.height * 0.56;
         font-weight: 800;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -256,6 +247,8 @@ export component Segmento inherits HorizontalLayout {
 export global Form {
     in-out property <string> aberto;
     in-out property <string> erro;
+    // fecha e limpa o que foi digitado
+    callback cancelar();
 }
 
 // O que o campo mostra depois de uma tecla, e onde fica o cursor.
@@ -395,11 +388,18 @@ component Calendario inherits Rectangle {
     }
 }
 
-// campo que grava quando a pessoa sai dele ou tecla Enter (o "change" do original)
+// campo que grava quando a pessoa sai dele ou tecla Enter (o "change" do original), só se o texto mudou
 export component Editavel inherits LineEdit {
     callback pronto(string);
-    accepted => { root.pronto(self.text); }
-    changed has-focus => { if !self.has-focus { root.pronto(self.text); } }
+    property <string> antes;
+    function soltar() {
+        if self.text != root.antes {
+            root.antes = self.text;
+            root.pronto(self.text);
+        }
+    }
+    accepted => { root.soltar(); }
+    changed has-focus => { if self.has-focus { root.antes = self.text; } else { root.soltar(); } }
 }
 
 // Valor em reais dentro de uma linha de lista, compacto. Grava ao sair do campo ou com Enter; Esc desiste. O texto
@@ -670,7 +670,7 @@ export component Confirmar inherits Cortina {
             HorizontalLayout {
                 alignment: end;
                 spacing: 10px;
-                Botao { texto: root.nao; clicked => { root.responder(false); } }
+                if root.nao != "": Botao { texto: root.nao; clicked => { root.responder(false); } }
                 Botao { texto: root.sim; primario: true; clicked => { root.responder(true); } }
             }
         }

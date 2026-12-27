@@ -54,6 +54,9 @@ pub fn renomear(d: &mut Dados, id: &Id, novo: &str) -> Result<bool, String> {
     if novo.is_empty() || novo == antigo {
         return Ok(false);
     }
+    if antigo == super::bancos::ORIGEM_REND {
+        return Err("O app usa esta fonte para lançar os rendimentos: o nome dela não muda.".into());
+    }
     if d.plats.iter().any(|p| p.id != *id && mesmo_nome(&p.nome, novo)) {
         return Err("Já existe uma fonte com esse nome.".into());
     }
@@ -101,7 +104,7 @@ pub fn ao_excluir(ui: &Principal, est: &Estado, id: &str) {
     let nome = e.dados.plats.iter().find(|p| p.id == id).map_or_default(|p| p.nome.clone());
     drop(e);
     let (fraca, est) = (ui.as_weak(), est.clone());
-    servicos::confirmar(ui, &format!("Excluir a fonte “{nome}”?"), move || {
+    super::comum::confirmar_exclusao(ui, &format!("Excluir a fonte “{nome}”?"), move || {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
         e.dados.plats.retain(|p| p.id != id);

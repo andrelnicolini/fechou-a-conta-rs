@@ -6,14 +6,13 @@ use fc_core::data::{AnoMes, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados, ItemNota, Nota};
 use fc_core::id::Id;
-use fc_core::regras::analises::bancos_ativos;
 use fc_core::regras::categorizacao::sem_acento;
-use fc_core::regras::lancamentos::{StatusConta, status_conta};
+use fc_core::regras::lancamentos::{StatusConta, economia, status_conta};
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 use super::bancos::fmt_doc;
-use super::comum::{gravar, modelo, opcoes};
-use super::contas::{cats_em_ordem, desfazer_pagamento, economia, ler_data, prazo};
+use super::comum::{bancos_para, escolhido, gravar, modelo, opcoes};
+use super::contas::{cats_em_ordem, ler_data, prazo};
 use super::gastos::{dividir, fmt_qtd, ler_qtd, loja_de, nome_prod, vezes};
 use crate::estado::{AppEstado, Estado};
 use crate::{ArqNp, ItemNp, LinhaNota, Nt, Principal, Resumo, servicos};
@@ -179,15 +178,15 @@ fn texto(v: &str) -> Option<String> {
     Some(v.to_owned()).filter(|v| !v.is_empty())
 }
 
-/// Valor da nota novo, mantendo o desconto quando ainda cabe (`case "valor"` e `usarSoma`).
-fn novo_valor(c: &mut Conta, nb: Centavos) {
-    let d = economia(c);
-    if d.0 > 0 && d < nb {
-        c.valor_original = Some(nb);
-        c.valor = Centavos(nb.0 - d.0);
-    } else {
-        c.valor = nb;
-        if d.0 > 0 {
+/// Valor da nota novo, mantendo o desconto (se ainda couber) ou os juros (`case "valor"` e `usarSoma`).
+pub(super) fn novo_valor(c: &mut Conta, nb: Centavos) {
+    match c.valor_original.map(|o| o - c.valor) {
+        Some(d) if d < nb => {
+            c.valor_original = Some(nb);
+            c.valor = nb - d;
+        }
+        _ => {
+            c.valor = nb;
             c.valor_original = None;
             c.motivo_desc = None;
         }
@@ -217,8 +216,8 @@ pub fn mudar(c: &mut Conta, campo: &str, v: &str, hoje: NaiveDate) -> Result<(),
         "desc" => v.clone_into(&mut c.desc),
         "cnpj" => {
             let d: String = v.chars().filter(char::is_ascii_digit).collect();
-            if !d.is_empty() && !fc_import::comum::cnpj_valido(&d) {
-                return Err("CNPJ inválido: confira os 14 números (não foi salvo).".into());
+            if !d.is_empty() && !fc_import::comum::cnpj_valido(&d) && !fc_import::comum::cpf_valido(&d) {
+                return Err("CNPJ ou CPF inválido: confira os números (não foi salvo).".into());
             }
             nota_mut(c).cnpj = texto(&d);
         }
@@ -231,14 +230,11 @@ pub fn mudar(c: &mut Conta, campo: &str, v: &str, hoje: NaiveDate) -> Result<(),
         }
         "venc" => c.venc = data(v)?.ok_or("Informe o vencimento.")?,
         "valor" => novo_valor(c, Centavos::ler(v).filter(|n| n.0 > 0).ok_or("Valor inválido.")?),
-        "paga" if v.is_empty() => {
-            desfazer_pagamento(c);
+        "pagaEm" => {
+            super::pagas::mudar_data(c, v, hoje)?;
         }
-        "paga" => {
-            c.paga = true;
-            c.paga_em.get_or_insert(hoje);
-        }
-        "pagaEm" => c.paga_em = data(v)?,
+        // campo vazio de quem não tem desconto: os juros, se houver, ficam
+        "desconto" if v.is_empty() && economia(c) == Centavos::ZERO => {}
         "desconto" => {
             let base = c.valor_original.unwrap_or(c.valor);
             let d = if v.is_empty() { Some(Centavos(0)) } else { Centavos::ler(v) };
@@ -374,16 +370,6 @@ pub fn tirar_nota(c: &mut Conta) {
     c.doc_fatura = None;
 }
 
-fn bancos_do_painel(d: &Dados, c: &Conta) -> Vec<(Id, String)> {
-    let mut b: Vec<(Id, String)> = bancos_ativos(d).map(|b| (b.id.clone(), b.nome.clone())).collect();
-    if let Some(x) = d.bancos.iter().find(|b| Some(&b.id) == c.banco_id.as_ref())
-        && !b.iter().any(|(id, _)| *id == x.id)
-    {
-        b.push((x.id.clone(), x.nome.clone()));
-    }
-    b
-}
-
 // ---------- tela ----------
 
 fn filtro_da_tela(ui: &Principal, d: &Dados) -> Filtro {
@@ -393,11 +379,14 @@ fn filtro_da_tela(ui: &Principal, d: &Dados) -> Filtro {
         busca: nt.get_busca().into(),
         chip: CHIPS.get(usize::try_from(nt.get_chip()).unwrap_or(0)).unwrap_or(&"").to_string(),
         tipo: pos(nt.get_tipo()).and_then(|i| MODELOS.get(i)).map_or_default(|(k, _)| (*k).to_owned()),
-        loja: pos(nt.get_loja()).and_then(|i| lojas(d).into_iter().nth(i)).unwrap_or_default(),
+        // pelo nome mostrado: uma nota nova muda a posição das outras lojas e categorias
+        loja: escolhido(&nt.get_lojas(), nt.get_loja(), 1)
+            .and_then(|n| lojas(d).into_iter().find(|l| nome_prod(l) == n))
+            .unwrap_or_default(),
         cat: match nt.get_cat() {
             1 => "-".into(),
-            i => pos(i - 1)
-                .and_then(|i| cats_em_ordem(d).into_iter().nth(i))
+            i => escolhido(&nt.get_cats(), i, 2)
+                .and_then(|n| cats_em_ordem(d).into_iter().find(|(_, r)| *r == n))
                 .map_or_default(|(id, _)| id.as_str().to_owned()),
         },
         de: ler_data(&nt.get_de()),
@@ -432,6 +421,12 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .chain(cats_em_ordem(d).into_iter().map(|(_, n)| n.into()))
             .collect(),
     ));
+    let posicao = |i: Option<usize>, antes: usize| i32::try_from(i.map_or(0, |i| i + antes)).unwrap_or(0);
+    nt.set_loja(posicao(lojas(d).iter().position(|l| *l == filtro.loja), 1));
+    nt.set_cat(match filtro.cat.as_str() {
+        "-" => 1,
+        c => posicao(cats_em_ordem(d).iter().position(|(id, _)| id.as_str() == c), 2),
+    });
     nt.set_cards(modelo(cards(d, e.mes)));
     let docs = lista(d, &filtro, e.hoje);
     nt.set_resumo(
@@ -545,7 +540,7 @@ fn mostrar_painel(ui: &Principal, d: &Dados, c: &Conta, hoje: NaiveDate) {
         std::iter::once("— sem categoria —".into()).chain(cats.iter().map(|(_, n)| n.into())).collect(),
     ));
     nt.set_p_cat(posicao(&cats, c.cat_id.as_ref()));
-    let bancos = bancos_do_painel(d, c);
+    let bancos = bancos_para(d, c.banco_id.as_ref());
     nt.set_p_bancos(opcoes(std::iter::once("— nenhum —".into()).chain(bancos.iter().map(|(_, n)| n.into())).collect()));
     nt.set_p_banco(posicao(&bancos, c.banco_id.as_ref()));
     nt.set_p_obs(c.obs.clone().unwrap_or_default().into());
@@ -677,7 +672,7 @@ fn ligar_campos(ui: &Principal, estado: &Estado) {
             let lista = match campo.as_str() {
                 "tipo" => MODELOS.iter().map(|(k, _)| (Id((*k).into()), String::new())).collect(),
                 "cat" => cats_em_ordem(&e.dados),
-                _ => bancos_do_painel(&e.dados, c),
+                _ => bancos_para(&e.dados, c.banco_id.as_ref()),
             };
             // tipo não tem a opção "nenhum" na frente
             let i = if campo == "tipo" { Some(idx) } else { idx.checked_sub(1) };
@@ -740,6 +735,12 @@ fn ligar_campos(ui: &Principal, estado: &Estado) {
 
 fn ligar_arquivos(ui: &Principal, estado: &Estado) {
     let nt = ui.global::<Nt>();
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    nt.on_arq_abrir(move |id| {
+        if let Some(ui) = fraca.upgrade() {
+            super::comprovante::abrir(&ui, &est, &id);
+        }
+    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     nt.on_arq_nome(move |id, nome| {
         let Some(ui) = fraca.upgrade() else { return };
@@ -806,7 +807,7 @@ fn ligar_arquivos(ui: &Principal, estado: &Estado) {
             format!("Excluir a nota e a conta “{}” ({})?{arqs}", c.desc, c.valor)
         };
         let (fraca, est) = (fraca.clone(), est.clone());
-        servicos::confirmar(&ui, &pergunta, move || {
+        super::comum::confirmar_exclusao(&ui, &pergunta, move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             super::contas::excluir(&mut e.dados, &id);
@@ -881,15 +882,23 @@ mod tests {
         mudar(&mut c, "tipo", "Fatura", hoje).unwrap();
         assert_eq!((c.doc_fatura, modelo_doc(&c)), (Some(true), "Fatura"));
         // pagar com desconto, depois mudar o valor da nota: o desconto continua
-        mudar(&mut c, "paga", "1", hoje).unwrap();
+        (c.paga, c.paga_em) = (true, Some(hoje));
+        assert!(mudar(&mut c, "pagaEm", "16/12/2026", hoje).is_err(), "depois de hoje");
         assert_eq!(c.paga_em, Some(hoje));
         assert!(mudar(&mut c, "desconto", "1,00", hoje).is_err(), "desconto do tamanho da nota");
         mudar(&mut c, "desconto", "0,10", hoje).unwrap();
         assert_eq!((c.valor, c.valor_original), (Centavos(90), Some(Centavos(100))));
         mudar(&mut c, "valor", "2,00", hoje).unwrap();
         assert_eq!((c.valor, c.valor_original), (Centavos(190), Some(Centavos(200))));
-        mudar(&mut c, "paga", "", hoje).unwrap();
-        assert_eq!((c.paga, c.valor, c.paga_em), (false, Centavos(200), None));
+        mudar(&mut c, "desconto", "", hoje).unwrap();
+        assert_eq!((c.valor, c.valor_original), (Centavos(200), None));
+        // paga com juros: passar pelo campo do desconto vazio não tira os juros, e o valor novo os mantém
+        (c.valor, c.valor_original) = (Centavos(220), Some(Centavos(200)));
+        mudar(&mut c, "desconto", "", hoje).unwrap();
+        assert_eq!((c.valor, c.valor_original), (Centavos(220), Some(Centavos(200))));
+        mudar(&mut c, "valor", "3,00", hoje).unwrap();
+        assert_eq!((c.valor, c.valor_original), (Centavos(320), Some(Centavos(300))));
+        (c.valor, c.valor_original) = (Centavos(200), None);
         // itens
         acao_item(&mut c, "novo", 0);
         acao_item(&mut c, "novo", 0);

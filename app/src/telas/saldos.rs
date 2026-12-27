@@ -10,7 +10,7 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Banco, Dados, Extras, SaldoMes};
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
-use fc_core::regras::conciliacao::{dia_pago, lancamentos_banco};
+use fc_core::regras::conciliacao::{comeca_no_meio, lancamentos_banco, movido, saldo_esperado, saldo_real};
 use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString};
 
@@ -73,30 +73,59 @@ fn guardar(
     true
 }
 
+/// Um saldo digitado no próprio dia dele: o que o app já tinha lançado na conta nesse dia (`SaldoMes::do_dia`).
+fn do_dia(d: &Dados, id: &Id, dia: NaiveDate, hoje: NaiveDate) -> Option<Centavos> {
+    let b = d.bancos.iter().find(|b| b.id == *id && dia == hoje)?;
+    Some(movido(d, b, dia, dia, hoje))
+}
+
+fn por(s: &mut SaldoMes, chave: &str, v: Option<Value>) {
+    match v {
+        Some(v) => s.extras.insert(chave.into(), v),
+        None => s.extras.remove(chave),
+    };
+}
+
+fn json(v: Centavos) -> Value {
+    serde_json::to_value(v).unwrap_or_default()
+}
+
 /// O saldo do último dia do mês.
-pub fn guardar_fim(d: &mut Dados, id: &Id, mes: AnoMes, v: Option<Centavos>, novo_id: impl FnOnce() -> Id) -> bool {
+pub fn guardar_fim(
+    d: &mut Dados,
+    id: &Id,
+    mes: AnoMes,
+    v: Option<Centavos>,
+    hoje: NaiveDate,
+    novo_id: impl FnOnce() -> Id,
+) -> bool {
+    let do_dia = v.and_then(|_| do_dia(d, id, ultimo_dia(mes), hoje));
     guardar(d, id, mes, novo_id, |s| {
         s.fim = v;
-        s.extras.remove("parcial");
-        s.extras.remove("em");
+        por(s, "parcial", None);
+        por(s, "em", None);
+        por(s, "doDia", do_dia.map(json));
     })
 }
 
-fn guardar_parcial(d: &mut Dados, id: &Id, v: Option<Centavos>, em: NaiveDate, novo_id: impl FnOnce() -> Id) -> bool {
-    guardar(d, id, AnoMes::de(em), novo_id, |s| {
-        s.fim = None;
-        match v {
-            // o mesmo valor não muda o dia em que foi digitado
-            Some(v) if s.parcial().is_none_or(|p| p.0 != v) => {
-                s.extras.insert("parcial".into(), serde_json::to_value(v).unwrap_or_default());
-                s.extras.insert("em".into(), em.to_string().into());
-            }
-            Some(_) => {}
-            None => {
-                s.extras.remove("parcial");
-                s.extras.remove("em");
-            }
+/// O saldo de um dia no meio do mês. O do último dia, se já houver, fica.
+pub fn guardar_parcial(
+    d: &mut Dados,
+    id: &Id,
+    v: Option<Centavos>,
+    em: NaiveDate,
+    hoje: NaiveDate,
+    novo_id: impl FnOnce() -> Id,
+) -> bool {
+    let (mes, do_dia) = (AnoMes::de(em), v.and_then(|_| do_dia(d, id, em, hoje)));
+    guardar(d, id, mes, novo_id, |s| {
+        // o último dia do mês em andamento ainda não chegou: esse `fim` veio do tablet
+        if em_andamento(mes, hoje) {
+            s.fim = None;
         }
+        por(s, "parcial", v.map(json));
+        por(s, "em", v.map(|_| em.to_string().into()));
+        por(s, "doDia", do_dia.map(json));
     })
 }
 
@@ -112,9 +141,10 @@ pub fn separar_parciais(d: &mut Dados, hoje: NaiveDate) {
     for (id, v) in digitados {
         if let Some(a) = d.aplic.iter_mut().find(|a| a.id == id) {
             let _ = aplic::mudar_saldo(a, &v.numero(), hoje);
-            guardar_fim(d, &id, mes, None, crate::acesso::novo_id);
+            guardar_fim(d, &id, mes, None, hoje, crate::acesso::novo_id);
         } else {
-            guardar_parcial(d, &id, Some(v), hoje, crate::acesso::novo_id);
+            guardar_fim(d, &id, mes, None, hoje, crate::acesso::novo_id);
+            guardar_parcial(d, &id, Some(v), hoje, hoje, crate::acesso::novo_id);
         }
     }
 }
@@ -154,13 +184,13 @@ impl Item {
 }
 
 /// O que é igual em conta e aplicação: como começou, o que mexeu até o dia e o saldo digitado. `movs`: todos os
-/// lançamentos; `base`: o saldo antes do primeiro deles.
+/// lançamentos; `inicio`: o saldo pelas contas do app antes do dia 1º, para quando não há um digitado.
 fn item(
     d: &Dados,
     m: AnoMes,
     hoje: NaiveDate,
     (id, nome, tipo): (&Id, &str, String),
-    base: Centavos,
+    inicio: Centavos,
     movs: &[(NaiveDate, Centavos)],
 ) -> Item {
     let guardado = reg(d, id, m);
@@ -179,22 +209,29 @@ fn item(
         id: id.clone(),
         nome: nome.to_owned(),
         tipo,
-        inicio: anterior.or(digitado).unwrap_or_else(|| base + soma(&|x, _| x < d1)),
+        inicio: anterior.or(digitado).unwrap_or(inicio),
         livre: anterior.is_none(),
         digitado: digitado.is_some(),
         entrou: soma(&|x, v| x >= d1 && x <= em && v.0 > 0),
         saiu: -soma(&|x, v| x >= d1 && x <= em && v.0 < 0),
         saldo,
         em,
-        no_app: base + soma(&|x, _| x <= em),
+        no_app: Centavos::ZERO,
     }
 }
 
 fn item_banco(d: &Dados, b: &Banco, m: AnoMes, hoje: NaiveDate) -> Item {
     let tipo = format!("Conta {}", b.tipo.as_deref().unwrap_or("corrente").to_lowercase());
     // já pago ou recebido com data para a frente: o dinheiro já se moveu
-    let movs: Vec<_> = lancamentos_banco(d, b, dia_pago).map(|(x, v)| (x.min(hoje), v)).collect();
-    item(d, m, hoje, (&b.id, &b.nome, tipo), b.saldo_inicial, &movs)
+    let movs: Vec<_> = lancamentos_banco(d, b).map(|(x, v)| (x.min(hoje), v)).collect();
+    let mut i = item(d, m, hoje, (&b.id, &b.nome, tipo), Centavos::ZERO, &movs);
+    i.inicio = saldo_esperado(d, b, i.em, hoje) - i.entrou + i.saiu;
+    // com o saldo inicial de um dia no meio do mês, é dele que a conta parte
+    i.livre = i.livre && !comeca_no_meio(b, m);
+    i.no_app = saldo_real(d, b, i.em, hoje);
+    // o digitado, já com o que foi pago ou recebido depois dele no mesmo dia
+    i.saldo = i.saldo.map(|_| i.no_app);
+    i
 }
 
 /// As contas do mês (abertas, ou encerradas com saldo digitado nele).
@@ -214,10 +251,8 @@ pub fn aplicacoes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Item> {
         .map(|a| {
             let movs: Vec<_> = a.movs.iter().filter(|x| !x.rendimento()).map(|x| (x.data, x.valor)).collect();
             let tipo = aplic::rotulo(a.tipo.as_deref().unwrap_or("")).to_owned();
-            let mut i = item(d, m, hoje, (&a.id, &a.nome, tipo), Centavos(0), &movs);
-            if i.livre && !i.digitado {
-                i.inicio = aplic::saldo_em(a, add_dias(m.primeiro_dia(), -1));
-            }
+            let inicio = aplic::saldo_em(a, add_dias(m.primeiro_dia(), -1));
+            let mut i = item(d, m, hoje, (&a.id, &a.nome, tipo), inicio, &movs);
             i.no_app = aplic::saldo_em(a, i.em);
             if em_andamento(m, hoje) {
                 i.saldo = Some(i.no_app);
@@ -266,22 +301,29 @@ pub fn mudar(
     if campo == "inicio" {
         return Ok(guardar(d, id, mes, novo_id, |s| s.inicio = valor));
     }
+    // já é o que está na tela: o dia em que foi digitado não muda
+    if d.bancos.iter().any(|b| b.id == *id && item_banco(d, b, mes, hoje).saldo == valor) {
+        return Ok(false);
+    }
     let aplicacao = d.aplic.iter_mut().find(|a| a.id == *id);
     if em_andamento(mes, hoje) {
         return match aplicacao {
             Some(a) => aplic::mudar_saldo(a, texto, hoje),
-            None => Ok(guardar_parcial(d, id, valor, hoje, novo_id)),
+            None => Ok(guardar_parcial(d, id, valor, hoje, hoje, novo_id)),
         };
     }
-    if aplicacao.is_some()
-        && let Some(v) = valor
-    {
-        if v.0 < 0 {
+    if let Some(a) = aplicacao {
+        if valor.is_some_and(|v| v.0 < 0) {
             return Err(INVALIDO.into());
         }
+        // apagar tira também o rendimento que o saldo apagado tinha criado
+        let v = valor.unwrap_or_else(|| {
+            let dia = ultimo_dia(mes);
+            aplic::saldo_em(a, dia) - aplic::rendeu_em(a, dia)
+        });
         fechar_aplic(d, id, mes, v);
     }
-    Ok(guardar_fim(d, id, mes, valor, novo_id))
+    Ok(guardar_fim(d, id, mes, valor, hoje, novo_id))
 }
 
 pub fn situacao(i: &Item) -> (String, i32) {
@@ -381,6 +423,7 @@ fn a_digitar(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<LinhaFim> {
             tipo: i.tipo.as_str().into(),
             app: i.no_app.to_string().into(),
             texto: SharedString::new(),
+            aplic: d.aplic.iter().any(|a| a.id == i.id),
         })
         .collect()
 }
@@ -403,6 +446,23 @@ pub fn perguntar(ui: &Principal, estado: &Estado) {
     sd.set_fins_dia(data_br(ultimo_dia(m), "%d/%m/%Y").into());
     sd.set_fins(modelo(faltam));
     form.set_aberto("saldos".into());
+}
+
+/// "Rendeu R$ 12,34 (0,8%)": o saldo que está sendo digitado contra o que o app tinha.
+fn rendeu(app: &str, texto: &str) -> String {
+    let (Some(app), Some(novo)) = (Centavos::ler(app), Centavos::ler(texto)) else { return String::new() };
+    let dif = novo - app;
+    #[allow(clippy::cast_precision_loss, reason = "só para mostrar a porcentagem")]
+    let pct = if app.0 > 0 {
+        format!(" ({:.2}%)", dif.0 as f64 * 100.0 / app.0 as f64).replace('.', ",")
+    } else {
+        String::new()
+    };
+    match dif.0 {
+        0 => "Não rendeu".into(),
+        1.. => format!("📈 Rendeu {dif}{pct}"),
+        _ => format!("📉 Perdeu {}{pct}", -dif),
+    }
 }
 
 /// "Salvar" da janela do dia 1º: grava o que foi digitado; em branco fica para depois. Devolve quantos gravou.
@@ -434,11 +494,12 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             Err(msg) => servicos::avisar(&ui, &format!("⚠️ {msg}")),
         }
     });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
+    let fraca = ui.as_weak();
     sd.on_extrato(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
-        super::extratos::abrir(&ui, &est, &id);
+        super::extratos::abrir(&ui, &id);
     });
+    sd.on_rendeu(|app, texto| rendeu(&app, &texto).into());
     let (fraca, est) = (ui.as_weak(), estado.clone());
     sd.on_salvar_fins(move || {
         let Some(ui) = fraca.upgrade() else { return };
@@ -446,14 +507,19 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let mut e = est.borrow_mut();
         let hoje = e.hoje;
         let m = AnoMes::de(hoje).somar(-1);
+        let rendimentos = |d: &Dados| -> Centavos { d.aplic.iter().map(|a| aplic::rendeu_em(a, ultimo_dia(m))).sum() };
+        let antes = rendimentos(&e.dados);
         match guardar_fins(&mut e.dados, m, hoje, &linhas) {
             Ok(n) => {
+                let ganho = rendimentos(&e.dados) - antes;
                 servicos::fechar_form(&ui);
                 if n > 0 {
                     gravar(&ui, &mut e);
                     let faltam = linhas.len() - n;
                     let resto = if faltam > 0 { format!(" · falta(m) {faltam}") } else { String::new() };
-                    servicos::avisar(&ui, &format!("📒 {n} saldo(s) guardado(s){resto}"));
+                    let render =
+                        if ganho.0 == 0 { String::new() } else { format!(" · as aplicações renderam {ganho}") };
+                    servicos::avisar(&ui, &format!("📒 {n} saldo(s) guardado(s){render}{resto}"));
                 }
             }
             Err(erro) => servicos::erro_form(&ui, &erro),
@@ -512,6 +578,13 @@ mod tests {
 
     /// Começou com 652,00, o app tem +369,48 e o banco mostra 682,84.
     #[test]
+    fn rendimento_aparece_ao_digitar() {
+        assert_eq!(rendeu("R$\u{a0}1.000,00", "1.008,50"), "📈 Rendeu R$\u{a0}8,50 (0,85%)");
+        assert_eq!(rendeu("R$\u{a0}1.000,00", "990,00"), "📉 Perdeu R$\u{a0}10,00 (-1,00%)");
+        assert_eq!((rendeu("R$ 0,00", "5"), rendeu("R$ 5,00", "")), ("📈 Rendeu R$\u{a0}5,00".into(), String::new()));
+    }
+
+    #[test]
     fn conta_que_nao_bate_diz_o_que_falta() {
         let (b, dez, hoje) = (Id("b".into()), AnoMes::new(2026, 12), dia("2026-12-24"));
         let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
@@ -544,19 +617,55 @@ mod tests {
         assert_eq!((i.inicio, i.livre), (Centavos(102_148), false));
     }
 
+    /// Digitou o saldo de manhã e pagou uma conta à tarde: a tela, o Dashboard e o Cadastro mostram o mesmo, e bate.
+    #[test]
+    fn pago_depois_de_digitar_o_saldo_desconta_no_mesmo_dia() {
+        for (mes, hoje) in [(AnoMes::new(2026, 12), dia("2026-12-24")), (AnoMes::new(2026, 12), dia("2026-12-31"))] {
+            let b = Id("b".into());
+            let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
+            d.bancos[0].saldo_inicial = Centavos(100_000);
+            mudar(&mut d, &b, (mes, hoje), "saldo", "1.000,00", novo).unwrap();
+            let mut luz = Conta::nova(Id("c".into()), "Luz".into(), Centavos(20_000), hoje);
+            (luz.paga, luz.paga_em, luz.banco_id) = (true, Some(hoje), Some(b.clone()));
+            d.contas.push(luz);
+            let i = &contas(&d, mes, hoje)[0];
+            assert_eq!((i.saldo, situacao(i).0.as_str()), (Some(Centavos(80_000)), "✅ Bate"), "{hoje}");
+            assert_eq!(saldo_real(&d, &d.bancos[0], hoje, hoje), Centavos(80_000));
+            // digitar o que já está na tela não muda nada; o do banco de novo, sim
+            assert_eq!(mudar(&mut d, &b, (mes, hoje), "saldo", "800,00", novo), Ok(false));
+            assert_eq!(mudar(&mut d, &b, (mes, hoje), "saldo", "750,00", novo), Ok(true));
+            assert_eq!(situacao(&contas(&d, mes, hoje)[0]).0, "Faltam R$\u{a0}50,00 de saídas");
+        }
+    }
+
+    #[test]
+    fn controle_que_comeca_no_meio_do_mes_parte_do_saldo_inicial() {
+        let (dez, hoje) = (AnoMes::new(2026, 12), dia("2026-12-24"));
+        let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
+        (d.bancos[0].saldo_inicial, d.bancos[0].data_saldo) = (Centavos(50_000), Some(dia("2026-12-10")));
+        d.receb.push(recebido(9_999, "2026-12-04"));
+        d.receb.push(recebido(1_000, "2026-12-12"));
+        let i = &contas(&d, dez, hoje)[0];
+        assert_eq!(
+            (i.inicio, i.entrou, i.no_app, i.livre),
+            (Centavos(50_000), Centavos(1_000), Centavos(51_000), false)
+        );
+    }
+
     #[test]
     fn ultimo_dia_digitado_no_meio_do_mes_vira_saldo_de_hoje() {
         let (b, dez) = (Id("b".into()), AnoMes::new(2026, 12));
         let mut d = Dados { bancos: vec![banco()], ..Dados::default() };
-        guardar_fim(&mut d, &b, AnoMes::new(2026, 11), Some(Centavos(100)), novo);
-        guardar_fim(&mut d, &b, dez, Some(Centavos(68_284)), novo);
+        let hoje = dia("2026-12-24");
+        guardar_fim(&mut d, &b, AnoMes::new(2026, 11), Some(Centavos(100)), hoje, novo);
+        guardar_fim(&mut d, &b, dez, Some(Centavos(68_284)), hoje, novo);
         let final_do_mes = d.clone();
         separar_parciais(&mut d, dia("2026-12-31"));
         assert_eq!(d, final_do_mes, "no último dia já é o final");
-        separar_parciais(&mut d, dia("2026-12-24"));
+        separar_parciais(&mut d, hoje);
         assert_eq!((d.saldos[0].fim, d.saldos[1].fim), (Some(Centavos(100)), None));
         assert_eq!(d.saldos[1].parcial(), Some((Centavos(68_284), dia("2026-12-24"))));
-        guardar_parcial(&mut d, &b, None, dia("2026-12-24"), novo);
+        guardar_parcial(&mut d, &b, None, hoje, hoje, novo);
         assert_eq!(d.saldos.len(), 1, "apagar o campo tira o registro do mês");
     }
 

@@ -21,6 +21,8 @@ use secrecy::SecretString;
 const BANCO: &str = "dados.db";
 /// Chave da tabela `meta` com o PIN: fora do `cfg`, para nunca ir para backup nem sincronização.
 const META_PIN: &str = "pin";
+/// Onde está o último backup, fora do banco: serve justamente quando o banco não abre.
+const ULTIMO_BACKUP: &str = "ultimo-backup.txt";
 /// Original: 5 PINs errados em seguida travam por 30 s.
 const PIN_ERROS: u32 = 5;
 const PIN_ESPERA: Duration = Duration::from_secs(30);
@@ -69,6 +71,30 @@ impl From<fc_legacy::formato::ErroFormato> for Erro {
     fn from(e: fc_legacy::formato::ErroFormato) -> Self {
         Self(format!("Esse arquivo não é um backup do app antigo: {e}."))
     }
+}
+
+/// O último backup do perfil desta pasta, se o arquivo ainda está lá.
+#[must_use]
+pub fn ultimo_backup(pasta: &Path) -> Option<PathBuf> {
+    let p = PathBuf::from(std::fs::read_to_string(pasta.join(ULTIMO_BACKUP)).ok()?);
+    p.is_file().then_some(p)
+}
+
+/// O perfil não abriu depois de a senha conferir: diz o que houve e o que fazer.
+fn nao_abriu(e: fc_store::ErroBase, pasta: &Path) -> Erro {
+    use fc_store::ErroBase as E;
+    let houve = match e {
+        E::VersaoNova => {
+            return Erro(
+                "Este perfil foi usado numa versão mais nova do app. Instale a versão nova para abrir.".into(),
+            );
+        }
+        E::Ausente => "o arquivo com os dados não está na pasta do perfil",
+        e if e.danificado() => "o arquivo dos dados está danificado",
+        outro => return outro.into(),
+    };
+    let onde = ultimo_backup(pasta).map_or_default(|p| format!(" O último está em {}.", p.display()));
+    Erro(format!("A senha está certa, mas {houve}. Use “Restaurar um backup” para recuperar.{onde}"))
 }
 
 /// Pasta com um subdiretório por perfil. `FC_DADOS` troca a pasta (testes e desenvolvimento).
@@ -231,11 +257,24 @@ pub fn dados_demo(hoje: NaiveDate) -> Dados {
     d
 }
 
+/// Põe em `meta` o texto das linhas que não puderam ser lidas e tira elas das coleções, para avisar uma vez só.
+fn guardar_ilegiveis(base: &mut Base, ruins: &[fc_store::Ilegivel], dados: &Dados) -> Result<(), fc_store::ErroBase> {
+    let mut todas: Vec<fc_store::Ilegivel> =
+        base.ler_meta("ilegiveis")?.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    todas.extend(ruins.iter().filter(|r| !todas.contains(r)).cloned().collect::<Vec<_>>());
+    base.gravar_meta("ilegiveis", Some(&serde_json::to_string(&todas)?))?;
+    base.gravar_dados(dados)
+}
+
 /// Perfil aberto: chave do banco em memória e conexão com o banco cifrado.
 pub struct Sessao {
     cofre: Cofre,
     pasta: PathBuf,
     base: Base,
+    /// O que está gravado agora: só as coleções diferentes disto são reescritas.
+    gravado: Box<Dados>,
+    /// Registros que esta versão não conseguiu ler ao abrir (ficaram guardados à parte, em `meta`).
+    pub ilegiveis: usize,
 }
 
 impl fmt::Debug for Sessao {
@@ -276,7 +315,7 @@ impl Sessao {
             let cofre = Cofre::criar_com(&pasta, nome, senha, kdf, pergunta, resposta)?;
             let mut base = Base::abrir(&pasta.join(BANCO), cofre.chave_banco())?;
             base.gravar_dados(dados)?;
-            Ok(Self { cofre, pasta: pasta.clone(), base })
+            Ok(Self { cofre, pasta: pasta.clone(), base, gravado: Box::new(dados.clone()), ilegiveis: 0 })
         })();
         if r.is_err() {
             // a pasta acabou de ser criada por esta chamada: sem limpar, o nome ficaria preso a um perfil pela metade
@@ -333,9 +372,15 @@ impl Sessao {
     }
 
     fn abrir(cofre: Cofre, pasta: PathBuf) -> Result<(Self, Dados), Erro> {
-        let base = Base::abrir(&pasta.join(BANCO), cofre.chave_banco())?;
-        let dados = base.carregar_dados()?;
-        Ok((Self { cofre, pasta, base }, dados))
+        let r = Base::abrir_existente(&pasta.join(BANCO), cofre.chave_banco()).and_then(|mut base| {
+            let (dados, ruins) = base.carregar_o_que_der()?;
+            if !ruins.is_empty() {
+                guardar_ilegiveis(&mut base, &ruins, &dados)?;
+            }
+            Ok((base, dados, ruins.len()))
+        });
+        let (base, dados, ilegiveis) = r.map_err(|e| nao_abriu(e, &pasta))?;
+        Ok((Self { cofre, pasta, base, gravado: Box::new(dados.clone()), ilegiveis }, dados))
     }
 
     #[must_use]
@@ -346,7 +391,31 @@ impl Sessao {
     /// # Errors
     /// Erro de SQL; o banco fica como estava.
     pub fn salvar(&mut self, d: &Dados) -> Result<(), Erro> {
-        Ok(self.base.gravar_dados(d)?)
+        if *self.gravado != *d {
+            self.base
+                .gravar_mudancas(d, Some(&self.gravado))
+                .map_err(|e| Erro(format!("Não deu para salvar as mudanças: {e}.")))?;
+            *self.gravado = d.clone();
+        }
+        Ok(())
+    }
+
+    /// Os dados como estão gravados agora.
+    #[must_use]
+    pub fn gravado(&self) -> &Dados {
+        &self.gravado
+    }
+
+    /// Um valor que é só deste computador (tabela `meta`: não vai para o tablet).
+    #[must_use]
+    pub fn local(&self, chave: &str) -> Option<String> {
+        self.base.ler_meta(chave).ok().flatten()
+    }
+
+    /// # Errors
+    /// Erro de SQL.
+    pub fn definir_local(&self, chave: &str, valor: Option<&str>) -> Result<(), Erro> {
+        Ok(self.base.gravar_meta(chave, valor)?)
     }
 
     /// Apaga os arquivos que nenhuma conta usa mais.
@@ -420,7 +489,7 @@ impl Sessao {
         manter: usize,
         agora: chrono::DateTime<chrono::Local>,
     ) -> Result<PathBuf, Erro> {
-        Ok(fc_sync::backup::fazer(
+        let arq = fc_sync::backup::fazer(
             &self.base,
             self.cofre.chave_banco(),
             &self.pasta,
@@ -428,7 +497,10 @@ impl Sessao {
             self.perfil(),
             agora,
             manter,
-        )?)
+        )?;
+        // só ajuda a achar o backup se o banco estragar: não conseguir anotar não estraga o backup
+        let _ = std::fs::write(self.pasta.join(ULTIMO_BACKUP), arq.display().to_string());
+        Ok(arq)
     }
 
     /// Comprovantes guardados no banco ("O que está guardado").
@@ -573,7 +645,7 @@ mod testes {
     }
 
     fn resposta() -> Resposta {
-        (fc_vault::pergunta::PERGUNTAS[0].into(), "Rex".into())
+        (fc_vault::pergunta::PERGUNTAS[0].into(), "Rex Pastor".into())
     }
 
     #[test]
@@ -658,7 +730,7 @@ mod testes {
         );
         drop(s);
 
-        let (s, _) = Sessao::recuperar(raiz.path(), "Casa", "rex", &senha("nova-senha")).unwrap();
+        let (s, _) = Sessao::recuperar(raiz.path(), "Casa", "rex  PASTOR", &senha("nova-senha")).unwrap();
         s.definir_pin(None).unwrap();
         assert!(!s.tem_pin());
         drop(s);
@@ -668,6 +740,35 @@ mod testes {
         trocar_senha(raiz.path(), "Casa", &senha("nova-senha"), &senha("terceira")).unwrap();
         senha_confere(raiz.path(), "Casa", &senha("terceira")).unwrap();
         assert_eq!(senha_confere(raiz.path(), "Casa", &senha("nova-senha")).unwrap_err(), Erro("Senha errada.".into()));
+    }
+
+    #[test]
+    fn dados_estragados_dizem_onde_esta_o_backup() {
+        let raiz = tempfile::tempdir().unwrap();
+        let d = dados_demo(NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
+        let s = Sessao::criar_com(raiz.path(), "Casa", &senha("segredo1"), &d, Kdf::MINIMO, &resposta()).unwrap();
+        let arq = s.backup(&raiz.path().join("bk"), 30, chrono::Local::now()).unwrap();
+        // uma linha ilegível: o resto abre, e ela não se perde nem avisa de novo
+        s.base
+            .conexao()
+            .execute("UPDATE contas SET dados = json_set(dados, '$.venc', 'ontem') WHERE ordem = 1", [])
+            .unwrap();
+        drop(s);
+        let (s, lido) = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap();
+        assert_eq!((s.ilegiveis, lido.contas.len()), (1, d.contas.len() - 1));
+        assert!(s.local("ilegiveis").unwrap().contains("ontem"));
+        drop(s);
+        let (s, _) = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap();
+        assert_eq!(s.ilegiveis, 0);
+        drop(s);
+
+        let banco = raiz.path().join("Casa").join(BANCO);
+        std::fs::write(&banco, vec![7u8; 8192]).unwrap();
+        let e = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap_err().0;
+        assert!(e.contains("danificado") && e.contains(&arq.display().to_string()), "{e}");
+        std::fs::remove_file(&banco).unwrap();
+        let e = Sessao::entrar(raiz.path(), "Casa", &senha("segredo1")).unwrap_err().0;
+        assert!(e.contains("não está na pasta") && !banco.exists(), "{e}");
     }
 
     #[test]

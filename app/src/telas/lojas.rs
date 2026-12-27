@@ -3,6 +3,7 @@
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados, Extras, Loja};
 use fc_core::id::Id;
+use fc_core::regras::analises::mes_de;
 use fc_core::regras::categorizacao::sem_acento;
 use slint::{ComponentHandle, SharedString};
 
@@ -119,6 +120,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .into_iter()
             .map(|l| {
                 let (qtd, total) = contas_da_loja(d, l).fold((0, Centavos(0)), |(n, t), c| (n + 1, t + c.valor));
+                let no_mes: Centavos =
+                    contas_da_loja(d, l).filter(|c| mes_de(&d.cfg, c.venc) == e.mes).map(|c| c.valor).sum();
                 LinhaLoja {
                     id: l.id.as_str().into(),
                     nome: l.nome.as_str().into(),
@@ -126,6 +129,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     cat: indice(&ids, &l.cat_id),
                     qtd: qtd.to_string().into(),
                     total: total.to_string().into(),
+                    no_mes: no_mes.to_string().into(),
                 }
             })
             .collect(),
@@ -166,12 +170,16 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     lj.on_excluir(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Excluir este estabelecimento? As contas e notas continuam.", move || {
-            let Some(ui) = fraca.upgrade() else { return };
-            let mut e = est.borrow_mut();
-            e.dados.lojas.retain(|l| l.id.as_str() != id.as_str());
-            gravar(&ui, &mut e);
-        });
+        super::comum::confirmar_exclusao(
+            &ui,
+            "Excluir este estabelecimento? As contas e notas continuam.",
+            move || {
+                let Some(ui) = fraca.upgrade() else { return };
+                let mut e = est.borrow_mut();
+                e.dados.lojas.retain(|l| l.id.as_str() != id.as_str());
+                gravar(&ui, &mut e);
+            },
+        );
     });
 }
 

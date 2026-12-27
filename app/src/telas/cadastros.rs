@@ -13,7 +13,7 @@ use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
-use super::comum::{BANDEIRAS, com, cor, cor_hex, gravar, imagem, logo_banco, modelo, nome_banco, opcoes, rotulo_cat};
+use super::comum::{BANDEIRAS, com, cor_hex, gravar, modelo, nome_banco, opcoes, rotulo_cat, selo};
 use super::{aplic, bancos, cartoes, categorias, entradas, lojas, motivos, pix};
 use crate::estado::{AppEstado, Estado};
 use crate::{Amostra, Ap, Bc, Cc, Cd, CelCad, ColCad, LinhaCad, Lj, Principal, Px, servicos};
@@ -55,10 +55,10 @@ impl Cad {
                 "No ícone, digite ou cole um emoji (tecla Windows + ponto). Com orçamento, o Dashboard mostra quanto já foi gasto e avisa a partir de 80%."
             }
             Self::Bancos => {
-                "O saldo atual conta só o que vem depois do dia do saldo inicial. Saldos e rendimentos ficam em Consultas › Saldos dos bancos."
+                "O saldo atual parte do último saldo digitado (o inicial ou o de Saldos do mês) e soma o que entrou e saiu depois. Os saldos ficam em Bancos › Meus bancos."
             }
             Self::Cartoes => {
-                "Ao mudar os dias ou o nome, as faturas ainda não pagas acompanham. As compras ficam em A pagar › Nova compra no cartão."
+                "Ao mudar os dias ou o nome, as faturas ainda não pagas acompanham. As compras ficam em Minhas contas › Nova compra no cartão."
             }
             Self::Pix => "Cadastro só para controle: o app não faz pagamentos.",
             Self::Fornecedores => "Quem você paga (pintor, diarista, aluguel…), com o banco à mão na hora de pagar.",
@@ -66,7 +66,7 @@ impl Cad {
                 "As notas fiscais reconhecem a loja pelo CNPJ e já entram com esta categoria. Lojas novas das notas aparecem aqui sozinhas."
             }
             Self::Aplicacoes => {
-                "Mudou o saldo aqui? A diferença entra no histórico como rendimento de hoje e a conta do banco não muda. Aportes e resgates, que saem e voltam para a conta, ficam em Consultas › Aplicações."
+                "Mudou o saldo aqui? A diferença entra no histórico como rendimento de hoje e a conta do banco não muda. Aportes e resgates, que saem e voltam para a conta, ficam em Bancos › Aplicações."
             }
             Self::Fontes => {
                 "Renomear atualiza todas as entradas da fonte. Com um dia de lembrete, o Dashboard avisa enquanto a entrada do mês não for lançada."
@@ -233,6 +233,10 @@ fn banco_cel(d: &Dados, id: Option<&Id>) -> CelCad {
     opcao(i, &nome_banco(d, id))
 }
 
+fn selo_cel((cor, letra, inicial): (slint::Color, slint::Color, String), hex: &str) -> CelCad {
+    CelCad { cor, letra, inicial: inicial.into(), ..txt(hex) }
+}
+
 fn cor_cel(hex: Option<&str>) -> CelCad {
     CelCad { cor: cor_hex(hex), ..txt(hex.unwrap_or("")) }
 }
@@ -279,11 +283,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                     &b.id,
                     &b.nome,
                     vec![
-                        CelCad {
-                            cor: super::comum::selo(&b.nome, b.cor.as_deref()).0,
-                            logo: imagem(logo_banco(&b.nome)),
-                            ..txt(b.cor.as_deref().unwrap_or(""))
-                        },
+                        selo_cel(selo(&b.nome, b.cor.as_deref()), b.cor.as_deref().unwrap_or("")),
                         txt(&b.nome),
                         entre(&bancos::TIPOS, b.tipo.as_deref()),
                         o(&b.agencia),
@@ -303,11 +303,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                     &k.id,
                     &k.nome,
                     vec![
-                        CelCad {
-                            cor: cor(cartoes::cor_cartao(d, k)),
-                            logo: imagem(cartoes::logo_cartao(d, k)),
-                            ..txt("")
-                        },
+                        selo_cel(cartoes::selo_cartao(d, k), ""),
                         txt(&k.nome),
                         opcao(Some(b.map_or(0, |i| i + 1)), b.map_or("—", |i| BANDEIRAS[i].1)),
                         banco_cel(d, k.banco_id.as_ref()),
@@ -469,6 +465,15 @@ fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: N
     let tipo = |l: &[&str]| l.get(i).map(|t| (*t).to_owned());
     match c {
         Cad::Categorias => {
+            if campo == "Nome"
+                && d.cats.iter().any(|k| {
+                    k.id != *id
+                        && fc_core::regras::categorizacao::sem_acento(&k.nome)
+                            == fc_core::regras::categorizacao::sem_acento(t)
+                })
+            {
+                return Err("Já existe uma categoria com esse nome.".into());
+            }
             let k = d.cats.iter_mut().find(|k| k.id == *id).ok_or(SUMIU)?;
             Ok(match campo {
                 "Cor" => trocar(&mut k.cor, Some(t.to_owned())),
@@ -741,6 +746,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             let e = est.borrow();
             Cad::de(e.tela, &e.vis)
         };
+        // o texto que esperava no campo era da linha excluída: nos motivos, a posição passa a ser de outro
+        ui.global::<Cd>().set_pend_id(SharedString::new());
         match c {
             Some(Cad::Categorias) => categorias::ao_excluir(&ui, &est, &id),
             Some(Cad::Fontes) => entradas::ao_excluir(&ui, &est, &id),
@@ -859,7 +866,8 @@ mod testes {
             parcelas: "2".into(),
             ..Default::default()
         };
-        cartoes::adicionar_compra(&mut d, &compra, crate::acesso::novo_id).unwrap();
+        let compra = cartoes::ler_compra(&d, &compra, None, crate::acesso::novo_id()).unwrap();
+        cartoes::guardar_compra(&mut d, compra, crate::acesso::novo_id);
         assert!(!cartoes::mexe_em_fatura_paga(&d, &k, "20"), "nenhuma fatura paga");
         d.contas[0].paga = true;
         assert!(cartoes::mexe_em_fatura_paga(&d, &k, "20"), "a compra do dia 10 muda de fatura");

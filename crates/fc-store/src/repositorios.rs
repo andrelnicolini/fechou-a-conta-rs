@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::ErroBase;
+use crate::{ErroBase, Ilegivel};
 
 /// Entidade guardada numa tabela de `esquema::M001`, identificada pela coluna gerada `id`.
 pub trait Entidade: Serialize + DeserializeOwned {
@@ -46,6 +46,27 @@ pub fn ler_tabela<T: DeserializeOwned>(c: &Connection, tabela: &str) -> Result<V
     let mut st = c.prepare_cached(&format!("SELECT dados FROM {tabela} ORDER BY ordem"))?;
     let linhas = st.query_map([], |r| r.get::<_, String>(0))?;
     linhas.map(|l| Ok(serde_json::from_str(&l?)?)).collect()
+}
+
+/// Como `ler_tabela`, mas as linhas que não podem ser lidas vão para `ruins` em vez de parar tudo.
+///
+/// # Errors
+/// Erro de SQL.
+pub(crate) fn ler_o_que_der<T: DeserializeOwned>(
+    c: &Connection,
+    tabela: &str,
+    ruins: &mut Vec<Ilegivel>,
+) -> Result<Vec<T>, ErroBase> {
+    let mut st = c.prepare_cached(&format!("SELECT dados FROM {tabela} ORDER BY ordem"))?;
+    let mut v = Vec::new();
+    for l in st.query_map([], |r| r.get::<_, String>(0))? {
+        let dados = l?;
+        match serde_json::from_str(&dados) {
+            Ok(x) => v.push(x),
+            Err(_) => ruins.push(Ilegivel { tabela: tabela.to_owned(), dados }),
+        }
+    }
+    Ok(v)
 }
 
 /// # Errors

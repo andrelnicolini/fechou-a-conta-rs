@@ -81,8 +81,18 @@ pub fn adicionar(
 /// # Errors
 /// Não é uma chave de nenhum tipo.
 pub fn mudar_chave(p: &mut ChavePix, chave: &str) -> Result<bool, String> {
+    // 11 dígitos servem para CPF e para celular: a pontuação de CPF (ou CNPJ) digitada decide
+    let doc = if chave.contains('/') {
+        Some("CNPJ")
+    } else if chave.contains('.') && !chave.contains('@') {
+        Some("CPF")
+    } else {
+        None
+    };
     let atual = TIPOS.into_iter().filter(|t| p.tipo.as_deref() == Some(*t));
-    let (tipo, chave) = atual
+    let (tipo, chave) = doc
+        .into_iter()
+        .chain(atual)
         .chain(TIPOS)
         .find_map(|t| normalizar(t, chave).map(|c| (t, c)))
         .ok_or("Isto não é uma chave PIX: use CPF, CNPJ, e-mail, telefone com DDD ou a chave aleatória.")?;
@@ -163,7 +173,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     px.on_excluir(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(&ui, "Excluir esta chave PIX?", move || {
+        super::comum::confirmar_exclusao(&ui, "Excluir esta chave PIX?", move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             e.dados.pix.retain(|p| p.id.as_str() != id.as_str());

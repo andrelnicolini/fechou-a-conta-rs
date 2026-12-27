@@ -9,7 +9,7 @@ use fc_core::regras::cartao::limite_usado;
 use slint::{ComponentHandle, SharedString};
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{cor_hex, gravar, imagem, indice, logo_banco, modelo, opcoes, selo};
+use crate::telas::comum::{cor_hex, gravar, indice, modelo, opcoes, selo};
 use crate::telas::entradas::cores;
 use crate::{Amostra, Bc, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, Principal, servicos};
 
@@ -48,15 +48,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         d.bancos
             .iter()
             .map(|b| {
-                let (fundo, letra, sigla) = selo(&b.nome, b.cor.as_deref());
+                let (fundo, letra, inicial) = selo(&b.nome, b.cor.as_deref());
                 LinhaBancoCfg {
                     id: b.id.as_str().into(),
                     nome: b.nome.as_str().into(),
                     hex: b.cor.as_deref().unwrap_or("").into(),
                     selo_fundo: fundo,
                     selo_letra: letra,
-                    selo: sigla.into(),
-                    logo: imagem(logo_banco(&b.nome)),
+                    selo: inicial.into(),
                     encerrado: b.encerrado == Some(true),
                 }
             })

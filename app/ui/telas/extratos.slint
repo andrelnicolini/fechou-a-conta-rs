@@ -1,11 +1,27 @@
-// Tela "Extratos das contas": a conta, o mês do topo, o botão de importar e os lançamentos do banco com o saldo.
-import { ComboBox, ScrollView } from "std-widgets.slint";
+// Tela "Extratos das contas": tudo o que mexeu na conta no mês, a linha para digitar um gasto ou uma entrada, o botão de
+// importar o arquivo do banco e, nas linhas que o app não reconheceu, a pergunta do que são.
+import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Dinheiro, Campo } from "../comum.slint";
-import { Painel, Linha, Dica } from "contas.slint";
+import { Botao, Dinheiro, Campo, CampoTexto, CampoValor, CampoData, Segmento, Moldura } from "../comum.slint";
+import { Painel, Linha, Dica, Acao } from "contas.slint";
 
-export struct LinhaEt { data: string, desc: string, valor: string, neg: bool, saldo: string }
+// sit: 0 para confirmar, 1 só no app, 2 conferido com o banco
+export struct LinhaEt {
+    id: string,
+    tipo: string,
+    data: string,
+    desc: string,
+    no-banco: string,
+    onde: string,
+    valor: string,
+    neg: bool,
+    saldo: string,
+    sit: int,
+    tem-cands: bool,
+    cands: [string],
+    cand: int,
+}
 
 export global Et {
     in property <[string]> bancos;
@@ -13,10 +29,33 @@ export global Et {
     in property <[LinhaEt]> linhas;
     in property <string> largo;
     in property <string> vazio;
+    in property <string> comeco;
     in property <string> entrou;
     in property <string> saiu;
+    in property <string> fim;
+    in property <int> pendentes;
+    in property <string> confere;
+    // 0 sem extrato, 1 bate, 2 não bate
+    in property <int> confere-sit;
+    // o que se digita: 0 gastei, 1 recebi
+    in-out property <int> tipo;
+    in-out property <string> dia;
+    in-out property <string> desc;
+    in-out property <string> valor;
+    in property <[string]> cats;
+    in-out property <int> cat;
+    in property <[string]> fontes;
+    in-out property <int> fonte;
+    // abre a janela "Transferir" a partir desta conta
+    callback transferir();
+    in-out property <string> erro;
     callback filtrar();
     callback importar();
+    callback lancar();
+    callback editar(string, string);
+    callback excluir(string, string);
+    callback e-este(string, int);
+    callback criar(string);
 }
 
 component Cab inherits TextoIcone {
@@ -25,66 +64,143 @@ component Cab inherits TextoIcone {
     vertical-alignment: bottom;
 }
 
+component Numero inherits VerticalLayout {
+    in property <string> rotulo;
+    in property <string> valor;
+    in property <color> cor: Tema.texto;
+    horizontal-stretch: 0;
+    alignment: center;
+    TextoIcone { txt: root.rotulo; color: Tema.apagado; }
+    Dinheiro { horizontal-alignment: left; valor: root.valor; color: root.cor; font-weight: 700; font-size: Tema.tamanho * 1.2; }
+}
+
 export component TelaExtratos inherits Rectangle {
     in property <string> vis;
     m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-desc := TextoIcone { visible: false; txt: Et.largo; }
     property <length> w-valor: m-valor.preferred-width;
+    property <length> w-acoes: Tema.tamanho * 6;
     ScrollView {
         VerticalLayout {
             padding: 28px;
             spacing: 16px;
             alignment: start;
-            Painel {
+            if Et.bancos.length == 0: TextoIcone { txt: Et.vazio; color: Tema.apagado; wrap: word-wrap; }
+            if Et.bancos.length > 0: Painel {
                 VerticalLayout {
                     padding: 16px;
-                    spacing: 10px;
-                    if Et.bancos.length > 0: Linha {
-                        alignment: start;
+                    spacing: 12px;
+                    Linha {
+                        spacing: 24px;
                         Campo {
                             horizontal-stretch: 0;
-                            min-width: Tema.tamanho * 18;
-                            rotulo: "Conta bancária";
+                            min-width: Tema.tamanho * 16;
+                            rotulo: "Conta";
                             ComboBox { model: Et.bancos; current-index <=> Et.banco; selected => { Et.filtrar(); } }
                         }
                         VerticalLayout {
                             alignment: end;
-                            Botao { texto: "📥 Importar o arquivo do banco (.csv ou .ofx)…"; primario: true; clicked => { Et.importar(); } }
+                            horizontal-stretch: 0;
+                            Botao { texto: "📥 Importar o arquivo do banco…"; clicked => { Et.importar(); } }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 32px;
+                        Numero { rotulo: "No começo do mês"; valor: Et.comeco; }
+                        Numero { rotulo: "Entrou"; valor: Et.entrou; cor: #16a34a; }
+                        Numero { rotulo: "Saiu"; valor: Et.saiu; cor: Tema.negativo; }
+                        Numero { rotulo: "Saldo no app"; valor: Et.fim; }
+                    }
+                    TextoIcone { txt: Et.confere; color: Et.confere-sit == 0 ? Tema.apagado : Tema.texto; wrap: word-wrap; }
+                }
+            }
+            if Et.bancos.length > 0: Painel {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Segmento {
+                        opcoes: ["Gastei", "Recebi", "Transferi entre contas e aplicações"];
+                        atual: Et.tipo;
+                        escolher(i) => { if i == 2 { Et.transferir(); } else { Et.tipo = i; Et.erro = ""; } }
+                    }
+                    Linha {
+                        spacing: 6px;
+                        Campo { horizontal-stretch: 0; rotulo: "Data"; CampoData { text <=> Et.dia; } }
+                        Campo { horizontal-stretch: 3; rotulo: "Descrição"; CampoTexto { text <=> Et.desc; placeholder-text: Et.tipo == 0 ? "Ex.: Padaria" : "Ex.: Venda por PIX"; } }
+                        Campo { horizontal-stretch: 1; rotulo: "Valor (R$)"; CampoValor { text <=> Et.valor; accepted => { Et.lancar(); } } }
+                        if Et.tipo == 0: Campo { horizontal-stretch: 2; rotulo: "Categoria"; ComboBox { model: Et.cats; current-index <=> Et.cat; } }
+                        if Et.tipo == 1: Campo { horizontal-stretch: 2; rotulo: "De onde veio"; ComboBox { model: Et.fontes; current-index <=> Et.fonte; } }
+                        VerticalLayout {
+                            alignment: end;
+                            horizontal-stretch: 0;
+                            Botao { texto: "➕ Lançar"; primario: true; clicked => { Et.lancar(); } }
                         }
                     }
+                    if Et.erro != "": Text { text: Et.erro; color: Tema.negativo; wrap: word-wrap; }
+                }
+            }
+            if Et.bancos.length > 0: Painel {
+                VerticalLayout {
+                    padding: 16px;
+                    if Et.pendentes > 0: TextoIcone {
+                        txt: "⏳ " + Et.pendentes + (Et.pendentes == 1 ? " linha do banco espera" : " linhas do banco esperam") + " você dizer o que é: escolha na própria linha.";
+                        color: #d97706;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
                     if Et.linhas.length == 0: TextoIcone { txt: Et.vazio; color: Tema.apagado; wrap: word-wrap; }
-                    if Et.linhas.length > 0: VerticalLayout {
-                        Linha {
-                            padding-bottom: 4px;
-                            Cab { width: m-data.preferred-width; txt: "Data"; }
-                            Cab { horizontal-stretch: 1; preferred-width: 0; min-width: m-desc.preferred-width; txt: "Descrição"; }
-                            Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
-                            Cab { width: root.w-valor; txt: "Saldo"; horizontal-alignment: right; }
-                        }
-                        for l in Et.linhas: VerticalLayout {
-                            Rectangle { height: 1px; background: Tema.borda; }
-                            Linha {
+                    if Et.linhas.length > 0: Linha {
+                        padding-bottom: 4px;
+                        Cab { width: m-data.preferred-width; txt: "Data"; }
+                        Cab { horizontal-stretch: 3; preferred-width: 0; min-width: m-desc.preferred-width; txt: "Descrição"; }
+                        Cab { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: "O que é"; }
+                        Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
+                        Cab { width: root.w-valor; txt: "Saldo"; horizontal-alignment: right; }
+                        Rectangle { width: Tema.tamanho * 2; }
+                        Rectangle { width: root.w-acoes; }
+                    }
+                    for l in Et.linhas: Rectangle {
+                        Moldura { sobre: toque.has-hover; faixa: l.sit == 0 ? #d97706 : l.neg ? Tema.negativo : #16a34a; }
+                        toque := TouchArea {
+                            VerticalLayout {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
-                                Text { width: m-data.preferred-width; text: l.data; color: Tema.apagado; vertical-alignment: center; }
-                                TextoIcone { horizontal-stretch: 1; preferred-width: 0; min-width: m-desc.preferred-width; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-                                Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : #16a34a; }
-                                Dinheiro { width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
+                                spacing: 6px;
+                                Linha {
+                                    Text { width: m-data.preferred-width; text: l.data; color: Tema.apagado; vertical-alignment: center; }
+                                    VerticalLayout {
+                                        horizontal-stretch: 3; preferred-width: 0; min-width: m-desc.preferred-width;
+                                        alignment: center;
+                                        TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
+                                        if l.no-banco != "": TextoIcone { txt: "no banco: " + l.no-banco; color: Tema.apagado; font-size: Tema.tamanho * 0.88; wrap: word-wrap; }
+                                    }
+                                    TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: l.sit == 0 ? "⏳ para confirmar" : l.onde; color: l.sit == 0 ? #d97706 : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+                                    Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : #16a34a; }
+                                    Dinheiro { width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
+                                    TextoIcone { width: Tema.tamanho * 2; txt: l.sit == 2 ? "✅" : ""; vertical-alignment: center; horizontal-alignment: center; accessible-label: l.sit == 2 ? "conferido com o banco" : ""; }
+                                    HorizontalLayout {
+                                        width: root.w-acoes;
+                                        alignment: end;
+                                        if l.sit != 0 && l.tipo != "linha": Acao { texto: "✏️"; descricao: "Editar " + l.desc; clicked => { Et.editar(l.tipo, l.id); } }
+                                        if l.tipo != "aplic": Acao { texto: "🗑️"; descricao: "Excluir " + l.desc; clicked => { Et.excluir(l.tipo, l.id); } }
+                                    }
+                                }
+                                if l.sit == 0: HorizontalLayout {
+                                    alignment: end;
+                                    spacing: 8px;
+                                    if l.tem-cands: TextoIcone { txt: "É"; color: Tema.texto; vertical-alignment: center; }
+                                    if l.tem-cands: ComboBox { min-width: Tema.tamanho * 26; model: l.cands; current-index <=> l.cand; }
+                                    if l.tem-cands: Acao { texto: "✅ É este"; clicked => { Et.e-este(l.id, l.cand); } }
+                                    Acao { texto: l.neg ? "➕ É um gasto novo" : "➕ É uma entrada nova"; clicked => { Et.criar(l.id); } }
+                                }
                             }
-                        }
-                        Rectangle { height: 2px; background: Tema.borda; }
-                        Linha {
-                            padding-top: 6px;
-                            alignment: end;
-                            Text { text: "Entrou"; color: Tema.apagado; vertical-alignment: center; }
-                            Dinheiro { valor: Et.entrou; font-weight: 700; color: #16a34a; vertical-alignment: center; }
-                            Text { text: "Saiu"; color: Tema.apagado; vertical-alignment: center; }
-                            Dinheiro { valor: Et.saiu; font-weight: 700; color: Tema.negativo; vertical-alignment: center; }
                         }
                     }
                     Dica {
-                        txt: "Baixe o extrato em CSV ou OFX no app ou site do banco. O que já foi importado não entra duas vezes. O saldo aparece quando o arquivo traz o saldo; se ele passar do último dia do mês, esse saldo já preenche Saldos do mês. Para ligar os lançamentos às contas do app, use Conciliação bancária.";
+                        txt: "O que você paga em Minhas Contas, recebe em Recebidos ou guarda numa aplicação já aparece aqui, e o que você digita aqui aparece lá. O visto verde quer dizer conferido com o arquivo do banco. Baixe o extrato em CSV ou OFX no app ou site do banco; importar de novo não repete nada.";
                     }
                 }
             }

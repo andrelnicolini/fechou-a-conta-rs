@@ -13,11 +13,12 @@ use fc_core::regras::analises as an;
 use fc_core::regras::avisos::{avisos_extras, lembrete_saldos, lembretes_fontes};
 use fc_core::regras::conciliacao::saldo_real;
 use fc_core::regras::lancamentos::{StatusConta, StatusReceb, status_conta, status_receb};
+use fc_core::regras::pagamento::{Diferenca, pagar as pagar_conta};
 use serde_json::Value;
 use slint::{Color, ComponentHandle, SharedString};
 
 use super::comum::{cor, cor_hex, gravar, modelo};
-use super::saldos;
+use super::{pagar, saldos};
 use crate::estado::{AppEstado, Estado};
 use crate::{
     AvisoPn, Barra, Coluna, Fatia, ItemBloco, Marca, Orc, Pn, Ponto, Principal, Prox, Rb, Resumo, Tile, VerPn,
@@ -36,7 +37,7 @@ pub const BLOCOS: [(&str, &str); 14] = [
     ("maiores", "💸 Maiores despesas"),
     ("andamento", "✅ Andamento do mês"),
     ("proximos", "📅 Próximos vencimentos (30 dias)"),
-    ("todas", "🧾 Contas a pagar (todos os meses)"),
+    ("todas", "🧾 Falta pagar (todos os meses)"),
     ("orcamento", "🎯 Orçamento por categoria"),
     ("lojas", "🏪 Onde gastei"),
 ];
@@ -836,8 +837,8 @@ fn acao(ui: &Principal, estado: &Estado, acao: &str) {
             };
             ui.invoke_ir_para("receb".into(), "cad".into());
             let rb = ui.global::<Rb>();
-            let fontes: Vec<SharedString> = slint::Model::iter(&rb.get_fontes()).collect();
-            if let Some(i) = fontes.iter().position(|f| f.as_str() == nome || f.ends_with(&format!(" {nome}"))) {
+            // a lista do formulário está na ordem das fontes: pelo texto, "Pró Salário" passaria por "Salário"
+            if let Some(i) = crate::acesso::tela::estado().borrow().dados.plats.iter().position(|p| p.nome == nome) {
                 rb.set_fonte(i32::try_from(i).unwrap_or(0));
             }
             rb.set_data(data_br(data, "%d/%m/%Y").into());
@@ -847,30 +848,38 @@ fn acao(ui: &Principal, estado: &Estado, acao: &str) {
     }
 }
 
-/// Um ⚡ favorito: com valor lança paga hoje (com "Desfazer"); sem valor abre a conta nova preenchida.
+thread_local! {
+    /// O último favorito lançado e quando: o segundo clique de um clique duplo não paga outra vez.
+    static ULTIMO_FAV: std::cell::Cell<Option<(i32, std::time::Instant)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Um ⚡ favorito: com valor, paga hoje do banco de sempre (ou pergunta de onde sai); sem valor, abre a conta nova
+/// preenchida.
 fn favorito(ui: &Principal, estado: &Estado, i: i32) {
     use super::config::lancar;
-    let mut e = estado.borrow_mut();
+    let agora = std::time::Instant::now();
+    if ULTIMO_FAV.get().is_some_and(|(f, quando)| f == i && agora - quando < std::time::Duration::from_secs(1)) {
+        return;
+    }
+    ULTIMO_FAV.set(Some((i, agora)));
+    let e = estado.borrow();
     let Some(f) = usize::try_from(i).ok().and_then(|i| lancar::favoritos(&e.dados).into_iter().nth(i)) else { return };
-    let hoje = e.hoje;
-    let Some(novo) = lancar::lancar_fav(&mut e.dados, &f, crate::acesso::novo_id(), hoje) else {
+    let Some(c) = lancar::conta_do_fav(&f, crate::acesso::novo_id(), e.hoje) else {
         drop(e);
         ui.invoke_ir_para("contas".into(), "cad".into());
         super::contas::preencher_nova(ui, &estado.borrow(), &f.desc, f.cat.as_ref(), f.banco.as_ref());
         return;
     };
-    gravar(ui, &mut e);
-    crate::servicos::tocar(&e.dados, crate::servicos::Som::Pago);
+    let Some(de) = pagar::de_onde_sai(&e.dados, &c) else {
+        return pagar::abrir(ui, &e, pagar::Alvo::Nova(Box::new(c)));
+    };
     drop(e);
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    let valor = f.valor.unwrap_or_default();
-    crate::servicos::avisar_com(ui, &format!("⚡ {} lançada e paga hoje ({valor})", f.desc), "Desfazer", move || {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        e.dados.contas.retain(|c| c.id != novo);
-        gravar(&ui, &mut e);
-        crate::servicos::avisar(&ui, "Desfeito");
+    super::comum::com_desfazer(ui, estado, |d, hoje| {
+        let (id, valor, aviso) = (c.id.clone(), c.valor, format!("⚡ {} lançada e paga hoje ({})", c.desc, c.valor));
+        d.contas.push(c);
+        pagar_conta(d, &id, (valor, hoje), &de, Diferenca::FaltaPagar, crate::acesso::novo_id).then_some(aviso)
     });
+    crate::servicos::tocar(&estado.borrow().dados, crate::servicos::Som::Pago);
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

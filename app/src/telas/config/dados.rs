@@ -12,24 +12,48 @@ use slint::ComponentHandle;
 
 use crate::acesso::{self, Erro, Sessao};
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, modelo};
+use crate::telas::comum::{gravar, gravar_sem_perguntar, modelo};
 use crate::telas::notas::eh_doc;
 use crate::{CfDados, InfoPar, Principal, servicos, tema};
 
 thread_local! {
     /// Depois de uma falha, o backup automático espera 1 hora para tentar de novo (o original tenta de hora em hora).
     static FALHOU: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// O problema do backup automático já foi mostrado desde que a pessoa entrou.
+    static AVISOU: Cell<bool> = const { Cell::new(false) };
 }
+
+/// Chaves da tabela `meta` (só deste computador): a pasta da segunda cópia e se ela já foi oferecida.
+const SEGUNDA: &str = "segundaPasta";
+const OFERECIDA: &str = "segundaOferecida";
 
 fn num(e: &AppEstado, k: &str, padrao: u64) -> u64 {
     e.dados.cfg.extras.get(k).and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(padrao)
 }
 
+fn escolhida(e: &AppEstado) -> Option<PathBuf> {
+    e.dados.cfg.extras.get("pastaBackup").and_then(Value::as_str).filter(|s| !s.is_empty()).map(PathBuf::from)
+}
+
 /// A pasta escolhida em "Escolher pasta…" (se ainda existe) ou a padrão.
 fn pasta(e: &AppEstado) -> PathBuf {
-    let escolhida =
-        e.dados.cfg.extras.get("pastaBackup").and_then(Value::as_str).filter(|s| !s.is_empty()).map(PathBuf::from);
-    fc_sync::backup::pasta_destino(escolhida.as_deref(), &acesso::pasta_backups_padrao())
+    fc_sync::backup::pasta_destino(escolhida(e).as_deref(), &acesso::pasta_backups_padrao())
+}
+
+/// A pasta do `OneDrive` ou do Google Drive deste computador (nome, pasta). Nenhuma com `FC_DADOS`, que é de teste.
+fn nuvem() -> Option<&'static (&'static str, PathBuf)> {
+    static NUVEM: std::sync::OnceLock<Option<(&'static str, PathBuf)>> = std::sync::OnceLock::new();
+    NUVEM
+        .get_or_init(|| {
+            if std::env::var_os("FC_DADOS").is_some() {
+                return None;
+            }
+            let one = ["OneDriveConsumer", "OneDrive"].iter().filter_map(std::env::var_os).map(PathBuf::from);
+            let google = ('D'..='Z')
+                .flat_map(|l| ["Meu Drive", "My Drive"].map(|n| ("Google Drive", PathBuf::from(format!("{l}:\\{n}")))));
+            one.map(|p| ("OneDrive", p)).chain(google).find(|(_, p)| p.is_dir())
+        })
+        .as_ref()
 }
 
 fn ultimo(e: &AppEstado) -> Option<DateTime<Utc>> {
@@ -41,21 +65,46 @@ fn agora_iso() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-/// `backupAuto` do original: faz o backup e anota em `cfg.ultimoBackup` (que alimenta o lembrete de backup).
+/// `backupAuto` do original: faz o backup e anota em `cfg.ultimoBackup` (que alimenta o lembrete de backup). Devolve
+/// também o que não saiu como a pessoa pediu (a pasta escolhida sumiu, a segunda cópia falhou).
 // shortcut: roda na thread da interface; com centenas de MB de comprovantes pode travar alguns segundos. Se isso
 // aparecer, abrir uma conexão própria numa thread à parte.
-pub(crate) fn fazer(e: &mut AppEstado) -> Result<PathBuf, Erro> {
-    let destino = pasta(e);
+pub(crate) fn fazer(e: &mut AppEstado) -> Result<(PathBuf, Option<String>), Erro> {
     let manter = usize::try_from(num(e, "backupManter", 30)).unwrap_or(30);
+    fazer_mantendo(e, manter)
+}
+
+/// Como `fazer`, escolhendo quantos ficam (antes de restaurar, o rodízio não pode apagar o que vai ser restaurado).
+pub(crate) fn fazer_mantendo(e: &mut AppEstado, manter: usize) -> Result<(PathBuf, Option<String>), Erro> {
+    let destino = pasta(e);
     let Some(s) = e.sessao.as_ref() else { return Err(Erro("No modo demonstração não há backup.".into())) };
     let arq = s.backup(&destino, manter, Local::now())?;
+    let mut avisos = Vec::new();
+    if let Some(p) = escolhida(e).filter(|p| *p != destino) {
+        avisos.push(format!(
+            "A pasta escolhida para o backup ({}) não foi encontrada. Ele ficou em {}.",
+            p.display(),
+            destino.display()
+        ));
+    }
+    if let Some(p) = s.local(SEGUNDA)
+        && let Err(erro) = fc_sync::backup::copiar_para(&arq, std::path::Path::new(&p), s.perfil(), manter)
+    {
+        avisos.push(format!("A segunda cópia do backup, em {p}, não foi feita: {erro}."));
+    }
     let nome = arq.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
     e.dados.cfg.extras.insert(
         "ultimoBackup".into(),
         json!({ "quando": agora_iso(), "pasta": destino.display().to_string(), "arquivo": nome }),
     );
     e.salvar()?;
-    Ok(arq)
+    Ok((arq, (!avisos.is_empty()).then(|| avisos.join("\n\n"))))
+}
+
+/// Entrou num perfil: um problema no backup automático volta a ser mostrado.
+pub fn ao_entrar() {
+    FALHOU.set(None);
+    AVISOU.set(false);
 }
 
 /// Ao entrar e de tempos em tempos: backup se o último tem mais de `backupHoras` (padrão 6). Só com perfil aberto.
@@ -65,12 +114,62 @@ pub fn automatico(ui: &Principal, e: &mut AppEstado) {
     if e.sessao.is_none() || esperando || !fc_sync::backup::vencido(ultimo(e), Utc::now(), horas) {
         return;
     }
-    match fazer(e) {
-        Ok(_) => FALHOU.set(None),
+    let problema = match fazer(e) {
+        Ok((_, aviso)) => {
+            FALHOU.set(None);
+            aviso
+        }
         Err(erro) => {
             FALHOU.set(Some(Instant::now()));
-            servicos::avisar(ui, &format!("⚠️ O backup automático falhou: {}", erro.0));
+            Some(format!("O backup automático falhou: {}", erro.0))
         }
+    };
+    let Some(problema) = problema else { return };
+    // uma vez por entrada fica na tela até a pessoa ler, se não for no meio de outra coisa
+    let ocupada = ui.get_confirmar_visivel() || !ui.global::<crate::Form>().get_aberto().is_empty();
+    if AVISOU.get() || ocupada {
+        servicos::avisar(ui, &format!("⚠️ {problema}"));
+    } else {
+        AVISOU.set(true);
+        servicos::alertar(ui, &format!("⚠️ {problema}"));
+    }
+}
+
+/// Uma vez por perfil, oferece a segunda cópia no `OneDrive` ou no Google Drive, se este computador tem um dos dois.
+pub fn oferecer_segunda(ui: &Principal, e: &AppEstado) {
+    let (Some(s), Some((nome, raiz))) = (&e.sessao, nuvem()) else { return };
+    if s.local(OFERECIDA).is_some() || s.local(SEGUNDA).is_some() || pasta(e).starts_with(raiz) {
+        return;
+    }
+    let _ = s.definir_local(OFERECIDA, Some("1"));
+    let fraca = ui.as_weak();
+    servicos::avisar_com(
+        ui,
+        &format!("☁️ Guardar uma segunda cópia do backup no {nome}?"),
+        "Guardar",
+        move || {
+            if let Some(ui) = fraca.upgrade() {
+                ui.global::<CfDados>().invoke_segunda_nuvem();
+            }
+        },
+    );
+}
+
+/// Liga a segunda cópia em `p` (ou desliga) e já faz um backup.
+fn definir_segunda(ui: &Principal, est: &Estado, p: Option<PathBuf>) {
+    let r = est
+        .borrow()
+        .sessao
+        .as_ref()
+        .map(|s| s.definir_local(SEGUNDA, p.as_ref().map(|p| p.display().to_string()).as_deref()));
+    match (r, p) {
+        (Some(Ok(())), Some(_)) => backup_agora(ui, est, "☁️ Segunda cópia ligada e backup feito"),
+        (Some(Ok(())), None) => {
+            mostrar(ui, &est.borrow());
+            servicos::avisar(ui, "A segunda cópia foi desligada. Os arquivos que já estão lá continuam lá.");
+        }
+        (Some(Err(erro)), _) => servicos::avisar(ui, &format!("⚠️ {}", erro.0)),
+        (None, _) => {}
     }
 }
 
@@ -91,6 +190,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let onde = pasta(e);
     cf.set_com_sessao(s.is_some());
     cf.set_pasta(onde.display().to_string().into());
+    cf.set_segunda(s.and_then(|s| s.local(SEGUNDA)).unwrap_or_default().into());
+    cf.set_nuvem(if s.is_some() { nuvem().map_or("", |n| n.0) } else { "" }.into());
     cf.set_horas(i32::try_from(num(e, "backupHoras", 6)).unwrap_or(6));
     let qtd = s.map_or(0, |s| fc_sync::backup::listar(&onde, s.perfil()).len());
     cf.set_info(
@@ -125,9 +226,12 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
 pub(crate) fn backup_agora(ui: &Principal, est: &Estado, aviso: &str) {
     let mut e = est.borrow_mut();
     match fazer(&mut e) {
-        Ok(_) => {
+        Ok((_, problema)) => {
             crate::mostrar(ui, &e);
-            servicos::avisar(ui, aviso);
+            match problema {
+                None => servicos::avisar(ui, aviso),
+                Some(p) => servicos::alertar(ui, &format!("Backup feito, mas:\n\n⚠️ {p}")),
+            }
         }
         Err(erro) => servicos::avisar(ui, &format!("⚠️ {}", erro.0)),
     }
@@ -174,27 +278,35 @@ fn exportar_json(ui: &Principal, est: &Estado) {
     }
 }
 
-/// Volta o perfil a um perfil novo (categorias padrão). Como o original, ficam a pasta de backup, a da sincronização
-/// e o `dispositivo` (mais o registro do último backup).
+/// Volta o perfil a um perfil novo (categorias padrão). Ficam as escolhas do backup e o `dispositivo`. A troca com o
+/// tablet é desligada: ligada, ela mandaria o perfil vazio por cima dos dados que estão lá.
 fn limpar(ui: &Principal, e: &mut AppEstado) {
-    let manter: Vec<(String, Value)> = ["pastaBackup", "ultimoBackup", "pastaSync"]
+    let manter: Vec<(String, Value)> = ["pastaBackup", "ultimoBackup", "backupManter", "backupHoras"]
         .into_iter()
         .filter_map(|k| e.dados.cfg.extras.get(k).map(|v| (k.to_owned(), v.clone())))
         .collect();
     let dispositivo = e.dados.cfg.dispositivo.take();
+    let com_tablet = e.dados.cfg.extras.get("pastaSync").and_then(Value::as_str).is_some_and(|p| !p.is_empty());
     e.dados = acesso::dados_novos();
     e.dados.cfg.extras.extend(manter);
     if dispositivo.is_some() {
         e.dados.cfg.dispositivo = dispositivo;
     }
     e.mes = an::mes_de(&e.dados.cfg, e.hoje);
-    gravar(ui, e);
+    gravar_sem_perguntar(ui, e);
     if let Some(s) = &e.sessao {
         // sem contas, todos os comprovantes ficam sem dono
         let _ = s.apagar_anexos_orfaos(&e.dados);
     }
     tema::atualizar(ui, &e.dados.cfg.extras);
-    servicos::avisar(ui, "🗑️ Dados apagados. A senha e o PIN continuam os mesmos.");
+    if com_tablet {
+        servicos::alertar(
+            ui,
+            "🗑️ Dados apagados. A senha e o PIN continuam os mesmos.\n\nA troca com o tablet foi desligada, para não apagar os dados de lá. Para ligar de novo: Configurações › Sincronização.",
+        );
+    } else {
+        servicos::avisar(ui, "🗑️ Dados apagados. A senha e o PIN continuam os mesmos.");
+    }
 }
 
 fn apagar(ui: &Principal, est: &Estado) {
@@ -226,6 +338,30 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     c.on_escolher_pasta(move || {
         if let Some(ui) = fraca.upgrade() {
             escolher_pasta(&ui, &est);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_segunda_nuvem(move || {
+        if let (Some(ui), Some((_, raiz))) = (fraca.upgrade(), nuvem()) {
+            definir_segunda(&ui, &est, Some(raiz.join("Fechou a Conta").join("Backups")));
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_segunda_escolher(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        // só em testes (build de depuração): FC_SALVAR é a pasta escolhida, sem abrir o diálogo
+        let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
+        let p = teste
+            .map(PathBuf::from)
+            .or_else(|| rfd::FileDialog::new().set_title("Pasta da segunda cópia do backup").pick_folder());
+        if let Some(p) = p {
+            definir_segunda(&ui, &est, Some(p));
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_segunda_desligar(move || {
+        if let Some(ui) = fraca.upgrade() {
+            definir_segunda(&ui, &est, None);
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -288,17 +424,25 @@ mod tests {
         let raiz = tempfile::tempdir().unwrap();
         let d = acesso::dados_demo(chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
         let senha = secrecy::SecretString::from("segredo1".to_owned());
-        let pergunta = (fc_vault::pergunta::PERGUNTAS[0].to_owned(), "Rex".to_owned());
+        let pergunta = (fc_vault::pergunta::PERGUNTAS[0].to_owned(), "Rex Pastor".to_owned());
         let s = Sessao::criar_com(raiz.path(), "Casa", &senha, &d, fc_vault::Kdf::MINIMO, &pergunta).unwrap();
         let mut e = AppEstado::novo(d, chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
         e.sessao = Some(s);
         let destino = raiz.path().join("bk");
         e.dados.cfg.extras.insert("pastaBackup".into(), destino.display().to_string().into());
         std::fs::create_dir_all(&destino).unwrap();
-        let arq = fazer(&mut e).unwrap();
-        assert!(arq.starts_with(&destino) && arq.exists());
+        let (arq, aviso) = fazer(&mut e).unwrap();
+        assert!(arq.starts_with(&destino) && arq.exists() && aviso.is_none());
         assert!(ultimo(&e).is_some(), "anota o último backup");
         assert_eq!(fc_sync::backup::listar(&destino, "Casa").len(), 1);
+        // a segunda cópia vai junto; se ela falhar, o backup vale e a pessoa fica sabendo
+        let nuvem = raiz.path().join("nuvem");
+        e.sessao.as_ref().unwrap().definir_local(SEGUNDA, Some(&nuvem.display().to_string())).unwrap();
+        assert!(fazer(&mut e).unwrap().1.is_none());
+        assert_eq!(fc_sync::backup::listar(&nuvem, "Casa").len(), 1);
+        std::fs::remove_dir_all(&nuvem).unwrap();
+        std::fs::write(&nuvem, b"um arquivo no lugar da pasta").unwrap();
+        assert!(fazer(&mut e).unwrap().1.unwrap().contains("segunda cópia"));
         e.sessao = None;
         assert!(fazer(&mut e).is_err(), "sem perfil aberto não há backup");
     }

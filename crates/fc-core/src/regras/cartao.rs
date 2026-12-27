@@ -2,6 +2,7 @@
 
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::data::{AnoMes, MESES, dia_no_mes};
 use crate::dinheiro::{Centavos, round_js};
@@ -9,11 +10,25 @@ use crate::entidades::{Cartao, Compra, Conta, Dados};
 use crate::id::Id;
 use crate::regras::categorizacao::sem_acento;
 
-/// `faturaDe`: compra no dia do fechamento ou depois cai na fatura do mês seguinte.
+/// `faturaDe`: compra no dia do fechamento ou depois cai na fatura do mês seguinte. Cartão que fecha no dia 31 fecha no
+/// último dia dos meses mais curtos.
 #[must_use]
 pub fn fatura_de(c: &Cartao, data: NaiveDate) -> AnoMes {
     let m = AnoMes::de(data);
-    if data.day() < c.fecha { m } else { m.somar(1) }
+    if data.day() < c.fecha.min(m.dias()) { m } else { m.somar(1) }
+}
+
+/// A fatura em que a compra começa: a da data dela ou, se aquela já estava paga, a que a pessoa escolheu.
+#[must_use]
+pub fn fatura_inicial(c: &Cartao, cp: &Compra) -> AnoMes {
+    let escolhida = cp.extras.get("fatura").and_then(Value::as_str).and_then(|s| s.parse().ok());
+    escolhida.unwrap_or_else(|| fatura_de(c, cp.data))
+}
+
+/// A fatura do cartão nesse mês já foi paga?
+#[must_use]
+pub fn fatura_paga(d: &Dados, cartao: &Id, ym: AnoMes) -> bool {
+    d.contas.iter().any(|f| f.paga && f.cartao_id.as_ref() == Some(cartao) && f.fatura == Some(ym))
 }
 
 /// `vencFatura`: vence no mesmo mês se o dia de vencimento vem depois do fechamento, senão no seguinte.
@@ -37,7 +52,7 @@ pub fn parcelas(cp: &Compra, cartoes: &[Cartao]) -> Vec<Parcela> {
     let (valor, n) = (cp.valor.reais(), f64::from(cp.parcelas));
     let base = (valor / n * 100.0).floor() / 100.0;
     let ultima = round_js((valor - base * (n - 1.0)) * 100.0) / 100.0;
-    let ini = fatura_de(c, cp.data);
+    let ini = fatura_inicial(c, cp);
     (0..cp.parcelas)
         .map(|i| Parcela {
             ym: ini.somar(i32::try_from(i).unwrap_or(i32::MAX)),
@@ -53,11 +68,11 @@ pub fn rotulo_fatura(c: &Cartao, ym: AnoMes) -> String {
     format!("💳 Fatura {} ({}/{:02})", c.nome, MESES[ym.mes as usize - 1], ym.ano.rem_euclid(100))
 }
 
-/// `sincronizarFaturas`: cada fatura com compras vira uma conta a pagar; enquanto não for paga, valor, vencimento
-/// e nome acompanham as compras; fatura sem compras e não paga sai. Devolve se mudou alguma coisa.
-pub fn sincronizar_faturas(d: &mut Dados, novo_id: &mut dyn FnMut() -> Id) -> bool {
-    let cat_cartao = d.cats.iter().find(|c| sem_acento(&c.nome).contains("cartao")).map(|c| c.id.clone());
-    let mut total: Vec<((Id, AnoMes), Centavos)> = Vec::new(); // na ordem em que aparecem, como o Map do original
+/// Quanto soma cada fatura, na ordem em que aparecem nas compras. Estorno maior que as compras da fatura: a sobra
+/// desconta da fatura seguinte do cartão.
+#[must_use]
+pub fn totais(d: &Dados) -> Vec<((Id, AnoMes), Centavos)> {
+    let mut total: Vec<((Id, AnoMes), Centavos)> = Vec::new(); // como o Map do original
     for cp in &d.compras {
         for p in parcelas(cp, &d.cartoes) {
             let k = (cp.cartao_id.clone(), p.ym);
@@ -67,6 +82,26 @@ pub fn sincronizar_faturas(d: &mut Dados, novo_id: &mut dyn FnMut() -> Id) -> bo
             }
         }
     }
+    let mut ordem: Vec<usize> = (0..total.len()).collect();
+    ordem.sort_by(|a, b| total[*a].0.cmp(&total[*b].0));
+    for par in ordem.windows(2) {
+        let (a, b) = (par[0], par[1]);
+        let sobra = total[a].1;
+        if sobra < Centavos::ZERO && total[a].0.0 == total[b].0.0 {
+            total[a].1 = Centavos::ZERO;
+            total[b].1 += sobra;
+        }
+    }
+    total
+}
+
+/// `sincronizarFaturas`: cada fatura com compras vira uma conta a pagar; enquanto não for paga, valor, vencimento
+/// e nome acompanham as compras; fatura sem compras e não paga sai. Devolve se mudou alguma coisa.
+pub fn sincronizar_faturas(d: &mut Dados, novo_id: &mut dyn FnMut() -> Id) -> bool {
+    let cat_cartao = d.cats.iter().find(|c| sem_acento(&c.nome).contains("cartao")).map(|c| c.id.clone());
+    let mut total = totais(d);
+    // toda estornada: não há o que pagar
+    total.retain(|(_, v)| v.0 > 0);
     let mut mudou = false;
     for ((cid, ym), valor) in &total {
         let Some(c) = d.cartoes.iter().find(|x| x.id == *cid) else { continue };
@@ -101,13 +136,11 @@ pub fn sincronizar_faturas(d: &mut Dados, novo_id: &mut dyn FnMut() -> Id) -> bo
 /// `limiteUsado`: parcelas das faturas ainda não pagas.
 #[must_use]
 pub fn limite_usado(d: &Dados, c: &Cartao) -> Centavos {
-    let paga =
-        |ym: AnoMes| d.contas.iter().any(|f| f.cartao_id.as_ref() == Some(&c.id) && f.fatura == Some(ym) && f.paga);
     d.compras
         .iter()
         .filter(|cp| cp.cartao_id == c.id)
         .flat_map(|cp| parcelas(cp, &d.cartoes))
-        .filter(|p| !paga(p.ym))
+        .filter(|p| !fatura_paga(d, &c.id, p.ym))
         .map(|p| p.valor)
         .sum()
 }
