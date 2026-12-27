@@ -310,10 +310,19 @@ fn indice<T>(lista: &[T], achou: impl Fn(&T) -> bool, padrao: i32) -> i32 {
     lista.iter().position(achou).and_then(|i| i32::try_from(i).ok()).unwrap_or(padrao)
 }
 
-/// Copia a aparência do perfil aberto (ou a padrão, com `cfg` vazio) para a janela.
+/// O que se vê antes de entrar (acesso e cadeado): fixo, em claro e Jost, seja qual for o tema do perfil ou do Windows.
+fn na_fase(fase: &str, x: &Extras, escuro_sistema: bool) -> Visual {
+    if fase == "app" {
+        return visual(x, escuro_sistema);
+    }
+    Visual { fonte: "Jost", tamanho: 14.0, ..visual(&Extras::new(), false) }
+}
+
+/// Copia a aparência para a janela: a do perfil aberto ou, antes de entrar, a fixa. Chamar depois de mudar a fase.
 pub fn atualizar(ui: &Principal, x: &Extras) {
-    let v = visual(x, escuro_sistema());
-    aplicar(ui, &v);
+    let escuro = escuro_sistema();
+    aplicar(ui, &na_fase(&ui.global::<crate::Ac>().get_fase(), x, escuro));
+    let v = visual(x, escuro);
     let a = ui.global::<Aparencia>();
     a.set_tema_atual(texto(x, "paleta").unwrap_or("").into());
     a.set_modo(texto(x, "tema").unwrap_or("auto").into());
@@ -473,6 +482,15 @@ mod testes {
         padrao(&mut x);
         let p = visual(&x, false);
         assert!(!x.contains_key("paleta") && p.destaque == 0x16_a34a && p.fonte == "Inter");
+    }
+
+    #[test]
+    fn antes_de_entrar_o_visual_e_fixo() {
+        let x = cfg(&json!({"paleta": "ameixa", "destaque": "#c084fc", "fonte": "Lora", "tamPc": 16, "zoom": 125}));
+        let fixo = na_fase("acesso", &Extras::new(), false);
+        assert_eq!((fixo.fonte, fixo.escuro, fixo.destaque), ("Jost", false, 0x16_a34a));
+        assert_eq!(na_fase("cadeado", &x, true), fixo, "nem o tema do perfil nem o do Windows mudam");
+        assert_eq!(na_fase("app", &x, true), visual(&x, true), "dentro do app vale o tema escolhido");
     }
 
     #[test]

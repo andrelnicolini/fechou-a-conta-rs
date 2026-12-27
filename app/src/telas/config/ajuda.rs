@@ -15,7 +15,8 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 11] = [
+const NOVIDADES: [&str; 12] = [
+    "✨ Logo novo e tela de entrada nova, sempre com o mesmo visual. O seu tema aparece depois que você entra.",
     "🔁 Transferir de uma conta sua para outra não conta mais como entrada no mês. Se já aconteceu, o Dashboard mostra e pergunta se pode corrigir.",
     "📈 A mesma aplicação não fica mais lançada duas vezes: o app avisa e deixa só uma.",
     "📅 Comissões com data de validação e data de recebimento.",

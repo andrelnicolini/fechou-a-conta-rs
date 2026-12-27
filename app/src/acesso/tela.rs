@@ -487,6 +487,7 @@ fn ligar_sessao(ui: &Principal) {
                 est.borrow_mut().mexeu();
                 ac.set_pin_erro(SharedString::new());
                 ac.set_fase("app".into());
+                crate::tema::atualizar(&ui, &est.borrow().dados.cfg.extras);
                 // enquanto estava bloqueado o dia pode ter virado
                 crate::mostrar(&ui, &est.borrow());
                 ui.invoke_focar();
@@ -691,6 +692,7 @@ fn bloquear(ui: &Principal) {
     ac.set_pin_erro(SharedString::new());
     recolher_janelas(ui);
     ac.set_fase("cadeado".into());
+    crate::tema::atualizar(ui, &e.dados.cfg.extras);
 }
 
 /// Nenhuma pergunta, aviso ou janela do perfil fica por cima da tela de entrada ou do cadeado.
@@ -728,9 +730,8 @@ pub(crate) fn voltar_ao_acesso(ui: &Principal) {
     servicos::esvaziar_forms(ui);
     // as telas ficam vazias: nem escondido sobra valor ou nome do perfil que saiu
     crate::mostrar(ui, &estado().borrow());
-    // a tela de acesso não é de nenhum perfil: volta à aparência padrão
-    crate::tema::atualizar(ui, &fc_core::entidades::Extras::new());
     ac.set_fase("acesso".into());
+    crate::tema::atualizar(ui, &fc_core::entidades::Extras::new());
 }
 
 fn modelo(v: &[String]) -> ModelRc<SharedString> {

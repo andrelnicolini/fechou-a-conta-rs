@@ -11,18 +11,40 @@ export struct PerfilAntigo {
     marcado: bool,
 }
 
-// Lado esquerdo com a marca (igual nas duas telas).
+// Lado esquerdo com a marca (igual nas duas telas). O nome é fixo, em Jost, e cresce com a janela:
+// a letra é a que cabe na largura e na altura (logo 2,2 letras + três linhas de 0,88 + frase, rodapé e folgas).
 component Marca inherits Rectangle {
+    in property <length> janela-largura;
+    in property <length> janela-altura;
+    property <length> lado: clamp(root.janela-largura * 0.42, 320px, 800px);
+    property <length> letra: min((root.lado - 64px) / 4.4, (root.janela-altura - 230px) / 4.84);
+    width: root.lado;
     background: @linear-gradient(160deg, #15803d 0%, #14532d 100%);
     clip: true;
     Rectangle { x: -80px; y: -60px; width: 260px; height: 260px; border-radius: 130px; background: #ffffff10; }
     Rectangle { x: parent.width - 140px; y: parent.height - 200px; width: 320px; height: 320px; border-radius: 160px; background: #ffffff0c; }
     VerticalLayout {
         alignment: center;
-        padding: 40px;
+        padding: 24px;
         spacing: 14px;
-        Image { source: @image-url("../imagens/icone.png"); height: 84px; image-fit: contain; }
-        Text { text: "Fechou a Conta!"; color: #ffffff; font-size: 32px; font-weight: 800; horizontal-alignment: center; wrap: word-wrap; }
+        Image { source: @image-url("../imagens/logo.svg"); height: root.letra * 2.2; image-fit: contain; }
+        VerticalLayout {
+            // as linhas do nome ficam juntas: a Jost deixa muito espaço entre elas
+            for parte in ["FECHOU", "A", "CONTA!"]: Rectangle {
+                height: root.letra * 0.88;
+                Text {
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    text: parte;
+                    color: #ffffff;
+                    font-family: "Jost";
+                    font-size: root.letra;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                }
+            }
+        }
         Text { text: "Suas contas em dia,\nnum lugar só."; color: #ffffffd0; font-size: 17px; horizontal-alignment: center; wrap: word-wrap; }
     }
     Text {
@@ -75,23 +97,29 @@ component Erro inherits TextoIcone {
     wrap: word-wrap;
 }
 
-// Cartão branco centralizado no lado direito.
+// Cartão branco centralizado no lado direito; rola quando a janela é baixa demais para ele.
 component Lado inherits Rectangle {
     background: Tema.fundo;
     horizontal-stretch: 1;
-    Rectangle {
-        width: min(440px, root.width - 64px);
-        height: conteudo.preferred-height;
-        x: (root.width - self.width) / 2;
-        y: max(16px, (root.height - self.height) / 2);
-        border-radius: 16px;
-        background: Tema.superficie;
-        drop-shadow-blur: 24px;
-        drop-shadow-color: #0f2a3a18;
-        conteudo := VerticalLayout {
-            padding: 32px;
-            spacing: 12px;
-            @children
+    ScrollView {
+        width: root.width;
+        height: root.height;
+        content-width: root.width;
+        content-height: max(root.height, cartao.height + 32px);
+        cartao := Rectangle {
+            width: min(440px, root.width - 64px);
+            height: conteudo.preferred-height;
+            x: (root.width - self.width) / 2;
+            y: max(16px, (root.height - self.height) / 2);
+            border-radius: 16px;
+            background: Tema.superficie;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #0f2a3a18;
+            conteudo := VerticalLayout {
+                padding: 32px;
+                spacing: 12px;
+                @children
+            }
         }
     }
 }
@@ -157,7 +185,7 @@ export component Acesso inherits Rectangle {
     function ir(v: string) { Ac.erro = ""; Ac.info = ""; Ac.vista = v; }
 
     HorizontalLayout {
-        Marca { width: clamp(root.width * 0.42, 320px, 560px); }
+        Marca { janela-largura: root.width; janela-altura: root.height; }
         Lado {
             if Ac.vista == "inicio": VerticalLayout {
                 spacing: 14px;
@@ -205,10 +233,10 @@ export component Acesso inherits Rectangle {
                     spacing: 16px;
                     Link { texto: "Trazer do app antigo"; ativo: !Ac.ocupado; clicado => { root.ir("importar"); } }
                     Rectangle { }
-                    Link { texto: "Ver com dados de exemplo"; ativo: !Ac.ocupado; clicado => { Ac.demo(); } }
+                    Link { texto: "Restaurar um backup"; ativo: !Ac.ocupado; clicado => { Ac.restaurar(); } }
                 }
                 HorizontalLayout {
-                    Link { texto: "Restaurar um backup"; ativo: !Ac.ocupado; clicado => { Ac.restaurar(); } }
+                    Link { texto: "Ver com dados de exemplo"; ativo: !Ac.ocupado; clicado => { Ac.demo(); } }
                     Rectangle { }
                 }
                 init => { senha-entrar.focus(); }
@@ -412,7 +440,7 @@ export component Acesso inherits Rectangle {
 // Sessão bloqueada pelo PIN: a chave continua em memória, o PIN só destrava a tela.
 export component Cadeado inherits Rectangle {
     HorizontalLayout {
-        Marca { width: clamp(root.width * 0.42, 320px, 560px); }
+        Marca { janela-largura: root.width; janela-altura: root.height; }
         Lado {
             TextoIcone { txt: "🔒"; font-size: 36px; horizontal-alignment: center; }
             Titulo { titulo: Ac.ola; sub: "Digite seu PIN para continuar de onde parou."; }

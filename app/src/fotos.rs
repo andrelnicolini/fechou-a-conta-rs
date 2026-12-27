@@ -266,7 +266,27 @@ pub fn ligar(ui: &Principal) -> bool {
     Timer::single_shot(Duration::from_millis(300), move || {
         let Some(ui) = fraca.upgrade() else { return };
         salvar(&ui, &pasta.join("acesso.png"));
+        if quer("acesso") {
+            for vista in ["entrar", "criar", "esqueci", "migrar", "importar", "importar-senha"] {
+                ui.global::<Ac>().set_vista(vista.into());
+                salvar(&ui, &pasta.join(format!("acesso-{vista}.png")));
+            }
+        }
         ui.global::<Ac>().invoke_demo();
+        if quer("acesso") {
+            // o cadeado de um perfil com outro tema, outra fonte e letra grande
+            let mut x = fc_core::entidades::Extras::new();
+            crate::tema::escolher_tema(&mut x, "ameixa");
+            crate::tema::mudar(&mut x, "fonte", "Lora");
+            crate::tema::mudar(&mut x, "tamPc", "16");
+            for (fase, nome) in [("cadeado", "acesso-pin.png"), ("app", "acesso-depois.png")] {
+                ui.global::<Ac>().set_fase(fase.into());
+                crate::tema::atualizar(&ui, &x);
+                salvar(&ui, &pasta.join(nome));
+            }
+            let est = crate::acesso::tela::estado();
+            crate::tema::atualizar(&ui, &est.borrow().dados.cfg.extras);
+        }
         if let Ok(anos @ 1..) = i32::try_from(numero("FC_FOTOS_ANOS", 0)) {
             encher(&ui, anos);
         }
