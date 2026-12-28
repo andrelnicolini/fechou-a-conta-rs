@@ -6,14 +6,17 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat, Utc};
+use fc_core::entidades::Dados;
 use fc_core::regras::analises as an;
+use fc_report::csv::{Cel, Secao};
 use serde_json::{Value, json};
 use slint::ComponentHandle;
 
-use crate::acesso::{self, Erro, Sessao};
+use crate::acesso::{self, Erro, Sessao, historico};
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{dia_e_hora, gravar, gravar_sem_perguntar, modelo};
 use crate::telas::notas::eh_doc;
+use crate::telas::protegido;
 use crate::{CfDados, InfoPar, Principal, servicos, tema};
 
 thread_local! {
@@ -26,6 +29,8 @@ thread_local! {
 /// Chaves da tabela `meta` (só deste computador): a pasta da segunda cópia e se ela já foi oferecida.
 const SEGUNDA: &str = "segundaPasta";
 const OFERECIDA: &str = "segundaOferecida";
+/// Quantos acessos o quadro mostra.
+const ACESSOS: usize = 12;
 
 fn num(e: &AppEstado, k: &str, padrao: u64) -> u64 {
     e.dados.cfg.extras.get(k).and_then(Value::as_u64).filter(|n| *n > 0).unwrap_or(padrao)
@@ -183,9 +188,26 @@ fn tamanho(b: u64) -> String {
     }
 }
 
+/// Quantos registros há de cada coisa.
+fn resumo(e: &AppEstado) -> Vec<(&'static str, String)> {
+    let (d, s) = (&e.dados, e.sessao.as_ref());
+    let encerrados = d.bancos.iter().filter(|b| b.encerrado == Some(true)).count();
+    vec![
+        ("Contas a pagar", d.contas.len().to_string()),
+        ("Entradas", d.receb.len().to_string()),
+        ("Bancos", format!("{} ({encerrados} encerrado(s))", d.bancos.len())),
+        ("Cartões e compras", format!("{} cartão(ões) · {} compra(s)", d.cartoes.len(), d.compras.len())),
+        ("Notas e documentos", d.contas.iter().filter(|c| eh_doc(c)).count().to_string()),
+        ("Comprovantes anexados", s.and_then(Sessao::qtd_anexos).map_or_else(|| "—".into(), |n| n.to_string())),
+        ("Extrato importado", format!("{} lançamento(s)", d.extrato.len())),
+        ("Aplicações", d.aplic.len().to_string()),
+        ("Tamanho dos dados (cifrados)", s.and_then(Sessao::tamanho).map_or_else(|| "—".into(), tamanho)),
+        ("Perfil", s.map_or_else(|| "Dados de exemplo".into(), |s| s.perfil().to_owned())),
+    ]
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let cf = ui.global::<CfDados>();
-    let d = &e.dados;
     let s = e.sessao.as_ref();
     let onde = pasta(e);
     cf.set_com_sessao(s.is_some());
@@ -215,20 +237,21 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         }
         .into(),
     );
-    let encerrados = d.bancos.iter().filter(|b| b.encerrado == Some(true)).count();
-    let linhas = [
-        ("Contas a pagar", d.contas.len().to_string()),
-        ("Entradas", d.receb.len().to_string()),
-        ("Bancos", format!("{} ({encerrados} encerrado(s))", d.bancos.len())),
-        ("Cartões e compras", format!("{} cartão(ões) · {} compra(s)", d.cartoes.len(), d.compras.len())),
-        ("Notas e documentos", d.contas.iter().filter(|c| eh_doc(c)).count().to_string()),
-        ("Comprovantes anexados", s.and_then(Sessao::qtd_anexos).map_or_else(|| "—".into(), |n| n.to_string())),
-        ("Extrato importado", format!("{} lançamento(s)", d.extrato.len())),
-        ("Aplicações", d.aplic.len().to_string()),
-        ("Tamanho dos dados (cifrados)", s.and_then(Sessao::tamanho).map_or_else(|| "—".into(), tamanho)),
-        ("Perfil", s.map_or_else(|| "Dados de exemplo".into(), |s| s.perfil().to_owned())),
-    ];
-    cf.set_resumo(modelo(linhas.into_iter().map(|(a, b)| InfoPar { a: a.into(), b: b.into() }).collect()));
+    let par = |(a, b): (&str, String)| InfoPar { a: a.into(), b: b.into() };
+    cf.set_resumo(modelo(resumo(e).into_iter().map(par).collect()));
+    cf.set_onde(
+        s.map_or_else(
+            || "Só na memória: nos dados de exemplo nada é gravado.".to_owned(),
+            |s| format!("Neste computador, cifrado: só abre com a sua senha. Pasta: {}", s.pasta().display()),
+        )
+        .into(),
+    );
+    let acessos = s.map_or_default(|s| historico::ler(s.pasta()));
+    let linha = |(q, t): &(chrono::NaiveDateTime, &str)| InfoPar {
+        a: q.format("%d/%m/%Y %H:%M").to_string().into(),
+        b: (*t).into(),
+    };
+    cf.set_acessos(modelo(acessos.iter().take(ACESSOS).map(linha).collect()));
 }
 
 pub(crate) fn backup_agora(ui: &Principal, est: &Estado, aviso: &str) {
@@ -349,6 +372,84 @@ fn apagar(ui: &Principal, est: &Estado) {
     }
 }
 
+/// "Baixar meus dados": o que o app sabe de quem usa, num PDF.
+fn meus_dados(ui: &Principal, est: &Estado) {
+    let (res, dia) = {
+        let e = est.borrow();
+        let d = &e.dados;
+        let txt = |s: &str| Cel::Txt(s.to_owned());
+        let secao = |titulo, cab: &[&str], larga, linhas| Secao {
+            titulo,
+            cab: cab.iter().map(|c| (*c).to_owned()).collect(),
+            linhas,
+            larga,
+            vazio: "Nada cadastrado.",
+        };
+        let mut v = vec![secao("Dados pessoais", &["Campo", "Valor"], 1, super::eu::para_pdf(d))];
+        for (titulo, linhas) in super::eu_listas::para_pdf(d) {
+            v.push(secao(titulo, &["Tipo", "Dado", "Detalhe"], 1, linhas));
+        }
+        let opc = |o: &Option<String>| txt(o.as_deref().unwrap_or(""));
+        let contas =
+            d.bancos.iter().map(|b| vec![txt(&b.nome), opc(&b.tipo), opc(&b.agencia), opc(&b.conta)]).collect();
+        v.push(secao("Contas em bancos", &["Banco", "Tipo", "Agência", "Conta"], 0, contas));
+        let extra = |c: &fc_core::entidades::Cartao, k| txt(c.extras.get(k).and_then(Value::as_str).unwrap_or(""));
+        let cartoes = d.cartoes.iter().map(|c| vec![txt(&c.nome), extra(c, "apelido"), extra(c, "final4")]).collect();
+        v.push(secao("Cartões", &["Cartão", "Apelido", "Final"], 0, cartoes));
+        let pix = d.pix.iter().map(|p| vec![opc(&p.nome), opc(&p.tipo), txt(&p.chave), opc(&p.banco)]).collect();
+        v.push(secao("Chaves PIX", &["Nome", "Tipo", "Chave", "Banco"], 2, pix));
+        let resto = resumo(&e).into_iter().map(|(a, b)| vec![txt(a), Cel::Txt(b)]).collect();
+        v.push(secao("O que mais está guardado", &["O quê", "Quanto"], 0, resto));
+        (fc_report::pdf::meus_dados(d, Local::now().date_naive(), &v), e.hoje)
+    };
+    crate::telas::relatorio::salvar_pdf(ui, &format!("meus-dados-{}.pdf", dia.format("%Y-%m-%d")), res);
+}
+
+/// Limpa o Meu Perfil (dados, foto, apelido, endereços e contatos). Contas, vendas e notas ficam.
+fn tirar_pessoais(d: &mut Dados) {
+    d.eu.clear();
+    d.cfg.extras.remove("nome");
+    d.cfg.extras.remove("avatar");
+}
+
+fn apagar_pessoais(ui: &Principal, est: &Estado) {
+    let mut e = est.borrow_mut();
+    if e.sessao.is_some()
+        && let Err(erro) = fazer(&mut e)
+    {
+        return servicos::avisar(
+            ui,
+            &format!("⚠️ Nada foi apagado: não consegui guardar o backup antes ({}).", erro.0),
+        );
+    }
+    tirar_pessoais(&mut e.dados);
+    super::eu_listas::esvaziar();
+    gravar(ui, &mut e);
+    servicos::avisar(ui, "🗑️ Dados pessoais apagados. O resto continua igual.");
+}
+
+fn perguntar_apagar(ui: &Principal, est: Estado) {
+    let fraca = ui.as_weak();
+    servicos::confirmar(
+        ui,
+        "Apagar TODOS os dados deste perfil? Antes, uma cópia vai para a pasta de backups.",
+        move || {
+            let Some(ui) = fraca.upgrade() else { return };
+            let fraca = ui.as_weak();
+            servicos::confirmar(
+                &ui,
+                "Tem certeza? Contas, entradas, bancos, cartões, documentos e comprovantes deste perfil vão sumir.",
+                move || {
+                    if let Some(ui) = fraca.upgrade() {
+                        apagar(&ui, &est);
+                    }
+                },
+            );
+        },
+    );
+}
+
+#[allow(clippy::too_many_lines, reason = "uma lista de ligações")]
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let c = ui.global::<CfDados>();
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -410,44 +511,64 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_exportar_json(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(
-            &ui,
-            "O arquivo .json fica sem cifra: quem abrir vê todos os seus dados. Ele serve para levar os dados a outro programa. Salvar mesmo assim?",
-            move || {
-                if let Some(ui) = fraca.upgrade() {
-                    exportar_json(&ui, &est);
-                }
-            },
-        );
+        let est = est.clone();
+        protegido::pedir(&ui, "Salvar todos os seus dados num arquivo sem cifra.", move |ui| {
+            let fraca = ui.as_weak();
+            servicos::confirmar(
+                ui,
+                "O arquivo .json fica sem cifra: quem abrir vê todos os seus dados. Ele serve para levar os dados a outro programa. Salvar mesmo assim?",
+                move || {
+                    if let Some(ui) = fraca.upgrade() {
+                        exportar_json(&ui, &est);
+                    }
+                },
+            );
+        });
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_apagar_tudo(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::confirmar(
-            &ui,
-            "Apagar TODOS os dados deste perfil? Antes, uma cópia vai para a pasta de backups.",
-            move || {
-                let Some(ui) = fraca.upgrade() else { return };
-                let (fraca, est) = (ui.as_weak(), est.clone());
-                servicos::confirmar(
-                    &ui,
-                    "Tem certeza? Contas, entradas, bancos, cartões, documentos e comprovantes deste perfil vão sumir.",
-                    move || {
-                        if let Some(ui) = fraca.upgrade() {
-                            apagar(&ui, &est);
-                        }
-                    },
-                );
-            },
-        );
+        let est = est.clone();
+        protegido::pedir(&ui, "Apagar todos os dados deste perfil.", move |ui| perguntar_apagar(ui, est));
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_meus_dados(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let est = est.clone();
+        protegido::pedir(&ui, "Salvar os seus dados num PDF sem senha.", move |ui| meus_dados(ui, &est));
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_apagar_pessoais(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let est = est.clone();
+        protegido::pedir(&ui, "Apagar os dados do Meu Perfil.", move |ui| {
+            let fraca = ui.as_weak();
+            servicos::confirmar(
+                ui,
+                "Apagar nome, CPF, foto, endereços, contatos e tudo o que está no Meu Perfil? Contas, vendas e notas ficam. Antes, uma cópia vai para a pasta de backups.",
+                move || {
+                    if let Some(ui) = fraca.upgrade() {
+                        apagar_pessoais(&ui, &est);
+                    }
+                },
+            );
+        });
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apagar_pessoais_deixa_o_resto() {
+        let mut d = acesso::dados_demo(chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap());
+        d.cfg.extras.insert("avatar".into(), "🐶".into());
+        let antes = d.clone();
+        tirar_pessoais(&mut d);
+        assert!(d.eu.is_empty() && !d.cfg.extras.contains_key("nome") && !d.cfg.extras.contains_key("avatar"));
+        assert_eq!((&d.contas, &d.receb, &d.bancos, &d.pix), (&antes.contas, &antes.receb, &antes.bancos, &antes.pix));
+    }
 
     #[test]
     fn tamanho_legivel() {

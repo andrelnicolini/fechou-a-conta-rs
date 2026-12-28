@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Dinheiro, Moldura, Selo } from "../comum.slint";
+import { Dinheiro, Moldura, NomeBanco, Selo } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // pct < 0: sem limite cadastrado
@@ -13,9 +13,10 @@ export struct CartaoDes {
     id: string,
     nome: string,
     cor: color,
-    escura: color,
+    apelido: string,
+    // os 4 últimos números; o número inteiro nunca é guardado
+    final4: string,
     inicial: string,
-    cor-inicial: color,
     bandeira: string,
     cor-bandeira: color,
     rotulo: string,
@@ -76,6 +77,8 @@ export global Cc {
     callback excluir-cartao(string);
     in property <[string]> bandeiras-form;
     in-out property <int> bandeira;
+    in-out property <string> apelido;
+    in-out property <string> final4;
 }
 
 component Cab inherits TextoIcone {
@@ -86,52 +89,78 @@ component Cab inherits TextoIcone {
     vertical-alignment: bottom;
 }
 
+// chip do cartão, chapado: o quadrinho e os contatos
+component Chip inherits Rectangle {
+    in property <color> tinta;
+    width: 36px;
+    height: 27px;
+    border-radius: 6px;
+    border-width: 1.5px;
+    border-color: root.tinta.with-alpha(0.75);
+    background: root.tinta.with-alpha(0.18);
+    for x in [0.33, 0.67]: Rectangle { x: parent.width * x; width: 1.5px; background: root.tinta.with-alpha(0.55); }
+    Rectangle { y: parent.height / 2 - 0.75px; height: 1.5px; background: root.tinta.with-alpha(0.55); }
+}
+
 component Desenho inherits Rectangle {
     in property <CartaoDes> c;
     property <bool> ativo: Cc.filtro == root.c.id;
-    width: 280px;
-    height: 173px;
-    border-radius: 18px;
-    background: @linear-gradient(135deg, root.c.cor 0%, root.c.escura 100%);
+    property <color> suave: root.c.tinta.with-alpha(0.88);
+    width: 300px;
+    height: 196px;
+    border-radius: 16px;
+    background: root.c.cor;
     border-width: root.ativo ? 3px : 0px;
-    border-color: Tema.destaque;
+    border-color: Tema.texto;
     accessible-role: button;
     accessible-label: root.ativo ? "Mostrar todos os cartões" : "Ver só as compras do " + root.c.nome;
+    accessible-action-default => { Cc.filtrar(root.c.id); }
     toque := TouchArea {
         mouse-cursor: pointer;
         clicked => { Cc.filtrar(root.c.id); }
     }
     VerticalLayout {
-        padding: 16px;
+        padding: 14px;
         padding-left: 18px;
         padding-right: 18px;
-        spacing: 3px;
+        spacing: 2px;
         HorizontalLayout {
-            spacing: 8px;
-            Selo { width: 32px; fundo: #fff; letra: root.c.cor-inicial; texto: root.c.inicial; }
-            TextoIcone { horizontal-stretch: 1; txt: root.c.nome; color: root.c.tinta; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; vertical-alignment: center; }
-            Rectangle {
-                width: 34px;
-                height: 25px;
-                border-radius: 6px;
-                background: @linear-gradient(135deg, #f6e27a 0%, #c9a227 100%);
+            spacing: 9px;
+            VerticalLayout { alignment: center; Selo { width: 32px; fundo: root.c.tinta; letra: root.c.cor; texto: root.c.inicial; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                TextoIcone { txt: root.c.nome; color: root.c.tinta; cor-icone: self.color; font-weight: 700; font-size: Tema.tamanho * 1.15; overflow: elide; }
+                if root.c.apelido != "": TextoIcone { txt: root.c.apelido; color: root.suave; cor-icone: self.color; font-size: Tema.tamanho * 0.92; overflow: elide; }
+            }
+            if root.c.bandeira != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 20px;
+                    border-radius: 4px;
+                    background: #ffffff;
+                    HorizontalLayout {
+                        padding-left: 7px;
+                        padding-right: 7px;
+                        Text { text: root.c.bandeira; color: root.c.cor-bandeira; font-size: Tema.tamanho * 0.85; font-weight: 800; vertical-alignment: center; }
+                    }
+                }
             }
         }
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
-            spacing: 8px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 3px;
-                TextoIcone { txt: root.c.rotulo; color: root.c.tinta.with-alpha(0.85); font-size: Tema.tamanho * 0.88; }
-                TextoIcone { txt: Tema.discreto ? "R$ •••" : root.c.valor; color: root.c.tinta; font-size: Tema.tamanho * 1.6; }
-            }
-            if root.c.bandeira != "": VerticalLayout {
-                alignment: end;
-                Selo { width: 32px; fundo: #fff; letra: root.c.cor-bandeira; texto: root.c.bandeira; }
-            }
+            spacing: 12px;
+            Chip { tinta: root.c.tinta; }
+            if root.c.final4 != "": Text { text: "••••  " + root.c.final4; color: root.c.tinta; font-size: Tema.tamanho * 1.2; font-weight: 600; letter-spacing: 1.5px; vertical-alignment: center; }
+            Rectangle { }
         }
-        TextoIcone { txt: root.c.venc; color: root.c.tinta.with-alpha(0.85); font-size: Tema.tamanho * 0.88; overflow: elide; }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: root.c.rotulo; color: root.suave; font-size: Tema.tamanho * 0.92; vertical-alignment: center; }
+            Text { text: Tema.discreto ? "R$ •••" : root.c.valor; color: root.c.tinta; font-size: Tema.tamanho * 1.5; font-weight: 700; vertical-alignment: center; }
+        }
+        Text { text: root.c.venc; color: root.suave; font-size: Tema.tamanho * 0.88; overflow: elide; }
         if root.c.pct >= 0: Rectangle {
             height: 6px;
             border-radius: 3px;
@@ -139,7 +168,7 @@ component Desenho inherits Rectangle {
             clip: true;
             Rectangle { x: 0; width: parent.width * min(1, root.c.pct / 100); border-radius: 3px; background: root.c.tinta; }
         }
-        TextoIcone { txt: root.c.limite; color: root.c.tinta.with-alpha(0.85); font-size: Tema.tamanho * 0.88; overflow: elide; }
+        TextoIcone { txt: root.c.limite; color: root.suave; font-size: Tema.tamanho * 0.88; overflow: elide; }
     }
 }
 
@@ -150,7 +179,7 @@ export component TelaCartoes inherits Rectangle {
     m-cat := TextoIcone { visible: false; txt: Cc.largo-cat; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
-    property <length> w-cartao: m-cartao.preferred-width;
+    property <length> w-cartao: m-cartao.preferred-width + 24px;
     property <length> w-desc: m-desc.preferred-width;
     property <length> w-cat: m-cat.preferred-width + 16px;
     property <length> w-data: m-data.preferred-width;
@@ -187,7 +216,7 @@ export component TelaCartoes inherits Rectangle {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
                             TextoIcone { width: root.w-data; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
-                            TextoIcone { horizontal-stretch: 1; min-width: root.w-cartao; preferred-width: 0; txt: p.cartao; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                            NomeBanco { horizontal-stretch: 1; min-width: root.w-cartao; preferred-width: 0; txt: p.cartao; }
                             TextoIcone { horizontal-stretch: 2; min-width: root.w-desc; preferred-width: 0; txt: p.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                             HorizontalLayout {
                                 horizontal-stretch: 1;

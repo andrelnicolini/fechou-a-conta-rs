@@ -8,15 +8,15 @@ use crate::{Icones, Principal};
 
 /// Os desenhos de categorias, fontes e aplicações: casa, comida, transporte, saúde, família, lazer, natureza, trabalho,
 /// dinheiro e outros.
-pub const PARA_ESCOLHER: [&str; 141] = [
+pub const PARA_ESCOLHER: [&str; 142] = [
     "🏠", "🏢", "🛋️", "🛏️", "🪑", "🧊", "🚿", "🛁", "🔑", "🔌", "💡", "💧", "🔥", "❄️", "💨", "🧹", "🧺", "🧴", "🛠️",
     "🔨", "🪴", "🍽️", "🛒", "🥖", "🍕", "🥪", "🥩", "🍎", "🥕", "🍰", "🍦", "☕", "🍺", "🍷", "🚗", "🚕", "🏍️", "🚲",
     "🚌", "🚆", "🚚", "✈️", "🚢", "⛽", "🛣️", "🧳", "🗺️", "⛺", "🏔️", "🏖️", "🏥", "🩺", "💊", "💉", "🦷", "❤️", "🏋️",
     "🏊", "🧪", "👤", "👥", "👶", "🧸", "🐶", "🐱", "🐾", "🐟", "💄", "✂️", "👕", "👓", "⌚", "💎", "👑", "🎬", "📺",
-    "🎮", "🎲", "🧩", "🎵", "🎧", "🎤", "🎸", "🎨", "⚽", "🎫", "🎉", "🎁", "📷", "📖", "📰", "🌳", "🌸", "🌿", "☀️",
-    "🌙", "🌧️", "💼", "🏭", "🎓", "📚", "💻", "📱", "☎️", "📶", "🖨️", "🔋", "📣", "✉️", "📦", "🤝", "🚀", "🎯", "🏆",
-    "⭐", "💰", "💳", "💵", "🪙", "🐷", "🏦", "📈", "📊", "🧾", "⚖️", "🛡️", "💯", "🧮", "🏷️", "🛍️", "🏪", "⛪", "🙏",
-    "🌐", "🔒", "🔔", "📌", "📅", "♻️", "⚙️", "⚡",
+    "🎮", "🎲", "🧩", "🎵", "🎧", "🎤", "🎸", "🎨", "⚽", "🎫", "🎉", "🎁", "🎄", "📷", "📖", "📰", "🌳", "🌸", "🌿",
+    "☀️", "🌙", "🌧️", "💼", "🏭", "🎓", "📚", "💻", "📱", "☎️", "📶", "🖨️", "🔋", "📣", "✉️", "📦", "🤝", "🚀", "🎯",
+    "🏆", "⭐", "💰", "💳", "💵", "🪙", "🐷", "🏦", "📈", "📊", "🧾", "⚖️", "🛡️", "💯", "🧮", "🏷️", "🛍️", "🏪", "⛪",
+    "🙏", "🌐", "🔒", "🔔", "📌", "📅", "♻️", "⚙️", "⚡",
 ];
 
 const FE0F: char = '\u{fe0f}';
@@ -31,6 +31,21 @@ fn sem_fe0f(e: &str) -> &str {
 pub fn nome(e: &str) -> &'static str {
     let e = sem_fe0f(e);
     MAPA.iter().find(|(k, _)| *k == e).map_or("", |(_, n)| n)
+}
+
+/// O desenho em SVG, na `cor` ("" se não tem): para os PDFs.
+#[must_use]
+pub fn svg(e: &str, cor: &str) -> String {
+    let n = nome(e);
+    let Some((_, traco, fundo)) = CAMINHOS.iter().find(|c| c.0 == n) else { return String::new() };
+    let fundo = if fundo.is_empty() {
+        String::new()
+    } else {
+        format!(r#"<path d="{fundo}" fill="{cor}" fill-opacity="0.22"/>"#)
+    };
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{fundo}<path d="{traco}" fill="none" stroke="{cor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"#
+    )
 }
 
 /// Cor da bolinha (🔴 🟠 🟡 🟢).

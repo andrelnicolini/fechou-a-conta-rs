@@ -163,12 +163,6 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let px = ui.global::<Px>();
     px.on_adicionar(com(ui, estado, ao_adicionar));
-    let fraca = ui.as_weak();
-    px.on_copiada(move || {
-        if let Some(ui) = fraca.upgrade() {
-            servicos::avisar(&ui, "📋 Chave copiada");
-        }
-    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     px.on_excluir(move |id| {
         let Some(ui) = fraca.upgrade() else { return };

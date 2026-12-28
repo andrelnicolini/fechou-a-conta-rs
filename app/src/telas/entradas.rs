@@ -49,8 +49,8 @@ const LIVROS_E_RECOMPENSAS: [(&str, &str); 7] = [
     ("Amazon (livros)", "📖"),
     ("Google Play Livros", "📖"),
     ("UICLAP", "📖"),
-    ("Amazon Shopper Panel", "🎁"),
-    ("Google Rewards", "🎁"),
+    ("Amazon Shopper Panel", "🛒"),
+    ("Google Rewards", "💬"),
     ("Microsoft Rewards", "🎁"),
     ("Outras recompensas", "🎁"),
 ];
@@ -65,6 +65,18 @@ pub fn livros_e_recompensas(d: &mut Dados, novo_id: &mut dyn FnMut() -> Id) {
         if adicionar(d, nome, novo_id()).is_ok()
             && let Some(p) = d.plats.last_mut()
         {
+            p.icone = Some(icone.into());
+        }
+    }
+}
+
+/// Três fontes tinham o mesmo presente: cada uma ganha o seu desenho, uma vez só. A que a pessoa já mudou fica como está.
+pub fn icones_diferentes(d: &mut Dados) {
+    if d.cfg.extras.insert("iconesFontes".into(), true.into()).is_some() {
+        return;
+    }
+    for (nome, icone) in [("13º salário", "🎄"), ("Amazon Shopper Panel", "🛒"), ("Google Rewards", "💬")] {
+        for p in d.plats.iter_mut().filter(|p| p.nome == nome && p.icone.as_deref() == Some("🎁")) {
             p.icone = Some(icone.into());
         }
     }
@@ -157,6 +169,12 @@ mod tests {
         d.plats.retain(|p| p.nome != "Google Rewards");
         livros_e_recompensas(&mut d, &mut id);
         assert_eq!(d.plats.len(), 6, "a apagada não volta");
+        adicionar(&mut d, "13º salário", Id("13".into())).unwrap();
+        for vez in ["🎄", "🎁"] {
+            d.plats[6].icone = Some("🎁".into());
+            icones_diferentes(&mut d);
+            assert_eq!(d.plats[6].icone.as_deref(), Some(vez), "muda uma vez; depois vale o que a pessoa escolheu");
+        }
     }
 
     #[test]

@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Segmento, Marcar, Moldura, Sit, Etiqueta, CampoData } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Segmento, Marcar, Moldura, Sit, Etiqueta, CampoData, EscolhaBanco, NomeBanco } from "../comum.slint";
 import { Ct, BlocoConta, Painel, Dica, Acao, Chip, Prazo, Linha, PainelLado } from "contas.slint";
 import { Rb, PainelEntrada } from "receb.slint";
 
@@ -172,7 +172,8 @@ component Proximas inherits VerticalLayout {
         Rectangle { width: 20px; }
         Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+        // o ícone e o nome de banco mais comprido (SANTANDER) cabem sem partir a palavra
+        Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
@@ -216,7 +217,7 @@ component Proximas inherits VerticalLayout {
                     alignment: start;
                     VerticalLayout { alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
                 }
-                TextoIcone { horizontal-stretch: 1.05; min-width: 0; preferred-width: 0; txt: l.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                NomeBanco { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; }
                 TextoIcone { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
                 Situacao { horizontal-stretch: 2; min-width: 0; preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente; }
                 VerticalLayout {
@@ -259,7 +260,7 @@ component CampoBusca inherits LineEdit {
 component Filtros inherits HorizontalLayout {
     spacing: 12px;
     ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
-    ComboBox { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
+    EscolhaBanco { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
 }
 
 // entrou, falta receber, saiu, falta pagar: sempre à vista, embaixo da lista
@@ -411,8 +412,6 @@ export component TelaMovimento inherits Rectangle {
         background: Tema.superficie;
         border-width: 1px;
         border-color: Tema.borda;
-        drop-shadow-blur: 16px;
-        drop-shadow-color: #0006;
         barra := HorizontalLayout {
             padding: 10px;
             spacing: 8px;

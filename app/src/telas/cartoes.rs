@@ -23,12 +23,37 @@ fn nome_mes(m: AnoMes) -> String {
 }
 
 /// `corCartao`: o ícone do banco conhecido pelo nome do cartão; senão, o do banco que paga a fatura. A cor escolhida
-/// para o banco que paga vale por cima.
+/// para o cartão vale por cima, e depois dela a do banco que paga.
 #[must_use]
 pub fn selo_cartao(d: &Dados, c: &Cartao) -> (Color, Color, String) {
     let b = c.banco_id.as_ref().and_then(|id| d.bancos.iter().find(|b| b.id == *id));
     let nome = b.filter(|_| conhecido(&c.nome).is_none()).map_or(&c.nome, |b| &b.nome);
-    selo(nome, b.and_then(|b| b.cor.as_deref()))
+    // o símbolo escolhido para o cartão vale antes: ele pode não ser de conta nenhuma
+    let simbolo = c.extras.get("simbolo").or(b.and_then(|b| b.extras.get("simbolo")));
+    selo(nome, c.cor.as_deref().or(b.and_then(|b| b.cor.as_deref())), simbolo.and_then(serde_json::Value::as_str))
+}
+
+/// O apelido (`apelido`) ou os 4 últimos números (`final4`) do cartão, se foram preenchidos.
+pub fn campo<'a>(c: &'a Cartao, k: &str) -> &'a str {
+    c.extras.get(k).and_then(serde_json::Value::as_str).unwrap_or("")
+}
+
+/// Guarda o apelido ou os 4 últimos números (vazio tira). O número inteiro do cartão nunca é guardado.
+///
+/// # Errors
+/// `final4` que não tem 4 números.
+pub fn por_campo(c: &mut Cartao, k: &str, t: &str) -> Result<bool, String> {
+    let t = t.trim();
+    if k == "final4" && !t.is_empty() && (t.len() != 4 || !t.bytes().all(|b| b.is_ascii_digit())) {
+        return Err("Escreva só os 4 últimos números do cartão.".into());
+    }
+    let mudou = campo(c, k) != t;
+    if t.is_empty() {
+        c.extras.remove(k);
+    } else {
+        c.extras.insert(k.into(), t.into());
+    }
+    Ok(mudou)
 }
 
 /// Posição em `BANDEIRAS` da bandeira escolhida para o cartão.
@@ -54,6 +79,8 @@ pub struct NovoCartao {
     pub banco_id: Option<Id>,
     /// Posição em `BANDEIRAS`.
     pub bandeira: Option<usize>,
+    pub apelido: String,
+    pub final4: String,
 }
 
 /// `aoEnviar("fCartao")`.
@@ -84,6 +111,8 @@ pub fn adicionar_cartao(d: &mut Dados, f: &NovoCartao, id: Id) -> Result<(), Str
         extras: Extras::default(),
     };
     por_bandeira(&mut c, f.bandeira);
+    por_campo(&mut c, "apelido", &f.apelido)?;
+    por_campo(&mut c, "final4", &f.final4)?;
     d.cartoes.push(c);
     Ok(())
 }
@@ -247,14 +276,12 @@ fn desenhos(d: &Dados, m: AnoMes, do_mes: &[(&Compra, u32, Centavos)]) -> Vec<Ca
             CartaoDes {
                 id: c.id.as_str().into(),
                 nome: c.nome.as_str().into(),
+                apelido: campo(c, "apelido").into(),
+                final4: campo(c, "final4").into(),
                 cor: fundo,
-                // o fim do degradê (`color-mix` do original)
-                escura: fundo.mix(&cor(0), if letra == cor(0xff_ffff) { 0.55 } else { 0.85 }),
                 tinta: letra,
                 inicial: inicial.into(),
-                // no cartão o ícone é branco, com a letra na cor do banco
-                cor_inicial: if letra == cor(0xff_ffff) { fundo } else { letra },
-                bandeira: marca.map_or_default(|b| b.1[..1].into()),
+                bandeira: marca.map_or_default(|b| b.1.into()),
                 cor_bandeira: marca.map_or_default(|b| cor(b.2)),
                 rotulo: format!("Fatura de {}", MESES[m.mes as usize - 1]).into(),
                 valor: do_cartao(&c.id).to_string().into(),
@@ -299,7 +326,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         if d.cartoes.is_empty() {
             "Cadastre seu cartão em Cadastros › Cartões."
         } else {
-            "Nenhuma compra nas faturas deste mês. Use ◀ ▶ para ver outros meses."
+            "Nenhuma compra nas faturas deste mês. Use as setas do alto para ver outros meses."
         }
         .into(),
     );
@@ -338,7 +365,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     }
     cc.set_cats_form(nomes(Some("— sem categoria —"), cats_em_ordem(d).into_iter().map(|(_, n)| n).collect()));
     cc.set_bandeiras_form(nomes(Some("— escolher —"), BANDEIRAS.iter().map(|b| b.1.to_owned()).collect()));
-    cc.set_bancos_form(nomes(Some("— nenhuma —"), bancos_ativos(d).map(|b| b.nome.clone()).collect()));
+    cc.set_bancos_form(nomes(Some("— sem conta bancária —"), bancos_ativos(d).map(|b| b.nome.clone()).collect()));
 }
 
 /// "Adicionar" ou "Salvar alteração" da compra. Se ela cairia numa fatura já paga, pergunta antes o que fazer.
@@ -444,10 +471,12 @@ fn ao_adicionar_cartao(ui: &Principal, e: &mut AppEstado) {
         vence: cc.get_vence().into(),
         banco_id: banco.checked_sub(1).and_then(|i| bancos_ativos(&e.dados).nth(i)).map(|b| b.id.clone()),
         bandeira: usize::try_from(cc.get_bandeira()).ok().and_then(|i| i.checked_sub(1)),
+        apelido: cc.get_apelido().into(),
+        final4: cc.get_final4().into(),
     };
     match adicionar_cartao(&mut e.dados, &f, crate::acesso::novo_id()) {
         Ok(()) => {
-            for set in [Cc::set_nome, Cc::set_limite, Cc::set_fecha, Cc::set_vence] {
+            for set in [Cc::set_nome, Cc::set_limite, Cc::set_fecha, Cc::set_vence, Cc::set_apelido, Cc::set_final4] {
                 set(&cc, SharedString::new());
             }
             cc.set_banco(0);
@@ -647,12 +676,21 @@ mod tests {
         let nc =
             NovoCartao { nome: "Nubank Roxinho".into(), fecha: "1".into(), vence: "8".into(), ..NovoCartao::default() };
         adicionar_cartao(&mut dados, &nc, Id("c".into())).unwrap();
-        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]), selo("Nubank", None), "o do Nubank pelo nome");
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]), selo("Nubank", None, None), "o do Nubank pelo nome");
         dados.cartoes[0].nome = "Black".into();
         assert_eq!(selo_cartao(&dados, &dados.cartoes[0]).0, cor(0x64_748b), "desconhecido e sem banco: cinza");
+        dados.cartoes[0].extras.insert("simbolo".into(), "🛒".into());
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]).2, "🛒", "sem conta: o símbolo escolhido para ele");
+        dados.cartoes[0].extras.remove("simbolo");
         let bb = serde_json::from_value(serde_json::json!({ "id": "b", "nome": "BB", "cor": "#00b894" })).unwrap();
         dados.bancos.push(bb);
         dados.cartoes[0].banco_id = Some(Id("b".into()));
-        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]), selo("BB", Some("#00b894")), "o do banco que paga");
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]), selo("BB", Some("#00b894"), None), "o do banco que paga");
+        dados.cartoes[0].cor = Some("#123456".into());
+        assert_eq!(selo_cartao(&dados, &dados.cartoes[0]).0, cor(0x12_3456), "a escolhida para o cartão");
+        let c = &mut dados.cartoes[0];
+        assert!(por_campo(c, "final4", "1234567890123456").is_err() && por_campo(c, "final4", "12a4").is_err());
+        assert_eq!((por_campo(c, "final4", " 1234 "), campo(c, "final4")), (Ok(true), "1234"));
+        assert_eq!((por_campo(c, "final4", ""), c.extras.contains_key("final4")), (Ok(true), false));
     }
 }

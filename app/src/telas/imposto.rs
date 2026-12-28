@@ -220,6 +220,16 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     im.set_cards(modelo(a.cards.iter().zip(["💵", "🏥", "🎓"]).map(card).collect()));
 }
 
+fn pdf(ui: &Principal, est: &Estado) {
+    let (res, ano) = {
+        let e = est.borrow();
+        let ano = ano(&e);
+        let a = montar(&e.dados, ano, e.hoje);
+        (fc_report::pdf::imposto(&e.dados, ano, chrono::Local::now().date_naive(), &a.cards, &a.secoes), ano)
+    };
+    super::relatorio::salvar_pdf(ui, &format!("imposto-de-renda-{ano}.pdf"), res);
+}
+
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let im = ui.global::<Im>();
     let (fraca, est) = (ui.as_weak(), estado.clone());
@@ -232,13 +242,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     im.on_pdf(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let (res, ano) = {
-            let e = est.borrow();
-            let ano = ano(&e);
-            let a = montar(&e.dados, ano, e.hoje);
-            (fc_report::pdf::imposto(&e.dados, ano, chrono::Local::now().date_naive(), &a.cards, &a.secoes), ano)
-        };
-        super::relatorio::salvar_pdf(&ui, &format!("imposto-de-renda-{ano}.pdf"), res);
+        let e = est.clone();
+        super::protegido::para_pdf(&ui, &est, move |ui| pdf(ui, &e));
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     im.on_csv(move || {

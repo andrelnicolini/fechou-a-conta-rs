@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro, ValorLinha } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, ValorLinha, NomeBanco } from "../comum.slint";
 import { Painel, Linha, Dica } from "contas.slint";
 
 // livre: o começo do mês pode ser digitado (inicio vazio = vale inicio-app); fechado: o mês não começou
@@ -75,7 +75,7 @@ component Quadro inherits Painel {
                 spacing: 8px;
                 padding-top: 6px;
                 padding-bottom: 4px;
-                Cab { horizontal-stretch: 2; min-width: max(m-nome.preferred-width, Tema.tamanho * 8); txt: root.aplic ? "Aplicação" : "Conta"; }
+                Cab { horizontal-stretch: 2; min-width: max(m-nome.preferred-width + 24px, Tema.tamanho * 8); txt: root.aplic ? "Aplicação" : "Conta"; }
                 Cab { width: root.w-valor; txt: "Começou com"; horizontal-alignment: right; }
                 Cab { width: root.w-valor; txt: root.aplic ? "Aportes" : "Entrou"; horizontal-alignment: right; }
                 Cab { width: root.w-valor; txt: root.aplic ? "Resgates" : "Saiu"; horizontal-alignment: right; }
@@ -91,10 +91,10 @@ component Quadro inherits Painel {
                     padding-bottom: Tema.linha;
                     VerticalLayout {
                         horizontal-stretch: 2;
-                        min-width: max(m-nome.preferred-width, Tema.tamanho * 8);
+                        min-width: max(m-nome.preferred-width + 24px, Tema.tamanho * 8);
                         preferred-width: 0;
                         alignment: center;
-                        TextoIcone { txt: s.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                        NomeBanco { txt: s.nome; font-weight: 700; }
                         TextoIcone { txt: s.tipo; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
                     }
                     VerticalLayout {

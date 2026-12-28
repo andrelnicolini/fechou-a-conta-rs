@@ -19,7 +19,7 @@ component Marca inherits Rectangle {
     property <length> lado: clamp(root.janela-largura * 0.42, 320px, 800px);
     property <length> letra: min((root.lado - 64px) / 4.4, (root.janela-altura - 230px) / 4.84) / 2;
     width: root.lado;
-    background: Tema.verde;
+    background: Tema.verde-chapado;
     clip: true;
     Rectangle { x: -80px; y: -60px; width: 260px; height: 260px; border-radius: 130px; background: #ffffff10; }
     Rectangle { x: parent.width - 140px; y: parent.height - 200px; width: 320px; height: 320px; border-radius: 160px; background: #ffffff0c; }
@@ -113,8 +113,8 @@ component Lado inherits Rectangle {
             y: max(16px, (root.height - self.height) / 2);
             border-radius: 16px;
             background: Tema.superficie;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: #0f2a3a18;
+            border-width: 1px;
+            border-color: Tema.borda;
             conteudo := VerticalLayout {
                 padding: 32px;
                 spacing: 12px;
@@ -198,7 +198,7 @@ export component Acesso inherits Rectangle {
                 Botao { texto: "✨ Criar meu perfil"; primario: true; ativo: !Ac.ocupado; clicked => { root.ir("criar"); } }
                 Botao { texto: "📦 Trazer meus dados do app antigo"; ativo: !Ac.ocupado; clicked => { root.ir("importar"); } }
                 Botao { texto: "👀 Ver com dados de exemplo"; ativo: !Ac.ocupado; clicked => { Ac.demo(); } }
-                Botao { texto: "♻️ Restaurar um backup (.fcbak)"; ativo: !Ac.ocupado; clicked => { Ac.restaurar(); } }
+                Botao { texto: "🕰️ Restaurar um backup (.fcbak)"; ativo: !Ac.ocupado; clicked => { Ac.restaurar(); } }
                 if Ac.erro != "": Erro { txt: Ac.erro; }
                 Text {
                     text: "Os dados de exemplo ficam só na memória: nada é gravado e nada se mistura com os seus dados.";

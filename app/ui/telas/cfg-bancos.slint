@@ -1,12 +1,11 @@
-// Configurações › Bancos: ordem, cor e "encerrado" dos bancos.
-// A lógica fica em src/telas/config/bancos.rs; a cor usa a paleta e o Bc.cor de Cadastros › Bancos.
+// Configurações › Bancos: ordem e "encerrado" dos bancos.
+// A lógica fica em src/telas/config/bancos.rs.
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Marcar, Selo } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
-import { Bc } from "bancos.slint";
 
-export struct LinhaBancoCfg { id: string, nome: string, hex: string, selo-fundo: color, selo-letra: color, selo: string, encerrado: bool }
+export struct LinhaBancoCfg { id: string, nome: string, selo-fundo: color, selo-letra: color, selo: string, encerrado: bool }
 
 export global CfBancos {
     in property <[LinhaBancoCfg]> bancos;
@@ -21,7 +20,7 @@ component Linha inherits Rectangle {
 
 export component OrdemBancos inherits Bloco {
     titulo: "🏦 Bancos";
-    Dica { txt: "Use ▲ ▼ para a ordem em que aparecem nas listas. Um banco encerrado some das listas de escolha e dos avisos, mas o histórico continua. Clique no selo para mudar a cor."; }
+    Dica { txt: "Use as setas para a ordem em que aparecem nas listas. Um banco encerrado some das listas de escolha e dos avisos, mas o histórico continua. A cor e o símbolo se mudam em Cadastros › Contas."; }
     if CfBancos.bancos.length == 0: Text { text: "Nenhum banco cadastrado."; color: Tema.apagado; }
     VerticalLayout {
         for b[i] in CfBancos.bancos: VerticalLayout {
@@ -37,12 +36,6 @@ export component OrdemBancos inherits Bloco {
                         fundo: b.selo-fundo;
                         letra: b.selo-letra;
                         texto: b.selo;
-                        accessible-role: button;
-                        accessible-label: "Mudar a cor de " + b.nome;
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { Bc.cor-aberta = Bc.cor-aberta == b.id ? "" : b.id; }
-                        }
                     }
                 }
                 TextoIcone { txt: b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
@@ -51,24 +44,6 @@ export component OrdemBancos inherits Bloco {
                     text: "Encerrado";
                     checked: b.encerrado;
                     toggled => { CfBancos.encerrado(i, self.checked); }
-                }
-            }
-            if Bc.cor-aberta == b.id: FlexboxLayout {
-                padding-bottom: 10px;
-                spacing: 6px;
-                for a in Bc.cores: Rectangle {
-                    width: 26px;
-                    height: 26px;
-                    border-radius: 13px;
-                    background: a.cor;
-                    border-width: a.hex == b.hex ? 3px : 1px;
-                    border-color: a.hex == b.hex ? Tema.texto : Tema.borda;
-                    accessible-role: button;
-                    accessible-label: a.hex;
-                    TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { Bc.cor(b.id, a.hex); Bc.cor-aberta = ""; }
-                    }
                 }
             }
             Linha { }

@@ -80,6 +80,10 @@ fn demo_igual_ao_original() {
         for r in &mut d.receb {
             r.extras.remove("recebidoEm");
         }
+        // o apelido, o final e a bandeira do cartão são da 0.9.2
+        for c in &mut d.cartoes {
+            c.extras.clear();
+        }
         let (a, b) = (sem_ids(&d), sem_ids(&esperado));
         for k in a.as_object().expect("objeto").keys() {
             assert_eq!(a[k], b[k], "{data}: coleção {k}");

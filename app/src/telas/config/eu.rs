@@ -9,12 +9,14 @@ use base64::engine::general_purpose::STANDARD;
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Dados, Eu};
 use fc_import::comum::{cnpj_valido, cpf_valido};
+use fc_report::csv::Cel;
 use serde_json::Value;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{gravar, modelo};
 use crate::telas::contas::ler_data;
+use crate::telas::protegido;
 use crate::{CfEu, FichaEu, LinhaFichas, Principal, servicos};
 
 /// `EMOJIS_AV`.
@@ -209,19 +211,23 @@ pub(super) fn por_linha(n: usize) -> usize {
     n.div_ceil(n.div_ceil(4).max(1)).max(1)
 }
 
-/// Os dados do mural, na ordem: `(rótulo, valor, se some com os valores ocultos)`.
-fn fichas(d: &Dados) -> Vec<FichaEu> {
+/// Os dados do mural, na ordem. Sem `aberto`, os pessoais nem chegam à tela: vão só as bolinhas.
+pub(super) fn fichas(d: &Dados, aberto: bool) -> Vec<FichaEu> {
     let empresa = pj(d);
-    let ficha = |pf: &str, de_pj: &str, valor: String, oculta| FichaEu {
-        rotulo: if empresa { de_pj } else { pf }.into(),
-        valor: valor.into(),
-        oculta,
+    let ficha = |pf: &str, de_pj: &str, valor: String, pessoal: bool| {
+        let fechada = pessoal && !aberto && !valor.is_empty();
+        FichaEu {
+            rotulo: if empresa { de_pj } else { pf }.into(),
+            valor: if fechada { "••••••".into() } else { valor.into() },
+            pessoal,
+            fechada,
+        }
     };
     let renda = valor(d, "renda");
     let mut l = vec![
         ficha("🪪 CPF", "🪪 CNPJ", valor(d, "doc"), true),
         ficha("🪪 RG", "🪪 Inscrição estadual", valor(d, "rg"), true),
-        ficha("📅 Data de nascimento", "📅 Data de abertura", valor(d, "nasc"), false),
+        ficha("📅 Data de nascimento", "📅 Data de abertura", valor(d, "nasc"), true),
         ficha("👤 Apelido", "🏪 Nome fantasia", valor(d, "apelido"), false),
         ficha("🏢 Profissão / onde trabalha", "🏢 Ramo de atividade", valor(d, "profissao"), false),
         ficha(
@@ -238,6 +244,14 @@ fn fichas(d: &Dados) -> Vec<FichaEu> {
     l
 }
 
+/// O nome e as fichas, para "Baixar meus dados".
+pub(super) fn para_pdf(d: &Dados) -> Vec<Vec<Cel>> {
+    let nome = ("Nome".to_owned(), valor(d, "nomeCompleto"));
+    let sem_icone = |r: &str| r.split_once(' ').map_or(r, |x| x.1).to_owned();
+    let fichas = fichas(d, true).into_iter().map(|f| (sem_icone(&f.rotulo), f.valor.to_string()));
+    std::iter::once(nome).chain(fichas).map(|(a, b)| vec![Cel::Txt(a), Cel::Txt(b)]).collect()
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let c = ui.global::<CfEu>();
@@ -247,7 +261,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let sub: Vec<&str> = [apelido.as_str(), &profissao].into_iter().filter(|x| !x.is_empty() && *x != titulo).collect();
     c.set_mural_sub(sub.join(" · ").into());
     c.set_mural_nome(titulo.into());
-    let itens = fichas(d);
+    let itens = fichas(d, protegido::aberto(e));
+    c.set_fechado(itens.iter().any(|f| f.fechada));
     c.set_fichas(modelo(
         itens.chunks(por_linha(itens.len())).map(|l| LinhaFichas { itens: modelo(l.to_vec()) }).collect(),
     ));
@@ -308,6 +323,13 @@ fn digitado(ui: &Principal, d: &Dados) -> Result<Dados, String> {
 /// Se há mudanças em Meu Perfil ainda não salvas (um campo errado também é uma mudança).
 pub fn pendente(ui: &Principal, d: &Dados) -> bool {
     ui.global::<CfEu>().get_editando() && digitado(ui, d).as_ref() != Ok(d)
+}
+
+/// Passaram os 5 minutos: a edição também fecha, menos quando há algo digitado e ainda não salvo.
+pub fn vencer(ui: &Principal, e: &AppEstado) {
+    if !pendente(ui, &e.dados) {
+        parar(ui);
+    }
 }
 
 /// Grava tudo e volta ao mural. `false` se algum campo está errado: a edição continua aberta.
@@ -409,10 +431,19 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_editar(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        let e = est.borrow();
-        mostrar(&ui, &e);
-        mostrar_novo(&ui, avatar(&e.dados));
-        ui.global::<CfEu>().set_editando(true);
+        let est = est.clone();
+        protegido::pedir(&ui, "Editar o seu perfil.", move |ui| {
+            let e = est.borrow();
+            mostrar(ui, &e);
+            mostrar_novo(ui, avatar(&e.dados));
+            ui.global::<CfEu>().set_editando(true);
+        });
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    c.on_abrir(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let est = est.clone();
+        protegido::pedir(&ui, "Mostrar os seus dados pessoais.", move |ui| mostrar(ui, &est.borrow()));
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_salvar(move || {

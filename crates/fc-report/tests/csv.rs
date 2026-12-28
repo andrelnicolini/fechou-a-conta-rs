@@ -59,6 +59,12 @@ fn csvs_iguais_ao_original() {
 #[test]
 fn pdfs_montam() {
     use fc_report::pdf;
+    let selo = |b: &fc_core::entidades::Banco| pdf::Selo {
+        cor: "#820ad1".into(),
+        tinta: "#ffffff".into(),
+        letra: b.nome.chars().take(1).collect(),
+        svg: String::new(),
+    };
     let saida = std::env::var_os("FC_PDF_SAIDA").map(PathBuf::from);
     for data in DATAS {
         let v: serde_json::Value = serde_json::from_str(&golden(&format!("demo/{data}/backup.json"))).expect("json");
@@ -66,7 +72,7 @@ fn pdfs_montam() {
         let hoje: NaiveDate = data.parse().expect("data");
         let m = mes_de(&d.cfg, hoje);
         let feitos = [
-            ("mes", pdf::relatorio_mes(&d, m, hoje, hoje).expect("mes")),
+            ("mes", pdf::relatorio_mes(&d, m, hoje, hoje, &selo).expect("mes")),
             ("anual", pdf::anual(&d, hoje.year(), hoje).expect("anual")),
             ("fechamento", pdf::fechamento(&d, m, hoje).expect("fechamento")),
         ];

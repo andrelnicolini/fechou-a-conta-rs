@@ -4,11 +4,11 @@
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
 import { TextoIcone, Icone } from "../icone.slint";
-import { Botao, Marcar, BalaoDica } from "../comum.slint";
+import { Botao, Marcar, BalaoDica, EscolhaBanco } from "../comum.slint";
 import { Bloco } from "../aparencia.slint";
 import { Painel } from "contas.slint";
 import { CfSeg, UsuarioSenha, Pin, Recuperar } from "cfg-seguranca.slint";
-import { Backup, Guardado, Demonstracao, Perigo } from "cfg-dados.slint";
+import { Backup, Guardado, Demonstracao, Perigo, SeusDados, Acessos } from "cfg-dados.slint";
 import { Perfis, LevarConfig } from "cfg-perfil.slint";
 import { Tablet, Historico } from "cfg-sync.slint";
 import { BancoPorCategoria, Favoritos } from "cfg-lancar.slint";
@@ -89,7 +89,12 @@ component LinhaOpcao inherits Rectangle {
                     descricao: o.rot;
                     toggled => { Cf.mudar(o.k, self.checked ? "true" : "false"); }
                 }
-                if o.tipo == "sel" || o.tipo == "selCat" || o.tipo == "selBanco": ComboBox {
+                if o.tipo == "selBanco": EscolhaBanco {
+                    model: o.escolhas;
+                    current-index: o.atual;
+                    selected => { Cf.escolher(o.k, self.current-index); }
+                }
+                if o.tipo == "sel" || o.tipo == "selCat": ComboBox {
                     model: o.escolhas;
                     current-index: o.atual;
                     selected => { Cf.escolher(o.k, self.current-index); }
@@ -143,6 +148,7 @@ component Esquerda inherits VerticalLayout {
     if Cf.secao == "relatorios": PartesPdf { }
     if Cf.secao == "seguranca": UsuarioSenha { }
     if Cf.secao == "seguranca": Pin { }
+    if Cf.secao == "seguranca": Acessos { }
 }
 
 component Direita inherits VerticalLayout {
@@ -159,6 +165,7 @@ component Direita inherits VerticalLayout {
     if Cf.secao == "listas": Atalhos { }
     if Cf.secao == "relatorios": Excel { }
     if Cf.secao == "seguranca" && CfSeg.com-sessao: Recuperar { }
+    if Cf.secao == "seguranca": SeusDados { }
     if Cf.secao == "seguranca": Perfis { }
     if Cf.secao == "seguranca": LevarConfig { }
 }

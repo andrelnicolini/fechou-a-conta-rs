@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.1.** Novos: Planejamento, comparação de plataformas, valores em dólar, assinaturas, etiquetas, preços, garantias e o resumo para o imposto de renda. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
+> **Versão 0.9.2.** Novos: símbolo e cor de cada banco, cartões com cor, bandeira e apelido, dados pessoais só com o PIN ou a senha, histórico de acessos e o modo claro ou escuro automático. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
 
 Todos os prints usam os dados de exemplo do app.
 

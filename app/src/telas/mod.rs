@@ -34,6 +34,7 @@ pub mod pix;
 pub mod planejar;
 pub mod plataformas;
 pub mod projecao;
+pub mod protegido;
 pub mod receb;
 pub mod relatorio;
 pub mod saldos;
@@ -42,6 +43,7 @@ pub mod transferir;
 
 /// Chamado uma vez pelo `main.rs`, depois de montar a janela.
 pub fn ligar_todas(ui: &Principal, estado: &Estado) {
+    protegido::ligar(ui);
     painel::ligar(ui, estado);
     contas::ligar(ui, estado);
     pagar::ligar(ui, estado);

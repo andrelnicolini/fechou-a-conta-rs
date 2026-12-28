@@ -1,0 +1,45 @@
+// "Confirme que é você": pede o PIN ou a senha antes de mostrar, copiar ou salvar dados pessoais.
+// A lógica fica em src/telas/protegido.rs.
+import { LineEdit } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Janela } from "../comum.slint";
+
+export global Gd {
+    in property <bool> visivel;
+    in property <string> motivo;
+    in property <bool> tem-pin;
+    in property <bool> hello;
+    in property <bool> ocupado;
+    in property <string> erro;
+    in-out property <string> digitado;
+    callback confirmar();
+    callback com-hello();
+    callback cancelar();
+    // texto, e se é dado pessoal (aí pede o PIN ou a senha)
+    callback copiar(string, bool);
+}
+
+export component JanelaProtegida inherits Janela {
+    titulo: "🔒 Confirme que é você";
+    largura: 480px;
+    cancelar => { Gd.cancelar(); }
+    TextoIcone { txt: Gd.motivo; color: Tema.apagado; wrap: word-wrap; }
+    TextoIcone { txt: Gd.tem-pin ? "PIN ou senha do app" : "Senha do app"; color: Tema.texto; font-weight: 600; }
+    LineEdit {
+        input-type: password;
+        font-family: Tema.fonte-senha;
+        text <=> Gd.digitado;
+        read-only: Gd.ocupado;
+        accessible-label: Gd.tem-pin ? "PIN ou senha do app" : "Senha do app";
+        accepted => { Gd.confirmar(); }
+        init => { self.focus(); }
+    }
+    if Gd.erro != "": TextoIcone { txt: Gd.erro; color: Tema.negativo; font-weight: 600; wrap: word-wrap; }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 10px;
+        if Gd.hello: Botao { texto: "🔐 Windows Hello"; ativo: !Gd.ocupado; clicked => { Gd.com-hello(); } }
+        Botao { texto: Gd.ocupado ? "Conferindo…" : "Confirmar"; primario: true; ativo: !Gd.ocupado; clicked => { Gd.confirmar(); } }
+    }
+}

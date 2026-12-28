@@ -3,7 +3,7 @@
 import { ComboBox } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, CampoTexto, CampoValor, CampoData, Janela, Segmento } from "../comum.slint";
+import { Botao, Campo, CampoTexto, CampoValor, CampoData, Janela, Segmento, EscolhaBanco } from "../comum.slint";
 import { Linha } from "contas.slint";
 
 export global Pg {
@@ -88,7 +88,7 @@ export component JanelaPagar inherits Janela {
     if Pg.rotulo-banco != "": Campo {
         rotulo: Pg.rotulo-banco;
         erro-se: "Escolha";
-        ComboBox { model: Pg.bancos; current-index <=> Pg.banco; }
+        EscolhaBanco { model: Pg.bancos; current-index <=> Pg.banco; }
     }
     HorizontalLayout {
         alignment: end;

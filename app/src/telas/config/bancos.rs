@@ -1,12 +1,11 @@
-//! Configurações › Bancos: ordem dos bancos, cor e encerrado. A cor usa a paleta e o `Bc.cor` de Cadastros › Bancos.
+//! Configurações › Bancos: ordem dos bancos e encerrado. A cor e o símbolo mudam em Cadastros › Contas.
 
 use fc_core::entidades::Dados;
 use slint::ComponentHandle;
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{cor_hex, gravar, modelo, selo};
-use crate::telas::entradas::cores;
-use crate::{Amostra, Bc, CfBancos, LinhaBancoCfg, Principal, servicos};
+use crate::telas::comum::{gravar, modelo, selo_banco};
+use crate::{CfBancos, LinhaBancoCfg, Principal, servicos};
 
 /// Troca o banco `i` com o vizinho (`passo` = -1 sobe, 1 desce). `false` se não dá.
 fn mover(d: &mut Dados, i: usize, passo: i32) -> bool {
@@ -23,18 +22,14 @@ fn mover(d: &mut Dados, i: usize, passo: i32) -> bool {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let c = ui.global::<CfBancos>();
-    // a paleta da cor é a de Cadastros › Bancos, que só se preenche quando aquela tela abre
-    ui.global::<Bc>()
-        .set_cores(modelo(cores().into_iter().map(|h| Amostra { hex: h.into(), cor: cor_hex(Some(h)) }).collect()));
     c.set_bancos(modelo(
         d.bancos
             .iter()
             .map(|b| {
-                let (fundo, letra, inicial) = selo(&b.nome, b.cor.as_deref());
+                let (fundo, letra, inicial) = selo_banco(b);
                 LinhaBancoCfg {
                     id: b.id.as_str().into(),
                     nome: b.nome.as_str().into(),
-                    hex: b.cor.as_deref().unwrap_or("").into(),
                     selo_fundo: fundo,
                     selo_letra: letra,
                     selo: inicial.into(),

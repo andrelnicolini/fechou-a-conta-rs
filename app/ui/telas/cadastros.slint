@@ -1,9 +1,10 @@
 // Cadastros: a mesma tabela compacta para as dez listas (categorias, bancos, cartões…). Clicar no texto edita; sair do
 // campo ou Enter grava, Esc desiste. As colunas e as regras ficam em src/telas/cadastros.rs.
+import { Gd } from "protegido.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Icone, TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
-import { Botao, Mascara, BalaoDica, Selo } from "../comum.slint";
+import { Botao, Mascara, BalaoDica, NomeBanco, Selo } from "../comum.slint";
 import { Amostras, GradeIcones } from "../aparencia.slint";
 import { Painel, Dica } from "contas.slint";
 
@@ -26,6 +27,9 @@ export global Cd {
     in-out property <string> cor-aberta;
     in property <[string]> icones;
     in-out property <string> icone-aberto;
+    // os símbolos para escolher, só nas contas
+    in property <[string]> simbolos;
+    callback simbolo(string, string);
     // cadastros que só pedem o nome
     in property <string> novo-titulo;
     in-out property <string> novo;
@@ -33,7 +37,6 @@ export global Cd {
     // id, coluna, texto, opção escolhida
     callback mudar(string, int, string, int);
     callback excluir(string);
-    callback copiada();
     callback voltar-padrao();
     // o que está sendo digitado e ainda não foi gravado
     in-out property <string> pend-id;
@@ -165,14 +168,14 @@ component Escolha inherits Rectangle {
             padding-top: 2px;
             padding-bottom: 2px;
             spacing: 3px;
-            Text { horizontal-stretch: 1; min-width: 0; preferred-width: 0; text: root.c.texto; color: root.c.texto == "—" ? Tema.apagado : Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-            Text { text: "▾"; color: Tema.apagado; opacity: toque.has-hover || foco.has-focus ? 1 : 0.45; vertical-alignment: center; }
+            NomeBanco { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: root.c.texto; color: root.c.texto == "—" ? Tema.apagado : Tema.texto; }
+            VerticalLayout { alignment: center; Icone { emoji: "▼"; lado: 12px; cor: Tema.apagado; opacity: toque.has-hover || foco.has-focus ? 1 : 0.45; } }
         }
     }
     lista := PopupWindow {
         x: 0;
         y: root.height;
-        width: max(root.width, medida.preferred-width + 34px);
+        width: max(root.width, medida.preferred-width + 58px);
         height: root.visiveis * 26px + 8px;
         close-policy: close-on-click-outside;
         forward-focus: teclas;
@@ -200,7 +203,7 @@ component Escolha inherits Rectangle {
                         for o[i] in root.k.opcoes: Rectangle {
                             height: 26px;
                             background: i == root.sobre ? Tema.destaque.with-alpha(0.22) : item.has-hover ? Tema.destaque.with-alpha(0.10) : transparent;
-                            Text { x: 10px; text: o; color: Tema.texto; font-weight: i == root.c.indice ? 700 : 400; vertical-alignment: center; }
+                            HorizontalLayout { padding-left: 10px; padding-right: 10px; NomeBanco { txt: o; font-weight: i == root.c.indice ? 700 : 400; } }
                             item := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
                         }
                     }
@@ -233,7 +236,7 @@ component Celula inherits VerticalLayout {
             border-color: Cd.cor-aberta == root.linha ? Tema.texto : Tema.borda;
             if root.k.tipo == 5: TouchArea {
                 accessible-role: button;
-                accessible-label: "Mudar a cor de " + root.nome;
+                accessible-label: (Cd.simbolos.length > 0 ? "Mudar a cor e o símbolo de " : "Mudar a cor de ") + root.nome;
                 mouse-cursor: pointer;
                 clicked => { Cd.icone-aberto = ""; Cd.cor-aberta = Cd.cor-aberta == root.linha ? "" : root.linha; }
             }
@@ -285,14 +288,6 @@ component BotaoLinha inherits Rectangle {
 }
 
 export component TelaCadastros inherits Rectangle {
-    // área de transferência: o Slint copia o que está selecionado num TextInput
-    area := TextInput { visible: false; }
-    function copiar(t: string) {
-        area.text = t;
-        area.select-all();
-        area.copy();
-        Cd.copiada();
-    }
     ScrollView {
         VerticalLayout {
             padding: 28px;
@@ -336,7 +331,7 @@ export component TelaCadastros inherits Rectangle {
                                 HorizontalLayout {
                                     spacing: 6px;
                                     for c[i] in l.celulas: Celula { linha: l.id; nome: l.nome; n: i; k: Cd.colunas[i]; c: c; }
-                                    if Cd.copiar >= 0: BotaoLinha { icone: "📋"; descricao: "Copiar a chave de " + l.nome; clicked => { root.copiar(l.celulas[Cd.copiar].texto); } }
+                                    if Cd.copiar >= 0: BotaoLinha { icone: "📋"; descricao: "Copiar a chave de " + l.nome; clicked => { Gd.copiar(l.celulas[Cd.copiar].texto, true); } }
                                     BotaoLinha { icone: "🗑️"; descricao: "Excluir " + l.nome; clicked => { Cd.excluir(l.id); } }
                                 }
                             }
@@ -357,7 +352,15 @@ export component TelaCadastros inherits Rectangle {
                                 if Cd.colunas[i].tipo == 5: Amostras {
                                     lista: Cd.cores;
                                     atual: c.texto;
-                                    escolhida(hex) => { Cd.cor-aberta = ""; Cd.mudar(l.id, i, hex, 0); }
+                                    escolhida(hex) => { Cd.mudar(l.id, i, hex, 0); }
+                                }
+                                if Cd.colunas[i].tipo == 5 && Cd.simbolos.length > 0: VerticalLayout {
+                                    padding-top: 10px;
+                                    GradeIcones {
+                                        lista: Cd.simbolos;
+                                        atual: c.inicial;
+                                        escolhido(x) => { Cd.simbolo(l.id, x); }
+                                    }
                                 }
                             }
                         }

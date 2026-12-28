@@ -124,7 +124,7 @@ pub fn semear_demo(d: &mut Dados, hoje: NaiveDate, novo_id: &mut dyn FnMut() -> 
     // cartão de crédito com compras parceladas
     let cartao = novo_id();
     d.cartoes = vec![de(
-        json!({ "id": cartao, "nome": "Nubank", "fecha": 3, "vence": 10, "limite": c(9000.0), "bancoId": nu }),
+        json!({ "id": cartao, "nome": "Nubank", "fecha": 3, "vence": 10, "limite": c(9000.0), "bancoId": nu, "apelido": "Dia a dia", "final4": "4321", "bandeira": "mastercard" }),
     )];
     let livraria = dia_no_mes(m0, hoje.day().saturating_sub(3).max(1));
     let compras = [

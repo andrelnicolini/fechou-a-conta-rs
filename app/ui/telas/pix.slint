@@ -2,7 +2,8 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Moldura } from "../comum.slint";
+import { Gd } from "protegido.slint";
+import { Botao, Campo, Moldura, NomeBanco } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaPix { id: string, nome: string, tipo: string, chave: string, banco: string }
@@ -18,7 +19,6 @@ export global Px {
     callback adicionar();
     callback excluir(string);
     // a tela copia (TextInput escondido) e avisa
-    callback copiada();
     out property <[string]> tipos: ["Aleatória", "CNPJ", "CPF", "E-mail", "Telefone"];
 }
 
@@ -45,7 +45,7 @@ component Lista inherits VerticalLayout {
         Cab { horizontal-stretch: 1.5; min-width: 0; txt: root.quem; }
         Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; txt: "Tipo"; }
         Cab { horizontal-stretch: 2.4; min-width: 0; txt: "Chave"; }
-        Cab { horizontal-stretch: 1; min-width: 0; txt: "Banco"; }
+        Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 8.2; txt: "Banco"; }
         Rectangle { width: 150px; }
     }
     for p in root.linhas: Rectangle {
@@ -57,7 +57,7 @@ component Lista inherits VerticalLayout {
             TextoIcone { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: p.tipo; color: Tema.apagado; vertical-alignment: center; }
             // a chave não tem espaço para quebrar: quebra em qualquer ponto (e-mail e aleatória são compridas)
             TextoIcone { horizontal-stretch: 2.4; min-width: 0; preferred-width: 0; txt: p.chave; color: Tema.texto; vertical-alignment: center; wrap: char-wrap; }
-            TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: p.banco; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+            NomeBanco { horizontal-stretch: 1; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: p.banco; color: Tema.apagado; }
             HorizontalLayout {
                 width: 150px;
                 alignment: end;
@@ -70,14 +70,6 @@ component Lista inherits VerticalLayout {
 
 export component TelaPix inherits Rectangle {
     in property <string> vis;
-    // área de transferência: o Slint copia o que está selecionado num TextInput
-    area := TextInput { visible: false; }
-    function copiar(t: string) {
-        area.text = t;
-        area.select-all();
-        area.copy();
-        Px.copiada();
-    }
     ScrollView {
         VerticalLayout {
             padding: 28px;
@@ -89,7 +81,7 @@ export component TelaPix inherits Rectangle {
                     quem: "Nome";
                     vazio: "Nenhuma chave sua cadastrada.";
                     linhas: Px.minhas;
-                    copiar(t) => { root.copiar(t); }
+                    copiar(t) => { Gd.copiar(t, true); }
                 }
             }
             Painel {
@@ -98,7 +90,7 @@ export component TelaPix inherits Rectangle {
                     quem: "Favorecido";
                     vazio: "Nenhuma chave de terceiros cadastrada.";
                     linhas: Px.terceiros;
-                    copiar(t) => { root.copiar(t); }
+                    copiar(t) => { Gd.copiar(t, true); }
                 }
             }
         }

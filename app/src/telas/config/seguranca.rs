@@ -194,27 +194,28 @@ fn trocar_senha(ui: &Principal) {
     );
 }
 
-/// Confere o "PIN atual" (ou a senha) e só então aplica `acao`. Sem PIN ainda, aplica direto.
-fn conferir(ui: &Principal, atual: &str, acao: Acao) {
+/// Confere o PIN ou a senha: `certo` se confere; senão, `errado` com o aviso.
+pub fn conferir(
+    ui: &Principal,
+    atual: &str,
+    certo: impl FnOnce(&Principal) + Send + 'static,
+    errado: fn(&Principal, &str),
+) {
     let est = estado();
     let r = {
         let mut e = est.borrow_mut();
         let e = &mut *e;
         let Some(sessao) = e.sessao.as_ref() else { return };
-        if !sessao.tem_pin() {
-            None
-        } else if parece_pin(atual) {
-            Some(e.trava_pin.tentar(Instant::now(), || sessao.pin_confere(atual)))
+        if sessao.tem_pin() && parece_pin(atual) {
+            e.trava_pin.tentar(Instant::now(), || sessao.pin_confere(atual))
         } else {
-            Some(ResultadoPin::Errado)
+            ResultadoPin::Errado
         }
     };
     match r {
-        None | Some(ResultadoPin::Certo) => aplicar(ui, &acao),
-        Some(ResultadoPin::Espere(seg)) => {
-            servicos::avisar(ui, &format!("⚠️ Muitas tentativas. Aguarde {seg} segundos."));
-        }
-        Some(ResultadoPin::Errado) if atual.chars().count() >= 6 => {
+        ResultadoPin::Certo => certo(ui),
+        ResultadoPin::Espere(seg) => errado(ui, &format!("⚠️ Muitas tentativas. Aguarde {seg} segundos.")),
+        ResultadoPin::Errado if atual.chars().count() >= 6 => {
             // pode ser a senha (o cofre tem a própria trava de tentativas)
             let Some(perfil) = est.borrow().sessao.as_ref().map(|x| x.perfil().to_owned()) else { return };
             let senha = SecretString::from(atual.to_owned());
@@ -224,14 +225,14 @@ fn conferir(ui: &Principal, atual: &str, acao: Acao) {
                 move |r| {
                     let Some(ui) = fraca.upgrade() else { return };
                     match r {
-                        Ok(()) => aplicar(&ui, &acao),
-                        Err(erro) if erro.0.starts_with("Muitas") => servicos::avisar(&ui, &format!("⚠️ {}", erro.0)),
-                        Err(_) => servicos::avisar(&ui, "⚠️ O PIN atual (ou a senha) não confere."),
+                        Ok(()) => certo(&ui),
+                        Err(erro) if erro.0.starts_with("Muitas") => errado(&ui, &format!("⚠️ {}", erro.0)),
+                        Err(_) => errado(&ui, "⚠️ O PIN ou a senha não confere."),
                     }
                 },
             );
         }
-        Some(ResultadoPin::Errado) => servicos::avisar(ui, "⚠️ O PIN atual não confere."),
+        ResultadoPin::Errado => errado(ui, "⚠️ O PIN ou a senha não confere."),
     }
 }
 
@@ -267,7 +268,12 @@ fn salvar_pin(ui: &Principal) {
     if novo != repete {
         return servicos::avisar(ui, "⚠️ Os dois campos do novo PIN estão diferentes.");
     }
-    conferir(ui, &atual, Acao::Salvar(novo.to_string()));
+    let acao = Acao::Salvar(novo.to_string());
+    if s.get_tem_pin() {
+        conferir(ui, &atual, move |ui| aplicar(ui, &acao), servicos::avisar);
+    } else {
+        aplicar(ui, &acao);
+    }
 }
 
 fn tirar_pin(ui: &Principal) {
@@ -275,7 +281,7 @@ fn tirar_pin(ui: &Principal) {
     if atual.is_empty() {
         return servicos::avisar(ui, "⚠️ Digite o PIN atual (ou a senha) no primeiro campo para remover.");
     }
-    conferir(ui, &atual, Acao::Tirar);
+    conferir(ui, &atual, |ui| aplicar(ui, &Acao::Tirar), servicos::avisar);
 }
 
 pub fn ligar(ui: &Principal) {

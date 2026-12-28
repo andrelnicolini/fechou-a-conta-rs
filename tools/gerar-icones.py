@@ -107,12 +107,41 @@ ESCOLHA = [
 ]
 SIMBOLOS.update(EXTRAS)
 SIMBOLOS.update({n: d for _, n, d in ESCOLHA})
+# Símbolos dos bancos: desenhos próprios, de uma cor só, que lembram cada banco sem copiar o logotipo. A chave é o nome.
+BANCOS = {
+    "b-arco": '<path d="M6 20V5M6 11A6 6 0 0 1 18 11V20"/>',
+    "b-pedras": '<ellipse cx="12" cy="18" rx="8.5" ry="3.4"/><ellipse cx="12" cy="11.3" rx="6" ry="2.9"/><ellipse cx="12" cy="5.4" rx="3.6" ry="2.4"/>',
+    "b-losango": '<polygon points="12 2 22 12 12 22 2 12"/><circle cx="12" cy="12" r="3.4"/>',
+    "b-infinito": '<path d="M12 12C10 9.3 8 8 6 8A4 4 0 1 0 6 16C8 16 10 14.7 12 12ZM12 12C14 14.7 16 16 18 16A4 4 0 0 0 18 8C16 8 14 9.3 12 12Z"/>',
+    "b-broto": '<path d="M6 21H18M12 21V11"/><path f="1" d="M12 13C12 8.5 9 6 3.5 6C3.5 10.5 6.5 13 12 13Z"/><path f="1" d="M12 10C12 5.5 15 3 20.5 3C20.5 7.5 17.5 10 12 10Z"/>',
+    "b-trevo": '<circle cx="12" cy="6.5" r="4"/><circle cx="7" cy="13" r="4"/><circle cx="17" cy="13" r="4"/><path d="M12 12V22"/>',
+    "b-hexagono": '<polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7"/><polygon points="12 8 15.5 10 15.5 14 12 16 8.5 14 8.5 10"/>',
+    "b-cuia": '<path f="1" d="M6.5 9.5H16.5C18.5 13 18.5 21 11.5 21C4.5 21 4.5 13 6.5 9.5Z"/><path d="M11.5 9.5L16 2.5H19.5"/>',
+    "b-avanco": '<path d="M5 5L12 12L5 19M12.5 5L19.5 12L12.5 19"/>',
+    "b-trigo": '<path d="M12 22V9"/><path f="1" d="M12 9C9.5 7 9.5 4.5 12 2C14.5 4.5 14.5 7 12 9Z"/><path f="1" d="M12 14C8.5 14 6.5 12 6.5 9C10 9 12 11 12 14Z"/><path f="1" d="M12 14C15.5 14 17.5 12 17.5 9C14 9 12 11 12 14Z"/><path f="1" d="M12 19.5C8.5 19.5 6.5 17.5 6.5 14.5C10 14.5 12 16.5 12 19.5Z"/><path f="1" d="M12 19.5C15.5 19.5 17.5 17.5 17.5 14.5C14 14.5 12 16.5 12 19.5Z"/>',
+}
+SIMBOLOS.update(BANCOS)
+MAPA_BANCOS = {k: k for k in BANCOS}
+# setas finas, nuvem e os que se confundiam
+MAIS = [
+    ("◀", "chevron-left", '<path d="m15 18-6-6 6-6"/>'),
+    ("▶", "chevron-right", '<path d="m9 18 6-6-6-6"/>'),
+    ("▲", "chevron-up", '<path d="m18 15-6-6-6 6"/>'),
+    ("▼", "chevron-down", '<path d="m6 9 6 6 6-6"/>'),
+    ("☁", "cloud", '<path f="1" d="M17.5 19H9A7 7 0 1 1 15.71 10H17.5A4.5 4.5 0 1 1 17.5 19Z"/>'),
+    ("🗓", "calendar-check", '<path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="m9 16 2 2 4-4"/>'),
+    ("🕰", "history", '<path d="M3 12A9 9 0 1 0 12 3A9.75 9.75 0 0 0 5.26 5.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>'),
+    ("🎄", "tree-pine", '<path f="1" d="M12 2L17 8.5H15L19 13.5H16.5L21 19H3L7.5 13.5H5L9 8.5H7Z"/><path d="M12 19V22"/>'),
+]
+SIMBOLOS.update({n: d for _, n, d in MAIS})
 MAPA = dict(ICONES)
 MAPA.update({"🔑": "key", "⭐": "star", "🖼": "image", "🕘": "clock", "❓": "circle-help", "💻": "monitor",
              "ℹ": "info", "📒": "notebook-pen", "🗂": "folder", "♻": "refresh-cw", "⬆": "upload", "👀": "eye",
              "🔤": "type", "👓": "glasses", "🕶": "glasses", "♿": "glasses", "🧮": "calculator", "✍": "pencil",
              "👤": "user", "🧱": "columns", "🏆": "award", "⚖": "scale", "🧠": "lightbulb", "✨": "star"})
-MAPA.update({e: n for e, n, _ in ESCOLHA})
+MAPA.update({e: n for e, n, _ in ESCOLHA + MAIS})
+MAPA.update({"🖥": "monitor"})
+MAPA.update(MAPA_BANCOS)
 # bolinhas coloridas (PONTOS do antigo)
 PONTOS = {"🔴": "#dc2626", "🟠": "#d97706", "🟡": "#eab308", "🟢": "#16a34a"}
 

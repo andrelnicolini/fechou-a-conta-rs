@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use fc_core::entidades::{Dados, Eu};
+use fc_report::csv::Cel;
 use serde_json::{Map, Value};
 use slint::ComponentHandle;
 
@@ -355,6 +356,26 @@ fn card(l: &Lista, x: &Map<String, Value>) -> CardEu {
     }
 }
 
+/// Cada lista com as linhas dela, para "Baixar meus dados".
+pub(super) fn para_pdf(d: &Dados) -> Vec<(&'static str, Vec<Vec<Cel>>)> {
+    let sem_icone = |t: &str| t.split_once(' ').map_or(t, |x| x.1).to_owned();
+    LISTAS
+        .iter()
+        .map(|l| {
+            let linha = |x: &Map<String, Value>| {
+                let (tit, dado, det) = cartao(l.k, x);
+                vec![Cel::Txt(sem_icone(&tit)), Cel::Txt(dado), Cel::Txt(det)]
+            };
+            (l.titulo.split_once(' ').map_or(l.titulo, |x| x.1), itens(d, l.k).iter().map(linha).collect())
+        })
+        .collect()
+}
+
+/// Larga o que estava sendo digitado em todas as listas.
+pub(super) fn esvaziar() {
+    (0..LISTAS.len()).for_each(limpar);
+}
+
 /// Os cartões do mural, de todas as listas; a lista vazia aparece com um traço.
 fn mural(d: &Dados) -> Vec<CardMural> {
     let n = |x: usize| i32::try_from(x).unwrap_or(0);
@@ -528,12 +549,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         if let Ok(li) = usize::try_from(li) {
             limpar(li);
             redesenhar(&ui, &est);
-        }
-    });
-    let fraca = ui.as_weak();
-    cfg.on_copiada(move || {
-        if let Some(ui) = fraca.upgrade() {
-            servicos::avisar(&ui, "📋 Copiado");
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());

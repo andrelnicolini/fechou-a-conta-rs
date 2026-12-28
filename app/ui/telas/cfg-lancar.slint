@@ -3,7 +3,7 @@
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, CampoValor } from "../comum.slint";
+import { Botao, Campo, CampoValor, EscolhaBanco } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
 export struct LinhaBancoCat { cat: string, banco: int }
@@ -41,7 +41,7 @@ export component BancoPorCategoria inherits Bloco {
                 padding-bottom: 6px;
                 spacing: 16px;
                 TextoIcone { txt: l.cat; color: Tema.texto; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-                ComboBox {
+                EscolhaBanco {
                     width: 220px;
                     model: CfLancar.bancos-cat;
                     current-index: l.banco;
@@ -75,7 +75,7 @@ export component Favoritos inherits Bloco {
         }
         Campo {
             rotulo: "Banco";
-            ComboBox { model: CfLancar.bancos; current-index <=> CfLancar.banco; }
+            EscolhaBanco { model: CfLancar.bancos; current-index <=> CfLancar.banco; }
         }
     }
     HorizontalLayout {

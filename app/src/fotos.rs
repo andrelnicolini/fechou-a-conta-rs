@@ -214,6 +214,19 @@ fn com_novidades(ui: &Principal) {
 }
 
 /// O perfil preenchido com dados inventados.
+fn com_senha() {
+    let senha = secrecy::SecretString::from("segredo1".to_owned());
+    let pergunta = (fc_vault::pergunta::PERGUNTAS[0].to_owned(), "Rex Pastor".to_owned());
+    let nome = format!("Fotos {}", chrono::Local::now().timestamp_millis());
+    let est = crate::acesso::tela::estado();
+    let mut e = est.borrow_mut();
+    let kdf = fc_vault::Kdf::MINIMO;
+    let s = crate::acesso::Sessao::criar_com(&crate::acesso::raiz(), &nome, &senha, &e.dados, kdf, &pergunta);
+    let s = s.expect("perfil de teste");
+    s.definir_pin(Some("2468")).expect("PIN de teste");
+    e.sessao = Some(s);
+}
+
 fn com_perfil(ui: &Principal) {
     let est = crate::acesso::tela::estado();
     let mut e = est.borrow_mut();
@@ -232,6 +245,27 @@ fn com_perfil(ui: &Principal) {
 }
 
 /// Cada movimento de aplicação aparece também como gasto: a pergunta e o aviso da tela.
+/// Uma conta de cada banco conhecido e quatro cartões, para ver os símbolos e as cores.
+fn com_bancos(ui: &Principal) {
+    let est = crate::acesso::tela::estado();
+    let mut e = est.borrow_mut();
+    if e.dados.bancos.len() < 10 {
+        for n in "Itaú,Bradesco,Santander,Caixa,Banco do Brasil,Inter,Sicredi,Sicoob,C6 Bank,PicPay,Mercado Pago,BTG,Banrisul,Next,PagBank,Neon,Stone,XP,Safra,Cresol,Shopee,EmanaPay,Cooperativa".split(',') {
+            let b = serde_json::json!({ "id": n, "nome": n, "saldoInicial": 0 });
+            e.dados.bancos.push(serde_json::from_value(b).expect("conta de exemplo"));
+        }
+        for (n, banco, cor, bandeira, final4) in [
+            ("Black", "Itaú", None, "visa", "0912"),
+            ("Ourocard", "Banco do Brasil", None, "elo", "7788"),
+            ("Loja", "", Some("#fff3b0"), "hipercard", ""),
+        ] {
+            let c = serde_json::json!({ "id": n, "nome": n, "fecha": 5, "vence": 12, "limite": 500_000, "bancoId": (!banco.is_empty()).then_some(banco), "cor": cor, "bandeira": bandeira, "final4": final4, "apelido": "Viagem" });
+            e.dados.cartoes.push(serde_json::from_value(c).expect("cartão de exemplo"));
+        }
+    }
+    crate::mostrar(ui, &e);
+}
+
 fn com_dobradas(ui: &Principal) {
     let est = crate::acesso::tela::estado();
     {
@@ -267,7 +301,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         ));
     }
     match secao.as_str() {
-        "" => {}
+        "" | "acessos" => {}
         "lote" => ui.global::<Ct>().set_modo(1),
         "erro" => {
             ui.global::<Ct>().set_modo(0);
@@ -295,6 +329,27 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
                 cd.set_icone_aberto(l.id);
             }
         }
+        "cor" => {
+            use slint::Model;
+            let cd = ui.global::<crate::Cd>();
+            if let Some(l) = cd.get_linhas().row_data(0) {
+                cd.set_cor_aberta(l.id);
+            }
+        }
+        "variados" => {
+            com_bancos(ui);
+            if tela == "bancos" && std::env::var_os("FC_SALVAR").is_some() {
+                ui.global::<crate::Rl>().invoke_pdf();
+            }
+        }
+        "fechado" | "pedir" => {
+            crate::telas::protegido::FOTO_FECHADA.set(true);
+            com_perfil(ui);
+            crate::telas::protegido::esquecer(ui);
+            if secao == "pedir" {
+                ui.global::<crate::CfEu>().invoke_abrir();
+            }
+        }
         "lista" => com_comissoes(ui),
         "novo" => {
             com_novidades(ui);
@@ -319,7 +374,25 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             us.invoke_calcular();
         }
         "dobro" => com_dobradas(ui),
-        "cheio" => com_perfil(ui),
+        // com um perfil de teste de verdade (em FC_DADOS), com senha e PIN: a janela confere mesmo
+        "pin-errado" | "pin-certo" => {
+            if secao == "pin-errado" {
+                ui.global::<crate::CfEu>().invoke_cancelar();
+                com_senha();
+            }
+            com_perfil(ui);
+            ui.global::<crate::CfEu>().invoke_abrir();
+            let gd = ui.global::<crate::Gd>();
+            gd.set_digitado(if secao == "pin-certo" { "2468" } else { "1357" }.into());
+            gd.invoke_confirmar();
+        }
+        "cheio" => {
+            crate::telas::protegido::FOTO_FECHADA.set(false);
+            com_perfil(ui);
+            if std::env::var_os("FC_SALVAR").is_some() {
+                ui.global::<crate::CfDados>().invoke_meus_dados();
+            }
+        }
         "oculto" => ui.global::<crate::Tema>().set_discreto(true),
         "editar" => {
             ui.global::<crate::Tema>().set_discreto(false);
@@ -327,6 +400,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         }
         // sair com uma mudança não salva
         "pergunta" => {
+            crate::acesso::tela::estado().borrow_mut().sessao = None;
             ui.global::<crate::CfEu>().invoke_editar();
             ui.global::<crate::CfEu>().set_rg("1".into());
             ui.invoke_ir_para("painel".into(), "".into());
@@ -361,6 +435,13 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.global::<Cf>().invoke_abrir(secao.as_str().into());
             let guardadas = "🗂️ 2 cópia(s) guardada(s) ao restaurar um backup, com 3,4 MB. São os dados de antes de cada restauração.";
             ui.global::<crate::CfDados>().set_guardadas(guardadas.into());
+            let acesso = |a: &str, b: &str| crate::InfoPar { a: a.into(), b: b.into() };
+            let acessos = vec![
+                acesso("28/12/2026 08:12", "Entrou no app"),
+                acesso("28/12/2026 08:11", "⚠️ Senha errada"),
+                acesso("27/12/2026 19:40", "Entrou no app"),
+            ];
+            ui.global::<crate::CfDados>().set_acessos(slint::ModelRc::new(slint::VecModel::from(acessos)));
         }
     }
     let espera = if ["teclado", "tab", "mouse", "bloqueado", "clique"].contains(&secao.as_str()) { 2500 } else { 250 };
@@ -399,11 +480,18 @@ pub fn ligar(ui: &Principal) -> bool {
         ("receb", "cad", "teclado"),
         ("receb", "cad", "tab"),
         ("categorias", "", "icones"),
+        ("bancos", "cad", "cor"),
+        ("cartoes", "con", "variados"),
+        ("bancos", "con", "variados"),
+        ("bancos", "cad", "variados"),
+        ("contas", "con", "variados"),
         ("comissoes", "con", "lista"),
         ("aplic", "con", "dobro"),
         ("aplic", "con", "dobro-aviso"),
         ("config", "avisos", "mouse"),
         ("config", "app", "busca"),
+        ("config", "eu", "pedir"),
+        ("config", "eu", "fechado"),
         ("config", "eu", "cheio"),
         ("config", "eu", "oculto"),
         ("config", "eu", "editar"),
@@ -423,6 +511,9 @@ pub fn ligar(ui: &Principal) -> bool {
         ("compras", "garantias", "novo"),
         ("compras", "etiquetas", "dividir"),
         ("gastos", "", "produto"),
+        ("config", "eu", "pin-errado"),
+        ("config", "eu", "pin-certo"),
+        ("config", "seguranca", "acessos"),
         // por último: a pergunta fica aberta por cima das seguintes
         ("config", "eu", "pergunta"),
     ] {

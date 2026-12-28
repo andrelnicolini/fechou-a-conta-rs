@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox } from "std-widgets.slint";
 import { TextoIcone } from "icone.slint";
 import { Tema } from "tema.slint";
-import { Botao, Campo, CampoTexto, CampoValor, CampoData, TextoData, Dinheiro, Form, Janela, Mascara, Segmento } from "comum.slint";
+import { Botao, Campo, CampoTexto, CampoValor, CampoData, TextoData, Dinheiro, Form, Janela, Mascara, Segmento, EscolhaBanco } from "comum.slint";
 import { Ct, Linha, Acao, Dica } from "telas/contas.slint";
 import { Rb } from "telas/receb.slint";
 import { Cm } from "telas/comissoes.slint";
@@ -52,7 +52,7 @@ component UmaConta inherits VerticalLayout {
     Linha {
         Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; mudou => { Ct.partes-mudaram(); } } }
         Campo { rotulo: "Vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } }
-        Campo { rotulo: "Pagar pela conta"; erro-se: "Escolha o banco"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.banco; } }
+        Campo { rotulo: "Pagar pela conta"; erro-se: "Escolha o banco"; EscolhaBanco { model: Ct.bancos-form; current-index <=> Ct.banco; } }
     }
     Campo {
         rotulo: "Linha digitável do boleto (opcional)";
@@ -108,7 +108,7 @@ component Lote inherits VerticalLayout {
     Linha {
         Campo { rotulo: "Começar na parcela"; erro-se: "A parcela inicial"; CampoTexto { text <=> Ct.l-ini; input-type: number; } }
         Campo { rotulo: "Total de parcelas"; CampoTexto { text <=> Ct.l-qtd; input-type: number; accepted => { Ct.gerar-previa(); } } }
-        Campo { rotulo: "Pagar pela conta"; ComboBox { model: Ct.bancos-form; current-index <=> Ct.l-banco; } }
+        Campo { rotulo: "Pagar pela conta"; EscolhaBanco { model: Ct.bancos-form; current-index <=> Ct.l-banco; } }
     }
     HorizontalLayout {
         alignment: end;
@@ -194,7 +194,7 @@ component FormReceb inherits Janela {
     Linha {
         Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Rb.valor; } }
         Campo { rotulo: "Previsão de recebimento"; erro-se: "Escreva a previsão"; CampoData { text <=> Rb.data; accepted => { Rb.salvar(); } } }
-        Campo { rotulo: "Recebe na conta"; erro-se: "Escolha em que conta"; ComboBox { model: Rb.bancos; current-index <=> Rb.banco; } }
+        Campo { rotulo: "Recebe na conta"; erro-se: "Escolha em que conta"; EscolhaBanco { model: Rb.bancos; current-index <=> Rb.banco; } }
     }
     EmDolar { }
     Rodape {
@@ -246,7 +246,7 @@ component FormCompra inherits Janela {
     titulo: Cc.editando != "" ? "✏️ Editar compra" : Cc.estorno ? "↩️ Estorno no cartão" : "💳 Nova compra no cartão";
     cancelar => { Form.cancelar(); }
     Linha {
-        Campo { horizontal-stretch: 1; rotulo: "Cartão"; erro-se: "Cadastre um cartão"; ComboBox { model: Cc.cartoes-form; current-index <=> Cc.cartao; } }
+        Campo { horizontal-stretch: 1; rotulo: "Cartão"; erro-se: "Cadastre um cartão"; EscolhaBanco { model: Cc.cartoes-form; current-index <=> Cc.cartao; } }
         Campo { horizontal-stretch: 2; rotulo: "Descrição"; erro-se: "Escreva a descrição"; CampoTexto { primeiro: true; text <=> Cc.desc; placeholder-text: "Ex.: Mercado"; } }
         Campo { horizontal-stretch: 1; rotulo: "Categoria"; ComboBox { model: Cc.cats-form; current-index <=> Cc.cat; } }
     }
@@ -270,8 +270,12 @@ component FormCartao inherits Janela {
     Linha {
         Campo { rotulo: "Dia do fechamento"; erro-se: "Dias de fechamento"; CampoTexto { text <=> Cc.fecha; input-type: number; } }
         Campo { rotulo: "Dia do vencimento"; CampoTexto { text <=> Cc.vence; input-type: number; accepted => { Cc.adicionar-cartao(); } } }
+        Campo { rotulo: "Apelido (opcional)"; CampoTexto { text <=> Cc.apelido; placeholder-text: "Ex.: Viagem"; } }
+    }
+    Linha {
+        Campo { rotulo: "4 últimos números"; erro-se: "Escreva só os 4"; CampoTexto { text <=> Cc.final4; input-type: number; placeholder-text: "Ex.: 1234"; } }
         Campo { rotulo: "Bandeira"; ComboBox { model: Cc.bandeiras-form; current-index <=> Cc.bandeira; } }
-        Campo { horizontal-stretch: 2; rotulo: "Paga pela conta"; ComboBox { model: Cc.bancos-form; current-index <=> Cc.banco; } }
+        Campo { horizontal-stretch: 2; rotulo: "Paga pela conta"; EscolhaBanco { model: Cc.bancos-form; current-index <=> Cc.banco; } }
     }
     Rodape { ok => { Cc.adicionar-cartao(); } cancelar => { root.cancelar(); } }
 }
@@ -315,7 +319,7 @@ component FormAplic inherits Janela {
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Ap.nome; placeholder-text: "Ex.: Reserva de emergência"; } }
         Campo { rotulo: "Tipo"; ComboBox { model: Ap.tipos; current-index <=> Ap.tipo; } }
-        Campo { horizontal-stretch: 2; rotulo: "Conta de origem"; ComboBox { model: Ap.bancos; current-index <=> Ap.banco; } }
+        Campo { horizontal-stretch: 2; rotulo: "Conta de origem"; EscolhaBanco { model: Ap.bancos; current-index <=> Ap.banco; } }
     }
     Linha {
         Campo { rotulo: "Data de abertura"; erro-se: "A abertura"; CampoData { text <=> Ap.abertura; } }
@@ -402,8 +406,8 @@ component FormTransferir inherits Janela {
     titulo: "🔁 Transferir entre contas e aplicações";
     cancelar => { Form.cancelar(); }
     Linha {
-        Campo { rotulo: "Sai de"; erro-se: "Escolha de onde"; ComboBox { model: Tf.lugares; current-index <=> Tf.de; } }
-        Campo { rotulo: "Vai para"; erro-se: "Escolha para onde"; ComboBox { model: Tf.lugares; current-index <=> Tf.para; } }
+        Campo { rotulo: "Sai de"; erro-se: "Escolha de onde"; EscolhaBanco { model: Tf.lugares; current-index <=> Tf.de; } }
+        Campo { rotulo: "Vai para"; erro-se: "Escolha para onde"; EscolhaBanco { model: Tf.lugares; current-index <=> Tf.para; } }
     }
     Linha {
         Campo { rotulo: "Valor (R$)"; erro-se: "Informe um valor"; CampoValor { text <=> Tf.valor; accepted => { Tf.ok(); } init => { self.focus(); } } }

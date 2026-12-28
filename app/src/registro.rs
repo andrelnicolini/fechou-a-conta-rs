@@ -69,12 +69,12 @@ pub const CADASTROS: &str = "Cadastros";
 /// O mural com a foto e os dados pessoais.
 pub const PERFIL: &str = "Meu Perfil";
 
-/// Quantos itens do `MENU` ficam no alto da barra lateral; os outros (Cadastros, Configurações e Sobre) ficam embaixo.
-pub const NO_ALTO: usize = 8;
+/// Quantos itens do `MENU` ficam no alto da barra lateral; os outros (Meu Perfil, Cadastros, Configurações e Sobre) ficam
+/// embaixo.
+pub const NO_ALTO: usize = 7;
 
 /// Barra lateral, na ordem que o André pediu: (título, ícone, abas da tela). Com uma aba só, a tela não mostra abas.
 pub const MENU: [(&str, &str, &[Item]); 11] = [
-    (PERFIL, "👤", &[i("config", "eu", "👤", PERFIL)]),
     ("Dashboard", "📊", &[i("painel", "", "📊", "Dashboard")]),
     (
         "Meu Movimento",
@@ -117,7 +117,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
     ),
     (
         "Meu Fechamento",
-        "🔁",
+        "🗓️",
         &[
             i("saldos", "", "📒", "Saldos do mês"),
             i("extrato", "", "🔗", "Conciliação"),
@@ -136,6 +136,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
             i("planejar", "metas", "🎯", "Metas"),
         ],
     ),
+    (PERFIL, "👤", &[i("config", "eu", "👤", PERFIL)]),
     (
         CADASTROS,
         "📋",
@@ -155,16 +156,16 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
     (
         "Configurações",
         "⚙️",
-        // o que cada aba junta está em `ABAS`, em telas/config.rs
+        // por ordem de importância; o que cada aba junta está em `ABAS`, em telas/config.rs
         &[
-            i("config", "app", "📱", "App"),
-            i("config", "avisos", "🔔", "Avisos"),
-            i("config", "dados", "💾", "Backup"),
-            i("config", "bancos", "💳", "Bancos"),
-            i("config", "lancar", "✍️", "Lançamentos"),
-            i("config", "listas", "📋", "Listas"),
-            i("config", "relatorios", "📑", "Relatórios"),
             i("config", "seguranca", "🔒", "Senha e perfis"),
+            i("config", "dados", "💾", "Backup"),
+            i("config", "avisos", "🔔", "Avisos"),
+            i("config", "bancos", "🏦", "Bancos"),
+            i("config", "lancar", "✍️", "Lançamentos"),
+            i("config", "relatorios", "📑", "Relatórios"),
+            i("config", "listas", "📋", "Listas"),
+            i("config", "app", "🖥️", "App"),
         ],
     ),
     ("Sobre", "ℹ️", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor")]),
@@ -215,7 +216,7 @@ pub fn lugar(tela: &str, vis: &str) -> (usize, usize) {
     let achar = |f: &dyn Fn(&Item) -> bool| {
         MENU.iter().enumerate().find_map(|(g, (_, _, itens))| Some((g, itens.iter().position(f)?)))
     };
-    achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or((1, 0))
+    achar(&|i| i.tela == tela && i.vis == vis).or_else(|| achar(&|i| i.tela == tela)).unwrap_or((0, 0))
 }
 
 #[must_use]
@@ -263,9 +264,6 @@ pub fn botoes(tela: &str, vis: &str) -> Vec<Botao> {
     };
     antes.into_iter().chain(cadastro(tela, vis)).collect()
 }
-
-/// Telas que podem abrir o app (`telaInicial`, opções do original).
-pub const TELAS_INICIAIS: [&str; 5] = ["painel", "contas", "notas", "extrato", "saldos"];
 
 /// Tira acentos e caixa para comparar ("Comissões" acha "comisso").
 #[must_use]
@@ -355,11 +353,9 @@ mod testes {
             let (g, a) = lugar(t.id, "");
             assert!(MENU[g].2[a].tela == t.id || em_relatorios(t.id), "{} fora do menu", t.id);
         }
-        assert!(TELAS_INICIAIS.iter().all(|t| tela(t).is_some()));
         assert_eq!(
             MENU.map(|g| g.0),
             [
-                "Meu Perfil",
                 "Dashboard",
                 "Meu Movimento",
                 "Meus Bancos",
@@ -367,12 +363,13 @@ mod testes {
                 "Minhas Notas Fiscais",
                 "Meu Fechamento",
                 "Planejamento",
+                "Meu Perfil",
                 "Cadastros",
                 "Configurações",
                 "Sobre"
             ]
         );
-        assert_eq!(MENU[NO_ALTO].0, CADASTROS);
+        assert_eq!(MENU[NO_ALTO].0, PERFIL);
     }
 
     #[test]

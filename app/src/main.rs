@@ -85,9 +85,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let apelido = e.dados.cfg.extras.get("nome").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
     let perfil = e.sessao.as_ref().map(acesso::Sessao::perfil);
     ui.set_nome(apelido.or(perfil).unwrap_or_default().into());
+    telas::protegido::vencer(e);
     telas::config::eu::mostrar_topo(ui, e);
     ui.set_hoje(telas::comum::dia_da_semana(e.hoje).into());
     ui.set_mes_rotulo(if registro::tem_mes(e.tela, &e.vis) { e.rotulo_mes() } else { String::new() }.into());
+    telas::comum::mostrar_selos(ui, &e.dados);
     ui.global::<Tema>().set_discreto(e.discreto);
     ui.global::<Ac>().set_boas_vindas(e.boas_vindas());
     if e.tela != "config" {
@@ -240,6 +242,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let estado: Estado = Rc::new(RefCell::new(AppEstado::novo(Dados::default(), estado::hoje())));
     montar_menu(&ui);
     icones::ligar(&ui);
+    telas::comum::ligar_selos(&ui);
     mascara::ligar(&ui);
     mostrar(&ui, &estado.borrow());
     servicos::ligar(&ui);

@@ -2,7 +2,7 @@
 // cartões e as chaves PIX dela. O cadastro fica na aba Cadastros.
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
-import { Tema, Amostra } from "../tema.slint";
+import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo, Dinheiro, Selo } from "../comum.slint";
 import { Acao, Dica } from "contas.slint";
 
@@ -40,10 +40,6 @@ export global Bc {
     callback adicionar();
     in property <[CardBanco]> bancos;
     in property <[LinhaDaConta]> soltos;
-    // trocar a cor de uma conta (Configurações › Bancos)
-    in property <[Amostra]> cores;
-    in-out property <string> cor-aberta;
-    callback cor(string, string);
     callback extrato(string);
     callback lancar(string);
     callback excluir(string);
@@ -181,7 +177,7 @@ export component TelaBancos inherits Rectangle {
                         VerticalLayout {
                             for l in Bc.soltos: Secundaria { l: l; ir => { root.ir(l.tela); } }
                         }
-                        Dica { txt: "Em Cadastros, escolha a conta de cada um: ele passa para o cartão dela."; }
+                        Dica { txt: "Pode ficar assim: ao pagar a fatura, o app pergunta de onde saiu o dinheiro. Para ligar a uma conta, use Cadastros."; }
                     }
                 }
             }

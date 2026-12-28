@@ -14,7 +14,7 @@ use fc_core::regras::analises::bancos_ativos;
 use fc_core::regras::cartao::limite_usado;
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
-use super::comum::{BANDEIRAS, com, cor_hex, gravar, modelo, nome_banco, opcoes, rotulo_cat, selo};
+use super::comum::{BANDEIRAS, com, cor_hex, gravar, modelo, nome_banco, opcoes, rotulo_cat, selo_banco};
 use super::{aplic, bancos, cartoes, categorias, entradas, lojas, motivos, pix};
 use crate::estado::{AppEstado, Estado};
 use crate::{Amostra, Ap, Bc, Cc, Cd, CelCad, ColCad, LinhaCad, Lj, Principal, Px, servicos};
@@ -152,14 +152,16 @@ fn colunas(c: Cad, d: &Dados) -> Vec<Col> {
             col("No dia", Data, 0.8, 7.5),
         ],
         Cad::Cartoes => vec![
-            col("Cor", Ler, 0.0, 3.2),
+            col("Cor", Cor, 0.0, 3.2),
             nome(),
-            lista("Bandeira", 1.2, 9.5, com_nenhum(BANDEIRAS.iter().map(|b| b.1.to_owned()))),
+            col("Apelido", Texto, 1.2, 6.0),
+            col("Final", Texto, 0.3, 4.0),
+            lista("Bandeira", 1.2, 9.0, com_nenhum(BANDEIRAS.iter().map(|b| b.1.to_owned()))),
             conta("Paga pela conta"),
-            col("Fecha no dia", Texto, 0.6, 5.0),
-            col("Vence no dia", Texto, 0.6, 5.0),
-            col("Limite", Valor, 1.0, 8.0),
-            col("Usado agora", LerValor, 1.0, 8.0),
+            col("Fecha no dia", Texto, 0.6, 4.2),
+            col("Vence no dia", Texto, 0.6, 4.2),
+            col("Limite", Valor, 1.0, 7.0),
+            col("Usado agora", LerValor, 1.0, 7.0),
         ],
         Cad::Pix => vec![
             nome(),
@@ -287,7 +289,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                     &b.id,
                     &b.nome,
                     vec![
-                        selo_cel(selo(&b.nome, b.cor.as_deref()), b.cor.as_deref().unwrap_or("")),
+                        selo_cel(selo_banco(b), b.cor.as_deref().unwrap_or("")),
                         txt(&b.nome),
                         entre(&bancos::TIPOS, b.tipo.as_deref()),
                         o(&b.agencia),
@@ -307,8 +309,10 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                     &k.id,
                     &k.nome,
                     vec![
-                        selo_cel(cartoes::selo_cartao(d, k), ""),
+                        selo_cel(cartoes::selo_cartao(d, k), k.cor.as_deref().unwrap_or("")),
                         txt(&k.nome),
+                        txt(cartoes::campo(k, "apelido")),
+                        txt(cartoes::campo(k, "final4")),
                         opcao(Some(b.map_or(0, |i| i + 1)), b.map_or("—", |i| BANDEIRAS[i].1)),
                         banco_cel(d, k.banco_id.as_ref()),
                         txt(k.fecha.to_string()),
@@ -464,8 +468,10 @@ fn dinheiro(t: &str) -> Result<Option<Centavos>, String> {
 fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: NaiveDate) -> Result<bool, String> {
     const SUMIU: &str = "Este cadastro não existe mais.";
     let t = t.trim();
-    if campo == "Cor" && crate::tema::hex(t).is_none() {
-        return Ok(false);
+    // conta e cartão sem cor escolhida usam a do banco
+    let sem_cor = t.is_empty() && matches!(c, Cad::Bancos | Cad::Cartoes);
+    if campo == "Cor" && !sem_cor && crate::tema::hex(t).is_none() {
+        return Err("Escreva a cor como #RRGGBB (ex.: #15803D).".into());
     }
     let banco = banco_em(d, i);
     let tipo = |l: &[&str]| l.get(i).map(|t| (*t).to_owned());
@@ -516,7 +522,7 @@ fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: N
             _ => {
                 let b = d.bancos.iter_mut().find(|b| b.id == *id).ok_or(SUMIU)?;
                 Ok(match campo {
-                    "Cor" => trocar(&mut b.cor, Some(t.to_owned())),
+                    "Cor" => trocar(&mut b.cor, opcional(t)),
                     "Nome" => obrigatorio(&mut b.nome, t)?,
                     "Tipo" => trocar(&mut b.tipo, tipo(&bancos::TIPOS)),
                     "Agência" => trocar(&mut b.agencia, opcional(t)),
@@ -530,7 +536,10 @@ fn mudar(c: Cad, d: &mut Dados, id: &Id, campo: &str, t: &str, i: usize, hoje: N
             _ => {
                 let k = d.cartoes.iter_mut().find(|k| k.id == *id).ok_or(SUMIU)?;
                 Ok(match campo {
+                    "Cor" => trocar(&mut k.cor, opcional(t)),
                     "Nome" => obrigatorio(&mut k.nome, t)?,
+                    "Apelido" => cartoes::por_campo(k, "apelido", t)?,
+                    "Final" => cartoes::por_campo(k, "final4", t)?,
                     "Bandeira" => {
                         let antes = cartoes::bandeira(k);
                         cartoes::por_bandeira(k, i.checked_sub(1));
@@ -669,6 +678,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             cd.set_cores(modelo(
                 entradas::cores().into_iter().map(|h| Amostra { hex: h.into(), cor: cor_hex(Some(h)) }).collect(),
             ));
+            cd.set_simbolos(modelo(if matches!(c, Cad::Bancos | Cad::Cartoes) {
+                super::comum::SIMBOLOS.iter().map(|x| (*x).into()).collect()
+            } else {
+                Vec::new()
+            }));
             cd.set_novo_titulo(crate::registro::cadastro(e.tela, &e.vis).unwrap_or_default().0.into());
             cd.set_dica(c.dica().into());
             cd.set_copiar(if c == Cad::Pix { 3 } else { -1 });
@@ -753,6 +767,22 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
+    cd.on_simbolo(move |id, s| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        let c = Cad::de(e.tela, &e.vis);
+        let d = &mut e.dados;
+        let extras = match c {
+            Some(Cad::Bancos) => d.bancos.iter_mut().find(|b| b.id.as_str() == id.as_str()).map(|b| &mut b.extras),
+            Some(Cad::Cartoes) => d.cartoes.iter_mut().find(|k| k.id.as_str() == id.as_str()).map(|k| &mut k.extras),
+            _ => None,
+        };
+        if let (Some(c), Some(x)) = (c, extras) {
+            x.insert("simbolo".into(), s.as_str().into());
+            salvo(&ui, &mut e, c, "Símbolo");
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
     cd.on_excluir(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
         let c = {
@@ -772,12 +802,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             Some(Cad::Lojas) => ui.global::<Lj>().invoke_excluir(id),
             Some(Cad::Aplicacoes) => ui.global::<Ap>().invoke_excluir(id),
             None => {}
-        }
-    });
-    let fraca = ui.as_weak();
-    cd.on_copiada(move || {
-        if let Some(ui) = fraca.upgrade() {
-            servicos::avisar(&ui, "📋 Chave copiada");
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());

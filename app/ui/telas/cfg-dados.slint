@@ -28,6 +28,11 @@ export global CfDados {
     callback apagar-guardadas();
     callback exportar-json();
     callback apagar-tudo();
+    // privacidade
+    in property <string> onde;
+    in property <[InfoPar]> acessos;
+    callback meus-dados();
+    callback apagar-pessoais();
 }
 
 component Info inherits TextoIcone {
@@ -64,7 +69,7 @@ export component Backup inherits Bloco {
     if !CfDados.com-sessao: Info { txt: "Nos dados de exemplo não há backup: nada aqui é gravado."; }
     FlexboxLayout {
         spacing: 10px;
-        Botao { texto: "♻️ Restaurar um backup…"; clicked => { Ac.restaurar(); } }
+        Botao { texto: "🕰️ Restaurar um backup…"; clicked => { Ac.restaurar(); } }
         Botao { texto: "📄 Exportar backup legível (.json)"; clicked => { CfDados.exportar-json(); } }
     }
     if CfDados.guardadas != "": Info { txt: CfDados.guardadas; }
@@ -85,6 +90,45 @@ export component Guardado inherits Bloco {
                 spacing: 16px;
                 TextoIcone { txt: l.a; color: Tema.apagado; horizontal-stretch: 1; wrap: word-wrap; }
                 TextoIcone { txt: l.b; color: Tema.texto; font-weight: 700; horizontal-alignment: right; }
+            }
+            Rectangle { height: 1px; background: Tema.borda; }
+        }
+    }
+}
+
+component Linha inherits HorizontalLayout {
+    in property <string> a;
+    in property <string> b;
+    spacing: 12px;
+    TextoIcone { width: 150px; txt: root.a; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+    TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: root.b; color: Tema.apagado; wrap: word-wrap; }
+}
+
+export component SeusDados inherits Bloco {
+    titulo: "🛡️ Seus dados";
+    Linha { a: "O que fica"; b: "O que você cadastra e lança: perfil, contas, cartões, vendas, notas e comprovantes. Número de cartão, só os 4 últimos."; }
+    Linha { a: "Onde fica"; b: CfDados.onde; }
+    Linha { a: "Vai à internet"; b: "Só consultas: versão nova (GitHub), endereço pelo CEP (ViaCEP), dólar do dia (Banco Central) e a nota fiscal do QR Code (Secretaria da Fazenda). Vão só o CEP, o dia ou o endereço da nota."; }
+    Linha { a: "Sai se você ligar"; b: "A segunda cópia do backup, que vai cifrada, e o arquivo do tablet, que vai sem cifra. Os dois ficam na pasta que você escolher."; }
+    FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "📄 Baixar meus dados (PDF)"; clicked => { CfDados.meus-dados(); } }
+        Botao { texto: "🗑️ Apagar só os dados pessoais"; clicked => { CfDados.apagar-pessoais(); } }
+    }
+    Dica { txt: "Apagar só os dados pessoais limpa o Meu Perfil inteiro. Contas, vendas e notas ficam."; }
+}
+
+export component Acessos inherits Bloco {
+    titulo: "🕘 Histórico de acessos";
+    if CfDados.acessos.length == 0: Info { txt: "Nada ainda: começa a contar na próxima vez que você entrar."; }
+    VerticalLayout {
+        for l in CfDados.acessos: VerticalLayout {
+            HorizontalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 16px;
+                TextoIcone { txt: l.a; color: Tema.apagado; }
+                TextoIcone { horizontal-stretch: 1; txt: l.b; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
             }
             Rectangle { height: 1px; background: Tema.borda; }
         }

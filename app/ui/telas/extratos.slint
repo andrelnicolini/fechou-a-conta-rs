@@ -3,7 +3,7 @@
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Dinheiro, Campo, CampoTexto, CampoValor, CampoData, Segmento, Moldura } from "../comum.slint";
+import { Botao, Dinheiro, Campo, CampoTexto, CampoValor, CampoData, Segmento, Moldura, EscolhaBanco } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // sit: 0 para confirmar, 1 só no app, 2 conferido com o banco
@@ -100,7 +100,7 @@ export component TelaExtratos inherits Rectangle {
                             horizontal-stretch: 0;
                             min-width: Tema.tamanho * 16;
                             rotulo: "Conta";
-                            ComboBox { model: Et.bancos; current-index <=> Et.banco; selected => { Et.filtrar(); } }
+                            EscolhaBanco { model: Et.bancos; current-index <=> Et.banco; selected => { Et.filtrar(); } }
                         }
                         VerticalLayout {
                             alignment: end;

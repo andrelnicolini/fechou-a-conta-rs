@@ -267,7 +267,7 @@ fn restaurar(ui: &Principal) {
                 ac.set_vista("entrar".into());
                 ac.set_perfil_atual(i32::try_from(i).unwrap_or(0));
                 ac.set_info(
-                    format!("♻️ Backup de {quando} restaurado. Entre com a senha que “{nome}” tinha nesse dia (ou use “Esqueci a senha”).")
+                    format!("🕰️ Backup de {quando} restaurado. Entre com a senha que “{nome}” tinha nesse dia (ou use “Esqueci a senha”).")
                         .into(),
                 );
             }
@@ -539,6 +539,11 @@ fn ligar_sessao(ui: &Principal) {
                 bloquear(&ui);
             }
             virou_o_dia(&ui);
+            crate::tema::acompanhar(&ui, &estado().borrow().dados.cfg.extras);
+            if crate::telas::protegido::vencer(&estado().borrow()) {
+                crate::telas::config::eu::vencer(&ui, &estado().borrow());
+                crate::mostrar(&ui, &estado().borrow());
+            }
             // e o backup automático no intervalo escolhido (o original confere de hora em hora)
             if ui.global::<Ac>().get_fase() == "app" {
                 crate::telas::config::dados::automatico(&ui, &mut estado().borrow_mut());
@@ -716,6 +721,7 @@ fn bloquear(ui: &Principal) {
 /// Nenhuma pergunta, aviso ou janela do perfil fica por cima da tela de entrada ou do cadeado.
 fn recolher_janelas(ui: &Principal) {
     servicos::esquecer(ui);
+    crate::telas::protegido::esquecer(ui);
     crate::telas::pagar::fechar(ui);
     crate::telas::extrato::fechar_previa(ui);
     ui.set_busca_visivel(false);

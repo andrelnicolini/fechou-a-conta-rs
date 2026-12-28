@@ -30,7 +30,9 @@
   ]
   if d.bancos != none [
     == Saldos dos bancos
-    #tabela(("Banco", "Saldo calculado"), d.bancos, num: (1,))
+    #tabela(("Banco", "Saldo calculado"), d.bancos.map(b => (grid(columns: 2, gutter: 2mm, align: horizon, box(width: 5mm, height: 5mm, radius: 1.2mm,
+      fill: rgb(b.cor), align(center + horizon, if b.svg != "" { image(bytes(b.svg), format: "svg", width: 3.2mm) } else {
+        text(8pt, weight: "bold", fill: rgb(b.tinta), b.letra) })), b.nome), b.saldo)), num: (1,))
   ]
 }
 

@@ -160,7 +160,16 @@ pub fn salvar_pdf(ui: &Principal, nome: &str, res: Result<Vec<u8>, fc_report::pd
 fn pdf(ui: &Principal, estado: &Estado) {
     let (res, m) = {
         let e = estado.borrow();
-        (fc_report::pdf::relatorio_mes(&e.dados, e.mes, e.hoje, chrono::Local::now().date_naive()), e.mes)
+        (
+            fc_report::pdf::relatorio_mes(
+                &e.dados,
+                e.mes,
+                e.hoje,
+                chrono::Local::now().date_naive(),
+                &super::comum::selo_pdf,
+            ),
+            e.mes,
+        )
     };
     salvar_pdf(ui, &format!("relatorio-{m}.pdf"), res);
 }
@@ -180,7 +189,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     rl.on_pdf(move || {
         if let Some(ui) = fraca.upgrade() {
-            pdf(&ui, &est);
+            let e = est.clone();
+            super::protegido::para_pdf(&ui, &est, move |ui| pdf(ui, &e));
         }
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());

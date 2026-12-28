@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, NomeBanco } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
 
 // acao: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
@@ -94,7 +94,7 @@ component BlocoAvisos inherits Painel {
         if root.n > 3: HorizontalLayout {
             alignment: start;
             Acao {
-                texto: Pn.avisos-abertos ? "Fechar ▲" : "+" + (root.n - 3) + " aviso(s) ▼";
+                texto: Pn.avisos-abertos ? "▲ Fechar" : "▼ +" + (root.n - 3) + " aviso(s)";
                 clicked => { Pn.avisos-abertos = !Pn.avisos-abertos; }
             }
         }
@@ -200,7 +200,7 @@ component BlocoProximos inherits Quadro {
                 horizontal-stretch: 1;
                 min-width: 80px;
                 alignment: center;
-                TextoIcone { txt: p.texto; color: Tema.texto; wrap: word-wrap; }
+                NomeBanco { txt: p.texto; }
             }
             Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
             TextoIcone { width: Tema.tamanho * 8.5; txt: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }

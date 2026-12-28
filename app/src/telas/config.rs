@@ -16,12 +16,14 @@ pub mod relatorios;
 pub mod seguranca;
 pub mod sync;
 
+use std::sync::LazyLock;
+
 use fc_core::config::{CAMPOS_DINHEIRO, CONSTANTES, Config, padrao_legado};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises as an;
 use fc_core::regras::categorizacao::sem_acento;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::{gravar, modelo, opcoes};
@@ -32,14 +34,14 @@ use crate::{Cf, Opcao, Principal, QuadroCf, SecaoCf, servicos, tema};
 /// Cada aba de Configurações (e Meu Perfil): `(aba, o que tem nela, assuntos à esquerda, assuntos à direita)`. Os
 /// assuntos são as seções de `OPC`; os avisos se dividem nas duas colunas.
 const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
-    ("app", "Versão, novidades, tour e como o app abre.", &["app"], &[]),
+    ("app", "Claro ou escuro, versão, novidades, tour e abrir com o Windows.", &["app"], &[]),
     ("avisos", "O que o app avisa, quando e em que horário.", &["avisos"], &["avisos"]),
     ("dados", "Cópias de segurança, sincronização com o tablet e o que está guardado.", &["dados"], &["sync"]),
     ("bancos", "Bancos, subcategorias e lembretes de entradas.", &["bancos"], &["categorias"]),
     ("lancar", "O que já vem preenchido ao lançar, metas e cálculos.", &["lancar"], &["calculos"]),
     ("listas", "Ordem e colunas das listas, confirmações, sons e teclas de atalho.", &["listas"], &["comportamento"]),
     ("relatorios", "O que vai no PDF e como sai a planilha.", &["relatorios"], &[]),
-    ("seguranca", "Senha, PIN, pergunta secreta, perfis e valores ocultos.", &["seguranca"], &["perfil"]),
+    ("seguranca", "Senha, PIN, pergunta secreta, seus dados, acessos e perfis.", &["seguranca"], &["perfil"]),
     ("eu", "", &["eu"], &[]),
 ];
 
@@ -47,7 +49,7 @@ const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
 const FIM_DO_QUANDO: &str = "alerta";
 
 /// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
-const QUADROS: [(&str, &str, &str); 24] = [
+const QUADROS: [(&str, &str, &str); 26] = [
     ("eu", "Foto ou avatar", "imagem emoji"),
     ("eu", "Dados pessoais", "nome cpf cnpj nascimento endereço telefone e-mail contato"),
     ("perfil", "Perfis", "trocar usuário novo perfil"),
@@ -55,6 +57,8 @@ const QUADROS: [(&str, &str, &str); 24] = [
     ("seguranca", "Usuário e senha", "trocar login"),
     ("seguranca", "PIN de acesso", "código bloquear"),
     ("seguranca", "Recuperar o acesso", "esqueci pergunta secreta windows hello"),
+    ("seguranca", "Seus dados", "privacidade lgpd internet baixar pdf apagar pessoais"),
+    ("seguranca", "Histórico de acessos", "entradas senha errada pin errado"),
     ("lancar", "Banco padrão por categoria", ""),
     ("lancar", "Lançamento rápido", "favoritos dashboard"),
     ("listas", "Colunas visíveis", "esconder mostrar"),
@@ -108,8 +112,9 @@ struct Opc {
 pub const PERGUNTAR_EXCLUIR: &str = "perguntarExcluir";
 
 /// Opções do app antigo que não valem mais: não fazem nada aqui, valiam só em parte das telas (o mês financeiro) ou
-/// ficaram fixas na versão 0.9 (data, letra, cores).
-const SEM_EFEITO: [&str; 15] = [
+/// ficaram fixas (data, letra, cores e a tela que abre).
+const SEM_EFEITO: [&str; 16] = [
+    "telaInicial",
     "fmtData",
     "contraste",
     "zoom",
@@ -127,9 +132,28 @@ const SEM_EFEITO: [&str; 15] = [
     "diaInicio",
 ];
 
+/// Opções que o app antigo não tinha, no formato de `OPC`.
+static NOVAS: LazyLock<Value> = LazyLock::new(|| {
+    json!([[
+        "app",
+        "tema",
+        "sel",
+        "Claro ou escuro",
+        "No automático, muda sozinho: pelo Windows ou pela hora. O sol e a lua do alto escolhem um dos dois.",
+        "claro",
+        [
+            ["hora", "Automático: escuro das 18h às 6h"],
+            ["windows", "Automático: igual ao Windows"],
+            ["claro", "Sempre claro"],
+            ["escuro", "Sempre escuro"]
+        ]
+    ]])
+});
+
 /// As opções deste aparelho (as "só no celular/tablet" ficam de fora).
 fn opcs() -> impl Iterator<Item = Opc> {
-    CONSTANTES["OPC"].as_array().into_iter().flatten().filter_map(|o| {
+    let tabela = |v: &'static Value| v.as_array().into_iter().flatten();
+    tabela(&NOVAS).chain(tabela(&CONSTANTES["OPC"])).filter_map(|o| {
         let a = o.as_array()?;
         let txt = |i: usize| a.get(i).and_then(Value::as_str);
         // o que sobrou de "Formatos" e de "Conforto e leitura" cabe em "Listas e telas"
@@ -225,9 +249,6 @@ fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
             .into_iter()
             .flatten()
             .filter_map(|p| Some((p.get(0)?.clone(), p.get(1)?.as_str()?.to_owned())))
-            // contas a pagar e a receber viraram uma tela só
-            .filter(|(v, _)| o.k != "telaInicial" || v != "receb")
-            .map(|(v, t)| if o.k == "telaInicial" && v == "contas" { (v, "Meu Movimento".into()) } else { (v, t) })
             .collect(),
         "selCat" => std::iter::once((Value::from(""), "— nenhuma —".to_owned()))
             .chain(d.cats.iter().map(|c| (Value::from(c.id.as_str()), an::nome_cat(d, Some(&c.id)))))
@@ -239,7 +260,7 @@ fn escolhas(d: &Dados, o: &Opc) -> Vec<(Value, String)> {
     };
     // números, tamanhos e prazos ficam na ordem deles; "— nenhum —" fica em cima
     let fixas = usize::from(o.tipo != "sel").min(l.len());
-    if o.tipo != "sel" || ["telaInicial", "ordemContas", "cartaoMes"].contains(&o.k) {
+    if o.tipo != "sel" || ["ordemContas", "cartaoMes"].contains(&o.k) {
         l[fixas..].sort_by_cached_key(|x| sem_acento(&x.1));
     }
     l
@@ -306,7 +327,12 @@ fn opcao(d: &Dados, m: &Map<String, Value>, o: &Opc) -> Opcao {
         tipo: o.tipo.into(),
         ligado: v.as_bool().unwrap_or(false),
         texto: texto.into(),
-        atual: lista.iter().position(|(x, _)| mesmo(x, v)).and_then(|i| i32::try_from(i).ok()).unwrap_or(0),
+        // um valor que não existe mais (um tema antigo) vale como o padrão
+        atual: [v, o.padrao]
+            .into_iter()
+            .find_map(|v| lista.iter().position(|(x, _)| mesmo(x, v)))
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(0),
         escolhas: opcoes(lista.into_iter().map(|(_, t)| SharedString::from(t)).collect()),
         suf: o.extra.get("suf").and_then(Value::as_str).unwrap_or("").into(),
     }
@@ -367,7 +393,8 @@ fn quadros(d: &Dados, m: &Map<String, Value>, aba: &str, direita: bool) -> Vec<Q
             let (quando, oque) = l.split_at(l.iter().position(|o| o.k == FIM_DO_QUANDO).map_or(0, |i| i + 1));
             v.push(if direita { quadro("🔔 O que avisar", oque) } else { quadro("🕘 Quando avisar", quando) });
         } else if !l.is_empty() {
-            v.push(quadro(texto_de("SECOES_CFG", sec), &l));
+            // o app antigo desenhava um celular: aqui é o computador
+            v.push(quadro(&texto_de("SECOES_CFG", sec).replace("📱", "🖥️"), &l));
         }
     }
     v
@@ -521,7 +548,7 @@ mod tests {
 
     #[test]
     fn tabela_do_original() {
-        assert_eq!(opcs().count(), 52, "as do original, sem as do tablet e as sem efeito");
+        assert_eq!(opcs().count(), 52, "as do original, sem as do tablet e as sem efeito, mais o claro e escuro");
         assert!(opcs().all(|o| !SEM_EFEITO.contains(&o.k)));
         assert!(opcs().all(|o| !o.rot.is_empty() && !o.sec.is_empty()));
         assert!(opcs().all(|o| o.k != "nome"), "\"nome\" é só do celular");

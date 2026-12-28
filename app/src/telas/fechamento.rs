@@ -143,7 +143,10 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
                 ct.set_f_cat(0);
                 ui.invoke_ir_para("contas".into(), "con".into());
             }
-            "pdf" => pdf(&ui, &est),
+            "pdf" => {
+                let e = est.clone();
+                super::protegido::para_pdf(&ui, &est, move |ui| pdf(ui, &e));
+            }
             "fechar" | "reabrir" => {
                 let fechar = acao == "fechar";
                 let mut e = est.borrow_mut();

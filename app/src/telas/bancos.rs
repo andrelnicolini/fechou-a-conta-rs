@@ -13,7 +13,7 @@ use fc_core::regras::conciliacao::saldo_esperado;
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{self, com, gravar, modelo, selo};
+use super::comum::{self, com, gravar, modelo, selo_banco};
 use super::contas::ler_data;
 use crate::estado::{AppEstado, Estado};
 use crate::{Bc, CardBanco, LinhaDaConta, Principal, Resumo, servicos};
@@ -296,7 +296,7 @@ fn da_conta(d: &Dados, b: Option<&Banco>, m: AnoMes, hoje: NaiveDate) -> Vec<Lin
 }
 
 fn cartao(d: &Dados, b: &Banco, m: AnoMes, hoje: NaiveDate) -> CardBanco {
-    let (fundo, letra, inicial) = selo(&b.nome, b.cor.as_deref());
+    let (fundo, letra, inicial) = selo_banco(b);
     // a mesma conta da tela de extratos: os dois sempre batem
     let (_, linhas, saldo) = super::extratos::do_mes(d, b, m, hoje);
     let soma = |sinal: i64| -> Centavos {
@@ -406,17 +406,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let bc = ui.global::<Bc>();
     bc.on_adicionar(com(ui, estado, ao_adicionar));
     bc.on_adicionar_fav(com(ui, estado, ao_adicionar_fav));
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    bc.on_cor(move |id, hex| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        if let Some(b) = e.dados.bancos.iter_mut().find(|b| b.id.as_str() == id.as_str())
-            && crate::tema::hex(&hex).is_some()
-        {
-            b.cor = Some(hex.to_string());
-            gravar(&ui, &mut e);
-        }
-    });
     let fraca = ui.as_weak();
     bc.on_extrato(move |id| {
         if let Some(ui) = fraca.upgrade() {

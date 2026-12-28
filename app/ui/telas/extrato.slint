@@ -3,7 +3,7 @@
 import { ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Dinheiro, Campo, Moldura, Janela } from "../comum.slint";
+import { Botao, Marcar, Dinheiro, Campo, Moldura, Janela, EscolhaBanco } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // tem = o banco já tem saldo de extrato; bate = diferença zero
@@ -93,7 +93,7 @@ export component JanelaPrevia inherits Janela {
         spacing: 24px;
         Campo {
             rotulo: "De qual conta é?";
-            ComboBox { model: Pv.bancos; current-index <=> Pv.banco; selected => { Pv.mudou(); } }
+            EscolhaBanco { model: Pv.bancos; current-index <=> Pv.banco; selected => { Pv.mudou(); } }
         }
         Numero { rotulo: "Entrou"; valor: Pv.entrou; cor: Tema.positivo; }
         Numero { rotulo: "Saiu"; valor: Pv.saiu; cor: Tema.negativo; }
@@ -182,7 +182,7 @@ export component TelaExtrato inherits Rectangle {
                             horizontal-stretch: 0;
                             min-width: Tema.tamanho * 18;
                             rotulo: "Conta bancária";
-                            ComboBox { model: Ex.bancos; current-index <=> Ex.banco; selected => { Ex.filtrar(); } }
+                            EscolhaBanco { model: Ex.bancos; current-index <=> Ex.banco; selected => { Ex.filtrar(); } }
                         }
                         VerticalLayout {
                             alignment: end;

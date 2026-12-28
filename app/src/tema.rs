@@ -1,6 +1,7 @@
 //! Aparência: só os modos claro e escuro (`cfg.tema`), com a cor verde, a letra Jost 11 e as maiúsculas fixas em
 //! `ui/tema.slint`. `visual()` é pura (testada sem janela); `atualizar()` copia o resultado para o global `Tema`.
 
+use chrono::Timelike;
 use fc_core::entidades::Extras;
 use serde_json::Value;
 use slint::{Color, ComponentHandle};
@@ -28,10 +29,31 @@ struct Visual {
     dicas: bool,
 }
 
-/// O que se vê: antes de entrar (acesso e cadeado) sempre claro; dentro do app, claro até alguém clicar na lua.
+/// O Windows está no modo escuro para os aplicativos?
+fn windows_escuro() -> bool {
+    #[cfg(windows)]
+    return windows_registry::CURRENT_USER
+        .open(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        .and_then(|k| k.get_u32("AppsUseLightTheme"))
+        .is_ok_and(|claro| claro == 0);
+    #[cfg(not(windows))]
+    false
+}
+
+/// `cfg.tema`: "escuro", "windows" (segue o Windows) e "hora" (escuro das 18h às 6h); qualquer outro é o claro.
+fn escuro_agora(x: &Extras, hora: u32, windows: impl FnOnce() -> bool) -> bool {
+    match x.get("tema").and_then(Value::as_str) {
+        Some("escuro") => true,
+        Some("windows") => windows(),
+        Some("hora") => !(6..18).contains(&hora),
+        _ => false,
+    }
+}
+
+/// O que se vê: antes de entrar (acesso e cadeado) sempre claro; dentro do app, claro até alguém escolher.
 fn visual(fase: &str, x: &Extras) -> Visual {
     let dentro = fase == "app";
-    let escuro = dentro && x.get("tema").and_then(Value::as_str) == Some("escuro");
+    let escuro = dentro && escuro_agora(x, chrono::Local::now().hour(), windows_escuro);
     Visual {
         escuro,
         cores: if escuro { ESCURO } else { CLARO },
@@ -41,7 +63,14 @@ fn visual(fase: &str, x: &Extras) -> Visual {
     }
 }
 
-/// O sol e a lua do topo.
+/// Com o claro e escuro automático, muda sozinho quando chega a hora ou quando o Windows muda.
+pub fn acompanhar(ui: &Principal, x: &Extras) {
+    if visual(&ui.global::<crate::Ac>().get_fase(), x).escuro != ui.global::<Tema>().get_escuro() {
+        atualizar(ui, x);
+    }
+}
+
+/// O sol e a lua do topo: escolhe um dos dois e desliga o automático.
 pub fn trocar_modo(x: &mut Extras) {
     let escuro = visual("app", x).escuro;
     x.insert("tema".into(), if escuro { "claro" } else { "escuro" }.into());
@@ -118,6 +147,15 @@ mod testes {
         assert!(!visual("cadeado", &x).escuro && !visual("acesso", &x).escuro, "antes de entrar, sempre claro");
         trocar_modo(&mut x);
         assert!(!visual("app", &x).escuro);
+    }
+
+    #[test]
+    fn claro_e_escuro_automatico() {
+        let x = |t: &str| json!({ "tema": t }).as_object().unwrap().clone();
+        let na_hora = |h| escuro_agora(&x("hora"), h, || false);
+        assert_eq!([5, 6, 12, 17, 18, 23, 0].map(na_hora), [true, false, false, false, true, true, true]);
+        assert!(escuro_agora(&x("windows"), 12, || true) && !escuro_agora(&x("windows"), 23, || false));
+        assert!(!escuro_agora(&x("claro"), 23, || true) && escuro_agora(&x("escuro"), 12, || false));
     }
 
     #[test]

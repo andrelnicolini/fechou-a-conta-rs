@@ -1,7 +1,7 @@
 // Peças comuns: tela vazia (até o passo dono preencher), aviso (toast), confirmação e busca rápida (Ctrl+K).
 import { Button, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Icone, TextoIcone } from "icone.slint";
+import { Icone, Icones, TextoIcone } from "icone.slint";
 
 // Botão da casa: o "primary" do Fluent usa a cor de destaque do Windows (azul); aqui segue o Tema.
 export component Botao inherits Rectangle {
@@ -170,7 +170,7 @@ export component Moldura inherits Rectangle {
     }
 }
 
-// ícone do banco ou da bandeira do cartão (`bolinhaBanco`): só a inicial, chapado, na cor da marca
+// ícone do banco (`bolinhaBanco`), chapado, na cor da marca ou na escolhida: `texto` é um símbolo ou, sem ele, a inicial
 export component Selo inherits Rectangle {
     in property <color> fundo;
     in property <color> letra;
@@ -179,13 +179,138 @@ export component Selo inherits Rectangle {
     height: self.width;
     border-radius: self.width / 4;
     background: root.fundo;
-    TextoIcone {
-        txt: root.texto;
+    property <bool> simbolo: Icones.nome(root.texto) != "";
+    if root.simbolo: Icone { emoji: root.texto; lado: root.height * 0.68; cor: root.letra; }
+    if !root.simbolo: Text {
+        text: root.texto;
         color: root.letra;
         font-size: root.height * 0.56;
         font-weight: 800;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+}
+
+// o ícone de uma conta ou cartão pelo nome; `versao` muda quando muda algum deles (src/telas/comum.rs)
+export global Selos {
+    in-out property <int> versao;
+    pure callback fundo(string, int) -> color;
+    pure callback letra(string, int) -> color;
+    // "" = o texto não é o nome de uma conta nem de um cartão
+    pure callback simbolo(string, int) -> string;
+    pure callback hex(color) -> string;
+}
+
+// o nome de uma conta ou cartão com o ícone na frente; outro texto aparece como é
+export component NomeBanco inherits HorizontalLayout {
+    in property <string> txt;
+    in property <color> color: Tema.texto;
+    in property <int> font-weight: 400;
+    in property <length> lado: Tema.tamanho * 1.55;
+    property <string> simbolo: Selos.simbolo(root.txt, Selos.versao);
+    spacing: 6px;
+    if root.simbolo != "": VerticalLayout {
+        alignment: center;
+        Selo { width: root.lado; fundo: Selos.fundo(root.txt, Selos.versao); letra: Selos.letra(root.txt, Selos.versao); texto: root.simbolo; }
+    }
+    // o ícone da conta fica no lugar do emoji do começo ("💳 Fatura Nubank")
+    if root.simbolo != "": Text { horizontal-stretch: 1; min-width: 0; text: Icones.resto(root.txt, Tema.discreto); color: root.color; font-weight: root.font-weight; wrap: word-wrap; vertical-alignment: center; }
+    if root.simbolo == "": TextoIcone { horizontal-stretch: 1; min-width: 0; txt: root.txt; color: root.color; font-weight: root.font-weight; wrap: word-wrap; vertical-alignment: center; }
+}
+
+// Lista de escolha de contas e cartões: como a ComboBox, com o ícone de cada um.
+export component EscolhaBanco inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    callback selected();
+    property <string> atual: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+    property <int> sobre;
+    property <int> visiveis: min(9, root.model.length);
+    function abrir() {
+        root.sobre = root.current-index;
+        lista.show();
+    }
+    function escolher(i: int) {
+        lista.close();
+        if i >= 0 && i != root.current-index {
+            root.current-index = i;
+            root.selected();
+        }
+    }
+    min-width: 120px;
+    min-height: 32px;
+    vertical-stretch: 0;
+    border-radius: 4px;
+    border-width: foco.has-focus ? 2px : 1px;
+    border-color: foco.has-focus ? Tema.destaque : Tema.borda;
+    background: toque.has-hover ? Tema.fundo : Tema.superficie;
+    accessible-role: combobox;
+    accessible-value: root.atual;
+    accessible-action-expand => { root.abrir(); }
+    foco := FocusScope {
+        key-pressed(e) => {
+            if e.text == " " || e.text == Key.Return || e.text == Key.DownArrow {
+                root.abrir();
+                return accept;
+            }
+            reject
+        }
+    }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { foco.focus(); root.abrir(); }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 6px;
+            NomeBanco { horizontal-stretch: 1; txt: root.atual; }
+            VerticalLayout { alignment: center; Icone { emoji: "▼"; lado: 14px; cor: Tema.apagado; } }
+        }
+    }
+    lista := PopupWindow {
+        x: 0;
+        y: root.height + 2px;
+        width: max(root.width, 250px);
+        height: root.visiveis * 32px + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: teclas;
+        teclas := FocusScope {
+            key-pressed(e) => {
+                if e.text == Key.DownArrow { root.sobre = min(root.model.length - 1, root.sobre + 1); return accept; }
+                if e.text == Key.UpArrow { root.sobre = max(0, root.sobre - 1); return accept; }
+                if e.text == Key.Return || e.text == " " { root.escolher(root.sobre); return accept; }
+                if e.text == Key.Escape { lista.close(); return accept; }
+                reject
+            }
+            Rectangle {
+                background: Tema.superficie;
+                border-radius: Tema.raio;
+                border-width: 1px;
+                border-color: Tema.borda;
+                ScrollView {
+                    x: 1px;
+                    y: 4px;
+                    width: parent.width - 2px;
+                    height: parent.height - 8px;
+                    content-y: -max(0, root.sobre - root.visiveis + 1) * 32px;
+                    VerticalLayout {
+                        alignment: start;
+                        for o[i] in root.model: Rectangle {
+                            height: 32px;
+                            background: i == root.sobre ? Tema.destaque.with-alpha(0.22) : item.has-hover ? Tema.destaque.with-alpha(0.10) : transparent;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                NomeBanco { txt: o; font-weight: i == root.current-index ? 700 : 400; }
+                            }
+                            item := TouchArea { mouse-cursor: pointer; clicked => { root.escolher(i); } }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -349,8 +474,6 @@ component Calendario inherits Rectangle {
     border-radius: Tema.raio;
     border-width: 1px;
     border-color: Tema.borda;
-    drop-shadow-blur: 14px;
-    drop-shadow-color: #0005;
     VerticalLayout {
         padding: 10px;
         spacing: 6px;
@@ -567,8 +690,6 @@ export component Aviso inherits Rectangle {
     height: linha.preferred-height;
     border-radius: Tema.raio;
     background: #1f2937;
-    drop-shadow-blur: 12px;
-    drop-shadow-color: #0004;
     linha := HorizontalLayout {
         padding-left: 20px;
         padding-right: root.rotulo != "" ? 8px : 20px;
@@ -660,8 +781,6 @@ export component Janela inherits Cortina {
             background: Tema.superficie;
             border-width: 1px;
             border-color: Tema.borda;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: #0006;
             VerticalLayout {
                 cabeca := HorizontalLayout {
                     padding: 20px;

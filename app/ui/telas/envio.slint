@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData, Editavel } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData, Editavel, EscolhaBanco } from "../comum.slint";
 import { Painel, Acao, Linha } from "contas.slint";
 
 export struct ItemNp { desc: string, qtd: string, un: string, unit: string, total: string }
@@ -255,7 +255,7 @@ export component ConferirDoc inherits Cortina {
                         Linha {
                             Campo { rotulo: "Categoria"; ComboBox { min-width: 0; model: Ev.cats; current-index <=> Ev.cat; } }
                             if Ev.paga: Campo { rotulo: "Pago em"; TextoData { text <=> Ev.pago-em; min-width: 0; } }
-                            Campo { rotulo: Ev.paga ? "De onde saiu o dinheiro" : "De onde vai sair o dinheiro"; ComboBox { min-width: 0; model: Ev.bancos; current-index <=> Ev.banco; } }
+                            Campo { rotulo: Ev.paga ? "De onde saiu o dinheiro" : "De onde vai sair o dinheiro"; EscolhaBanco { min-width: 0; model: Ev.bancos; current-index <=> Ev.banco; } }
                         }
                         Campo { rotulo: "Ligar à conta"; ComboBox { min-width: 0; model: Ev.contas; current-index <=> Ev.conta; selected => { Ev.conta-mudou(); } } }
                         Campo { rotulo: "Observação"; LineEdit { text <=> Ev.obs; min-width: 0; } }

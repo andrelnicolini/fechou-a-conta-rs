@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData, TextoData, Editavel } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData, TextoData, Editavel, EscolhaBanco } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo, Ct } from "contas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
 
@@ -117,8 +117,6 @@ component PainelNota inherits Rectangle {
     background: Tema.superficie;
     border-width: 1px;
     border-color: Tema.borda;
-    drop-shadow-blur: 18px;
-    drop-shadow-color: #0005;
     TouchArea { }
     FocusScope {
         key-pressed(e) => {
@@ -188,7 +186,7 @@ component PainelNota inherits Rectangle {
             HorizontalLayout {
                 spacing: 10px;
                 Campo { rotulo: "Categoria"; ComboBox { min-width: 0; model: Nt.p-cats; current-index <=> Nt.p-cat; selected => { Nt.escolher("cat", self.current-index); } } }
-                Campo { rotulo: "Banco"; ComboBox { min-width: 0; model: Nt.p-bancos; current-index <=> Nt.p-banco; selected => { Nt.escolher("banco", self.current-index); } } }
+                Campo { rotulo: "Banco"; EscolhaBanco { min-width: 0; model: Nt.p-bancos; current-index <=> Nt.p-banco; selected => { Nt.escolher("banco", self.current-index); } } }
             }
             Campo {
                 rotulo: "Observação";
@@ -339,7 +337,7 @@ export component TelaNotas inherits Rectangle {
                     HorizontalLayout {
                         spacing: 10px;
                         Segmento { horizontal-stretch: 1; opcoes: Nt.chips; atual: Nt.chip; escolher(i) => { Nt.chip = i; Nt.filtrar(); } }
-                        Acao { texto: Nt.mais ? "Menos filtros ▲" : "Mais filtros ▼"; clicked => { Nt.mais = !Nt.mais; } }
+                        Acao { texto: Nt.mais ? "▲ Menos filtros" : "▼ Mais filtros"; clicked => { Nt.mais = !Nt.mais; } }
                     }
                     if Nt.mais: VerticalLayout {
                         spacing: 10px;

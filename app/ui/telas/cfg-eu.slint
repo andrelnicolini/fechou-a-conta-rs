@@ -1,5 +1,6 @@
 // Meu Perfil: o mural (faixa verde com foto e nome, os dados e os cartões) e, pelo lápis, a edição de tudo na mesma tela.
 // A lógica fica em src/telas/config/eu.rs e eu_listas.rs.
+import { Gd } from "protegido.slint";
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { Icone, TextoIcone, Icones } from "../icone.slint";
 import { Tema } from "../tema.slint";
@@ -7,8 +8,8 @@ import { Botao, TextoData, BalaoDica } from "../comum.slint";
 import { Acao } from "contas.slint";
 import { Bloco, Dica, GradeIcones } from "../aparencia.slint";
 
-// um dado do mural; `oculta`: some com os valores (renda, CPF e RG)
-export struct FichaEu { rotulo: string, valor: string, oculta: bool }
+// um dado do mural; `pessoal`: some com os valores ocultos; `fechada`: falta o PIN ou a senha
+export struct FichaEu { rotulo: string, valor: string, pessoal: bool, fechada: bool }
 export struct LinhaFichas { itens: [FichaEu] }
 
 export global CfEu {
@@ -20,6 +21,8 @@ export global CfEu {
     in property <string> mural-nome;
     in property <string> mural-sub;
     in property <[LinhaFichas]> fichas;
+    in property <bool> fechado;
+    callback abrir();
     // a edição: nada é gravado até Salvar
     in-out property <bool> editando;
     in property <string> novo-emoji;
@@ -59,7 +62,6 @@ export global CfEuL {
     callback salvar(int);
     callback cancelar(int);
     callback acao(int, int, string);
-    callback copiada();
 }
 
 component CampoEu inherits VerticalLayout {
@@ -209,11 +211,10 @@ component Clicavel inherits Rectangle {
 }
 
 component Mural inherits VerticalLayout {
-    callback copiar(string);
     spacing: 14px;
     Rectangle {
         border-radius: Tema.raio;
-        background: Tema.verde;
+        background: Tema.verde-chapado;
         HorizontalLayout {
             padding: 20px;
             spacing: 20px;
@@ -259,20 +260,26 @@ component Mural inherits VerticalLayout {
         VerticalLayout {
             padding: 10px;
             spacing: 4px;
+            if CfEu.fechado: HorizontalLayout {
+                padding-left: 10px;
+                spacing: 12px;
+                TextoIcone { horizontal-stretch: 1; txt: "🔒 Dados pessoais escondidos: mostre com o PIN ou a senha."; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
+                Botao { texto: "👁️ Mostrar"; clicked => { CfEu.abrir(); } }
+            }
             for l in CfEu.fichas: HorizontalLayout {
                 spacing: 4px;
                 for f in l.itens: Clicavel {
                     ativo: f.valor != "";
                     nome: f.rotulo;
-                    dica: "Copiar";
-                    clicado => { root.copiar(f.valor); }
+                    dica: f.fechada ? "Mostrar" : "Copiar";
+                    clicado => { if f.fechada { CfEu.abrir(); } else { Gd.copiar(f.valor, f.pessoal); } }
                     VerticalLayout {
                         padding: 10px;
                         spacing: 3px;
                         alignment: start;
                         TextoIcone { txt: f.rotulo; color: Tema.apagado; wrap: word-wrap; }
                         Text {
-                            text: f.valor == "" ? "—" : f.oculta && Tema.discreto ? "•••" : f.valor;
+                            text: f.valor == "" ? "—" : f.pessoal && Tema.discreto ? "•••" : f.valor;
                             color: Tema.texto;
                             font-size: Tema.tamanho * 1.2;
                             font-weight: 600;
@@ -299,7 +306,7 @@ component Mural inherits VerticalLayout {
                     nome: m.c.tit;
                     dica: m.c.link ? "Abrir no navegador" : "Copiar";
                     clicado => {
-                        if m.c.link { CfEuL.acao(m.li, m.i, "abrir"); } else { root.copiar(m.c.copia); }
+                        if m.c.link { CfEuL.acao(m.li, m.i, "abrir"); } else { Gd.copiar(m.c.copia, false); }
                     }
                     VerticalLayout {
                         padding: 16px;
@@ -318,13 +325,12 @@ component Mural inherits VerticalLayout {
 component ListaEdicao inherits Bloco {
     in property <int> li;
     in property <ListaEuV> l;
-    callback copiar(string);
     titulo: root.l.titulo;
     if root.l.cards.length == 0: TextoIcone { txt: root.l.vazio; color: Tema.apagado; }
     for x[i] in root.l.cards: CartaoEu {
         c: x;
         acao(a) => { CfEuL.acao(root.li, i, a); }
-        copiar(t) => { root.copiar(t); }
+        copiar(t) => { Gd.copiar(t, false); }
     }
     TextoIcone { txt: root.l.form-tit; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.05; wrap: word-wrap; }
     for linha in root.l.linhas: HorizontalLayout {
@@ -347,7 +353,6 @@ component ListaEdicao inherits Bloco {
 }
 
 component Edicao inherits VerticalLayout {
-    callback copiar(string);
     spacing: 14px;
     HorizontalLayout {
         spacing: 10px;
@@ -423,7 +428,7 @@ component Edicao inherits VerticalLayout {
             preferred-width: 0;
             alignment: start;
             for l[li] in CfEuL.listas: VerticalLayout {
-                if li == 0: ListaEdicao { li: li; l: l; copiar(t) => { root.copiar(t); } }
+                if li == 0: ListaEdicao { li: li; l: l; }
             }
         }
         VerticalLayout {
@@ -433,21 +438,13 @@ component Edicao inherits VerticalLayout {
             alignment: start;
             for l[li] in CfEuL.listas: VerticalLayout {
                 padding-top: li > 1 ? 14px : 0px;
-                if li > 0: ListaEdicao { li: li; l: l; copiar(t) => { root.copiar(t); } }
+                if li > 0: ListaEdicao { li: li; l: l; }
             }
         }
     }
 }
 
 export component SecaoEu inherits VerticalLayout {
-    // área de transferência: o Slint copia o que está selecionado num TextInput (como em Chaves PIX)
-    area := TextInput { visible: false; width: 0; height: 0; }
-    function copiar(t: string) {
-        area.text = t;
-        area.select-all();
-        area.copy();
-        CfEuL.copiada();
-    }
-    if !CfEu.editando: Mural { copiar(t) => { root.copiar(t); } }
-    if CfEu.editando: Edicao { copiar(t) => { root.copiar(t); } }
+    if !CfEu.editando: Mural { }
+    if CfEu.editando: Edicao { }
 }

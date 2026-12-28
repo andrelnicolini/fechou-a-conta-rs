@@ -14,7 +14,8 @@ export global Tema {
     in-out property <color> borda: #e2e7ec;
     in-out property <color> negativo: #c62828;
     out property <color> positivo: self.destaque;
-    // o verde da tela de abertura, também na barra lateral
+    // só a barra lateral tem degradê; o resto é chapado (a tela de abertura e o alto de Meu Perfil, no verde liso)
+    out property <color> verde-chapado: #15803d;
     out property <brush> verde: @linear-gradient(160deg, #15803d 0%, #14532d 100%);
     // a Jost em que cada letra minúscula tem o desenho da maiúscula (tools/gerar-maiusculas.py): o texto guardado não muda
     out property <string> fonte: "Caixa Alta 09";

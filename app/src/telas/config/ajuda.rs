@@ -15,18 +15,15 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 11] = [
-    "👤 Meu Perfil virou um mural: foto, dados, endereços e contatos na tela toda. O lápis edita tudo, com Salvar e Cancelar. Clique num cartão para copiar.",
-    "⚙️ Configurações em oito abas, com os quadros em duas colunas. Pare o mouse numa opção para ver a explicação.",
-    "🧭 Planejamento, novo na barra: calendário do mês, saldo previsto dia a dia, patrimônio, dívidas e metas de comissões.",
-    "🤝 Em Minhas Vendas, a aba Plataformas compara quanto cada uma rendeu e quanto demora para pagar. Comissões e entradas aceitam valor em dólar, com a cotação do Banco Central.",
-    "🔄 Em Meu Movimento, o app acha sozinho as assinaturas e avisa quando mudam de preço. As contas aceitam etiquetas e podem ser divididas entre categorias.",
-    "🛡️ Em Minhas Notas Fiscais, veja onde cada produto é mais barato e guarde a garantia: o app avisa 30 dias antes de acabar.",
-    "🏛️ Em Relatórios, o resumo do ano para o imposto de renda. Sai em PDF e planilha para o contador. Só organiza os números, não calcula imposto.",
-    "🔒 Senha, PIN, pergunta secreta e troca de perfil agora ficam em Configurações › Senha e perfis.",
-    "🚪 Bloquear e Sair ficam no alto de todas as telas.",
-    "📋 As abas de Cadastros ganharam nomes curtos.",
-    "📅 O nome do mês no alto da tela não fica mais cortado.",
+const NOVIDADES: [&str; 8] = [
+    "🏦 Cada banco tem um símbolo e uma cor, em todas as telas e no PDF do mês. Para trocar: Cadastros › Contas, clique no símbolo.",
+    "💳 Os cartões aparecem desenhados lado a lado, com cor, bandeira, apelido e os 4 últimos números. Tudo em Cadastros › Cartões.",
+    "🔒 CPF, RG, nascimento e renda ficam escondidos no Meu Perfil: aparecem com o PIN ou a senha e somem ao sair da tela ou em 5 minutos.",
+    "🔐 O app também pede o PIN ou a senha para editar o Meu Perfil, copiar CPF e chave PIX, salvar PDF com CPF, salvar arquivo sem cifra e apagar tudo.",
+    "🛡️ Em Configurações › Senha e perfis, o quadro Seus dados mostra o que fica guardado e o que vai à internet. Dá para baixar tudo em PDF ou apagar só os dados pessoais.",
+    "🕘 O histórico de acessos mostra quando alguém entrou ou errou a senha ou o PIN.",
+    "🌙 O claro e o escuro podem mudar sozinhos, pelo Windows ou pela hora: Configurações › App.",
+    "👤 Meu Perfil foi para baixo na barra, e as abas das Configurações estão por ordem de importância. O app abre sempre no Dashboard.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
@@ -34,7 +31,7 @@ const TOUR: [(&str, &str); 7] = [
     ("Barra ao lado", "Cada nome abre uma parte do app. Quando ela tem mais de uma tela, as abas ficam no alto."),
     (
         "No alto da tela",
-        "O dia de hoje e, nas telas que precisam, o mês (◀ ▶ ou Alt + ← / →). À direita: buscar, ocultar os valores e trocar entre claro e escuro.",
+        "O dia de hoje e, nas telas que precisam, o mês (nas setas ou com Alt + ← / →). À direita: buscar, ocultar os valores e trocar entre claro e escuro.",
     ),
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Meu Movimento", "Tudo o que entra e sai no mês. Os botões Entrada e Saída lançam; os totais ficam embaixo."),
@@ -84,7 +81,7 @@ fn novidades(ui: &Principal, estado: &Estado) {
     servicos::escolher(
         ui,
         &texto,
-        ("▶️ Fazer o tour", move || {
+        ("🧭 Fazer o tour", move || {
             if let Some(ui) = fraca.upgrade() {
                 tour(&ui, &est);
             }

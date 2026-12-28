@@ -114,7 +114,8 @@ pub fn avisos_extras(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: boo
     }
     if cfg.extras.get("avSemBanco").is_some_and(|v| v.as_bool() == Some(true)) {
         let cm = contas_do_mes(d, AnoMes::de(hoje));
-        if cm.iter().any(|x| x.banco_id.is_none() || x.cat_id.is_none()) {
+        // o cartão pode não ser de conta nenhuma: a fatura dele não está incompleta
+        if cm.iter().any(|x| (x.banco_id.is_none() && x.cartao_id.is_none()) || x.cat_id.is_none()) {
             avisos.push(AvisoExtra {
                 icone: "🏷️", texto: "Contas do mês sem banco ou categoria".into(), ir: "contas"
             });

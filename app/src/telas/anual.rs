@@ -138,7 +138,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     an.on_pdf(move || {
         if let Some(ui) = fraca.upgrade() {
-            pdf(&ui, &est);
+            let e = est.clone();
+            super::protegido::para_pdf(&ui, &est, move |ui| pdf(ui, &e));
         }
     });
 }

@@ -73,8 +73,9 @@ pub fn automatico(ui: &Principal, e: &mut AppEstado) {
     let Some(m) = mes_do_automatico(&e.dados, e.hoje) else { return };
     let destino = pasta(&e.dados);
     let agora = chrono::Local::now().date_naive();
-    let feito =
-        fc_report::pdf::relatorio_mes(&e.dados, m, e.hoje, agora).map_err(|erro| erro.to_string()).and_then(|bytes| {
+    let feito = fc_report::pdf::relatorio_mes(&e.dados, m, e.hoje, agora, &crate::telas::comum::selo_pdf)
+        .map_err(|erro| erro.to_string())
+        .and_then(|bytes| {
             std::fs::create_dir_all(&destino)
                 .and_then(|()| std::fs::write(destino.join(format!("relatorio-{m}.pdf")), bytes))
                 .map_err(|erro| erro.to_string())

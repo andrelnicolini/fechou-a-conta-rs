@@ -1,6 +1,7 @@
 //! Acesso: perfis cifrados (um cofre + um banco por pasta), entrar, recuperar, PIN, modo demo e importação do app
 //! antigo. Sem Slint, para testar sem janela; `acesso/tela.rs` liga isto à interface. Ver ADR 0002 e passo 12b.
 
+pub mod historico;
 pub mod tela;
 
 use std::fmt;
@@ -168,7 +169,7 @@ pub fn senha_valida(senha: &str, repete: &str) -> Result<(), Erro> {
 /// Senha atual errada (com espera depois de vários erros), erro de disco.
 pub fn trocar_senha(raiz: &Path, perfil: &str, atual: &SecretString, nova: &SecretString) -> Result<(), Erro> {
     let pasta = raiz.join(nome_valido(perfil)?);
-    Ok(Cofre::desbloquear(&pasta, perfil.trim(), atual)?.trocar_senha(&pasta, nova)?)
+    Ok(desbloquear(&pasta, perfil, atual)?.trocar_senha(&pasta, nova)?)
 }
 
 /// Confere a senha sem abrir o banco: quem esqueceu o PIN troca ou tira o PIN com a senha. Pesado, como `trocar_senha`.
@@ -177,8 +178,21 @@ pub fn trocar_senha(raiz: &Path, perfil: &str, atual: &SecretString, nova: &Secr
 /// Senha errada (com espera depois de vários erros), perfil inexistente.
 pub fn senha_confere(raiz: &Path, perfil: &str, senha: &SecretString) -> Result<(), Erro> {
     let pasta = raiz.join(nome_valido(perfil)?);
-    Cofre::desbloquear(&pasta, perfil.trim(), senha)?;
+    desbloquear(&pasta, perfil, senha)?;
     Ok(())
+}
+
+/// Abre o cofre com a senha; a senha errada fica no histórico de acessos.
+fn desbloquear(pasta: &Path, perfil: &str, senha: &SecretString) -> Result<Cofre, Erro> {
+    Ok(anotando(pasta, historico::SENHA_ERRADA, Cofre::desbloquear(pasta, perfil.trim(), senha))?)
+}
+
+fn anotando<T>(pasta: &Path, errou: &str, r: Result<T, fc_vault::ErroCofre>) -> Result<T, fc_vault::ErroCofre> {
+    r.inspect_err(|e| {
+        if matches!(e, fc_vault::ErroCofre::SenhaErrada) {
+            historico::anotar(pasta, errou);
+        }
+    })
 }
 
 /// O que está escrito num `.fcbak` (perfil e data), para conferir antes de restaurar.
@@ -358,8 +372,8 @@ impl Sessao {
     /// Senha errada (com espera depois de vários erros), perfil inexistente, banco corrompido.
     pub fn entrar(raiz: &Path, nome: &str, senha: &SecretString) -> Result<(Self, Dados), Erro> {
         let pasta = raiz.join(nome_valido(nome)?);
-        let cofre = Cofre::desbloquear(&pasta, nome.trim(), senha)?;
-        Self::abrir(cofre, pasta)
+        let cofre = desbloquear(&pasta, nome, senha)?;
+        Self::abrir(cofre, pasta, historico::ENTROU)
     }
 
     /// Jeitos de recuperar o acesso de um perfil (lidos sem a senha).
@@ -379,11 +393,12 @@ impl Sessao {
         let pasta = raiz.join(nome_valido(nome)?);
         let j = Cofre::jeitos(&pasta, nome.trim())?;
         let cofre = if j.pergunta.is_none() && j.codigo_antigo {
-            Cofre::recuperar_codigo(&pasta, nome.trim(), resposta, nova)?
+            Cofre::recuperar_codigo(&pasta, nome.trim(), resposta, nova)
         } else {
-            Cofre::recuperar_pergunta(&pasta, nome.trim(), resposta, nova)?
+            Cofre::recuperar_pergunta(&pasta, nome.trim(), resposta, nova)
         };
-        Self::abrir(cofre, pasta)
+        let cofre = anotando(&pasta, historico::RESPOSTA_ERRADA, cofre)?;
+        Self::abrir(cofre, pasta, historico::SENHA_NOVA)
     }
 
     /// Esqueceu a senha: entra com a assinatura do Windows Hello e grava a senha nova.
@@ -398,10 +413,10 @@ impl Sessao {
     ) -> Result<(Self, Dados), Erro> {
         let pasta = raiz.join(nome_valido(nome)?);
         let cofre = Cofre::recuperar_hello(&pasta, nome.trim(), assinatura, nova)?;
-        Self::abrir(cofre, pasta)
+        Self::abrir(cofre, pasta, historico::SENHA_NOVA)
     }
 
-    fn abrir(cofre: Cofre, pasta: PathBuf) -> Result<(Self, Dados), Erro> {
+    fn abrir(cofre: Cofre, pasta: PathBuf, como: &str) -> Result<(Self, Dados), Erro> {
         let r = Base::abrir_existente(&pasta.join(BANCO), cofre.chave_banco()).and_then(|mut base| {
             let (dados, ruins) = base.carregar_o_que_der()?;
             if !ruins.is_empty() {
@@ -410,6 +425,7 @@ impl Sessao {
             Ok((base, dados, ruins.len()))
         });
         let (base, dados, ilegiveis) = r.map_err(|e| nao_abriu(e, &pasta))?;
+        historico::anotar(&pasta, como);
         Ok((Self { cofre, pasta, base, gravado: Box::new(dados.clone()), ilegiveis }, dados))
     }
 
@@ -573,7 +589,17 @@ impl Sessao {
         let Ok(Some(guardado)) = self.base.ler_meta(META_PIN) else { return false };
         let Some((sal, hash)) = guardado.split_once(':') else { return false };
         let Some(sal) = de_hex(sal) else { return false };
-        hex(&hash_pin(pin, &sal)) == hash
+        let certo = hex(&hash_pin(pin, &sal)) == hash;
+        if !certo {
+            historico::anotar(&self.pasta, historico::PIN_ERRADO);
+        }
+        certo
+    }
+
+    /// A pasta do perfil neste computador.
+    #[must_use]
+    pub fn pasta(&self) -> &Path {
+        &self.pasta
     }
 }
 

@@ -97,7 +97,7 @@ export component Abas inherits FlexboxLayout {
     spacing: root.de-dentro ? 6px : 2px;
     for it[i] in root.itens: aba := Rectangle {
         property <bool> esta: i == root.atual;
-        width: nome.preferred-width + (root.justas ? 14px : 24px);
+        width: nome.preferred-width + (root.justas ? 8px : 24px);
         height: root.de-dentro ? 26px : 32px;
         border-radius: root.de-dentro ? 13px : Tema.raio;
         background: self.esta && root.de-dentro ? Tema.destaque : self.esta ? Tema.destaque.with-alpha(0.14) : toque.has-hover ? Tema.destaque.with-alpha(0.07) : transparent;

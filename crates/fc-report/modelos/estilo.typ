@@ -46,7 +46,7 @@
   table(columns: cols, inset: (x: 2mm, y: 1.6mm),
     fill: (x, y) => if y == 0 { rgb("#eef2f6") } else if calc.even(y) { rgb("#f8fafc") },
     stroke: (x, y) => if y > 0 { (bottom: 0.75pt + rgb("#e3e6ea")) },
-    align: (x, y) => if x in num { right } else { left },
+    align: (x, y) => horizon + if x in num { right } else { left },
     table.header(..cab.map(c => text(weight: "bold", fill: rgb("#333333"), c))),
     ..celulas)
 }

@@ -9,7 +9,7 @@ import { Tema } from "tema.slint";
 import { Abas, Lateral, GrupoMenu, ItemMenu } from "menu.slint";
 import { Topo } from "barra.slint";
 import { Icones } from "icone.slint";
-import { Aviso, Confirmar, Busca, ResultadoBusca, Botao, Form, Mascara, Digitado } from "comum.slint";
+import { Aviso, Confirmar, Busca, ResultadoBusca, Botao, Form, Mascara, Digitado, Selos } from "comum.slint";
 import { Formularios } from "formularios.slint";
 import { Conteudo } from "telas.slint";
 import { Acesso, Cadeado, Ac, PerfilAntigo } from "telas/acesso.slint";
@@ -58,9 +58,10 @@ import { CfRel } from "telas/cfg-relatorios.slint";
 import { CfAtalhos } from "telas/cfg-atalhos.slint";
 import { CfAjuda } from "telas/cfg-ajuda.slint";
 import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, FichaEu, LinhaFichas, CardMural, LinhaMural, ListaEuV } from "telas/cfg-eu.slint";
+import { Gd, JanelaProtegida } from "telas/protegido.slint";
 import { Resumo } from "comum.slint";
 
-export { ParteConta, Cx, LinhaEtq, LinhaGar, Us, Im, Pt, PedacoPt, ColunaPt, LinhaPt, Pl, DiaCal, ItemDia, LinhaBem, LinhaDivida, LinhaMeta, Tf, Form, Mascara, Digitado, Icones, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, FichaEu, LinhaFichas, CardMural, LinhaMural, BlocoConta, ParcelaConta, Resumo }
+export { Gd, ParteConta, Cx, LinhaEtq, LinhaGar, Us, Im, Pt, PedacoPt, ColunaPt, LinhaPt, Pl, DiaCal, ItemDia, LinhaBem, LinhaDivida, LinhaMeta, Tf, Form, Mascara, Digitado, Icones, Selos, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, FichaEu, LinhaFichas, CardMural, LinhaMural, BlocoConta, ParcelaConta, Resumo }
 
 // atalho: as teclas ("" = não tem); form: a janela que abre (Form.aberto)
 export struct BotaoTela { texto: string, atalho: string, form: string }
@@ -126,6 +127,15 @@ export component Principal inherits Window {
 
     public function focar() { teclado.focus(); }
 
+    // área de transferência: o Slint copia o que está selecionado num TextInput
+    area := TextInput { visible: false; width: 0; height: 0; }
+    public function copiar(t: string) {
+        area.text = t;
+        area.select-all();
+        area.copy();
+        area.text = "";
+    }
+
     teclado := FocusScope {
         // escondido na entrada e no bloqueio pelo PIN: senão cliques e Tab chegariam às telas de trás
         visible: Ac.fase == "app";
@@ -181,7 +191,7 @@ export component Principal inherits Window {
                         buscar => { root.busca-visivel = true; }
                     }
                     // Meu Perfil é um mural: a faixa dele já é o título
-                    if root.tela != "painel" && root.grupo != 0: HorizontalLayout {
+                    if root.tela != "painel" && !(root.tela == "config" && root.vis == "eu"): HorizontalLayout {
                         vertical-stretch: 0;
                         padding-left: 28px;
                         padding-right: 28px;
@@ -249,7 +259,8 @@ export component Principal inherits Window {
     if Ac.fase == "app": Formularios { }
     if Ac.fase == "app" && Pg.visivel: JanelaPagar { }
     if Ac.fase == "app" && Pv.visivel: JanelaPrevia { }
-    property <string> formulario: Pg.visivel ? "pagar" : Pv.visivel ? "previa" : Form.aberto;
+    if Ac.fase == "app" && Gd.visivel: JanelaProtegida { }
+    property <string> formulario: Gd.visivel ? "senha" : Pg.visivel ? "pagar" : Pv.visivel ? "previa" : Form.aberto;
     changed formulario => { if self.formulario == "" { teclado.focus(); } }
 
     if root.busca-visivel: Busca {

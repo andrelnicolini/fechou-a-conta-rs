@@ -1,6 +1,8 @@
 // Peças das Configurações e dos cadastros: subtítulo, dica, e as grades de ícones e de cores para escolher.
 import { Tema, Amostra } from "tema.slint";
 import { TextoIcone, Icone, Icones } from "icone.slint";
+import { LineEdit } from "std-widgets.slint";
+import { Botao, Selos } from "comum.slint";
 
 export component Rotulo inherits TextoIcone {
     color: Tema.texto;
@@ -55,24 +57,93 @@ export component GradeIcones inherits FlexboxLayout {
     }
 }
 
-export component Amostras inherits HorizontalLayout {
+// Uma faixa de cor: clicar ou arrastar escolhe a posição (0 a 1).
+component Faixa inherits Rectangle {
+    in-out property <float> onde;
+    in property <brush> cores;
+    in property <string> nome;
+    height: 22px;
+    min-width: 180px;
+    horizontal-stretch: 1;
+    border-radius: 5px;
+    background: root.cores;
+    accessible-role: slider;
+    accessible-label: root.nome;
+    accessible-value: round(root.onde * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-action-increment => { root.onde = min(1, root.onde + 0.02); }
+    accessible-action-decrement => { root.onde = max(0, root.onde - 0.02); }
+    Rectangle {
+        x: root.onde * (root.width - self.width);
+        width: 8px;
+        height: parent.height + 6px;
+        border-radius: 4px;
+        border-width: 2px;
+        border-color: Tema.texto;
+        background: #ffffff;
+    }
+    foco := FocusScope {
+        focus-on-click: true;
+        key-pressed(e) => {
+            if e.text == Key.LeftArrow { root.onde = max(0, root.onde - 0.02); return accept; }
+            if e.text == Key.RightArrow { root.onde = min(1, root.onde + 0.02); return accept; }
+            reject
+        }
+    }
+    toque := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { foco.focus(); }
+        changed pressed => { if self.pressed { root.onde = clamp(self.mouse-x / self.width, 0, 1); } }
+        moved => { if self.pressed { root.onde = clamp(self.mouse-x / self.width, 0, 1); } }
+    }
+}
+
+// As cores prontas e, embaixo, qualquer cor: pelas faixas ou pelo código (#RRGGBB).
+export component Amostras inherits VerticalLayout {
     in property <[Amostra]> lista;
     in property <string> atual;
     callback escolhida(string);
-    spacing: 8px;
+    property <float> matiz: 0.38;
+    // no meio a cor cheia; à esquerda mais escura, à direita mais clara
+    property <float> tom: 0.4;
+    pure function com-tom(t: float) -> color {
+        return hsv(root.matiz * 360, t > 0.5 ? 1 - (t - 0.5) * 1.6 : 1, t < 0.5 ? 0.2 + t * 1.6 : 1);
+    }
+    property <color> livre: root.com-tom(root.tom);
+    spacing: 10px;
     alignment: start;
-    for a in root.lista: Rectangle {
-        width: 30px;
-        height: 30px;
-        border-radius: 15px;
-        background: a.cor;
-        border-width: a.hex == root.atual ? 3px : 1px;
-        border-color: a.hex == root.atual ? Tema.texto : Tema.borda;
-        accessible-role: button;
-        accessible-label: a.hex;
-        TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.escolhida(a.hex); }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        for a in root.lista: Rectangle {
+            width: 30px;
+            height: 30px;
+            border-radius: 15px;
+            background: a.cor;
+            border-width: a.hex == root.atual ? 3px : 1px;
+            border-color: a.hex == root.atual ? Tema.texto : Tema.borda;
+            accessible-role: button;
+            accessible-label: a.hex;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.escolhida(a.hex); }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Rotulo { txt: "Outra cor"; vertical-alignment: center; }
+        VerticalLayout { alignment: center; horizontal-stretch: 1; Faixa { nome: "Cor"; onde <=> root.matiz; cores: @linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%); } }
+        VerticalLayout { alignment: center; horizontal-stretch: 1; Faixa { nome: "Mais escura ou mais clara"; onde <=> root.tom; cores: @linear-gradient(90deg, root.com-tom(0) 0%, root.com-tom(0.5) 50%, root.com-tom(1) 100%); } }
+        Rectangle { width: 34px; border-radius: 6px; background: root.livre; border-width: 1px; border-color: Tema.borda; }
+        Botao { texto: "Usar esta cor"; clicked => { root.escolhida(Selos.hex(root.livre)); } }
+        LineEdit {
+            width: 110px;
+            placeholder-text: "#RRGGBB";
+            text: root.atual;
+            accessible-label: "Código da cor";
+            accepted(t) => { root.escolhida(t.starts-with("#") ? t : "#" + t); }
         }
     }
 }

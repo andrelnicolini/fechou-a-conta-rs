@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use chrono::{Datelike, NaiveDate};
 use fc_core::data::{AnoMes, MESES, MESES_LONGOS, add_dias, add_meses, data_br};
 use fc_core::dinheiro::Centavos;
-use fc_core::entidades::Dados;
+use fc_core::entidades::{Banco, Dados};
 use fc_core::regras::analises::{
     bancos_ativos, contas_do_mes, entradas_por_fonte, gastos_por_loja, nome_cat, receb_do_mes, saidas_por_categoria,
     serie_meses,
@@ -41,7 +41,7 @@ const LETRA: &[u8] = include_bytes!("../../../app/fonts/maiusculas/jost.ttf");
 const ICONE: &[u8] = include_bytes!("../modelos/icone.png");
 const MODELO_MES: &str = include_str!("../modelos/mes.typ");
 const MODELO_ANUAL: &str = include_str!("../modelos/anual.typ");
-const MODELO_IMPOSTO: &str = include_str!("../modelos/imposto.typ");
+const MODELO_TABELAS: &str = include_str!("../modelos/tabelas.typ");
 const MODELO_FECHAMENTO: &str = include_str!("../modelos/fechamento.typ");
 /// Capa, cartões e tabelas comuns aos três modelos (`#import "estilo.typ": *`).
 const ESTILO: &str = include_str!("../modelos/estilo.typ");
@@ -190,12 +190,27 @@ fn pct(p: Centavos, total: Centavos) -> String {
     if total.0 == 0 { "0%".into() } else { format!("{:.1}%", p.0 as f64 / total.0 as f64 * 100.0).replace('.', ",") }
 }
 
+/// O ícone de um banco: um quadradinho de `cor` com o desenho (`svg`) ou, sem ele, a `letra` em `tinta`.
+#[derive(Clone, Debug, Default)]
+pub struct Selo {
+    pub cor: String,
+    pub tinta: String,
+    pub letra: String,
+    pub svg: String,
+}
+
 /// `htmlRelatorioPdf`: o PDF caprichado do mês (capa com cartões e gráfico; categorias, fontes, lojas e bancos;
 /// todos os lançamentos). As seções em `pdfOcultos` ficam de fora.
 ///
 /// # Errors
 /// Falha do Typst (não deveria acontecer com os modelos embutidos).
-pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate, gerado_em: NaiveDate) -> Result<Vec<u8>, ErroPdf> {
+pub fn relatorio_mes(
+    d: &Dados,
+    m: AnoMes,
+    hoje: NaiveDate,
+    gerado_em: NaiveDate,
+    selo: &dyn Fn(&Banco) -> Selo,
+) -> Result<Vec<u8>, ErroPdf> {
     let ocultos: Vec<&str> = d
         .cfg
         .extras
@@ -227,8 +242,11 @@ pub fn relatorio_mes(d: &Dados, m: AnoMes, hoje: NaiveDate, gerado_em: NaiveDate
         "cats": tem("cats").then(|| cats.iter().map(|g| [g.nome.clone(), txt(g.previsto), txt(g.realizado), pct(g.previsto, sai)]).collect::<Vec<_>>()),
         "fontes": tem("fontes").then(|| entradas_por_fonte(d, m).iter().map(|g| [g.nome.clone(), txt(g.previsto), txt(g.realizado)]).collect::<Vec<_>>()),
         "lojas": tem("lojas").then(|| gastos_por_loja(d, &m.to_string()).into_iter().take(10).map(|(l, v, n)| [l, n.to_string(), txt(v)]).collect::<Vec<_>>()),
-        "bancos": tem("bancos").then(|| bancos_ativos(d).map(|b| [b.nome.clone(), txt(saldo_real(d, b, fim_mes, hoje))]).collect::<Vec<_>>()),
-        "lanc": tem("lanc").then(|| lancamentos_mes(d, m, hoje).into_iter().map(|x| [data_br(x.data), x.tipo.into(), x.desc, x.grupo, x.banco, txt(x.valor), rotulo(x.sit).into()]).collect::<Vec<_>>()),
+        "bancos": tem("bancos").then(|| bancos_ativos(d).map(|b| {
+            let s = selo(b);
+            json!({ "nome": b.nome, "saldo": txt(saldo_real(d, b, fim_mes, hoje)), "cor": s.cor, "tinta": s.tinta, "letra": s.letra, "svg": s.svg })
+        }).collect::<Vec<_>>()),
+        "lanc": tem("lanc").then(|| lancamentos_mes(d, m, hoje).into_iter().map(|x| [data_br(x.data), x.tipo.into(), x.desc.trim_start_matches("💳 ").into(), x.grupo, x.banco, txt(x.valor), rotulo(x.sit).into()]).collect::<Vec<_>>()),
     });
     let barras: Vec<_> = cats.iter().map(|g| (g.nome.clone(), g.previsto, cor_cat(d, &g.nome))).collect();
     compilar(
@@ -304,6 +322,28 @@ pub fn imposto(
     cards: &[(&str, Centavos)],
     secoes: &[Secao],
 ) -> Result<Vec<u8>, ErroPdf> {
+    let nota = "Só organiza os números lançados no app: não calcula imposto nem diz o que pode ser descontado.";
+    tabelas(d, &format!("Imposto de renda · ano {ano}"), gerado_em, nota, cards, secoes)
+}
+
+/// "Baixar meus dados": tudo o que o app sabe de quem usa, em tabelas.
+///
+/// # Errors
+/// Falha do Typst.
+pub fn meus_dados(d: &Dados, gerado_em: NaiveDate, secoes: &[Secao]) -> Result<Vec<u8>, ErroPdf> {
+    let nota = "Este arquivo não tem senha: guarde num lugar seguro.";
+    tabelas(d, "Meus dados", gerado_em, nota, &[], secoes)
+}
+
+/// Capa, cartões e tabelas, uma embaixo da outra.
+fn tabelas(
+    d: &Dados,
+    titulo: &str,
+    gerado_em: NaiveDate,
+    nota: &str,
+    cards: &[(&str, Centavos)],
+    secoes: &[Secao],
+) -> Result<Vec<u8>, ErroPdf> {
     let tabela = |s: &Secao| {
         let numero = |i: &usize| s.linhas.iter().any(|l| matches!(l.get(*i), Some(Cel::Num(_))));
         json!({
@@ -316,11 +356,12 @@ pub fn imposto(
         })
     };
     let dados = json!({
-        "capa": capa(d, &format!("Imposto de renda · ano {ano}"), gerado_em),
+        "capa": capa(d, titulo, gerado_em),
+        "nota": nota,
         "cards": cards.iter().map(|(t, v)| json!([t, txt(*v), "", false])).collect::<Vec<_>>(),
         "secoes": secoes.iter().map(tabela).collect::<Vec<_>>(),
     });
-    compilar(MODELO_IMPOSTO, &dados, vec![])
+    compilar(MODELO_TABELAS, &dados, vec![])
 }
 
 /// Fechamento do mês: os 6 passos com o que falta em cada um (textos da tela do original).
@@ -395,7 +436,11 @@ pub fn mes_do_automatico(d: &Dados, hoje: NaiveDate, demo: bool) -> Option<AnoMe
 /// Falha ao montar ou gravar o PDF; aí `relAutoFeito` não muda e ele tenta de novo na próxima abertura.
 pub fn salvar_automatico(d: &mut Dados, hoje: NaiveDate, demo: bool, pasta: &Path) -> Result<Option<PathBuf>, ErroPdf> {
     let Some(m) = mes_do_automatico(d, hoje, demo) else { return Ok(None) };
-    let pdf = relatorio_mes(d, m, hoje, hoje)?;
+    let pdf = relatorio_mes(d, m, hoje, hoje, &|_| Selo {
+        cor: "#64748b".into(),
+        tinta: "#ffffff".into(),
+        ..Selo::default()
+    })?;
     std::fs::create_dir_all(pasta)?;
     let arq = pasta.join(format!("relatorio-{m}.pdf"));
     std::fs::write(&arq, pdf)?;

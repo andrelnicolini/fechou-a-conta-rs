@@ -12,7 +12,7 @@ use fc_core::regras::analises::mes_de;
 use serde_json::{Map, Value};
 
 use crate::acesso::{Erro, Sessao, TravaPin};
-use crate::registro::{self, TELAS_INICIAIS};
+use crate::registro;
 
 /// Estado compartilhado pelos adaptadores das telas (tudo roda na thread da interface).
 pub type Estado = Rc<RefCell<AppEstado>>;
@@ -59,11 +59,9 @@ fn assinatura(d: &Dados) -> u64 {
 }
 
 impl AppEstado {
-    /// Abre na tela inicial das configurações (`telaInicial`), ou no Dashboard.
+    /// Abre sempre no Dashboard (a opção `telaInicial` do original saiu).
     #[must_use]
     pub fn novo(dados: Dados, hoje: NaiveDate) -> Self {
-        let inicial = dados.cfg.extras.get("telaInicial").and_then(Value::as_str).unwrap_or("painel");
-        let tela = TELAS_INICIAIS.iter().copied().find(|t| *t == inicial).unwrap_or("painel");
         let discreto = dados.cfg.extras.get("discretoAoAbrir").and_then(Value::as_bool).unwrap_or(false);
         Self {
             mes: mes_de(&dados.cfg, hoje),
@@ -71,7 +69,7 @@ impl AppEstado {
             sync: fc_sync::pasta::Atraso::default(),
             dados,
             hoje,
-            tela,
+            tela: "painel",
             vis: String::new(),
             discreto,
             sessao: None,
@@ -93,6 +91,7 @@ impl AppEstado {
         crate::telas::categorias::categorizar_aportes(&mut self.dados);
         fc_core::regras::conciliacao::separar_comissoes(&mut self.dados);
         crate::telas::entradas::livros_e_recompensas(&mut self.dados, &mut crate::acesso::novo_id);
+        crate::telas::entradas::icones_diferentes(&mut self.dados);
         fc_core::regras::lancamentos::em_ordem(&mut self.dados);
         if let Some(s) = &self.sessao {
             // não impede abrir: no pior caso o arquivo sem dono fica para a próxima vez
@@ -237,11 +236,11 @@ mod testes {
     }
 
     #[test]
-    fn abre_na_tela_inicial_e_navega() {
+    fn abre_no_dashboard_e_navega() {
         let mut d = Dados::exemplo();
         d.cfg.extras.insert("telaInicial".into(), "contas".into());
         let mut e = AppEstado::novo(d, hoje());
-        assert_eq!((e.tela, e.rotulo_mes().as_str()), ("contas", "DEZEMBRO/2026"));
+        assert_eq!((e.tela, e.rotulo_mes().as_str()), ("painel", "DEZEMBRO/2026"), "a opção antiga não vale mais");
         assert!(e.ir_para("bancos", "cad"));
         assert!(!e.ir_para("nao-existe", ""));
         assert!(e.ir_para("receb", "cad") && e.tela == "contas", "entradas e saídas numa tela só");
@@ -249,9 +248,6 @@ mod testes {
         assert_eq!((e.tela, e.vis.as_str()), ("bancos", "cad"));
         e.mudar_mes(1);
         assert_eq!(e.rotulo_mes(), "JANEIRO/2027");
-        let mut d = Dados::exemplo();
-        d.cfg.extras.insert("telaInicial".into(), "config".into());
-        assert_eq!(AppEstado::novo(d, hoje()).tela, "painel", "só as telas iniciais do original");
     }
 
     #[test]
