@@ -9,7 +9,7 @@ use slint::{ComponentHandle, SharedString};
 
 use super::comum::modelo;
 use crate::estado::{AppEstado, Estado};
-use crate::{An, LinhaRl, Principal, Resumo, servicos};
+use crate::{An, LinhaRl, Principal, Resumo};
 
 thread_local! {
     /// O ano escolhido nas setas; sem escolha, o do mês no topo.
@@ -123,18 +123,7 @@ fn pdf(ui: &Principal, est: &Estado) {
         let ano = ano(&e);
         (fc_report::pdf::anual(&e.dados, ano, chrono::Local::now().date_naive()), ano)
     };
-    match res {
-        Ok(bytes) => {
-            let nome = format!("relatorio-anual-{ano}.pdf");
-            if let Some(caminho) = super::relatorio::salvar_como(ui, &nome, "PDF", "pdf", &bytes) {
-                servicos::avisar(ui, "📄 PDF salvo");
-                if std::env::var_os("FC_SALVAR").is_none() {
-                    let _ = open::that_detached(&caminho);
-                }
-            }
-        }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ Não consegui gerar o PDF: {erro}")),
-    }
+    super::relatorio::salvar_pdf(ui, &format!("relatorio-anual-{ano}.pdf"), res);
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

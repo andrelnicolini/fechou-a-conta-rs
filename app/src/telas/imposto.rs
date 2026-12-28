@@ -11,12 +11,13 @@ use fc_core::id::Id;
 use fc_core::regras::analises::{bancos_ativos, nome_cat, partes};
 use fc_core::regras::categorizacao::sem_acento;
 use fc_core::regras::conciliacao::saldo_real;
-use slint::{ComponentHandle, SharedString};
+use fc_report::csv::{Cel, Secao};
+use slint::{ComponentHandle, ModelRc, SharedString};
 
 use super::comum::modelo;
 use super::planejar::{dividas, patrimonio};
 use crate::estado::{AppEstado, Estado};
-use crate::{Im, LinhaRl, Principal, Resumo};
+use crate::{Im, LinhaRl, Principal, Resumo, servicos};
 
 thread_local! {
     /// O ano escolhido nas setas; sem escolha, o do mês no topo.
@@ -86,91 +87,171 @@ pub fn rendimentos(d: &Dados, ano: i32) -> Vec<(String, usize, Centavos)> {
     l
 }
 
-fn linha(c: Vec<String>, total: bool) -> LinhaRl {
-    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg: false, total, tom: 0 }
+/// O ano pronto para a tela, o PDF e a planilha.
+struct Ano {
+    cards: [(&'static str, Centavos); 3],
+    /// Fontes, saúde, educação, saldos e bens, nesta ordem.
+    secoes: [Secao; 5],
+    antes: NaiveDate,
+    agora: NaiveDate,
+}
+
+fn txt(s: impl Into<String>) -> Cel {
+    Cel::Txt(s.into())
+}
+
+fn montar(d: &Dados, ano: i32, hoje: NaiveDate) -> Ano {
+    let fim = |a: i32| NaiveDate::from_ymd_opt(a, 12, 31).unwrap_or(hoje);
+    // o ano ainda não acabou: o saldo é o de hoje
+    let (antes, agora) = (fim(ano - 1).min(hoje), fim(ano).min(hoje));
+    let cab = |l: &[&str]| l.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>();
+    let r = rendimentos(d, ano);
+    let recebido: Centavos = r.iter().map(|x| x.2).sum();
+    let mut fontes: Vec<Vec<Cel>> =
+        r.into_iter().map(|x| vec![txt(x.0), txt(x.1.to_string()), Cel::Num(x.2)]).collect();
+    if !fontes.is_empty() {
+        fontes.push(vec![txt("Total"), txt(""), Cel::Num(recebido)]);
+    }
+    let gasto = |titulo, vazio, assunto: &[&str]| {
+        let g = gastos(d, ano, assunto);
+        let soma: Centavos = g.iter().map(|g| g.valor).sum();
+        let mut linhas: Vec<Vec<Cel>> = g
+            .into_iter()
+            .map(|g| {
+                let cnpj = if g.cnpj.is_empty() { "—".into() } else { super::bancos::fmt_doc(&g.cnpj) };
+                vec![txt(data_br(g.data)), txt(g.quem), txt(cnpj), Cel::Num(g.valor)]
+            })
+            .collect();
+        if !linhas.is_empty() {
+            linhas.push(vec![txt("Total"), txt(""), txt(""), Cel::Num(soma)]);
+        }
+        (Secao { titulo, cab: cab(&["Dia", "Para quem", "CNPJ", "Valor"]), linhas, larga: 1, vazio }, soma)
+    };
+    let (saude, soma_saude) = gasto("Gastos com saúde", "Nenhuma conta paga em categorias de saúde neste ano.", &SAUDE);
+    let (educacao, soma_educacao) =
+        gasto("Gastos com educação", "Nenhuma conta paga em categorias de educação neste ano.", &EDUCACAO);
+    let saldo = |nome: &str, tipo: &str, f: &dyn Fn(NaiveDate) -> Centavos| {
+        vec![txt(nome), txt(tipo), Cel::Num(f(antes)), Cel::Num(f(agora))]
+    };
+    let mut saldos: Vec<Vec<Cel>> =
+        bancos_ativos(d).map(|b| saldo(&b.nome, "Conta", &|x| saldo_real(d, b, x, hoje))).collect();
+    saldos.extend(d.aplic.iter().map(|ap| saldo(&ap.nome, "Aplicação", &|x| super::aplic::saldo_em(ap, x))));
+    saldos.extend(dividas::lista(d).iter().map(|x| {
+        let tipo = if x.devo { "Dívida" } else { "Me devem" };
+        saldo(&x.marca.nome, tipo, &|t| dividas::aberto_em(d, &x.marca.id, t))
+    }));
+    let bens = patrimonio::bens(d)
+        .into_iter()
+        .filter(|b| b.desde.is_none_or(|t| t <= agora))
+        .map(|b| {
+            let custo = b.custo.map_or_else(|| txt("falta informar"), Cel::Num);
+            vec![txt(b.nome), txt(b.tipo), txt(b.desde.map_or_else(|| "—".into(), data_br)), custo]
+        })
+        .collect();
+    Ano {
+        cards: [("Recebi no ano", recebido), ("Gastos com saúde", soma_saude), ("Gastos com educação", soma_educacao)],
+        secoes: [
+            Secao {
+                titulo: "Quanto recebi de cada fonte",
+                cab: cab(&["Fonte", "Lançamentos", "Recebido"]),
+                linhas: fontes,
+                larga: 0,
+                vazio: "Nada recebido neste ano.",
+            },
+            saude,
+            educacao,
+            Secao {
+                titulo: "Saldos e dívidas",
+                cab: vec![
+                    "Nome".into(),
+                    "Tipo".into(),
+                    format!("Em {}", data_br(antes)),
+                    format!("Em {}", data_br(agora)),
+                ],
+                linhas: saldos,
+                larga: 0,
+                vazio: "Nenhuma conta, aplicação ou dívida cadastrada.",
+            },
+            Secao {
+                titulo: "Bens",
+                cab: cab(&["Bem", "Tipo", "Comprado em", "Paguei"]),
+                linhas: bens,
+                larga: 0,
+                vazio: "Nenhum bem cadastrado.",
+            },
+        ],
+        antes,
+        agora,
+    }
+}
+
+/// As linhas de uma tabela para a tela; `total`: a última é a soma.
+fn linhas(s: &Secao, total: bool) -> ModelRc<LinhaRl> {
+    let n = s.linhas.len();
+    let uma = |(i, l): (usize, &Vec<Cel>)| LinhaRl {
+        c: modelo(l.iter().map(|c| c.to_string().into()).collect()),
+        neg: false,
+        total: total && i + 1 == n,
+        tom: 0,
+    };
+    modelo(s.linhas.iter().enumerate().map(uma).collect())
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
-    let (d, ano) = (&e.dados, ano(e));
+    let ano = ano(e);
+    let a = montar(&e.dados, ano, e.hoje);
     let im = ui.global::<Im>();
-    let fim = |a: i32| NaiveDate::from_ymd_opt(a, 12, 31).unwrap_or(e.hoje);
-    // o ano ainda não acabou: o saldo é o de hoje
-    let (antes, agora) = (fim(ano - 1).min(e.hoje), fim(ano).min(e.hoje));
     im.set_ano(ano.to_string().into());
-    im.set_antes(data_br(antes).into());
-    im.set_agora(data_br(agora).into());
-    let r = rendimentos(d, ano);
-    let (saude, educacao) = (gastos(d, ano, &SAUDE), gastos(d, ano, &EDUCACAO));
-    let soma = |l: &[Gasto]| l.iter().map(|g| g.valor).sum::<Centavos>();
-    let recebido: Centavos = r.iter().map(|x| x.2).sum();
-    let mut l: Vec<LinhaRl> =
-        r.iter().map(|x| linha(vec![x.0.clone(), x.1.to_string(), x.2.to_string()], false)).collect();
-    if !l.is_empty() {
-        l.push(linha(vec!["Total".into(), String::new(), recebido.to_string()], true));
-    }
-    im.set_rendimentos(modelo(l));
-    let lista = |g: &[Gasto]| {
-        let mut l: Vec<LinhaRl> = g
-            .iter()
-            .map(|g| {
-                let cnpj = if g.cnpj.is_empty() { "—".into() } else { super::bancos::fmt_doc(&g.cnpj) };
-                linha(vec![data_br(g.data), g.quem.clone(), cnpj, g.valor.to_string()], false)
-            })
-            .collect();
-        if !l.is_empty() {
-            l.push(linha(vec!["Total".into(), String::new(), String::new(), soma(g).to_string()], true));
-        }
-        modelo(l)
-    };
-    im.set_saude(lista(&saude));
-    im.set_educacao(lista(&educacao));
-    let dois = |f: &dyn Fn(NaiveDate) -> Centavos| [f(antes).to_string(), f(agora).to_string()];
-    let mut l: Vec<LinhaRl> = Vec::new();
-    for b in bancos_ativos(d) {
-        let [a, z] = dois(&|x| saldo_real(d, b, x, e.hoje));
-        l.push(linha(vec![b.nome.clone(), "Conta".into(), a, z], false));
-    }
-    for ap in &d.aplic {
-        let [a, z] = dois(&|x| super::aplic::saldo_em(ap, x));
-        l.push(linha(vec![ap.nome.clone(), "Aplicação".into(), a, z], false));
-    }
-    for x in dividas::lista(d) {
-        let [a, z] = dois(&|t| dividas::aberto_em(d, &x.marca.id, t));
-        let tipo = if x.devo { "Dívida" } else { "Me devem" };
-        l.push(linha(vec![x.marca.nome, tipo.into(), a, z], false));
-    }
-    im.set_saldos(modelo(l));
-    let bens = patrimonio::bens(d);
-    im.set_bens(modelo(
-        bens.iter()
-            .filter(|b| b.desde.is_none_or(|t| t <= agora))
-            .map(|b| {
-                let custo = b.custo.map_or_else(|| "falta informar".into(), |v| v.to_string());
-                linha(vec![b.nome.clone(), b.tipo.clone(), b.desde.map_or_else(|| "—".into(), data_br), custo], false)
-            })
-            .collect(),
-    ));
-    let card = |rot: &str, v: Centavos| Resumo {
-        rotulo: rot.into(),
+    im.set_antes(data_br(a.antes).into());
+    im.set_agora(data_br(a.agora).into());
+    let [fontes, saude, educacao, saldos, bens] = &a.secoes;
+    im.set_rendimentos(linhas(fontes, true));
+    im.set_saude(linhas(saude, true));
+    im.set_educacao(linhas(educacao, true));
+    im.set_saldos(linhas(saldos, false));
+    im.set_bens(linhas(bens, false));
+    let card = |((rot, v), icone): (&(&str, Centavos), &str)| Resumo {
+        rotulo: format!("{icone} {rot}").into(),
         valor: v.to_string().into(),
         detalhe: SharedString::new(),
         dinheiro: true,
         tom: 0,
     };
-    im.set_cards(modelo(vec![
-        card("💵 Recebi no ano", recebido),
-        card("🏥 Gastos com saúde", soma(&saude)),
-        card("🎓 Gastos com educação", soma(&educacao)),
-    ]));
+    im.set_cards(modelo(a.cards.iter().zip(["💵", "🏥", "🎓"]).map(card).collect()));
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
+    let im = ui.global::<Im>();
     let (fraca, est) = (ui.as_weak(), estado.clone());
-    ui.global::<Im>().on_passo(move |p| {
+    im.on_passo(move |p| {
         let Some(ui) = fraca.upgrade() else { return };
         let e = est.borrow();
         ANO.with(|c| c.set(Some(ano(&e) + p)));
         mostrar(&ui, &e);
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    im.on_pdf(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let (res, ano) = {
+            let e = est.borrow();
+            let ano = ano(&e);
+            let a = montar(&e.dados, ano, e.hoje);
+            (fc_report::pdf::imposto(&e.dados, ano, chrono::Local::now().date_naive(), &a.cards, &a.secoes), ano)
+        };
+        super::relatorio::salvar_pdf(&ui, &format!("imposto-de-renda-{ano}.pdf"), res);
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    im.on_csv(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let (planilha, ano) = {
+            let e = est.borrow();
+            let ano = ano(&e);
+            (fc_report::csv::secoes(&e.dados, &montar(&e.dados, ano, e.hoje).secoes), ano)
+        };
+        let nome = format!("imposto-de-renda-{ano}.csv");
+        if super::relatorio::salvar_como(&ui, &nome, "Planilha (CSV)", "csv", planilha.as_bytes()).is_some() {
+            servicos::avisar(&ui, "💾 Planilha salva");
+        }
     });
 }
 
@@ -207,5 +288,12 @@ mod tests {
         );
         assert_eq!(v(&EDUCACAO), [("Curso".into(), 5_000)], "a subcategoria conta");
         assert_eq!(rendimentos(&d, 2026), [("Loja".into(), 1, Centavos(900)), ("Salário".into(), 2, Centavos(300))]);
+        let hoje = NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let a = montar(&d, 2026, hoje);
+        assert_eq!(a.cards.map(|c| c.1.0), [1_200, 50_000, 5_000]);
+        let planilha = fc_report::csv::secoes(&d, &a.secoes);
+        assert!(planilha.contains("Quanto recebi de cada fonte\r\nFonte;Lançamentos;Recebido\r\nLoja;1;\"9,00\"\r\n"));
+        assert!(planilha.contains("05/02/2026;Plano;—;\"200,00\""));
+        assert!(fc_report::pdf::imposto(&d, 2026, hoje, &a.cards, &a.secoes).unwrap().starts_with(b"%PDF"));
     }
 }

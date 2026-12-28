@@ -109,4 +109,4 @@ Desenvolvido por **André Luiz Nicolini**. O [plano da reescrita em Rust](plans/
 
 Copyright © 2026 **André Luiz Nicolini**. Todos os direitos reservados.
 
-O código está público só para consulta. Copiar, modificar ou redistribuir exige autorização. Veja a [LICENSE](LICENSE). Os componentes de terceiros seguem as próprias licenças.
+O código está público só para consulta. Copiar, modificar ou redistribuir exige autorização. Veja a [LICENSE](LICENSE). Os componentes de terceiros seguem as [próprias licenças](app/licencas.txt), que também abrem na tela Sobre.

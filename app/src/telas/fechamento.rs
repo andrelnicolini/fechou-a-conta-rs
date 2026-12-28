@@ -128,19 +128,7 @@ fn pdf(ui: &Principal, est: &Estado) {
         let e = est.borrow();
         (fc_report::pdf::fechamento(&e.dados, e.mes, chrono::Local::now().date_naive()), e.mes)
     };
-    match res {
-        Ok(bytes) => {
-            if let Some(caminho) =
-                super::relatorio::salvar_como(ui, &format!("fechamento-{m}.pdf"), "PDF", "pdf", &bytes)
-            {
-                servicos::avisar(ui, "📄 PDF salvo");
-                if std::env::var_os("FC_SALVAR").is_none() {
-                    let _ = open::that_detached(&caminho);
-                }
-            }
-        }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ Não consegui gerar o PDF: {erro}")),
-    }
+    super::relatorio::salvar_pdf(ui, &format!("fechamento-{m}.pdf"), res);
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

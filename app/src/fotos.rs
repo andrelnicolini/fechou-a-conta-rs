@@ -296,7 +296,14 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             }
         }
         "lista" => com_comissoes(ui),
-        "novo" => com_novidades(ui),
+        "novo" => {
+            com_novidades(ui);
+            // com a pasta de teste, também salva o PDF e a planilha do imposto
+            if std::env::var_os("FC_SALVAR").is_some() {
+                ui.global::<crate::Im>().invoke_pdf();
+                ui.global::<crate::Im>().invoke_csv();
+            }
+        }
         "bem" | "divida" => ui.global::<crate::Form>().set_aberto(secao.as_str().into()),
         "dividir" => ui.global::<Ct>().invoke_editar("nv-div".into()),
         "produto" => {

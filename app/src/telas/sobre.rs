@@ -6,7 +6,7 @@ use slint::ComponentHandle;
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::modelo;
-use crate::{InfoPar, Principal, Sb};
+use crate::{InfoPar, Principal, Sb, servicos};
 
 fn par(a: &str, b: impl Into<String>) -> InfoPar {
     InfoPar { a: a.into(), b: b.into().into() }
@@ -70,11 +70,31 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     sb.set_dev(modelo(linhas_dev()));
 }
 
-pub fn ligar(_ui: &Principal, _estado: &Estado) {}
+/// Os avisos de licença das bibliotecas, da letra e dos ícones (feito por `tools/gerar-licencas.py`).
+const LICENCAS: &str = include_str!("../../licencas.txt");
+
+pub fn ligar(ui: &Principal, _estado: &Estado) {
+    let fraca = ui.as_weak();
+    ui.global::<Sb>().on_licencas(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        let caminho = std::env::temp_dir().join("fechou-a-conta-licencas.txt");
+        if let Err(erro) = std::fs::write(&caminho, LICENCAS).and_then(|()| open::that_detached(&caminho)) {
+            servicos::avisar(&ui, &format!("⚠️ Não consegui abrir as licenças: {erro}"));
+        }
+    });
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn licencas_trazem_o_que_vai_no_programa() {
+        for nome in ["\nslint 1.", "\ntypst 0.", "ZETETIC LLC", "\nopenssl-src ", "Lucide", "The Jost Project Authors"]
+        {
+            assert!(LICENCAS.contains(nome), "rode tools/gerar-licencas.py: falta {nome}");
+        }
+    }
 
     #[test]
     fn sobre_conta_lancamentos_e_mostra_backup() {

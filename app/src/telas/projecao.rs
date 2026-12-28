@@ -53,7 +53,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .iter()
             .map(|l| {
                 let ent = format!("{}{}", l.entradas, if l.estimada { " *" } else { "" });
-                let c = [l.fixas, l.parcelas, l.outras, l.saidas, l.sobra, l.saldo].map(|v| v.to_string());
+                // as contas fixas saíram do app: as antigas entram em "Outras contas"
+                let c = [l.parcelas, l.fixas + l.outras, l.saidas, l.sobra, l.saldo].map(|v| v.to_string());
                 linha(
                     [nome_mes(l.mes), ent].into_iter().chain(c).collect(),
                     l.sobra.0 < 0,
@@ -65,7 +66,10 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     pj.set_maiores(modelo(
         maiores
             .into_iter()
-            .map(|x| linha(vec![nome_mes(x.mes), x.desc, x.tipo.into(), x.valor.to_string()], false, 0))
+            .map(|x| {
+                let tipo = if x.tipo == "Fixa" { "Conta" } else { x.tipo };
+                linha(vec![nome_mes(x.mes), x.desc, tipo.into(), x.valor.to_string()], false, 0)
+            })
             .collect(),
     ));
 }

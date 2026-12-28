@@ -13,7 +13,7 @@ import { Perfis, LevarConfig } from "cfg-perfil.slint";
 import { Tablet, Historico } from "cfg-sync.slint";
 import { BancoPorCategoria, Favoritos } from "cfg-lancar.slint";
 import { Colunas } from "cfg-listas.slint";
-import { OrdemBancos, LimiteCartoes } from "cfg-bancos.slint";
+import { OrdemBancos } from "cfg-bancos.slint";
 import { Subcategorias, Regras, EntradasFixas } from "cfg-categorias.slint";
 import { PartesPdf, Excel } from "cfg-relatorios.slint";
 import { Atalhos } from "cfg-atalhos.slint";
@@ -137,7 +137,6 @@ component Esquerda inherits VerticalLayout {
     if Cf.secao == "dados": Demonstracao { }
     if Cf.secao == "dados": Perigo { }
     if Cf.secao == "bancos": OrdemBancos { }
-    if Cf.secao == "bancos": LimiteCartoes { }
     if Cf.secao == "bancos": EntradasFixas { }
     if Cf.secao == "lancar": Favoritos { }
     if Cf.secao == "listas": Colunas { }

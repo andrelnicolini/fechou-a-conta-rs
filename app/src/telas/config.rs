@@ -35,7 +35,7 @@ const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
     ("app", "Versão, novidades, tour e como o app abre.", &["app"], &[]),
     ("avisos", "O que o app avisa, quando e em que horário.", &["avisos"], &["avisos"]),
     ("dados", "Cópias de segurança, sincronização com o tablet e o que está guardado.", &["dados"], &["sync"]),
-    ("bancos", "Bancos, cartões, subcategorias e lembretes de entradas.", &["bancos"], &["categorias"]),
+    ("bancos", "Bancos, subcategorias e lembretes de entradas.", &["bancos"], &["categorias"]),
     ("lancar", "O que já vem preenchido ao lançar, metas e cálculos.", &["lancar"], &["calculos"]),
     ("listas", "Ordem e colunas das listas, confirmações, sons e teclas de atalho.", &["listas"], &["comportamento"]),
     ("relatorios", "O que vai no PDF e como sai a planilha.", &["relatorios"], &[]),
@@ -47,7 +47,7 @@ const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
 const FIM_DO_QUANDO: &str = "alerta";
 
 /// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
-const QUADROS: [(&str, &str, &str); 25] = [
+const QUADROS: [(&str, &str, &str); 24] = [
     ("eu", "Foto ou avatar", "imagem emoji"),
     ("eu", "Dados pessoais", "nome cpf cnpj nascimento endereço telefone e-mail contato"),
     ("perfil", "Perfis", "trocar usuário novo perfil"),
@@ -59,7 +59,6 @@ const QUADROS: [(&str, &str, &str); 25] = [
     ("lancar", "Lançamento rápido", "favoritos dashboard"),
     ("listas", "Colunas visíveis", "esconder mostrar"),
     ("bancos", "Bancos", "conta saldo encerrado"),
-    ("bancos", "Cartões de crédito", "limite fechamento vencimento"),
     ("categorias", "Subcategorias", ""),
     ("categorias", "Regras aprendidas", "categoria automática"),
     ("categorias", "Entradas fixas", "lembrete fontes salário"),

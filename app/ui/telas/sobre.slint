@@ -4,10 +4,12 @@ import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { InfoPar } from "cfg-dados.slint";
 import { Painel } from "contas.slint";
+import { Botao } from "../comum.slint";
 
 export global Sb {
     in property <[InfoPar]> app;
     in property <[InfoPar]> dev;
+    callback licencas();
 }
 
 component Titulo inherits TextoIcone {
@@ -106,6 +108,10 @@ component Dev inherits Painel {
         spacing: 12px;
         Titulo { txt: "💻 Desenvolvedor"; }
         Pares { linhas: Sb.dev; }
+        HorizontalLayout {
+            alignment: start;
+            Botao { texto: "📄 Ver as licenças dos componentes"; clicked => { Sb.licencas(); } }
+        }
         // a licença royalty-free do Slint pede este selo na tela "Sobre"
         HorizontalLayout {
             alignment: start;

@@ -22,7 +22,7 @@ const NOVIDADES: [&str; 11] = [
     "🤝 Em Minhas Vendas, a aba Plataformas compara quanto cada uma rendeu e quanto demora para pagar. Comissões e entradas aceitam valor em dólar, com a cotação do Banco Central.",
     "🔄 Em Meu Movimento, o app acha sozinho as assinaturas e avisa quando mudam de preço. As contas aceitam etiquetas e podem ser divididas entre categorias.",
     "🛡️ Em Minhas Notas Fiscais, veja onde cada produto é mais barato e guarde a garantia: o app avisa 30 dias antes de acabar.",
-    "🏛️ Em Relatórios, o resumo do ano para o imposto de renda. Ele só organiza os números, não calcula imposto.",
+    "🏛️ Em Relatórios, o resumo do ano para o imposto de renda. Sai em PDF e planilha para o contador. Só organiza os números, não calcula imposto.",
     "🔒 Senha, PIN, pergunta secreta e troca de perfil agora ficam em Configurações › Senha e perfis.",
     "🚪 Bloquear e Sair ficam no alto de todas as telas.",
     "📋 As abas de Cadastros ganharam nomes curtos.",

@@ -1,6 +1,5 @@
-// Configurações › Bancos e cartões: ordem, cor e "encerrado" dos bancos; banco e limite de cada cartão.
+// Configurações › Bancos: ordem, cor e "encerrado" dos bancos.
 // A lógica fica em src/telas/config/bancos.rs; a cor usa a paleta e o Bc.cor de Cadastros › Bancos.
-import { ComboBox, LineEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Marcar, Selo } from "../comum.slint";
@@ -8,27 +7,16 @@ import { Bloco, Dica } from "../aparencia.slint";
 import { Bc } from "bancos.slint";
 
 export struct LinhaBancoCfg { id: string, nome: string, hex: string, selo-fundo: color, selo-letra: color, selo: string, encerrado: bool }
-export struct LinhaCartaoCfg { nome: string, banco: int, limite: string, usado: string }
 
 export global CfBancos {
     in property <[LinhaBancoCfg]> bancos;
-    in property <[string]> opcoes;
-    in property <[LinhaCartaoCfg]> cartoes;
     callback mover(int, int);
     callback encerrado(int, bool);
-    callback cartao-banco(int, int);
-    callback cartao-limite(int, string);
 }
 
 component Linha inherits Rectangle {
     height: 1px;
     background: Tema.borda;
-}
-
-component Titulo inherits TextoIcone {
-    color: Tema.apagado;
-    font-weight: 600;
-    vertical-alignment: center;
 }
 
 export component OrdemBancos inherits Bloco {
@@ -82,51 +70,6 @@ export component OrdemBancos inherits Bloco {
                         clicked => { Bc.cor(b.id, a.hex); Bc.cor-aberta = ""; }
                     }
                 }
-            }
-            Linha { }
-        }
-    }
-}
-
-export component LimiteCartoes inherits Bloco {
-    titulo: "💳 Cartões de crédito";
-    Dica { txt: "De qual banco sai o pagamento de cada fatura, e o limite (para o aviso de limite, na aba Avisos). Deixe o limite vazio para \"sem limite\"."; }
-    if CfBancos.cartoes.length == 0: Text { text: "Nenhum cartão cadastrado."; color: Tema.apagado; }
-    if CfBancos.cartoes.length > 0: HorizontalLayout {
-        spacing: 12px;
-        Titulo { txt: "Cartão"; horizontal-stretch: 2; min-width: 0; preferred-width: 0; }
-        Titulo { txt: "Fatura paga pelo banco"; horizontal-stretch: 2; min-width: 0; preferred-width: 0; }
-        Titulo { txt: "Limite (R$)"; horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; }
-        Titulo { txt: "Usado agora"; horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; horizontal-alignment: right; }
-    }
-    VerticalLayout {
-        for k[i] in CfBancos.cartoes: VerticalLayout {
-            HorizontalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-                spacing: 12px;
-                TextoIcone { txt: k.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 2; min-width: 0; preferred-width: 0; wrap: word-wrap; }
-                ComboBox {
-                    horizontal-stretch: 2;
-                    min-width: 0;
-                    preferred-width: 0;
-                    model: CfBancos.opcoes;
-                    current-index: k.banco;
-                    selected => { CfBancos.cartao-banco(i, self.current-index); }
-                }
-                LineEdit {
-                    horizontal-stretch: 1.5;
-                    min-width: 0;
-                    preferred-width: 0;
-                    text: k.limite;
-                    placeholder-text: "sem limite";
-                    accessible-label: "Limite de " + k.nome;
-                    accepted => { CfBancos.cartao-limite(i, self.text); }
-                    changed has-focus => {
-                        if !self.has-focus { CfBancos.cartao-limite(i, self.text); }
-                    }
-                }
-                TextoIcone { txt: k.usado; color: Tema.texto; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; }
             }
             Linha { }
         }

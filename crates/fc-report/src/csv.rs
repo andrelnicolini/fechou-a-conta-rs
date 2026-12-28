@@ -9,14 +9,36 @@ use fc_core::regras::analises::nome_cats;
 use fc_core::regras::lancamentos::{economia, status_conta};
 use fc_core::regras::relatorios::{Situacao, lancamentos_mes};
 
-/// Uma célula: número (vira "1234,56") ou texto.
-enum Cel {
+/// Uma célula: número (na planilha vira "1234,56") ou texto.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cel {
     Num(Centavos),
     Txt(String),
 }
 
 fn txt(s: impl Into<String>) -> Cel {
     Cel::Txt(s.into())
+}
+
+impl std::fmt::Display for Cel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Num(v) => v.fmt(f),
+            Self::Txt(s) => s.fmt(f),
+        }
+    }
+}
+
+/// Uma tabela com título, para o PDF e a planilha de um relatório.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Secao {
+    pub titulo: &'static str,
+    pub cab: Vec<String>,
+    pub linhas: Vec<Vec<Cel>>,
+    /// A coluna que fica com a sobra da largura, no PDF.
+    pub larga: usize,
+    /// O que aparece quando não há linhas.
+    pub vazio: &'static str,
 }
 
 /// `toFixed(2)` com vírgula.
@@ -89,6 +111,21 @@ fn modelo_doc(c: &Conta) -> String {
     } else {
         modelo.filter(|m| MODELOS.contains(m)).unwrap_or("Nota").to_owned()
     }
+}
+
+/// As tabelas de um relatório, uma embaixo da outra.
+#[must_use]
+pub fn secoes(d: &Dados, l: &[Secao]) -> String {
+    let mut linhas = Vec::new();
+    for s in l {
+        if !linhas.is_empty() {
+            linhas.push(Vec::new());
+        }
+        linhas.push(vec![txt(s.titulo)]);
+        linhas.push(s.cab.iter().map(|c| txt(c.as_str())).collect());
+        linhas.extend(s.linhas.iter().cloned());
+    }
+    montar(d, &linhas)
 }
 
 /// Planilha "Lançamentos" do período (`minhas-contas_<de>_a_<ate>.csv`). `None` se não há nada no período.

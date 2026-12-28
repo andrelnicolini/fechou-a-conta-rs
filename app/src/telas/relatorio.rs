@@ -142,17 +142,12 @@ pub fn salvar_como(ui: &Principal, nome: &str, filtro: &str, ext: &str, bytes: &
     }
 }
 
-fn pdf(ui: &Principal, estado: &Estado) {
-    let res = {
-        let e = estado.borrow();
-        let agora = chrono::Local::now().date_naive();
-        fc_report::pdf::relatorio_mes(&e.dados, e.mes, e.hoje, agora).map(|b| (b, e.mes))
-    };
+/// Salva o PDF pronto onde a pessoa escolher e abre, como o original (`shell.openPath`).
+pub fn salvar_pdf(ui: &Principal, nome: &str, res: Result<Vec<u8>, fc_report::pdf::ErroPdf>) {
     match res {
-        Ok((bytes, m)) => {
-            if let Some(caminho) = salvar_como(ui, &format!("relatorio-{m}.pdf"), "PDF", "pdf", &bytes) {
+        Ok(bytes) => {
+            if let Some(caminho) = salvar_como(ui, nome, "PDF", "pdf", &bytes) {
                 servicos::avisar(ui, "📄 PDF salvo");
-                // como o original (shell.openPath): abre o PDF depois de salvar
                 if std::env::var_os("FC_SALVAR").is_none() {
                     let _ = open::that_detached(&caminho);
                 }
@@ -160,6 +155,14 @@ fn pdf(ui: &Principal, estado: &Estado) {
         }
         Err(erro) => servicos::avisar(ui, &format!("⚠️ Não consegui gerar o PDF: {erro}")),
     }
+}
+
+fn pdf(ui: &Principal, estado: &Estado) {
+    let (res, m) = {
+        let e = estado.borrow();
+        (fc_report::pdf::relatorio_mes(&e.dados, e.mes, e.hoje, chrono::Local::now().date_naive()), e.mes)
+    };
+    salvar_pdf(ui, &format!("relatorio-{m}.pdf"), res);
 }
 
 fn csv(ui: &Principal, estado: &Estado) {

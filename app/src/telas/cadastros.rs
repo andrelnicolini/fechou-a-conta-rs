@@ -11,6 +11,7 @@ use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::id::Id;
 use fc_core::regras::analises::bancos_ativos;
+use fc_core::regras::cartao::limite_usado;
 use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 use super::comum::{BANDEIRAS, com, cor_hex, gravar, modelo, nome_banco, opcoes, rotulo_cat, selo};
@@ -158,6 +159,7 @@ fn colunas(c: Cad, d: &Dados) -> Vec<Col> {
             col("Fecha no dia", Texto, 0.6, 5.0),
             col("Vence no dia", Texto, 0.6, 5.0),
             col("Limite", Valor, 1.0, 8.0),
+            col("Usado agora", LerValor, 1.0, 8.0),
         ],
         Cad::Pix => vec![
             nome(),
@@ -312,6 +314,7 @@ fn linhas(c: Cad, e: &AppEstado) -> Vec<Linha> {
                         txt(k.fecha.to_string()),
                         txt(k.vence.to_string()),
                         valor(k.limite),
+                        valor(Some(limite_usado(d, k))),
                     ],
                 )
             })

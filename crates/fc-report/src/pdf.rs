@@ -24,6 +24,7 @@ use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
+use crate::csv::{Cel, Secao};
 use crate::graficos;
 
 #[derive(Debug, thiserror::Error)]
@@ -40,6 +41,7 @@ const LETRA: &[u8] = include_bytes!("../../../app/fonts/maiusculas/jost.ttf");
 const ICONE: &[u8] = include_bytes!("../modelos/icone.png");
 const MODELO_MES: &str = include_str!("../modelos/mes.typ");
 const MODELO_ANUAL: &str = include_str!("../modelos/anual.typ");
+const MODELO_IMPOSTO: &str = include_str!("../modelos/imposto.typ");
 const MODELO_FECHAMENTO: &str = include_str!("../modelos/fechamento.typ");
 /// Capa, cartões e tabelas comuns aos três modelos (`#import "estilo.typ": *`).
 const ESTILO: &str = include_str!("../modelos/estilo.typ");
@@ -289,6 +291,36 @@ pub fn anual(d: &Dados, ano: i32, gerado_em: NaiveDate) -> Result<Vec<u8>, ErroP
         a.meses.iter().map(|x| (MESES[x.mes.mes as usize - 1].to_owned(), x.entradas, x.saidas)).collect();
     let acc: Vec<_> = a.meses.iter().map(|x| x.acumulado).collect();
     compilar(MODELO_ANUAL, &dados, vec![("colunas.svg", graficos::colunas(&pontos, Some(&acc)))])
+}
+
+/// Resumo do ano para o imposto de renda: `cards` são os totais (nome, valor) e `secoes`, as tabelas da tela.
+///
+/// # Errors
+/// Falha do Typst.
+pub fn imposto(
+    d: &Dados,
+    ano: i32,
+    gerado_em: NaiveDate,
+    cards: &[(&str, Centavos)],
+    secoes: &[Secao],
+) -> Result<Vec<u8>, ErroPdf> {
+    let tabela = |s: &Secao| {
+        let numero = |i: &usize| s.linhas.iter().any(|l| matches!(l.get(*i), Some(Cel::Num(_))));
+        json!({
+            "titulo": s.titulo,
+            "cab": s.cab,
+            "linhas": s.linhas.iter().map(|l| l.iter().map(Cel::to_string).collect::<Vec<_>>()).collect::<Vec<_>>(),
+            "num": (0..s.cab.len()).filter(numero).collect::<Vec<_>>(),
+            "larga": s.larga,
+            "vazio": s.vazio,
+        })
+    };
+    let dados = json!({
+        "capa": capa(d, &format!("Imposto de renda · ano {ano}"), gerado_em),
+        "cards": cards.iter().map(|(t, v)| json!([t, txt(*v), "", false])).collect::<Vec<_>>(),
+        "secoes": secoes.iter().map(tabela).collect::<Vec<_>>(),
+    });
+    compilar(MODELO_IMPOSTO, &dados, vec![])
 }
 
 /// Fechamento do mês: os 6 passos com o que falta em cada um (textos da tela do original).

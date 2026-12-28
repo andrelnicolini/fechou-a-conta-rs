@@ -17,6 +17,8 @@ export global Im {
     in property <[LinhaRl]> saldos;
     in property <[LinhaRl]> bens;
     callback passo(int);
+    callback pdf();
+    callback csv();
 }
 
 component Gastos inherits Secao {
@@ -43,6 +45,9 @@ export component TelaImposto inherits Rectangle {
                 Botao { texto: "◀"; clicked => { Im.passo(-1); } }
                 TextoIcone { txt: Im.ano; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
                 Botao { texto: "▶"; clicked => { Im.passo(1); } }
+                Rectangle { width: 8px; }
+                Botao { texto: "📄 Salvar em PDF"; primario: true; clicked => { Im.pdf(); } }
+                Botao { texto: "⬇️ Exportar planilha (CSV)"; clicked => { Im.csv(); } }
             }
             Dica { txt: "Junta os números do ano para preencher a declaração ou mandar ao contador. O app não calcula imposto nem diz o que pode ser descontado."; }
             Cartoes { itens: Im.cards; }
