@@ -66,6 +66,10 @@ pub fn pagar(
         Diferenca::FaltaPagar if falta > Centavos::ZERO => {
             let mut resto = Conta::nova(novo_id(), format!("{} · resto", c.desc), falta, c.venc);
             resto.cat_id.clone_from(&c.cat_id);
+            // o que falta de uma parcela continua na dívida dela
+            if let Some(m) = c.extras.get("divida") {
+                resto.extras.insert("divida".into(), m.clone());
+            }
             resto.banco_id.clone_from(&c.banco_id);
             // o desconto combinado antes de pagar vai junto com o que falta
             resto.valor_original = c.valor_original.take().map(|o| o - valor);

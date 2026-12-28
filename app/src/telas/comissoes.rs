@@ -16,17 +16,18 @@ use slint::{ComponentHandle, Model, SharedString};
 
 use super::comum::{self, com, com_id, gravar, indice, modelo, opcoes, pegar};
 use super::contas::ler_data;
+use super::dolar;
 use super::receb::rotulo_fonte;
 use crate::estado::{AppEstado, Estado};
 use crate::{Cm, LinhaCom, Principal, Resumo, servicos};
 
 /// O dia em que a plataforma validou a comissão (`extras.validadaEm`, que o original não tem).
-fn validada_em(r: &Recebimento) -> Option<NaiveDate> {
+pub fn validada_em(r: &Recebimento) -> Option<NaiveDate> {
     r.extras.get("validadaEm")?.as_str()?.parse().ok()
 }
 
 /// O dia em que caiu ou, ainda a receber, a previsão.
-fn recebimento(r: &Recebimento) -> NaiveDate {
+pub fn recebimento(r: &Recebimento) -> NaiveDate {
     r.recebido_em().unwrap_or(r.data)
 }
 
@@ -82,6 +83,7 @@ pub struct Formulario {
     /// O dia do recebimento, ou a previsão: é o mês em que a comissão conta.
     pub data: String,
     pub recebido: bool,
+    pub dolar: Option<dolar::Dolar>,
 }
 
 /// `aoEnviar("fCom")`: cria ou altera a comissão e devolve o aviso. Ela não passa pelo banco: o que cai lá é o saque.
@@ -131,6 +133,7 @@ pub fn salvar(
             Some(v) => r.extras.insert("validadaEm".into(), v.to_string().into()),
             None => r.extras.remove("validadaEm"),
         };
+        dolar::guardar(&mut r.extras, f.dolar);
         if f.recebido {
             r.marcar(Some(data.min(hoje)));
         }
@@ -328,7 +331,12 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     data: comum::dia(recebimento(r)).into(),
                     fonte: fonte.into(),
                     fonte_cor,
-                    produto: r.produto.as_deref().or(r.desc.as_deref()).unwrap_or("").into(),
+                    produto: format!(
+                        "{}{}",
+                        r.produto.as_deref().or(r.desc.as_deref()).unwrap_or(""),
+                        dolar::ler(&r.extras).map_or_default(|d| format!(" · US$ {}", d.0.numero()))
+                    )
+                    .into(),
                     venda: r.venda.filter(|v| v.0 > 0).map_or_else(|| "—".into(), |v| v.to_string()).into(),
                     pct: r
                         .pct
@@ -378,6 +386,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     cm.set_data(data_br(e.hoje).into());
     cm.set_sit(0);
     cm.set_editando(false);
+    dolar::preencher(ui, None);
 }
 
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
@@ -393,6 +402,7 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
             validacao: cm.get_validacao().into(),
             data: cm.get_data().into(),
             recebido: cm.get_sit() == 1,
+            dolar: dolar::da_tela(ui),
         };
         (f, l.editando.clone())
     });
@@ -425,6 +435,7 @@ pub fn editar(ui: &Principal, e: &AppEstado, id: Id) {
         cm.set_fonte(indice(&l.fontes, &r.origem));
     });
     cm.set_editando(true);
+    dolar::preencher(ui, dolar::ler(&r.extras));
     ui.global::<crate::Form>().set_aberto("comissoes".into());
 }
 

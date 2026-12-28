@@ -11,9 +11,10 @@ use fc_core::data::{AnoMes, MESES, add_dias, add_meses, data_br, dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados, Recebimento};
 use fc_core::id::Id;
-use fc_core::regras::analises::{mes_de, receb_do_mes};
+use fc_core::regras::analises::{mes_de, partes, receb_do_mes};
 use fc_core::regras::cartao::parcelas;
 use fc_core::regras::categorizacao::{aprender, sem_acento, sugerir_cat};
+use fc_core::regras::compras::{etiquetas, guardar_etiquetas};
 use fc_core::regras::conciliacao::soltar;
 use fc_core::regras::lancamentos::{StatusConta, StatusReceb, banco_padrao, economia, status_conta, status_receb};
 use fc_core::regras::pagamento::lugar;
@@ -27,7 +28,9 @@ use super::comum::{
 };
 use super::pagar::{self, Alvo};
 use crate::estado::{AppEstado, Estado};
-use crate::{BlocoConta, Ct, ItemPrevia, LinhaPainel, LinhaProxima, ParcelaConta, Principal, Resumo, servicos};
+use crate::{
+    BlocoConta, Ct, ItemPrevia, LinhaPainel, LinhaProxima, ParcelaConta, ParteConta, Principal, Resumo, servicos,
+};
 
 /// Filtro de categoria ou banco: todos, "sem" ou um id.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -101,13 +104,10 @@ fn passa(d: &Dados, f: &Filtros, c: &Conta, hoje: NaiveDate) -> bool {
     let cat = match &f.cat {
         Escolha::Todos => true,
         Escolha::Sem => c.cat_id.is_none(),
-        Escolha::Um(id) => {
-            c.cat_id.as_ref() == Some(id)
-                || d.cats
-                    .iter()
-                    .find(|x| Some(&x.id) == c.cat_id.as_ref())
-                    .is_some_and(|x| x.pai_id.as_ref() == Some(id))
-        }
+        Escolha::Um(id) => partes(c).iter().any(|(cat, _)| {
+            cat.as_ref() == Some(id)
+                || d.cats.iter().find(|x| Some(&x.id) == cat.as_ref()).is_some_and(|x| x.pai_id.as_ref() == Some(id))
+        }),
     };
     let st = status_conta(c, hoje, d.cfg.alerta);
     let sit = match f.situacao {
@@ -136,11 +136,16 @@ fn passa_entrada(f: &Filtros, r: &Recebimento) -> bool {
         && texto.contains(&sem_acento(f.busca.trim()))
 }
 
-/// Busca pela descrição ou pela loja da nota, sem acento.
+/// Busca pela descrição, pela loja da nota ou por uma etiqueta ("#viagem"), sem acento.
 fn combina(f: &Filtros, c: &Conta) -> bool {
     let busca = sem_acento(f.busca.trim());
     let loja = c.nota.as_ref().and_then(|n| n.loja.as_deref()).unwrap_or("");
-    busca.is_empty() || sem_acento(&format!("{} {loja}", c.desc)).contains(&busca)
+    busca.is_empty() || sem_acento(&format!("{} {loja}{}", c.desc, com_cerca(c))).contains(&busca)
+}
+
+/// " #viagem #reforma".
+fn com_cerca(c: &Conta) -> String {
+    etiquetas(&c.extras).iter().fold(String::new(), |s, t| s + " #" + t)
 }
 
 /// Um bloco de `gruposContas`: as contas da mesma chave, por vencimento, e a próxima em aberto.
@@ -222,6 +227,18 @@ pub struct Formulario {
     pub cat: Option<Id>,
     pub banco: Option<Id>,
     pub obs: String,
+    pub tags: String,
+    /// "Dividir entre categorias": quanto vai para cada uma; o resto fica na de cima.
+    pub partes: Vec<(Option<Id>, String)>,
+}
+
+/// O que ainda sobra para a categoria de cima. `None`: uma parte não dá para ler, ou elas passam do valor.
+fn resto(valor: &str, partes: &[(Option<Id>, String)]) -> Option<Centavos> {
+    let mut resta = Centavos::ler(valor)?;
+    for (_, t) in partes {
+        resta -= Centavos::ler(t).filter(|v| v.0 > 0)?;
+    }
+    (resta.0 >= 0).then_some(resta)
 }
 
 /// `dd/mm/aaaa` ou `aaaa-mm-dd`. Ano com dois dígitos não vale: "26" viraria o ano 26.
@@ -258,6 +275,19 @@ pub fn salvar(
     if f.banco.is_none() && obrig("obrigBanco") {
         return Err("Escolha o banco da conta.".into());
     }
+    if f.partes.iter().any(|p| p.0.is_none()) {
+        return Err("Falta a categoria de uma parte da divisão.".into());
+    }
+    if resto(&f.valor, &f.partes).is_none() {
+        return Err("Confira a divisão: cada parte precisa de um valor, e a soma não pode passar do total.".into());
+    }
+    let partes: Vec<Value> = f
+        .partes
+        .iter()
+        .filter_map(|(cat, t)| {
+            Some(serde_json::json!({ "catId": cat.as_ref()?.as_str(), "valor": Centavos::ler(t)?.0 }))
+        })
+        .collect();
     if let Some(cat) = &f.cat {
         aprender(d, &desc, cat);
     }
@@ -269,6 +299,12 @@ pub fn salvar(
         c.cat_id.clone_from(&f.cat);
         c.banco_id.clone_from(&f.banco);
         c.obs.clone_from(&obs);
+        guardar_etiquetas(&mut c.extras, &f.tags);
+        if partes.is_empty() {
+            c.extras.remove("partes");
+        } else {
+            c.extras.insert("partes".into(), partes.clone().into());
+        }
     };
     if let Some(id) = editando {
         let c = d.contas.iter_mut().find(|c| c.id == *id).ok_or("A conta não existe mais.")?;
@@ -402,7 +438,18 @@ pub fn info_painel(d: &Dados, id: &Id, hoje: NaiveDate) -> Option<InfoPainel> {
     let eco = economia(c);
     let linhas = [
         ("Vencimento", Some(comum::dia(c.venc))),
-        ("Categoria", Some(rotulo_cat(d, c.cat_id.as_ref()).0)),
+        (
+            "Categoria",
+            Some(match partes(c).as_slice() {
+                [_] => rotulo_cat(d, c.cat_id.as_ref()).0,
+                l => l
+                    .iter()
+                    .map(|(cat, v)| format!("{} {v}", rotulo_cat(d, cat.as_ref()).0))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            }),
+        ),
+        ("Etiquetas", Some(com_cerca(c).trim().to_owned()).filter(|t| !t.is_empty())),
         (
             if c.paga { "Paga pela conta" } else { "Pagar pela conta" },
             banco_ou_dinheiro(d, c.banco_id.as_ref(), &c.extras),
@@ -1164,6 +1211,9 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     ct.set_valor(SharedString::new());
     ct.set_boleto(SharedString::new());
     ct.set_obs(SharedString::new());
+    ct.set_tags(SharedString::new());
+    ct.set_partes(modelo(Vec::new()));
+    mostrar_resto(ui);
     ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes)).into());
     ct.set_editando(SharedString::new());
 }
@@ -1271,8 +1321,17 @@ fn formulario(ui: &Principal) -> Formulario {
             cat: pegar(&l.cats_form, ct.get_cat()),
             banco: pegar(&l.bancos_form, ct.get_banco()),
             obs: ct.get_obs().into(),
+            tags: ct.get_tags().into(),
+            partes: ct.get_partes().iter().map(|p| (pegar(&l.cats_form, p.cat), p.valor.into())).collect(),
         }
     })
+}
+
+/// Quanto sobra para a categoria de cima, enquanto se divide a conta.
+fn mostrar_resto(ui: &Principal) {
+    let ct = ui.global::<Ct>();
+    let partes: Vec<(Option<Id>, String)> = ct.get_partes().iter().map(|p| (None, p.valor.into())).collect();
+    ct.set_resto(resto(&ct.get_valor(), &partes).map_or_default(|v| v.to_string().into()));
 }
 
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
@@ -1379,12 +1438,23 @@ pub(super) fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     ct.set_valor(c.valor.numero().into());
     ct.set_venc(data_br(c.venc).into());
     ct.set_obs(c.obs.as_deref().unwrap_or("").into());
+    ct.set_tags(etiquetas(&c.extras).join(", ").into());
     ct.set_boleto(SharedString::new());
     LISTAS.with(|l| {
         let l = l.borrow();
         ct.set_cat(indice(&l.cats_form, &c.cat_id));
         ct.set_banco(indice(&l.bancos_form, &c.banco_id));
+        // a última é o resto, que fica na categoria de cima
+        let guardadas = c.extras.get("partes").and_then(Value::as_array).map_or(0, Vec::len);
+        ct.set_partes(modelo(
+            partes(c)
+                .iter()
+                .take(guardadas)
+                .map(|(cat, v)| ParteConta { cat: indice(&l.cats_form, cat), valor: v.numero().into() })
+                .collect(),
+        ));
     });
+    mostrar_resto(ui);
     ct.set_editando(format!("✏️ Editando: {}", c.desc).into());
     ui.global::<crate::Form>().set_aberto("contas".into());
 }
@@ -1531,6 +1601,21 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         mostrar(ui, e);
     }));
     ct.on_salvar(com(ao_salvar));
+    ct.on_partes_mudaram(com(|ui, _| mostrar_resto(ui)));
+    ct.on_mais_parte(com(|ui, _| {
+        let ct = ui.global::<Ct>();
+        ct.set_partes(modelo(ct.get_partes().iter().chain([ParteConta::default()]).collect()));
+        mostrar_resto(ui);
+    }));
+    let fraca = ui.as_weak();
+    ct.on_tirar_parte(move |i| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let ct = ui.global::<Ct>();
+        let todas = ct.get_partes();
+        let ficam = todas.iter().enumerate().filter(|(n, _)| i32::try_from(*n) != Ok(i));
+        ct.set_partes(modelo(ficam.map(|p| p.1).collect()));
+        mostrar_resto(&ui);
+    });
     ct.on_desc_pronta(com(ao_sair_da_desc));
     ct.on_cat_mudou(com(ao_mudar_cat));
     ct.on_boleto_mudou(com(ao_colar_boleto));
@@ -1651,6 +1736,21 @@ mod testes {
         dados.cfg.extras.insert("obrigBanco".into(), Value::Bool(true));
         assert_eq!(salvar(&mut dados, &com_cat, None, || Id("1".into())).unwrap_err(), "Escolha o banco da conta.");
         dados.cfg.extras.clear();
+        // dividida: 30 no mercado e o resto, 70, na de cima
+        let parte = |v: &str| (Some(Id("m".into())), v.to_owned());
+        let dividida = Formulario { partes: vec![parte("30,00")], tags: "Viagem, #viagem".into(), ..com_cat.clone() };
+        for ruim in [vec![parte("")], vec![parte("60,00"), parte("40,01")], vec![(None, "1,00".into())]] {
+            let f = Formulario { partes: ruim, ..dividida.clone() };
+            assert!(salvar(&mut dados, &f, None, || Id("1".into())).is_err());
+        }
+        salvar(&mut dados, &dividida, None, || Id("1".into())).unwrap();
+        let v: Vec<_> = partes(&dados.contas[0]).into_iter().map(|p| (p.0.unwrap().0, p.1.0)).collect();
+        assert_eq!(v, [("m".into(), 3_000), ("c".into(), 7_000)]);
+        let busca = |t: &str| Filtros { busca: t.into(), ..Filtros::default() };
+        assert!(combina(&busca("#VIAGEM"), &dados.contas[0]) && !combina(&busca("#reforma"), &dados.contas[0]));
+        salvar(&mut dados, &com_cat, Some(&Id("1".into())), || Id("1".into())).unwrap();
+        assert!(dados.contas[0].extras.is_empty(), "sem divisão nem etiqueta outra vez");
+        dados.contas.clear();
         assert!(salvar(&mut dados, &f, None, || Id("1".into())).is_ok(), "sem as opções, pode salvar sem os dois");
     }
 

@@ -15,9 +15,9 @@ const fn t(id: &'static str, titulo: &'static str, icone: &'static str, passo: &
     Tela { id, titulo, icone, passo }
 }
 
-/// As 23 telas: as de `docs/legado/telas.md` (contas a pagar e a receber viraram uma só, "Meu Movimento"), "Aplicações"
-/// (`data-view="aplic cofrinhos"`) e "Extratos das contas", que o original não tem.
-pub const TELAS: [Tela; 23] = [
+/// As 26 telas: as de `docs/legado/telas.md` (contas a pagar e a receber viraram uma só, "Meu Movimento"), "Aplicações"
+/// (`data-view="aplic cofrinhos"`) "Extratos das contas", "Planejamento", "Imposto de renda" e "Compras" (assinaturas, etiquetas, preços e garantias), que o original não tem.
+pub const TELAS: [Tela; 26] = [
     t("painel", "Dashboard", "📊", "13e"),
     t("contas", "Meu Movimento: contas a pagar, salários, vendas e PIX", "🧾", "13a"),
     t("comissoes", "Comissões", "🤝", "13a"),
@@ -39,6 +39,9 @@ pub const TELAS: [Tela; 23] = [
     t("notas", "Notas fiscais", "🧾", "13c"),
     t("gastos", "Gastos por produto", "🛒", "13c"),
     t("lojas", "Estabelecimentos", "🏪", "13c"),
+    t("imposto", "Resumo do ano para o imposto de renda", "🏛️", "—"),
+    t("compras", "Assinaturas, etiquetas, preços e garantias", "🛒", "—"),
+    t("planejar", "Planejamento: calendário, previsão, patrimônio, dívidas e metas", "🧭", "—"),
     t("sobre", "Sobre, ajuda e desenvolvedor", "ℹ️", "13f"),
     t("config", "Configurações", "⚙️", "13f"),
 ];
@@ -67,10 +70,10 @@ pub const CADASTROS: &str = "Cadastros";
 pub const PERFIL: &str = "Meu Perfil";
 
 /// Quantos itens do `MENU` ficam no alto da barra lateral; os outros (Cadastros, Configurações e Sobre) ficam embaixo.
-pub const NO_ALTO: usize = 7;
+pub const NO_ALTO: usize = 8;
 
 /// Barra lateral, na ordem que o André pediu: (título, ícone, abas da tela). Com uma aba só, a tela não mostra abas.
-pub const MENU: [(&str, &str, &[Item]); 10] = [
+pub const MENU: [(&str, &str, &[Item]); 11] = [
     (PERFIL, "👤", &[i("config", "eu", "👤", PERFIL)]),
     ("Dashboard", "📊", &[i("painel", "", "📊", "Dashboard")]),
     (
@@ -80,6 +83,8 @@ pub const MENU: [(&str, &str, &[Item]); 10] = [
             i("contas", "con", "🧾", "Entradas e saídas"),
             i("contas", "proximas", "📅", "Próximas contas"),
             i("contas", "agrupadas", "🗂️", "Contas agrupadas"),
+            i("compras", "assinaturas", "🔄", "Assinaturas"),
+            i("compras", "etiquetas", "🏷️", "Etiquetas"),
         ],
     ),
     (
@@ -93,7 +98,11 @@ pub const MENU: [(&str, &str, &[Item]); 10] = [
             i("pix", "con", "⚡", "Chaves PIX"),
         ],
     ),
-    ("Minhas Vendas", "🤝", &[i("comissoes", "con", "🤝", "Comissões")]),
+    (
+        "Minhas Vendas",
+        "🤝",
+        &[i("comissoes", "con", "🤝", "Comissões"), i("comissoes", "plataformas", "📊", "Plataformas")],
+    ),
     (
         "Minhas Notas Fiscais",
         "🗂️",
@@ -101,6 +110,8 @@ pub const MENU: [(&str, &str, &[Item]); 10] = [
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
             i("notas", "cad", "📤", "Enviar documentos"),
             i("gastos", "", "🛒", "Gastos por produto"),
+            i("compras", "precos", "⚖️", "Preços"),
+            i("compras", "garantias", "🛡️", "Garantias"),
             i("lojas", "con", "🏪", "Estabelecimentos"),
         ],
     ),
@@ -112,6 +123,17 @@ pub const MENU: [(&str, &str, &[Item]); 10] = [
             i("extrato", "", "🔗", "Conciliação"),
             i("fechamento", "", "✅", "Fechamento"),
             i("relatorio", "", "📑", "Relatórios"),
+        ],
+    ),
+    (
+        "Planejamento",
+        "🧭",
+        &[
+            i("planejar", "calendario", "📅", "Calendário"),
+            i("planejar", "previsao", "📉", "Previsão"),
+            i("planejar", "patrimonio", "💎", "Patrimônio"),
+            i("planejar", "dividas", "🧾", "Dívidas"),
+            i("planejar", "metas", "🎯", "Metas"),
         ],
     ),
     (
@@ -149,11 +171,12 @@ pub const MENU: [(&str, &str, &[Item]); 10] = [
 ];
 
 /// O que fica dentro da aba Relatórios de Meu Fechamento.
-pub const RELATORIOS: [Item; 4] = [
+pub const RELATORIOS: [Item; 5] = [
     i("relatorio", "", "📑", "Relatório do mês"),
     i("anual", "", "📆", "Relatório anual"),
     i("projecao", "", "📈", "Próximos 3 meses"),
     i("comparar", "", "⚖️", "Comparar meses"),
+    i("imposto", "", "🏛️", "Imposto de renda"),
 ];
 
 /// Os lançamentos, que abrem uma janela: não são abas, mas a busca (Ctrl+K) acha.
@@ -174,8 +197,11 @@ pub fn em_relatorios(tela: &str) -> bool {
 #[must_use]
 pub fn tem_mes(tela: &str, vis: &str) -> bool {
     MENU[grupo(tela, vis)].0 != CADASTROS
-        && !matches!(tela, "projecao" | "comparar" | "pix" | "sobre" | "config")
-        && !matches!(vis, "proximas" | "agrupadas")
+        && !matches!(tela, "projecao" | "comparar" | "imposto" | "pix" | "sobre" | "config")
+        && !matches!(
+            vis,
+            "proximas" | "agrupadas" | "previsao" | "patrimonio" | "dividas" | "assinaturas" | "precos" | "garantias"
+        )
 }
 
 /// Item da barra e aba de uma tela: a aba com a mesma tela e vista, senão a primeira com a mesma tela.
@@ -219,6 +245,8 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
         "categorias" => ("➕ Nova categoria", "", "nome"),
         "entradas" => ("➕ Nova fonte", "", "nome"),
         "motivos" => ("➕ Novo motivo", "", "nome"),
+        "planejar" if vis == "patrimonio" => ("➕ Novo bem", "", "bem"),
+        "planejar" if vis == "dividas" => ("➕ Nova dívida", "", "divida"),
         _ => return None,
     })
 }
@@ -338,6 +366,7 @@ mod testes {
                 "Minhas Vendas",
                 "Minhas Notas Fiscais",
                 "Meu Fechamento",
+                "Planejamento",
                 "Cadastros",
                 "Configurações",
                 "Sobre"
@@ -364,6 +393,8 @@ mod testes {
         assert_eq!(nome("config", "eu").0, PERFIL);
         assert_eq!(nome("config", "seguranca").0, "Configurações");
         assert_eq!(nome("config", "dados").0, "Configurações");
+        assert_eq!(nome("planejar", "metas"), ("Planejamento", "Metas"));
+        assert!(tem_mes("planejar", "calendario") && !tem_mes("planejar", "dividas"));
         assert!(tem_mes("bancos", "con") && !tem_mes("bancos", "cad"));
         assert!(tem_mes("contas", "con") && !tem_mes("contas", "proximas"));
     }
@@ -381,7 +412,7 @@ mod testes {
     #[test]
     fn busca_ignora_acentos_e_repete_uma_vez() {
         let r = buscar("COMISSÕ");
-        assert_eq!(r.len(), 2, "consulta e cadastro");
+        assert_eq!(r.len(), 3, "consulta, plataformas e cadastro");
         assert!(buscar("CONCILIACAO").iter().any(|i| i.tela == "extrato"));
         assert_eq!(buscar("  "), []);
         assert!(buscar("relatorio anual").iter().all(|i| i.tela == "anual"));

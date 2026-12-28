@@ -11,16 +11,19 @@ pub mod cartoes;
 pub mod categorias;
 pub mod comissoes;
 pub mod comparar;
+pub mod compras;
 pub mod comprovante;
 pub mod comum;
 pub mod config;
 pub mod contas;
+pub mod dolar;
 pub mod entradas;
 pub mod envio;
 pub mod extrato;
 pub mod extratos;
 pub mod fechamento;
 pub mod gastos;
+pub mod imposto;
 pub mod lojas;
 pub mod motivos;
 pub mod notas;
@@ -28,6 +31,8 @@ pub mod pagar;
 pub mod pagas;
 pub mod painel;
 pub mod pix;
+pub mod planejar;
+pub mod plataformas;
 pub mod projecao;
 pub mod receb;
 pub mod relatorio;
@@ -60,6 +65,10 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     envio::ligar(ui, estado);
     gastos::ligar(ui, estado);
     lojas::ligar(ui, estado);
+    planejar::ligar(ui, estado);
+    imposto::ligar(ui, estado);
+    compras::ligar(ui, estado);
+    dolar::ligar(ui, estado);
     sobre::ligar(ui, estado);
     config::ligar(ui, estado);
 }
@@ -73,7 +82,12 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
             contas::mostrar(ui, e);
             receb::mostrar(ui, e);
         }
-        "comissoes" => comissoes::mostrar(ui, e),
+        "comissoes" => {
+            comissoes::mostrar(ui, e);
+            if e.vis == "plataformas" {
+                plataformas::mostrar(ui, e);
+            }
+        }
         "bancos" => bancos::mostrar(ui, e),
         "pix" => pix::mostrar(ui, e),
         "aplic" => aplic::mostrar(ui, e),
@@ -84,6 +98,9 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "painel" => painel::mostrar(ui, e),
         "relatorio" => relatorio::mostrar(ui, e),
         "config" => config::mostrar(ui, e),
+        "imposto" => imposto::mostrar(ui, e),
+        "compras" => compras::mostrar(ui, e),
+        "planejar" => planejar::mostrar(ui, e),
         "sobre" => sobre::mostrar(ui, e),
         "projecao" => projecao::mostrar(ui, e),
         "comparar" => comparar::mostrar(ui, e),

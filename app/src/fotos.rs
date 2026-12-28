@@ -115,9 +115,100 @@ fn com_comissoes(ui: &Principal) {
             validacao: validacao.into(),
             data: data.into(),
             recebido,
+            ..Default::default()
         };
         let hoje = e.hoje;
         let _ = crate::telas::comissoes::salvar(&mut e.dados, &f, None, hoje, crate::acesso::novo_id);
+    }
+    crate::mostrar(ui, &e);
+}
+
+/// Dados inventados para as funções novas: 12 meses de comissões, bens, dívidas, metas, etiquetas, garantia, preços…
+fn com_novidades(ui: &Principal) {
+    use fc_core::data::dia_no_mes;
+    let est = crate::acesso::tela::estado();
+    let mut e = est.borrow_mut();
+    if e.dados.contas.iter().any(|c| c.id.as_str() == "nv-tv") {
+        return;
+    }
+    let (hoje, mes) = (e.hoje, e.mes);
+    let d = &mut e.dados;
+    let ids: Vec<(String, String)> = d.cats.iter().map(|c| (c.nome.clone(), c.id.as_str().to_owned())).collect();
+    let cat = |nome: &str| ids.iter().find(|c| c.0 == nome).map(|c| c.1.clone());
+    let banco = d.bancos[0].id.as_str().to_owned();
+    let dia = |m: i32, n: u32| dia_no_mes(mes.somar(m), n).to_string();
+    let conta = |id: String, desc: &str, valor: i64, venc: String, mais: serde_json::Value| {
+        let mut c = serde_json::json!({ "id": id, "desc": desc, "valor": valor, "venc": venc, "paga": true, "catId": cat("Alimentação"), "bancoId": banco });
+        c.as_object_mut().unwrap().extend(mais.as_object().cloned().unwrap_or_default());
+        serde_json::from_value(c).expect("conta de exemplo")
+    };
+    for i in 0..12 {
+        let v = if i == 0 { 5_990 } else { 4_490 };
+        d.contas.push(conta(format!("nv-st{i}"), "Streaming de filmes", v, dia(-i, 5), serde_json::json!({})));
+        for (k, (nome, base, espera)) in
+            [("Mercado Livre", 32_000, 15), ("Natura", 21_000, 6), ("Amazon (livros)", 9_000, 40)]
+                .into_iter()
+                .enumerate()
+        {
+            let valor = base + i64::from(i * 7 % 5) * 2_300 * (i64::try_from(k).unwrap_or(0) + 1);
+            let data = dia_no_mes(mes.somar(-i), 18);
+            let validada = fc_core::data::add_dias(data, -espera);
+            d.receb.push(serde_json::from_value(serde_json::json!({ "id": format!("nv-c{k}{i}"), "valor": valor, "data": data, "comissao": true, "origem": nome,
+                "produto": "Venda", "recebido": i > 0, "recebidoEm": (i > 0).then_some(data), "validadaEm": validada })).unwrap());
+        }
+    }
+    let nota = |loja: &str, itens: serde_json::Value| serde_json::json!({ "nota": { "loja": loja, "cnpj": "11222333000181", "itens": itens } });
+    let garantia = fc_core::data::add_dias(hoje, 20);
+    d.contas.push(conta("nv-tv".into(), "Loja de eletrônicos", 289_000, dia(-11, 20), nota("Loja de eletrônicos", serde_json::json!([
+        { "desc": "Televisão 50 polegadas", "valor": 240_000, "garantia": garantia }, { "desc": "Fone de ouvido sem fio", "valor": 49_000, "garantia": "2027-10-20" }]))));
+    d.contas.push(conta("nv-m1".into(), "Mercado do Bairro", 6_300, dia(-1, 8), nota("Mercado do Bairro", serde_json::json!([
+        { "desc": "Arroz branco tipo 1 5 kg", "valor": 3_190 }, { "desc": "Café torrado 500 g", "valor": 1_990 }, { "desc": "Leite integral 1 L", "qtd": 2, "valor": 1_120 }]))));
+    d.contas.push(conta("nv-m2".into(), "Atacado Central", 7_000, dia(0, 9), nota("Atacado Central", serde_json::json!([
+        { "desc": "Arroz branco tipo 1 5 kg", "valor": 2_690 }, { "desc": "Café torrado 500 g", "valor": 2_290 }, { "desc": "Leite integral 1 L", "qtd": 4, "valor": 1_996 }]))));
+    d.contas.push(conta(
+        "nv-d".into(),
+        "Consulta com o dentista",
+        35_000,
+        dia(-3, 12),
+        serde_json::json!({ "catId": cat("Saúde") }),
+    ));
+    d.contas.push(conta(
+        "nv-e".into(),
+        "Mensalidade do curso",
+        42_000,
+        dia(-2, 10),
+        serde_json::json!({ "catId": cat("Educação") }),
+    ));
+    d.contas.push(conta(
+        "nv-div".into(),
+        "Compras da viagem",
+        90_000,
+        dia(0, 21),
+        serde_json::json!({ "paga": false, "tags": ["viagem", "família"],
+        "partes": [{ "catId": cat("Transporte"), "valor": 12_000 }, { "catId": cat("Lazer"), "valor": 8_000 }] }),
+    ));
+    let bens = serde_json::json!([{ "id": "1", "nome": "Apartamento", "tipo": "Imóvel", "valor": 32_000_000, "custo": 24_000_000, "desde": "2019-04-10" },
+        { "id": "2", "nome": "Carro 1.0 flex", "tipo": "Veículo", "valor": 4_800_000, "custo": 6_200_000, "desde": "2022-08-01" }]);
+    if d.eu.is_empty() {
+        d.eu.push(fc_core::entidades::Eu::default());
+    }
+    d.eu[0].extras.insert("bens".into(), bens);
+    d.cfg.extras.insert("metaComissoes".into(), 80_000.into());
+    if let Some(p) = d.plats.iter_mut().find(|p| p.nome == "Natura") {
+        p.extras.insert("metaComissoes".into(), 20_000.into());
+    }
+    for (nome, devo, valor, parcelas) in
+        [("Empréstimo do banco", true, "450,00", "12"), ("Emprestei ao João", false, "200,00", "5")]
+    {
+        let f = crate::telas::planejar::dividas::Formulario {
+            nome: nome.into(),
+            devo,
+            valor: valor.into(),
+            parcelas: parcelas.into(),
+            primeira: fc_core::data::data_br(dia_no_mes(mes, 15)),
+            cat: None,
+        };
+        let _ = crate::telas::planejar::dividas::criar(d, &f, hoje, crate::acesso::novo_id);
     }
     crate::mostrar(ui, &e);
 }
@@ -159,6 +250,7 @@ fn com_dobradas(ui: &Principal) {
     crate::telas::aplic::conferir(ui, &est);
 }
 
+#[allow(clippy::too_many_lines, reason = "uma lista de casos")]
 fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String, String, String)>) {
     let Some((tela, vis, secao)) = fila.next() else {
         let _ = slint::quit_event_loop();
@@ -204,6 +296,21 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             }
         }
         "lista" => com_comissoes(ui),
+        "novo" => com_novidades(ui),
+        "bem" | "divida" => ui.global::<crate::Form>().set_aberto(secao.as_str().into()),
+        "dividir" => ui.global::<Ct>().invoke_editar("nv-div".into()),
+        "produto" => {
+            com_novidades(ui);
+            ui.global::<crate::Gs>().invoke_abrir("televisao 50 polegadas".into());
+        }
+        "dolar" => {
+            ui.global::<crate::Form>().set_aberto("comissoes".into());
+            let us = ui.global::<crate::Us>();
+            us.set_ligado(true);
+            us.set_valor("12,50".into());
+            us.set_cotacao("5,6772".into());
+            us.invoke_calcular();
+        }
         "dobro" => com_dobradas(ui),
         "cheio" => com_perfil(ui),
         "oculto" => ui.global::<crate::Tema>().set_discreto(true),
@@ -293,6 +400,23 @@ pub fn ligar(ui: &Principal) -> bool {
         ("config", "eu", "cheio"),
         ("config", "eu", "oculto"),
         ("config", "eu", "editar"),
+        ("planejar", "calendario", "novo"),
+        ("planejar", "previsao", "novo"),
+        ("planejar", "patrimonio", "novo"),
+        ("planejar", "dividas", "novo"),
+        ("planejar", "metas", "novo"),
+        ("planejar", "patrimonio", "bem"),
+        ("planejar", "dividas", "divida"),
+        ("comissoes", "plataformas", "novo"),
+        ("comissoes", "con", "dolar"),
+        ("imposto", "", "novo"),
+        ("compras", "assinaturas", "novo"),
+        ("compras", "etiquetas", "novo"),
+        ("compras", "precos", "novo"),
+        ("compras", "garantias", "novo"),
+        ("compras", "etiquetas", "dividir"),
+        ("gastos", "", "produto"),
+        // por último: a pergunta fica aberta por cima das seguintes
         ("config", "eu", "pergunta"),
     ] {
         if quer(tela) {

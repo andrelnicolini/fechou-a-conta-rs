@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.2.2, em fase final de testes.** Logo e tela de entrada novos. Transferências, aplicações e comissões não contam mais em dobro. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
+> **Versão 0.9.1.** Novos: Planejamento, comparação de plataformas, valores em dólar, assinaturas, etiquetas, preços, garantias e o resumo para o imposto de renda. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
 
 Todos os prints usam os dados de exemplo do app.
 
@@ -26,11 +26,12 @@ As telas ficam na barra ao lado, na ordem do dia a dia:
 
 - **Meu Perfil:** o mural com foto, dados, endereços e contatos; o lápis edita tudo.
 - **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês, os próximos vencimentos e os gráficos.
-- **Meu Movimento:** as entradas e as saídas do mês numa lista só, por data, com o que entrou, o que saiu e o que falta sempre à vista. Tem parcelas, cadastro em lote e desconto com motivo.
+- **Meu Movimento:** as entradas e as saídas do mês numa lista só, por data, com o que entrou, o que saiu e o que falta sempre à vista. Tem parcelas, cadastro em lote, desconto com motivo, etiquetas e divisão entre categorias. O app acha as assinaturas sozinho e avisa quando mudam de preço.
 - **Meus Bancos:** contas, aplicações, cartões, extratos e chaves Pix. Em **Transferir**, o dinheiro sai de um lugar e entra no outro, e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu.
-- **Minhas Vendas:** as comissões, com data de validação e de recebimento. Elas não mexem no saldo do banco.
-- **Minhas Notas Fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar.
-- **Meu Fechamento:** saldos do mês, conciliação com o arquivo do banco (CSV ou OFX), fechamento e os relatórios (mês, ano, próximos 3 meses e comparação), com PDF e planilha CSV.
+- **Minhas Vendas:** as comissões, com data de validação e de recebimento. Elas não mexem no saldo do banco. A aba **Plataformas** compara quanto cada uma rende e demora para pagar, e o valor pode ser digitado em dólar.
+- **Minhas Notas Fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar. Mostra onde cada produto é mais barato e avisa antes de a garantia acabar.
+- **Meu Fechamento:** saldos do mês, conciliação com o arquivo do banco (CSV ou OFX), fechamento e os relatórios (mês, ano, próximos 3 meses, comparação e o resumo para o imposto de renda), com PDF e planilha CSV.
+- **Planejamento:** calendário do mês, saldo previsto dia a dia, patrimônio, dívidas e metas de comissões.
 - **Cadastros e Configurações:** categorias, bancos, cartões e lojas; avisos, metas, orçamentos e backup.
 
 O visual é um só, claro ou escuro, com tudo em maiúsculas.
@@ -48,7 +49,7 @@ O app só **registra**: ele não se conecta ao banco e não faz pagamentos nem t
 - Um **PIN** opcional bloqueia o app depois de um tempo sem uso.
 - O **backup** é automático e também cifrado (`.fcbak`), na pasta que você escolher. Dá para manter uma segunda cópia no OneDrive ou no Google Drive.
 - A **sincronização com o tablet** é opcional e usa uma pasta sua (Google Drive, OneDrive…). Esse arquivo **não é cifrado**, porque o app do tablet só lê assim.
-- O app não tem servidor. Ele usa a internet só para buscar o endereço pelo CEP (ViaCEP), consultar na SEFAZ a nota do QR Code e ver se há versão nova no GitHub.
+- O app não tem servidor. Ele usa a internet só para buscar o endereço pelo CEP (ViaCEP) e a cotação do dólar (Banco Central; só a data é enviada), consultar na SEFAZ a nota do QR Code e ver se há versão nova no GitHub.
 
 ## Instalação
 

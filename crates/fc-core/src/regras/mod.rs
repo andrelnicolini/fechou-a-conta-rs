@@ -3,6 +3,7 @@ pub mod aplicado;
 pub mod avisos;
 pub mod cartao;
 pub mod categorizacao;
+pub mod compras;
 pub mod conciliacao;
 pub mod lancamentos;
 pub mod pagamento;

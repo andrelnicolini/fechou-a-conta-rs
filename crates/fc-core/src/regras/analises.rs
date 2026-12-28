@@ -68,6 +68,44 @@ fn mes_parcela(cfg: &Config, compra: NaiveDate, p: &Parcela) -> AnoMes {
     if cfg.cartao_mes == "compra" { AnoMes::de(compra).somar(i32::try_from(p.n).unwrap_or(1) - 1) } else { p.ym }
 }
 
+/// As categorias de uma conta, com quanto vai em cada uma. Dividida, `extras.partes` guarda `[{catId, valor}]`, e o que
+/// sobra fica na categoria da conta. Partes maiores que o total (a conta mudou de valor depois): valem até ele acabar.
+#[must_use]
+pub fn partes(c: &Conta) -> Vec<(Option<Id>, Centavos)> {
+    let mut resta = c.valor;
+    let mut l = Vec::new();
+    for p in c.extras.get("partes").and_then(serde_json::Value::as_array).into_iter().flatten() {
+        let cat = p.get("catId").and_then(serde_json::Value::as_str).map(|t| Id(t.to_owned()));
+        let v = p.get("valor").and_then(serde_json::Value::as_i64).unwrap_or(0).clamp(0, resta.0.max(0));
+        if v > 0 {
+            l.push((cat, Centavos(v)));
+            resta -= Centavos(v);
+        }
+    }
+    if resta.0 != 0 || l.is_empty() {
+        l.push((c.cat_id.clone(), resta));
+    }
+    l
+}
+
+/// A categoria da conta para as listas; dividida, todas: "Mercado + Lazer".
+#[must_use]
+pub fn nome_cats(d: &Dados, c: &Conta) -> String {
+    let mut l: Vec<String> = Vec::new();
+    for (cat, _) in partes(c).iter().rev() {
+        let nome = nome_cat(d, cat.as_ref());
+        if !l.contains(&nome) {
+            l.push(nome);
+        }
+    }
+    l.join(" + ")
+}
+
+/// As partes das contas, como (categoria, valor, paga), para agrupar por categoria.
+pub(crate) fn por_parte(contas: &[&Conta]) -> Vec<(Option<Id>, Centavos, bool)> {
+    contas.iter().flat_map(|c| partes(c).into_iter().map(|(cat, v)| (cat, v, c.paga))).collect()
+}
+
 /// `gastoCat`: contas da categoria no mês (menos as faturas) + parcelas de compras no cartão que caem no mês. Com "somar
 /// as subcategorias" (padrão), o que está nelas também conta.
 #[must_use]
@@ -75,8 +113,13 @@ pub fn gasto_cat(d: &Dados, cat: &Categoria, m: AnoMes) -> Centavos {
     let da_cat = |x: &&Categoria| x.id == cat.id || (d.cfg.agrupar_sub && x.pai_id.as_ref() == Some(&cat.id));
     let ids: Vec<&Id> = d.cats.iter().filter(da_cat).map(|x| &x.id).collect();
     let conta = |id: &Option<Id>| id.as_ref().is_some_and(|id| ids.contains(&id));
-    let contas: Centavos =
-        contas_do_mes(d, m).iter().filter(|c| c.cartao_id.is_none() && conta(&c.cat_id)).map(|c| c.valor).sum();
+    let contas: Centavos = contas_do_mes(d, m)
+        .iter()
+        .filter(|c| c.cartao_id.is_none())
+        .flat_map(|c| partes(c))
+        .filter(|p| conta(&p.0))
+        .map(|p| p.1)
+        .sum();
     let cartao: Centavos = d
         .compras
         .iter()
@@ -209,7 +252,8 @@ pub(crate) fn agrupar<T>(
 /// Saídas do mês por categoria (bloco "categorias").
 #[must_use]
 pub fn saidas_por_categoria(d: &Dados, m: AnoMes) -> Vec<Grupo> {
-    agrupar(&contas_do_mes(d, m), |c| grupo_cat(d, c.cat_id.as_ref()), |c| c.valor, |c| c.paga)
+    let l = por_parte(&contas_do_mes(d, m));
+    agrupar(&l.iter().collect::<Vec<_>>(), |p| grupo_cat(d, p.0.as_ref()), |p| p.1, |p| p.2)
 }
 
 /// Entradas do mês por fonte (bloco "plataformas").
@@ -443,4 +487,24 @@ pub fn proximos(d: &Dados) -> Vec<Proximo> {
         .collect();
     v.sort_by_key(|p| p.data);
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn conta_dividida_mostra_cada_categoria_uma_vez_com_a_principal_na_frente() {
+        let d: Dados = serde_json::from_value(serde_json::json!({
+            "cats": [{ "id": "m", "nome": "Mercado" }, { "id": "l", "nome": "Lazer" }],
+            "contas": [
+                { "id": "1", "desc": "Compras", "valor": 900, "venc": "2026-12-21", "catId": "m",
+                  "partes": [{ "catId": "l", "valor": 100 }, { "catId": "m", "valor": 50 }, { "catId": "l", "valor": 80 }] },
+                { "id": "2", "desc": "Luz", "valor": 100, "venc": "2026-12-21", "catId": "m" }
+            ]
+        }))
+        .unwrap();
+        assert_eq!(nome_cats(&d, &d.contas[0]), "Mercado + Lazer");
+        assert_eq!(nome_cats(&d, &d.contas[1]), "Mercado");
+    }
 }

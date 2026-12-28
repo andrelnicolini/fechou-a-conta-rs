@@ -1,0 +1,29 @@
+// Valor em dólar, nos formulários de comissão e de entrada (src/telas/dolar.rs).
+import { Tema } from "../tema.slint";
+import { Botao, Campo, CampoTexto, CampoValor, Segmento } from "../comum.slint";
+import { Linha, Dica } from "contas.slint";
+
+export global Us {
+    in-out property <bool> ligado;
+    in-out property <string> valor;
+    in-out property <string> cotacao;
+    in property <string> info;
+    callback calcular();
+    callback buscar();
+}
+
+export component EmDolar inherits VerticalLayout {
+    spacing: 8px;
+    Linha {
+        Campo {
+            horizontal-stretch: 0;
+            rotulo: "Moeda";
+            Segmento { opcoes: ["R$", "US$"]; atual: Us.ligado ? 1 : 0; escolher(i) => { Us.ligado = i == 1; if i == 1 && Us.cotacao == "" { Us.buscar(); } } }
+        }
+        if Us.ligado: Campo { rotulo: "Valor em US$"; CampoValor { text <=> Us.valor; mudou => { Us.calcular(); } } }
+        if Us.ligado: Campo { rotulo: "Cada dólar vale (R$)"; CampoTexto { text <=> Us.cotacao; placeholder-text: "Ex.: 5,68"; edited => { Us.calcular(); } } }
+        if Us.ligado: VerticalLayout { alignment: end; Botao { texto: "🔄 Banco Central"; clicked => { Us.buscar(); } } }
+        if !Us.ligado: Rectangle { horizontal-stretch: 1; }
+    }
+    if Us.ligado && Us.info != "": Dica { txt: Us.info; }
+}

@@ -1,0 +1,83 @@
+// Relatório "Imposto de renda": só organiza os números do ano (src/telas/imposto.rs).
+import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo } from "../comum.slint";
+import { Dica } from "contas.slint";
+import { LinhaRl, Tabela, Secao } from "relatorio.slint";
+
+export global Im {
+    in property <string> ano;
+    in property <string> antes;
+    in property <string> agora;
+    in property <[Resumo]> cards;
+    in property <[LinhaRl]> rendimentos;
+    in property <[LinhaRl]> saude;
+    in property <[LinhaRl]> educacao;
+    in property <[LinhaRl]> saldos;
+    in property <[LinhaRl]> bens;
+    callback passo(int);
+}
+
+component Gastos inherits Secao {
+    in property <[LinhaRl]> linhas;
+    in property <string> vazio;
+    Tabela {
+        cab: ["Dia", "Para quem", "CNPJ", "Valor"];
+        larg: [0.8, 2.4, 1.3, 1];
+        num: [false, false, false, true];
+        linhas: root.linhas;
+        vazio: root.vazio;
+    }
+}
+
+export component TelaImposto inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Botao { texto: "◀"; clicked => { Im.passo(-1); } }
+                TextoIcone { txt: Im.ano; color: Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 700; min-width: 64px; horizontal-alignment: center; vertical-alignment: center; }
+                Botao { texto: "▶"; clicked => { Im.passo(1); } }
+            }
+            Dica { txt: "Junta os números do ano para preencher a declaração ou mandar ao contador. O app não calcula imposto nem diz o que pode ser descontado."; }
+            Cartoes { itens: Im.cards; }
+            Secao {
+                titulo: "Quanto recebi de cada fonte";
+                Tabela {
+                    cab: ["Fonte", "Lançamentos", "Recebido"];
+                    larg: [3, 1, 1.2];
+                    num: [false, true, true];
+                    linhas: Im.rendimentos;
+                    vazio: "Nada recebido neste ano.";
+                }
+            }
+            Gastos { titulo: "Gastos com saúde"; linhas: Im.saude; vazio: "Nenhuma conta paga em categorias de saúde neste ano."; }
+            Gastos { titulo: "Gastos com educação"; linhas: Im.educacao; vazio: "Nenhuma conta paga em categorias de educação neste ano."; }
+            Secao {
+                titulo: "Saldos e dívidas";
+                Tabela {
+                    cab: ["Nome", "Tipo", "Em " + Im.antes, "Em " + Im.agora];
+                    larg: [2.4, 1, 1.2, 1.2];
+                    num: [false, false, true, true];
+                    linhas: Im.saldos;
+                    vazio: "Nenhuma conta, aplicação ou dívida cadastrada.";
+                }
+            }
+            Secao {
+                titulo: "Bens";
+                Tabela {
+                    cab: ["Bem", "Tipo", "Comprado em", "Paguei"];
+                    larg: [2.4, 1.4, 1, 1.2];
+                    num: [false, false, false, true];
+                    linhas: Im.bens;
+                    vazio: "Nenhum bem cadastrado. Cadastre em Planejamento › Patrimônio.";
+                }
+            }
+        }
+    }
+}

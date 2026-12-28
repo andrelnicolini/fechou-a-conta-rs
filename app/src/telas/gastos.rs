@@ -303,6 +303,7 @@ fn abrir_painel(ui: &Principal, d: &Dados, k: &str) {
                 qtd: fmt_qtd(c.qtd).into(),
                 un: c.un.as_str().into(),
                 valor: c.valor.numero().into(),
+                garantia: garantia(d, c).map_or_default(|g| comum::dia(g).into()),
             })
             .collect(),
     ));
@@ -360,6 +361,22 @@ pub fn salvar_produto(d: &mut Dados, novo: &str, edicoes: &[Edicao]) -> Option<S
 fn edicao_valida(x: &Edicao) -> bool {
     (x.qtd.trim().is_empty() || ler_qtd(&x.qtd).is_some_and(|q| q > 0.0))
         && (x.valor.trim().is_empty() || Centavos::ler(&x.valor).is_some_and(|v| v.0 >= 0))
+}
+
+fn garantia(d: &Dados, c: &CompraItem) -> Option<NaiveDate> {
+    let nota = d.contas.iter().find(|x| x.id == c.cid)?.nota.as_ref()?;
+    nota.itens.as_ref()?.get(c.idx)?.extras.get("garantia")?.as_str()?.parse().ok()
+}
+
+/// Dá a garantia de `meses`, contados da emissão da nota. Devolve o último dia dela.
+pub fn dar_garantia(d: &mut Dados, r: &str, meses: u32) -> Option<NaiveDate> {
+    let (cid, idx) = ler_ref(r)?;
+    let c = d.contas.iter_mut().find(|c| c.id == cid)?;
+    let compra = c.nota.as_ref()?.emissao.unwrap_or(c.venc);
+    let ate = compra.checked_add_months(chrono::Months::new(meses))?;
+    let item = c.nota.as_mut()?.itens.as_mut()?.get_mut(idx)?;
+    item.extras.insert("garantia".into(), Value::String(ate.to_string()));
+    Some(ate)
 }
 
 /// Tira o item da nota (o valor da conta não muda).
@@ -437,6 +454,20 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         gs.set_aberto(k.as_str().into());
         gravar(&ui, &mut e);
         abrir_painel(&ui, &e.dados, &k);
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    gs.on_garantia(move |r, meses| {
+        let Some(ui) = fraca.upgrade() else { return };
+        let mut e = est.borrow_mut();
+        let Some(ate) = dar_garantia(&mut e.dados, &r, meses.unsigned_abs()) else { return };
+        // só a linha dela muda: o que está sendo escrito no painel continua
+        let compras = ui.global::<Gs>().get_p_compras();
+        if let Some((i, mut c)) = compras.iter().enumerate().find(|x| x.1.id == r) {
+            c.garantia = comum::dia(ate).into();
+            compras.set_row_data(i, c);
+        }
+        gravar(&ui, &mut e);
+        servicos::avisar(&ui, &format!("🛡️ Garantia até {}: aviso 30 dias antes", comum::dia(ate)));
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     gs.on_excluir_item(move |r| {

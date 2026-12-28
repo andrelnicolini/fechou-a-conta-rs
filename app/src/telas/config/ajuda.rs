@@ -15,9 +15,14 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 6] = [
+const NOVIDADES: [&str; 11] = [
     "👤 Meu Perfil virou um mural: foto, dados, endereços e contatos na tela toda. O lápis edita tudo, com Salvar e Cancelar. Clique num cartão para copiar.",
     "⚙️ Configurações em oito abas, com os quadros em duas colunas. Pare o mouse numa opção para ver a explicação.",
+    "🧭 Planejamento, novo na barra: calendário do mês, saldo previsto dia a dia, patrimônio, dívidas e metas de comissões.",
+    "🤝 Em Minhas Vendas, a aba Plataformas compara quanto cada uma rendeu e quanto demora para pagar. Comissões e entradas aceitam valor em dólar, com a cotação do Banco Central.",
+    "🔄 Em Meu Movimento, o app acha sozinho as assinaturas e avisa quando mudam de preço. As contas aceitam etiquetas e podem ser divididas entre categorias.",
+    "🛡️ Em Minhas Notas Fiscais, veja onde cada produto é mais barato e guarde a garantia: o app avisa 30 dias antes de acabar.",
+    "🏛️ Em Relatórios, o resumo do ano para o imposto de renda. Ele só organiza os números, não calcula imposto.",
     "🔒 Senha, PIN, pergunta secreta e troca de perfil agora ficam em Configurações › Senha e perfis.",
     "🚪 Bloquear e Sair ficam no alto de todas as telas.",
     "📋 As abas de Cadastros ganharam nomes curtos.",
@@ -25,7 +30,7 @@ const NOVIDADES: [&str; 6] = [
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
-const TOUR: [(&str, &str); 6] = [
+const TOUR: [(&str, &str); 7] = [
     ("Barra ao lado", "Cada nome abre uma parte do app. Quando ela tem mais de uma tela, as abas ficam no alto."),
     (
         "No alto da tela",
@@ -33,6 +38,7 @@ const TOUR: [(&str, &str); 6] = [
     ),
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Meu Movimento", "Tudo o que entra e sai no mês. Os botões Entrada e Saída lançam; os totais ficam embaixo."),
+    ("Planejamento", "O calendário do mês, o saldo previsto dia a dia, o patrimônio, as dívidas e as metas."),
     ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
     ("Busca", "Ctrl + K procura em tudo. Este tour fica em Configurações › App."),
 ];

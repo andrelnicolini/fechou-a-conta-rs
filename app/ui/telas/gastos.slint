@@ -19,7 +19,7 @@ export struct LinhaProd {
 }
 
 // id: "id da conta:posição do item"
-export struct CompraProd { id: string, data: string, loja: string, qtd: string, un: string, valor: string }
+export struct CompraProd { id: string, data: string, loja: string, qtd: string, un: string, valor: string, garantia: string }
 
 export global Gs {
     in property <[Resumo]> cards;
@@ -45,6 +45,8 @@ export global Gs {
     callback abrir(string);
     callback salvar();
     callback excluir-item(string);
+    // id da compra e meses
+    callback garantia(string, int);
 }
 
 component Cab inherits TextoIcone {
@@ -103,6 +105,14 @@ component PainelProd inherits Rectangle {
                         Campo { horizontal-stretch: 1; rotulo: "Qtd."; LineEdit { min-width: 0; text <=> c.qtd; } }
                         Campo { horizontal-stretch: 1; rotulo: "Un."; LineEdit { min-width: 0; text <=> c.un; } }
                         Campo { horizontal-stretch: 1.4; rotulo: "Valor"; LineEdit { min-width: 0; text <=> c.valor; } }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        TextoIcone { txt: c.garantia == "" ? "🛡️ Garantia:" : "🛡️ Garantia até " + c.garantia; color: Tema.texto; vertical-alignment: center; }
+                        if c.garantia == "": Botao { texto: "3 meses"; clicked => { Gs.garantia(c.id, 3); } }
+                        if c.garantia == "": Botao { texto: "12 meses"; clicked => { Gs.garantia(c.id, 12); } }
+                        if c.garantia == "": Botao { texto: "24 meses"; clicked => { Gs.garantia(c.id, 24); } }
                     }
                 }
             }

@@ -418,8 +418,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         let feitas = com_meta.iter().filter(|a| a.meta.is_some_and(|m| saldo_em(a, ate) >= m)).count();
         cards.push(Resumo {
             rotulo: "Metas".into(),
-            valor: format!("{feitas} de {} alcançada(s)", com_meta.len()).into(),
-            detalhe: SharedString::new(),
+            valor: format!("{feitas} de {}", com_meta.len()).into(),
+            detalhe: "alcançadas".into(),
             dinheiro: false,
             ..Resumo::default()
         });

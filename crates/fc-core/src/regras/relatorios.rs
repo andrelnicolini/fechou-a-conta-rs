@@ -6,8 +6,8 @@ use crate::data::{AnoMes, add_dias};
 use crate::dinheiro::Centavos;
 use crate::entidades::Dados;
 use crate::regras::analises::{
-    Grupo, agrupar, bancos_ativos, contas_do_mes, gastos_por_loja, nome_cat, orcamentos, receb_do_mes,
-    saidas_por_categoria,
+    Grupo, agrupar, bancos_ativos, contas_do_mes, gastos_por_loja, nome_cat, nome_cats, orcamentos, partes, por_parte,
+    receb_do_mes, saidas_por_categoria,
 };
 use crate::regras::categorizacao::sem_acento;
 use crate::regras::conciliacao::saldo_real;
@@ -57,7 +57,7 @@ pub fn lancamentos_mes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Lancamento>
             data: c.venc,
             tipo: "Saída",
             desc: c.desc.clone(),
-            grupo: nome_cat(d, c.cat_id.as_ref()),
+            grupo: nome_cats(d, c),
             banco: nome_banco(d, c.banco_id.as_ref()),
             valor: -c.valor,
             sit: Situacao::Conta(status_conta(c, hoje, d.cfg.alerta)),
@@ -219,16 +219,20 @@ pub fn anual(d: &Dados, ano: i32) -> Anual {
     };
     let pref = ano.to_string();
     let contas_ano: Vec<_> = d.contas.iter().filter(|c| c.venc.to_string().starts_with(&pref)).collect();
-    let categorias = agrupar(&contas_ano, |c| nome_cat(d, c.cat_id.as_ref()), |c| c.valor, |_| false)
-        .into_iter()
-        .map(|g| {
-            let mut por_mes = [Centavos::ZERO; 12];
-            for c in contas_ano.iter().filter(|c| nome_cat(d, c.cat_id.as_ref()) == g.nome) {
-                por_mes[c.venc.format("%m").to_string().parse::<usize>().unwrap_or(1) - 1] += c.valor;
-            }
-            (g.nome, por_mes, g.previsto)
-        })
-        .collect();
+    let contas_partes = por_parte(&contas_ano);
+    let categorias =
+        agrupar(&contas_partes.iter().collect::<Vec<_>>(), |p| nome_cat(d, p.0.as_ref()), |p| p.1, |_| false)
+            .into_iter()
+            .map(|g| {
+                let mut por_mes = [Centavos::ZERO; 12];
+                for c in &contas_ano {
+                    let mes = c.venc.format("%m").to_string().parse::<usize>().unwrap_or(1) - 1;
+                    por_mes[mes] +=
+                        partes(c).iter().filter(|p| nome_cat(d, p.0.as_ref()) == g.nome).map(|p| p.1).sum::<Centavos>();
+                }
+                (g.nome, por_mes, g.previsto)
+            })
+            .collect();
     let receb_ano: Vec<_> = d.receb.iter().filter(|r| r.data.to_string().starts_with(&pref)).collect();
     Anual {
         meses,

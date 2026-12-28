@@ -63,7 +63,7 @@ export component Tabela inherits VerticalLayout {
                 horizontal-stretch: root.larg[i];
                 preferred-width: 0;
                 min-width: 0;
-                txt: Tema.discreto && root.num[i] && i == root.col-valor ? "•••" : t;
+                txt: Tema.discreto && root.num[i] ? "•••" : t;
                 wrap: word-wrap;
                 font-weight: l.total ? 700 : 400;
                 color: i == root.col-valor ? (l.neg ? Tema.negativo : Tema.positivo) : i == root.col-sit && l.tom < 0 ? Tema.negativo : Tema.texto;
@@ -101,16 +101,30 @@ export component TelaRelatorio inherits Rectangle {
             Cartoes { itens: Rl.cards; }
             HorizontalLayout {
                 spacing: 16px;
-                Secao {
+                VerticalLayout {
                     horizontal-stretch: 1;
                     min-width: 290px;
-                    titulo: "Entradas por fonte";
-                    Tabela {
-                        cab: ["Fonte", "Previsto", "Recebido"];
-                        larg: [2, 1, 1];
-                        num: [false, true, true];
-                        linhas: Rl.entradas;
-                        vazio: "Nenhuma entrada neste mês.";
+                    spacing: 16px;
+                    alignment: start;
+                    Secao {
+                        titulo: "Entradas por fonte";
+                        Tabela {
+                            cab: ["Fonte", "Previsto", "Recebido"];
+                            larg: [2, 1, 1];
+                            num: [false, true, true];
+                            linhas: Rl.entradas;
+                            vazio: "Nenhuma entrada neste mês.";
+                        }
+                    }
+                    Secao {
+                        titulo: "🏪 Onde gastei (lojas)";
+                        Tabela {
+                            cab: ["Loja / estabelecimento", "Compras", "Total"];
+                            larg: [2.4, 0.8, 1.2];
+                            num: [false, true, true];
+                            linhas: Rl.lojas;
+                            vazio: "Sem lojas neste mês: importe notas fiscais ou preencha a loja no clipe das contas.";
+                        }
                     }
                 }
                 Secao {
@@ -141,18 +155,6 @@ export component TelaRelatorio inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 16px;
-                Secao {
-                    horizontal-stretch: 1;
-                    min-width: 290px;
-                    titulo: "🏪 Onde gastei (lojas)";
-                    Tabela {
-                        cab: ["Loja / estabelecimento", "Compras", "Total"];
-                        larg: [2.4, 0.8, 1.2];
-                        num: [false, true, true];
-                        linhas: Rl.lojas;
-                        vazio: "Sem lojas neste mês: importe notas fiscais ou preencha a loja no clipe das contas.";
-                    }
-                }
                 Secao {
                     horizontal-stretch: 1;
                     min-width: 380px;

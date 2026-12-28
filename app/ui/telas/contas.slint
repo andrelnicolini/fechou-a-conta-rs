@@ -6,6 +6,8 @@ import { Botao, Resumo, Dinheiro, BalaoDica } from "../comum.slint";
 
 export struct ParcelaConta { id: string, rotulo: string, venc: string, valor: string, sit: int, marcada: bool }
 
+export struct ParteConta { cat: int, valor: string }
+
 export struct ItemPrevia { desc: string, venc: string, valor: string }
 
 export struct LinhaPainel { rotulo: string, valor: string }
@@ -103,6 +105,13 @@ export global Ct {
     in-out property <string> venc;
     in-out property <string> boleto;
     in-out property <string> obs;
+    in-out property <string> tags;
+    // dividida entre categorias: o resto fica na categoria de cima ("" = as partes não fecham)
+    in-out property <[ParteConta]> partes;
+    in property <string> resto;
+    callback mais-parte();
+    callback tirar-parte(int);
+    callback partes-mudaram();
     in-out property <int> cat;
     in-out property <int> banco;
     in property <string> editando;

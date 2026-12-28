@@ -40,6 +40,7 @@ pub struct Formulario {
     pub valor: String,
     pub data: String,
     pub banco: Option<Id>,
+    pub dolar: Option<super::dolar::Dolar>,
 }
 
 /// `aoEnviar("fReceb")`: cria ou atualiza a entrada. Devolve o aviso e a data (para abrir o mês dela).
@@ -65,8 +66,11 @@ pub fn salvar(
         r.valor = valor;
         r.data = data;
         r.banco_id.clone_from(&f.banco);
+        super::dolar::guardar(&mut r.extras, f.dolar);
         return Ok(("✏️ Entrada atualizada".into(), data));
     }
+    let mut extras = Extras::default();
+    super::dolar::guardar(&mut extras, f.dolar);
     d.receb.push(Recebimento {
         id: novo_id(),
         desc,
@@ -81,7 +85,7 @@ pub fn salvar(
         produto: None,
         venda: None,
         pct: None,
-        extras: Extras::default(),
+        extras,
     });
     Ok(("✅ Entrada adicionada".into(), data))
 }
@@ -282,6 +286,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     rb.set_valor(SharedString::new());
     rb.set_data(data_br(data_no_dia(d, e.hoje, e.mes, None)).into());
     rb.set_editando(false);
+    super::dolar::preencher(ui, None);
 }
 
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
@@ -294,6 +299,7 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
             valor: rb.get_valor().into(),
             data: rb.get_data().into(),
             banco: pegar(&l.bancos, rb.get_banco()),
+            dolar: super::dolar::da_tela(ui),
         };
         (f, l.editando.clone())
     });
@@ -346,6 +352,7 @@ pub(super) fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
         rb.set_banco(indice(&l.bancos, &r.banco_id));
     });
     rb.set_editando(true);
+    super::dolar::preencher(ui, super::dolar::ler(&r.extras));
     ui.global::<crate::Form>().set_aberto("receb".into());
 }
 
@@ -429,6 +436,7 @@ mod tests {
             valor: valor.into(),
             data: data.into(),
             banco: None,
+            dolar: None,
         }
     }
 

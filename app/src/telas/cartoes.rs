@@ -10,6 +10,7 @@ use fc_core::regras::cartao::{
     fatura_inicial, fatura_paga, limite_usado, parcelas, sincronizar_faturas, totais, venc_fatura,
 };
 use fc_core::regras::categorizacao::aprender;
+use fc_core::regras::compras::{etiquetas, guardar_etiquetas};
 use slint::{Color, ComponentHandle, SharedString};
 
 use super::comum::{self, BANDEIRAS, com, com_id, conhecido, cor, gravar, modelo, opcoes, rotulo_cat, selo};
@@ -136,6 +137,7 @@ pub struct NovaCompra {
     pub parcelas: String,
     /// Dinheiro de volta: entra na fatura com sinal de menos.
     pub estorno: bool,
+    pub tags: String,
 }
 
 /// `aoEnviar("fCompra")`: confere o que foi escrito. `antes` é a compra que está sendo editada.
@@ -162,6 +164,7 @@ pub fn ler_compra(d: &Dados, f: &NovaCompra, antes: Option<&Compra>, novo: Id) -
         // a fatura volta a ser a da data
         extras.remove("fatura");
     }
+    guardar_etiquetas(&mut extras, &f.tags);
     Ok(Compra {
         id: antes.map_or(novo, |a| a.id.clone()),
         cartao_id: cartao,
@@ -352,6 +355,7 @@ fn ao_salvar_compra(ui: &Principal, estado: &Estado) {
         data: cc.get_data().into(),
         parcelas: cc.get_parcelas().into(),
         estorno: cc.get_estorno(),
+        tags: cc.get_tags().into(),
     };
     let antes = d.compras.iter().find(|cp| cp.id.as_str() == cc.get_editando().as_str());
     let mut cp = match ler_compra(d, &f, antes, crate::acesso::novo_id()) {
@@ -403,6 +407,7 @@ fn terminar_compra(ui: &Principal, estado: &Estado, cp: Compra) {
 /// O formulário de compra em branco, menos o cartão e a data.
 pub fn limpar_compra(cc: &Cc) {
     cc.set_desc(SharedString::new());
+    cc.set_tags(SharedString::new());
     cc.set_valor(SharedString::new());
     cc.set_parcelas("1".into());
     cc.set_cat(0);
@@ -421,6 +426,7 @@ fn abrir_compra(ui: &Principal, e: &AppEstado, id: &Id, estornar: bool) {
     cc.set_cat(pos(cat).map_or(0, |i| i + 1));
     cc.set_desc(if estornar { format!("Estorno · {}", cp.desc) } else { cp.desc.clone() }.into());
     cc.set_valor(cp.valor.abs().numero().into());
+    cc.set_tags(etiquetas(&cp.extras).join(", ").into());
     cc.set_data(data_br(if estornar { e.hoje } else { cp.data }).into());
     cc.set_parcelas(if estornar { 1 } else { cp.parcelas }.to_string().into());
     cc.set_estorno(estornar || cp.valor.0 < 0);

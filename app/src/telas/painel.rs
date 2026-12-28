@@ -112,7 +112,15 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
     }
     if ligado(d, "avNeg") {
         let piso = d.cfg.limite_neg;
-        for p in an::previsao_negativa(d, hoje) {
+        let por_banco = an::previsao_negativa(d, hoje);
+        // o dinheiro todo junto: conta as que ainda não têm banco
+        if por_banco.is_empty()
+            && let Some((dia, saldo)) = super::planejar::agenda::aperto(d, hoje)
+        {
+            let t = format!("O dinheiro aperta em {}: o saldo previsto fica em {saldo}", comum::dia(dia));
+            it.push(aviso("🔴", t, "Ver", "ir:planejar/previsao"));
+        }
+        for p in por_banco {
             let fica = if piso.0 == 0 { "negativo".to_owned() } else { format!("abaixo de {piso}") };
             let t =
                 format!("{} fica {fica} em {} ({}), pelas contas previstas", p.banco.nome, comum::dia(p.data), p.saldo);
@@ -191,7 +199,7 @@ pub fn curto(v: f64) -> String {
 }
 
 /// Comandos de uma linha (M x y L x y …) para um `Path` do Slint.
-fn caminho(pts: impl Iterator<Item = (f64, f64)>) -> String {
+pub fn caminho(pts: impl Iterator<Item = (f64, f64)>) -> String {
     use std::fmt::Write;
     pts.enumerate().fold(String::new(), |mut s, (i, (x, y))| {
         let _ = write!(s, "{}{x:.1} {y:.1}", if i == 0 { "M" } else { " L" });
@@ -201,7 +209,7 @@ fn caminho(pts: impl Iterator<Item = (f64, f64)>) -> String {
 
 /// Quanto dinheiro há no fim do dia `x`: até hoje, o que há mesmo nas contas; depois, também o que falta pagar e
 /// receber até lá (o atrasado inclusive). Com as aplicações, se assim está nas configurações.
-fn saldo_no_dia(d: &Dados, x: NaiveDate, hoje: NaiveDate) -> Centavos {
+pub fn saldo_no_dia(d: &Dados, x: NaiveDate, hoje: NaiveDate) -> Centavos {
     let bancos: Centavos = an::bancos_ativos(d).map(|b| saldo_real(d, b, x.min(hoje), hoje)).sum();
     let aplic: Centavos = if d.cfg.saldo_com_aplic {
         d.aplic.iter().map(|a| super::aplic::saldo_em(a, x.min(hoje))).sum()

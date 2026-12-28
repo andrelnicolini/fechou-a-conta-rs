@@ -1,0 +1,114 @@
+// Aba "Plataformas" de Minhas Vendas: quanto cada uma rendeu por mês e quanto demora para pagar.
+import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Cartoes, Resumo, Dinheiro } from "../comum.slint";
+import { Dica, Chip } from "contas.slint";
+import { Secao } from "relatorio.slint";
+import { Marca } from "painel.slint";
+
+// y e h: frações da altura do gráfico
+export struct PedacoPt { y: float, h: float, cor: color }
+export struct ColunaPt { rot: string, total: string, pedacos: [PedacoPt] }
+export struct LinhaPt { nome: string, cor: color, vendas: string, total: string, media: string, recebido: string, falta: string, dias: string }
+
+export global Pt {
+    in property <[Resumo]> cards;
+    in property <[ColunaPt]> colunas;
+    in property <[Marca]> eixo;
+    in property <[LinhaPt]> linhas;
+}
+
+component Cel inherits TextoIcone {
+    horizontal-stretch: 1;
+    preferred-width: 0;
+    min-width: 0;
+    wrap: word-wrap;
+    vertical-alignment: center;
+    horizontal-alignment: right;
+    color: Tema.texto;
+}
+
+export component TelaPlataformas inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            alignment: start;
+            Cartoes { itens: Pt.cards; }
+            Secao {
+                titulo: "Comissões por mês";
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        width: 52px;
+                        for m in Pt.eixo: Text {
+                            y: m.pos * 220px + 18px - self.preferred-height / 2;
+                            width: parent.width;
+                            text: Tema.discreto ? "•••" : m.texto;
+                            color: Tema.apagado;
+                            font-size: Tema.tamanho * 0.85;
+                            horizontal-alignment: right;
+                        }
+                    }
+                    grade := Rectangle {
+                        height: 260px;
+                        horizontal-stretch: 1;
+                        for m in Pt.eixo: Rectangle { y: m.pos * 220px + 18px; height: 1px; background: m.pos >= 1 ? Tema.apagado : Tema.borda; }
+                        HorizontalLayout {
+                            for c in Pt.colunas: Rectangle {
+                                horizontal-stretch: 1;
+                                accessible-role: text;
+                                accessible-label: c.rot + ": " + c.total;
+                                property <length> w: min(46px, self.width * 0.6);
+                                property <float> topo: c.pedacos.length > 0 ? c.pedacos[c.pedacos.length - 1].y : 1;
+                                for p in c.pedacos: Rectangle {
+                                    x: (parent.width - parent.w) / 2;
+                                    y: p.y * 220px + 18px;
+                                    width: parent.w;
+                                    // 2px entre um pedaço e outro
+                                    height: max(1px, p.h * 220px - 2px);
+                                    border-radius: 3px;
+                                    background: p.cor;
+                                }
+                                Text { x: 0; width: parent.width; y: parent.topo * 220px; height: 16px; text: Tema.discreto ? "" : c.total; color: Tema.texto; font-size: Tema.tamanho * 0.85; horizontal-alignment: center; }
+                                Text { x: 0; width: parent.width; y: 242px; text: c.rot; color: Tema.apagado; font-size: Tema.tamanho * 0.85; horizontal-alignment: center; }
+                            }
+                        }
+                    }
+                }
+            }
+            Secao {
+                titulo: "Cada plataforma, em 12 meses";
+                if Pt.linhas.length == 0: TextoIcone { txt: "Nenhuma comissão nos 12 meses até o mês do topo."; color: Tema.apagado; wrap: word-wrap; }
+                if Pt.linhas.length > 0: VerticalLayout {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        padding-bottom: 6px;
+                        for t[i] in ["Plataforma", "Vendas", "Total", "Média por mês", "Recebido", "A receber", "Demora para pagar"]: Cel { txt: t; color: Tema.apagado; font-weight: 600; horizontal-stretch: i == 0 ? 1.8 : 1; horizontal-alignment: i == 0 ? left : right; }
+                    }
+                    for l in Pt.linhas: VerticalLayout {
+                        Rectangle { height: 1px; background: Tema.borda; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+                            HorizontalLayout {
+                                horizontal-stretch: 1.8;
+                                preferred-width: 0;
+                                min-width: 0;
+                                spacing: 8px;
+                                VerticalLayout { alignment: center; Rectangle { width: 12px; height: 12px; border-radius: 3px; background: l.cor; } }
+                                Cel { txt: l.nome; font-weight: 700; horizontal-alignment: left; }
+                            }
+                            Cel { txt: l.vendas; }
+                            for v in [l.total, l.media, l.recebido, l.falta]: Cel { txt: Tema.discreto ? "•••" : v; }
+                            Cel { txt: l.dias; }
+                        }
+                    }
+                }
+            }
+            Dica { txt: "A demora é a média de dias entre a validação e o dia em que a comissão caiu."; }
+        }
+    }
+}

@@ -5,7 +5,7 @@ use chrono::NaiveDate;
 use fc_core::data::{AnoMes, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
-use fc_core::regras::analises::nome_cat;
+use fc_core::regras::analises::nome_cats;
 use fc_core::regras::lancamentos::{economia, status_conta};
 use fc_core::regras::relatorios::{Situacao, lancamentos_mes};
 
@@ -120,7 +120,7 @@ pub fn lancamentos(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) ->
             txt("Saída"),
             txt(data_br(c.venc)),
             txt(c.desc.clone()),
-            txt(nome_cat(d, c.cat_id.as_ref())),
+            txt(nome_cats(d, c)),
             txt(nome_banco(d, c.banco_id.as_ref())),
             Cel::Num(c.valor),
             txt(status_conta(c, hoje, d.cfg.alerta).rotulo()),
