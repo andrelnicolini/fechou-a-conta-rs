@@ -21,6 +21,8 @@ export struct LinhaProd {
 // id: "id da conta:posição do item"
 export struct CompraProd { id: string, data: string, loja: string, qtd: string, un: string, valor: string, garantia: string }
 
+export struct PrecoLoja { loja: string, valor: string, em: string }
+
 export global Gs {
     in property <[Resumo]> cards;
     in-out property <string> busca;
@@ -42,6 +44,9 @@ export global Gs {
     in property <[string]> p-juntar;
     in-out property <int> p-junto;
     in-out property <[CompraProd]> p-compras;
+    // o último preço em cada loja, do mais barato ao mais caro; vazio com uma loja só
+    in property <[PrecoLoja]> p-precos;
+    in property <string> p-mudou;
     callback abrir(string);
     callback salvar();
     callback excluir-item(string);
@@ -81,6 +86,17 @@ component PainelProd inherits Rectangle {
                 }
                 Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Gs.aberto = ""; } }
             }
+            if Gs.p-precos.length > 0: VerticalLayout {
+                spacing: 4px;
+                Text { text: "Onde é mais barato"; color: Tema.texto; font-weight: 700; }
+                for p[i] in Gs.p-precos: HorizontalLayout {
+                    spacing: 8px;
+                    TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: p.loja; color: Tema.texto; font-weight: i == 0 ? 700 : 400; wrap: word-wrap; vertical-alignment: center; }
+                    Text { text: p.em; color: Tema.apagado; vertical-alignment: center; }
+                    Dinheiro { valor: p.valor; font-weight: 700; color: i == 0 ? Tema.positivo : Tema.texto; vertical-alignment: center; }
+                }
+            }
+            if Gs.p-mudou != "" && !Tema.discreto: TextoIcone { txt: Gs.p-mudou; color: Tema.apagado; wrap: word-wrap; }
             Campo { rotulo: "Nome do produto"; LineEdit { text <=> Gs.p-nome; } }
             Campo { rotulo: "Juntar com outro produto"; ComboBox { model: Gs.p-juntar; current-index <=> Gs.p-junto; } }
             Dica { txt: "Ao juntar, as compras passam a usar o nome do produto escolhido e viram uma linha só."; }
@@ -180,7 +196,7 @@ export component TelaGastos inherits Rectangle {
                         }
                     }
                     Dica {
-                        txt: "Soma os produtos de todas as notas e cupons enviados. Clique num produto para corrigir o nome, juntar com outro igual ou editar cada compra.";
+                        txt: "Soma os produtos de todas as notas e cupons enviados. Clique num produto para ver onde é mais barato, corrigir o nome, juntar com outro igual ou editar cada compra.";
                     }
                     VerticalLayout {
                         spacing: 0;

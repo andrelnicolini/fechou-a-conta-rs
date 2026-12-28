@@ -287,7 +287,7 @@ fn da_conta(d: &Dados, b: Option<&Banco>, m: AnoMes, hoje: NaiveDate) -> Vec<Lin
         minhas.filter(|p| b.map_or_else(|| !d.bancos.iter().any(|b| do_banco(p, b)), |b| do_banco(p, b))).map(|p| {
             LinhaDaConta {
                 tela: "pix".into(),
-                texto: format!("⚡ {}", p.chave).into(),
+                texto: format!("⚡ {}", super::pix::na_tela(p)).into(),
                 detalhe: p.tipo.as_deref().unwrap_or("").into(),
                 valor: SharedString::new(),
             }

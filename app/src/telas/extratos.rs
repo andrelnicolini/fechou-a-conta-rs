@@ -371,7 +371,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     ui.global::<Et>().on_transferir(move || {
         let Some(ui) = fraca.upgrade() else { return };
         let e = est.borrow();
-        super::transferir::abrir(&ui, banco_escolhido(&e.dados).map(|b| &b.id), &e);
+        super::transferir::abrir(&ui, banco_escolhido(&e.dados).map(|b| &b.id), None, &e);
     });
     let et = ui.global::<Et>();
     let (fraca, est) = (ui.as_weak(), estado.clone());

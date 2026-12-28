@@ -61,7 +61,6 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     fechamento::ligar(ui, estado);
     relatorio::ligar(ui, estado);
     anual::ligar(ui, estado);
-    projecao::ligar(ui, estado);
     comparar::ligar(ui, estado);
     cadastros::ligar(ui, estado);
     notas::ligar(ui, estado);
@@ -93,7 +92,6 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
             }
         }
         "bancos" => bancos::mostrar(ui, e),
-        "pix" => pix::mostrar(ui, e),
         "aplic" => aplic::mostrar(ui, e),
         "cartoes" => cartoes::mostrar(ui, e),
         "lojas" => lojas::mostrar(ui, e),
@@ -106,7 +104,6 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "compras" => compras::mostrar(ui, e),
         "planejar" => planejar::mostrar(ui, e),
         "sobre" => sobre::mostrar(ui, e),
-        "projecao" => projecao::mostrar(ui, e),
         "comparar" => comparar::mostrar(ui, e),
         "anual" => anual::mostrar(ui, e),
         "fechamento" => fechamento::mostrar(ui, e),

@@ -385,7 +385,6 @@ fn deixar(ui: &Principal) {
 
 /// "Sair": grava, e se não der, pergunta.
 fn sair(ui: &Principal) {
-    crate::telas::cadastros::terminar(ui);
     let Err(e) = guardar(ui) else { return deixar(ui) };
     let fraca = ui.as_weak();
     let txt = format!("⚠️ {}\n\nSair mesmo assim? O que não foi salvo se perde.", e.0);
@@ -406,7 +405,6 @@ pub fn ao_fechar_janela(ui: &Principal) -> slint::CloseRequestResponse {
     }
     // `recolher` esconde a janela quando tudo estiver gravado
     servicos::depois_do_campo(ui, |ui| {
-        crate::telas::cadastros::terminar(ui);
         let pergunta = match guardar(ui) {
             Err(e) => Some(format!("⚠️ {}\n\nFechar mesmo assim? O que não foi salvo se perde.", e.0)),
             Ok(()) if !ui.global::<crate::Form>().get_aberto().is_empty() => {
@@ -704,7 +702,6 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
 }
 
 fn bloquear(ui: &Principal) {
-    crate::telas::cadastros::terminar(ui);
     let e = estado();
     let e = e.borrow();
     if !e.sessao.as_ref().is_some_and(Sessao::tem_pin) {

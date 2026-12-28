@@ -6,6 +6,7 @@ import { Cartoes, Resumo, Dinheiro, Segmento, ValorLinha } from "../comum.slint"
 import { Painel, Acao, Dica, Chip } from "contas.slint";
 import { LinhaRl, Tabela, Secao } from "relatorio.slint";
 import { Marca } from "painel.slint";
+import { ProximosMeses } from "projecao.slint";
 
 // data vazia: quadradinho fora do mês
 export struct DiaCal { data: string, n: string, entra: string, comissao: string, sai: string, saldo: string, neg: bool, hoje: bool, passou: bool, sel: bool }
@@ -289,6 +290,7 @@ component Previsao inherits VerticalLayout {
             col-valor: 5;
         }
     }
+    ProximosMeses { }
 }
 
 component Patrimonio inherits VerticalLayout {

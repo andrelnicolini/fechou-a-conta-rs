@@ -135,7 +135,7 @@ fn so_digitos(v: &str) -> String {
 }
 
 /// `encaixa` com a máscara de telefone do original (11 dígitos = celular).
-fn mascara_tel(v: &str) -> String {
+pub fn mascara_tel(v: &str) -> String {
     let mut d = so_digitos(v);
     // número colado com o código do Brasil na frente
     if (12..=13).contains(&d.len()) && d.starts_with("55") {

@@ -5,11 +5,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use chrono::NaiveDate;
-use fc_core::data::data_br;
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises::{
-    cada_100, entradas_por_fonte, gastos_por_loja, indicadores, maiores_do_mes, mes_de, proximos, resumo_mes,
+    cada_100, entradas_por_fonte, gastos_por_loja, indicadores, maiores_do_mes, mes_de, resumo_mes,
     saidas_por_categoria, to_fixed0,
 };
 use fc_core::regras::conciliacao::saldo_real;
@@ -124,14 +123,5 @@ fn painel_igual_ao_original() {
             _ => format!("🔴 Apertado (acima de {}%)", ind.limite2),
         };
         tem("bi", &bi, &faixa);
-
-        // próximos: as linhas que couberam na tela + "+ N — VER TODAS" com o resto
-        let prox = bloco("proximos");
-        let lista = proximos(&d);
-        let mostradas = prox.lines().filter(|l| l.as_bytes().get(2) == Some(&b'/')).count();
-        for p in &lista[..mostradas] {
-            tem("proximos", &prox, &format!("{} {} {}", data_br(p.data), p.texto, p.valor));
-        }
-        tem("proximos", &prox, &format!("+ {} — VER TODAS", lista.len() - mostradas));
     }
 }

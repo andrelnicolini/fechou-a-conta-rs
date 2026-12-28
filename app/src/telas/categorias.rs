@@ -6,6 +6,7 @@ use fc_core::entidades::{Categoria, Conta, Dados, Extras};
 use fc_core::id::Id;
 use fc_core::regras::analises::gasto_cat;
 use fc_core::regras::categorizacao::{eh_aporte, sem_acento, sugerir_cat};
+use serde_json::{Map, Value};
 use slint::ComponentHandle;
 
 use super::comum::gravar;
@@ -71,6 +72,46 @@ fn cat_aporte(d: &mut Dados) -> Id {
         c.icone = Some("📈".into());
     }
     id
+}
+
+/// Põe a categoria dentro do grupo `pai` (nenhum = sozinha).
+///
+/// # Errors
+/// Dentro dela mesma, ou quando ela já é um grupo.
+pub fn mudar_grupo(d: &mut Dados, id: &Id, pai: Option<Id>) -> Result<bool, String> {
+    if pai.as_ref() == Some(id) {
+        return Err("Uma categoria não pode ficar dentro dela mesma.".into());
+    }
+    if pai.is_some() && d.cats.iter().any(|f| f.pai_id.as_ref() == Some(id)) {
+        return Err("Esta categoria já tem outras dentro dela.".into());
+    }
+    let c = d.cats.iter_mut().find(|c| c.id == *id).ok_or("Esta categoria não existe mais.")?;
+    let mudou = c.pai_id != pai;
+    c.pai_id = pai;
+    Ok(mudou)
+}
+
+/// O banco que a conta nova desta categoria já traz (`cfg.bancoCat`).
+pub fn banco_padrao(d: &Dados, cat: &Id) -> Option<Id> {
+    let b = d.cfg.extras.get("bancoCat").and_then(|m| m.get(cat.as_str())).and_then(Value::as_str);
+    b.map(|b| Id(b.to_owned())).filter(|b| d.bancos.iter().any(|x| x.id == *b))
+}
+
+/// Muda o `banco_padrao`; nenhum = a categoria volta a usar o banco padrão do app.
+pub fn mudar_banco(d: &mut Dados, cat: &Id, banco: Option<&Id>) -> bool {
+    if banco_padrao(d, cat).as_ref() == banco {
+        return false;
+    }
+    let v = d.cfg.extras.entry("bancoCat".to_owned()).or_insert_with(|| Value::Object(Map::new()));
+    if !v.is_object() {
+        *v = Value::Object(Map::new());
+    }
+    let m = v.as_object_mut().expect("acabou de virar objeto");
+    match banco {
+        Some(b) => m.insert(cat.0.clone(), b.0.clone().into()),
+        None => m.remove(&cat.0),
+    };
+    true
 }
 
 /// `excluirCat` depois do "sim": as contas da categoria ficam sem categoria.

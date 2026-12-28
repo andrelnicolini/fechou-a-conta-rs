@@ -330,20 +330,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
             teclar(ui, "\tA\tB\tC\tD\tE\tF\tG\tH\tI\tJ\tK\tL\tM\tN\tO\tP\tQ");
         }
-        "icones" => {
-            use slint::Model;
-            let cd = ui.global::<crate::Cd>();
-            if let Some(l) = cd.get_linhas().row_data(1) {
-                cd.set_icone_aberto(l.id);
-            }
-        }
-        "cor" => {
-            use slint::Model;
-            let cd = ui.global::<crate::Cd>();
-            if let Some(l) = cd.get_linhas().row_data(0) {
-                cd.set_cor_aberta(l.id);
-            }
-        }
+        "editar-cad" => ui.global::<crate::Cd>().invoke_editar(),
         "variados" => {
             com_bancos(ui);
             if tela == "bancos" && std::env::var_os("FC_SALVAR").is_some() {
@@ -368,8 +355,10 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
         }
         // as parcelas de uma conta agrupada
-        "aberta" => {
+        "agrupadas" => {
             use slint::Model;
+            ui.global::<Ct>().set_agrupar(true);
+            ui.global::<Ct>().invoke_mudar_vista();
             let blocos = ui.global::<Ct>().get_blocos();
             if let Some(b) = blocos.row_data(0) {
                 blocos.set_row_data(0, crate::BlocoConta { aberto: true, ..b });
@@ -390,7 +379,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         "dividir" => ui.global::<Ct>().invoke_editar("nv-div".into()),
         "produto" => {
             com_novidades(ui);
-            ui.global::<crate::Gs>().invoke_abrir("televisao 50 polegadas".into());
+            ui.global::<crate::Gs>().invoke_abrir("leite integral 1 l".into());
         }
         "dolar" => {
             ui.global::<crate::Form>().set_aberto("comissoes".into());
@@ -520,15 +509,20 @@ pub fn ligar(ui: &Principal) -> bool {
         ("contas", "con", "mouse"),
         ("receb", "cad", "teclado"),
         ("receb", "cad", "tab"),
-        ("categorias", "", "icones"),
-        ("bancos", "cad", "cor"),
+        ("categorias", "", "editar-cad"),
+        ("bancos", "cad", "editar-cad"),
+        ("aplic", "cad", "editar-cad"),
+        ("cartoes", "cad", "editar-cad"),
+        ("aplic", "cad", "novo"),
+        ("compras", "assinaturas-cad", "novo"),
+        ("compras", "assinaturas-cad", "editar-cad"),
         ("cartoes", "con", "variados"),
         ("bancos", "con", "variados"),
         ("bancos", "cad", "variados"),
         ("contas", "con", "variados"),
         ("comissoes", "con", "lista"),
-        ("lojas", "con", "lojas"),
-        ("contas", "agrupadas", "aberta"),
+        ("lojas", "cad", "lojas"),
+        ("contas", "proximas", "agrupadas"),
         ("aplic", "con", "dobro"),
         ("aplic", "con", "dobro-aviso"),
         ("config", "avisos", "mouse"),
@@ -553,7 +547,6 @@ pub fn ligar(ui: &Principal) -> bool {
         ("compras", "assinaturas", "lancar-conta"),
         ("compras", "assinaturas", "lancar-cartao"),
         ("compras", "etiquetas", "novo"),
-        ("compras", "precos", "novo"),
         ("compras", "garantias", "novo"),
         ("compras", "etiquetas", "dividir"),
         ("gastos", "", "produto"),

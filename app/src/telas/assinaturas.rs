@@ -30,12 +30,18 @@ const CADA: [(u32, &str); 6] = [
     (24, "A cada 2 anos"),
 ];
 
-fn cada(meses: u32) -> SharedString {
+pub(super) fn cada(meses: u32) -> SharedString {
     CADA.iter().find(|c| c.0 == meses).map_or_else(|| format!("A cada {meses} meses").into(), |c| c.1.into())
 }
 
 /// Onde é cobrada: (conta, cartão); a primeira opção é nenhum dos dois.
 type Onde = (Option<Id>, Option<Id>);
+
+/// O nome de onde a assinatura é cobrada.
+pub(super) fn onde(d: &Dados, a: &Cadastrada) -> String {
+    let cartao = d.cartoes.iter().find(|c| Some(&c.id) == a.cartao_id.as_ref());
+    cartao.map_or_else(|| nome_banco(d, a.banco_id.as_ref()), |c| format!("💳{}", c.nome))
+}
 
 fn ondes(d: &Dados) -> Vec<(Onde, String)> {
     let contas = bancos_para(d, None).into_iter().map(|(id, nome)| ((Some(id), None), nome));
@@ -101,10 +107,9 @@ pub fn mostrar(cx: &Cx, e: &AppEstado) {
         .into_iter()
         .map(|(a, quando)| {
             let (cat, cat_cor) = rotulo_cat(d, a.cat_id.as_ref());
-            let cartao = d.cartoes.iter().find(|c| Some(&c.id) == a.cartao_id.as_ref());
             let falta = dias(e.hoje, quando);
             LinhaAss {
-                onde: cartao.map_or_else(|| nome_banco(d, a.banco_id.as_ref()), |c| format!("💳{}", c.nome)).into(),
+                onde: onde(d, &a).into(),
                 cada: cada(a.meses),
                 quando: data_br(quando).into(),
                 sit: if falta < 0 { 2 } else { i32::from(falta <= i64::from(d.cfg.alerta)) * 3 },
@@ -168,6 +173,12 @@ fn abrir(ui: &Principal, d: &Dados, a: &Cadastrada, quando: NaiveDate) {
     ui.global::<crate::Form>().set_aberto("assinatura".into());
 }
 
+pub(super) fn editar(ui: &Principal, e: &AppEstado, id: &Id) {
+    if let Some((a, quando)) = proximas(&e.dados).into_iter().find(|x| x.0.id == id.0) {
+        abrir(ui, &e.dados, &a, quando);
+    }
+}
+
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
     let cx = ui.global::<Cx>();
     let d = &e.dados;
@@ -218,11 +229,7 @@ fn lancar(ui: &Principal, e: &mut AppEstado, id: Id) {
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let cx = ui.global::<Cx>();
     cx.on_salvar_assinatura(com(ui, estado, ao_salvar));
-    cx.on_editar_assinatura(com_id(ui, estado, |ui, e, id| {
-        if let Some((a, quando)) = proximas(&e.dados).into_iter().find(|x| x.0.id == id.0) {
-            abrir(ui, &e.dados, &a, quando);
-        }
-    }));
+    cx.on_editar_assinatura(com_id(ui, estado, |ui, e, id| editar(ui, e, &id)));
     cx.on_lancar_assinatura(com_id(ui, estado, lancar));
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cx.on_cadastrar_descoberta(move |i| {

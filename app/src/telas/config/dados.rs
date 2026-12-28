@@ -398,7 +398,11 @@ fn meus_dados(ui: &Principal, est: &Estado) {
         let extra = |c: &fc_core::entidades::Cartao, k| txt(c.extras.get(k).and_then(Value::as_str).unwrap_or(""));
         let cartoes = d.cartoes.iter().map(|c| vec![txt(&c.nome), extra(c, "apelido"), extra(c, "final4")]).collect();
         v.push(secao("Cartões", &["Cartão", "Apelido", "Final"], 0, cartoes));
-        let pix = d.pix.iter().map(|p| vec![opc(&p.nome), opc(&p.tipo), txt(&p.chave), opc(&p.banco)]).collect();
+        let pix = d
+            .pix
+            .iter()
+            .map(|p| vec![opc(&p.nome), opc(&p.tipo), txt(&crate::telas::pix::na_tela(p)), opc(&p.banco)])
+            .collect();
         v.push(secao("Chaves PIX", &["Nome", "Tipo", "Chave", "Banco"], 2, pix));
         let resto = resumo(&e).into_iter().map(|(a, b)| vec![txt(a), Cel::Txt(b)]).collect();
         v.push(secao("O que mais está guardado", &["O quê", "Quanto"], 0, resto));

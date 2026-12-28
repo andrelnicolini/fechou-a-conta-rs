@@ -1,6 +1,6 @@
 // Os formulários de cadastrar e editar, cada um numa janela no meio da tela. Quem abre é `Form.aberto`; quem fecha
 // ao salvar é `servicos::fechar_form`. Enter vai para o próximo campo e, no último, salva.
-import { LineEdit, ComboBox } from "std-widgets.slint";
+import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "icone.slint";
 import { Tema } from "tema.slint";
 import { Botao, Campo, CampoTexto, CampoValor, CampoData, TextoData, Dinheiro, Form, Janela, Mascara, Segmento, EscolhaBanco } from "comum.slint";
@@ -13,7 +13,8 @@ import { Ap } from "telas/aplic.slint";
 import { Tf } from "telas/transferir.slint";
 import { Px } from "telas/pix.slint";
 import { Lj } from "telas/lojas.slint";
-import { Cd } from "telas/cadastros.slint";
+import { Cd, ColCad, CelCad } from "telas/cadastros.slint";
+import { Amostras, GradeIcones } from "aparencia.slint";
 import { Sd } from "telas/saldos.slint";
 import { EmDolar } from "telas/dolar.slint";
 import { Pl } from "telas/planejar.slint";
@@ -371,6 +372,49 @@ component FormNome inherits Janela {
     Rodape { ok => { Cd.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
+// um campo da janela de editar; o que se digita vai para `Cd.ed[n]`. Enter salva.
+component CampoCadastro inherits Campo {
+    in property <int> n;
+    in property <ColCad> k;
+    in property <CelCad> c;
+    rotulo: root.k.titulo;
+    erro-se: root.k.titulo + ":";
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
+    if root.k.tipo == 1: CampoTexto { primeiro: root.n == 0; text: root.c.texto; edited(t) => { Cd.ed[root.n].texto = t; } accepted => { Cd.salvar(); } }
+    if root.k.tipo == 2: data := CampoData { text: root.c.texto; mudou => { Cd.ed[root.n].texto = data.text; } accepted => { Cd.salvar(); } }
+    if root.k.tipo == 3: TextoData { mes: true; text: root.c.texto; mudou => { Cd.ed[root.n].texto = self.text; } accepted => { Cd.salvar(); } }
+    if root.k.tipo == 4: EscolhaBanco { model: root.k.opcoes; current-index: root.c.indice; selected => { Cd.ed[root.n].indice = self.current-index; } }
+    if root.k.tipo == 6: CampoValor { text: root.c.texto; mudou => { Cd.ed[root.n].texto = self.text; } accepted => { Cd.salvar(); } }
+}
+
+component FormCadastro inherits Janela {
+    titulo: "✏️ Editar " + Cd.aberto.nome;
+    largura: 760px;
+    cancelar => { Form.cancelar(); }
+    for par in Cd.pares: HorizontalLayout {
+        spacing: 12px;
+        for i in par: CampoCadastro { n: i; k: Cd.colunas[i]; c: Cd.ed[i]; }
+        if par.length == 1: Rectangle { horizontal-stretch: 1; preferred-width: 0; }
+    }
+    if Cd.n-cor >= 0: Campo {
+        rotulo: "Cor";
+        erro-se: "Cor:";
+        Amostras { lista: Cd.cores; atual: Cd.ed[Cd.n-cor].texto; escolhida(hex) => { Cd.ed[Cd.n-cor].texto = hex; } }
+    }
+    if Cd.n-icone >= 0: Campo {
+        rotulo: "Ícone";
+        // rola por dentro, para o Salvar continuar à vista
+        ScrollView { height: 130px; GradeIcones { lista: Cd.icones; atual: Cd.ed[Cd.n-icone].texto; escolhido(x) => { Cd.ed[Cd.n-icone].texto = x; } } }
+    }
+    if Cd.n-simbolo >= 0: Campo {
+        rotulo: "Símbolo";
+        GradeIcones { lista: Cd.simbolos; atual: Cd.ed[Cd.n-simbolo].texto != "" ? Cd.ed[Cd.n-simbolo].texto : Cd.ed[Cd.n-simbolo].inicial; escolhido(x) => { Cd.ed[Cd.n-simbolo].texto = x; } }
+    }
+    Rodape { salvar: "Salvar"; ok => { Cd.salvar(); } cancelar => { root.cancelar(); } }
+}
+
 // abre sozinha do dia 1º ao dia 5 (saldos::perguntar)
 component FormSaldos inherits Janela {
     titulo: "📒 Saldos do fim de " + Sd.fins-mes;
@@ -482,6 +526,7 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "pix": FormPix { }
     if Form.aberto == "lojas": FormLoja { }
     if Form.aberto == "nome": FormNome { }
+    if Form.aberto == "cadastro": FormCadastro { }
     if Form.aberto == "saldos": FormSaldos { }
     if Form.aberto == "transferir": FormTransferir { }
     if Form.aberto == "bem": FormBem { }

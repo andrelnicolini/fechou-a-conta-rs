@@ -1,5 +1,5 @@
-// Tela "Dashboard" (renderPainel2, notebook): um só desenho, sem opções. Avisos, quanto tenho e com quanto fecho o mês,
-// próximos vencimentos e gráficos.
+// Tela "Dashboard" (renderPainel2, notebook): um só desenho, sem opções. Avisos, quanto tenho e com quanto fecho o mês
+// e os gráficos.
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
@@ -11,12 +11,11 @@ export struct AvisoPn { icone: string, texto: string, botao: string, acao: strin
 // pos: fração (0 = topo ou esquerda, 1 = base ou direita)
 export struct Marca { pos: float, texto: string }
 export struct Ponto { x: float, y: float }
-// cmd: pedaço do anel na caixa 100 × 100; sobra usa a cor de destaque
-export struct Fatia { nome: string, valor: string, cmd: string, sobra: bool, cor: color }
+// valor: de cada R$ 100; total: o do mês; cmd: pedaço do anel na caixa 100 × 100; sobra usa a cor de destaque
+export struct Fatia { nome: string, valor: string, total: string, cmd: string, sobra: bool, cor: color }
 export struct Barra { rot: string, valor: string, det: string, tem-cor: bool, cor: color, frac: float }
 // e e s: altura das barras em fração do teto do eixo
 export struct Coluna { rot: string, e: float, s: float, atual: bool, tip: string }
-export struct Prox { data: string, texto: string, valor: string, neg: bool, sit: string, tom: int }
 // tom: 2 estourou, 1 acima de 80%, 0 normal
 export struct Orc { nome: string, txt: string, frac: float, tom: int }
 export global Pn {
@@ -36,13 +35,8 @@ export global Pn {
     in property <bool> rosca-vazia;
     in property <string> rosca-aviso;
     in property <[Fatia]> fatias;
-    in property <[Prox]> proximos;
-    in property <int> prox-mais;
-    in property <string> prox-pagar;
-    in property <string> prox-receber;
     in property <[Coluna]> meses;
     in property <[Marca]> meses-eixo;
-    in property <[Barra]> categorias;
     in property <[Barra]> fontes;
     in property <[Orc]> orcs;
     // ⚡ favoritos (Configurações › Lançamentos)
@@ -187,51 +181,17 @@ component GraficoFluxo inherits Quadro {
     }
 }
 
-component BlocoProximos inherits Quadro {
-    titulo: "Próximos vencimentos (30 dias)";
-    if Pn.proximos.length == 0: Vazio { txt: "Nada pendente nos próximos 30 dias. 🎉"; }
-    if Pn.proximos.length > 0: VerticalLayout {
-        for p in Pn.proximos: HorizontalLayout {
-            spacing: 10px;
-            padding-top: Tema.linha / 2;
-            padding-bottom: Tema.linha / 2;
-            TextoIcone { width: Tema.tamanho * 6; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                min-width: 80px;
-                alignment: center;
-                NomeBanco { txt: p.texto; }
-            }
-            Dinheiro { valor: p.valor; font-weight: 700; color: p.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
-            TextoIcone { width: Tema.tamanho * 8.5; txt: p.sit; color: p.tom < 0 ? Tema.negativo : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
-        }
-        Rectangle { height: 6px; }
-        Rectangle { height: 1px; background: Tema.borda; }
-        HorizontalLayout {
-            padding-top: 6px;
-            spacing: 6px;
-            Text { text: "Total a pagar"; color: Tema.apagado; vertical-alignment: center; }
-            Dinheiro { valor: Pn.prox-pagar; font-weight: 700; color: Tema.negativo; vertical-alignment: center; }
-            Rectangle { horizontal-stretch: 1; }
-            Text { text: "A receber"; color: Tema.apagado; vertical-alignment: center; }
-            Dinheiro { valor: Pn.prox-receber; font-weight: 700; color: Tema.positivo; vertical-alignment: center; }
-        }
-    }
-    if Pn.prox-mais > 0: HorizontalLayout {
-        alignment: start;
-        Acao { texto: "+ " + Pn.prox-mais + " depois disso — ver todas"; clicked => { Pn.ir("contas", "proximas"); } }
-    }
-}
-
 // anel e legenda da rosca: no Dashboard e no Relatório do mês
 export component Rosca inherits VerticalLayout {
+    // numa tela estreita, o espaço vai para os nomes e os valores
+    property <length> lado: Tema.largura-tela < 1200px ? 130px : 170px;
     spacing: 12px;
     if Pn.rosca-vazia: Vazio { txt: "Sem entradas nem contas neste mês."; }
     if !Pn.rosca-vazia: HorizontalLayout {
-        spacing: 18px;
+        spacing: root.lado < 170px ? 12px : 18px;
         Rectangle {
-            width: 170px;
-            height: 170px;
+            width: root.lado;
+            height: root.lado;
             for f in Pn.fatias: Path {
                 width: parent.width;
                 height: parent.height;
@@ -253,7 +213,8 @@ export component Rosca inherits VerticalLayout {
                 spacing: 8px;
                 Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: f.sobra ? Tema.destaque : f.cor; }
                 TextoIcone { horizontal-stretch: 1; min-width: 60px; txt: f.nome; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-                TextoIcone { txt: f.valor; font-weight: 700; color: Tema.texto; vertical-alignment: center; }
+                Dinheiro { valor: f.total; color: Tema.apagado; vertical-alignment: center; }
+                TextoIcone { min-width: Tema.tamanho * 3; txt: f.valor; font-weight: 700; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
             }
         }
     }
@@ -405,20 +366,15 @@ export component TelaPainel inherits Rectangle {
             Cartoes { itens: Pn.cards; }
             HorizontalLayout {
                 spacing: 14px;
-                GraficoFluxo { horizontal-stretch: 3; min-width: 320px; }
-                BlocoProximos { horizontal-stretch: 2; min-width: 330px; }
+                GraficoFluxo { horizontal-stretch: 1; min-width: 290px; preferred-width: 0; }
+                BlocoRosca { horizontal-stretch: 1; min-width: 470px; preferred-width: 0; }
             }
             HorizontalLayout {
                 spacing: 14px;
-                BlocoRosca { horizontal-stretch: 2; min-width: 330px; }
-                GraficoMeses { horizontal-stretch: 3; min-width: 320px; }
-            }
-            HorizontalLayout {
-                spacing: 14px;
-                Quadro { titulo: "Saídas do mês por categoria"; horizontal-stretch: 1; min-width: 200px; Barras { itens: Pn.categorias; vazio: "Nenhuma conta neste mês."; } }
+                GraficoMeses { horizontal-stretch: 1; min-width: 320px; }
                 Quadro { titulo: "Entradas do mês por fonte"; horizontal-stretch: 1; min-width: 200px; Barras { itens: Pn.fontes; vazio: "Nenhuma entrada neste mês."; } }
-                if Pn.orcs.length > 0: BlocoOrcamento { horizontal-stretch: 1; min-width: 200px; }
             }
+            if Pn.orcs.length > 0: BlocoOrcamento { }
         }
     }
 }

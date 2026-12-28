@@ -1,12 +1,12 @@
-//! Tela "Chaves PIX" (`renderPix`): cadastro só para controle, as minhas chaves e as de terceiros.
+//! Chaves PIX (Cadastros › PIX): só para controle, as minhas chaves e as de terceiros.
 
 use fc_core::entidades::{ChavePix, Dados, Extras};
 use fc_core::id::Id;
 use slint::{ComponentHandle, SharedString};
 
-use super::comum::{com, gravar, modelo};
+use super::comum::{com, gravar};
 use crate::estado::{AppEstado, Estado};
-use crate::{LinhaPix, Principal, Px, servicos};
+use crate::{Principal, Px, servicos};
 
 pub const TIPOS: [&str; 5] = ["Aleatória", "CNPJ", "CPF", "E-mail", "Telefone"];
 
@@ -42,6 +42,16 @@ pub fn normalizar(tipo: &str, chave: &str) -> Option<String> {
                 && partes.iter().zip(tamanhos).all(|(p, n)| p.len() == n && p.chars().all(|c| c.is_ascii_hexdigit()));
             ok.then(|| t.to_lowercase())
         }
+    }
+}
+
+/// A chave como aparece no app: o telefone com DDD e traço, sem o +55, que só fica guardado (é o formato oficial do PIX).
+#[must_use]
+pub fn na_tela(p: &ChavePix) -> String {
+    let telefone = p.tipo.as_deref() == Some("Telefone") || p.chave.starts_with("+55");
+    match normalizar("Telefone", &p.chave) {
+        Some(n) if telefone => super::config::mascara_tel(&n),
+        _ => p.chave.clone(),
     }
 }
 
@@ -81,8 +91,10 @@ pub fn adicionar(
 /// # Errors
 /// Não é uma chave de nenhum tipo.
 pub fn mudar_chave(p: &mut ChavePix, chave: &str) -> Result<bool, String> {
-    // 11 dígitos servem para CPF e para celular: a pontuação de CPF (ou CNPJ) digitada decide
-    let doc = if chave.contains('/') {
+    // 11 dígitos servem para CPF e para celular: a pontuação digitada decide
+    let doc = if chave.contains('(') {
+        Some("Telefone")
+    } else if chave.contains('/') {
         Some("CNPJ")
     } else if chave.contains('.') && !chave.contains('@') {
         Some("CPF")
@@ -111,28 +123,6 @@ pub fn mudar_tipo(p: &mut ChavePix, tipo: &str) -> Result<bool, String> {
         .ok_or_else(|| format!("Esta chave não é do tipo {tipo}. Mude a chave: o tipo acompanha."))?;
     p.tipo = Some(tipo.to_owned());
     Ok(true)
-}
-
-pub fn mostrar(ui: &Principal, e: &AppEstado) {
-    let px = ui.global::<Px>();
-    let linhas = |minha: bool| {
-        modelo(
-            e.dados
-                .pix
-                .iter()
-                .filter(|p| (p.dono.as_deref() == Some("minha")) == minha)
-                .map(|p| LinhaPix {
-                    id: p.id.as_str().into(),
-                    nome: p.nome.as_deref().unwrap_or("").into(),
-                    tipo: p.tipo.as_deref().unwrap_or("").into(),
-                    chave: p.chave.as_str().into(),
-                    banco: p.banco.as_deref().unwrap_or("").into(),
-                })
-                .collect(),
-        )
-    };
-    px.set_minhas(linhas(true));
-    px.set_terceiros(linhas(false));
 }
 
 fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
@@ -198,6 +188,21 @@ mod tests {
         let uuid = "123E4567-E89B-12D3-A456-426614174000";
         assert_eq!(normalizar("Aleatória", uuid).as_deref(), Some("123e4567-e89b-12d3-a456-426614174000"));
         assert_eq!(normalizar("Aleatória", "abc"), None);
+    }
+
+    #[test]
+    fn telefone_aparece_sem_o_55() {
+        let mut d = Dados::default();
+        adicionar(&mut d, "Eu", "Telefone", "+55 51 98765-4321", "", true, Id("a".into())).unwrap();
+        let p = &mut d.pix[0];
+        assert_eq!((p.chave.as_str(), na_tela(p).as_str()), ("+5551987654321", "(51) 98765-4321"));
+        let aparece = na_tela(p);
+        assert_eq!(mudar_chave(p, &aparece), Ok(false), "salvar o que está na tela não muda a chave");
+        mudar_chave(p, "123.456.789-09").unwrap();
+        assert_eq!(na_tela(p), "12345678909");
+        // DDD 55 (Santa Maria) não é o código do Brasil
+        mudar_chave(p, "(55) 3222-1234").unwrap();
+        assert_eq!((p.tipo.as_deref(), na_tela(p).as_str()), (Some("Telefone"), "(55) 3222-1234"));
     }
 
     #[test]

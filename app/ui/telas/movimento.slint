@@ -13,7 +13,7 @@ component Situacao inherits VerticalLayout {
     in property <string> texto: Sit.conta(root.sit);
     in property <string> prazo;
     in property <bool> urgente;
-    property <bool> ao-lado: Tema.largura-tela >= 1260px && Ct.painel-id == "" && Rb.painel-id == "";
+    in property <bool> ao-lado: Tema.largura-tela >= 1260px && Ct.painel-id == "" && Rb.painel-id == "";
     alignment: center;
     HorizontalLayout {
         alignment: start;
@@ -165,6 +165,8 @@ component Bloco inherits Rectangle {
 }
 
 component Proximas inherits VerticalLayout {
+    // o prazo ao lado da etiqueta só quando cabe
+    property <bool> ao-lado: Tema.largura-tela >= 1260px && Ct.painel-id == "" && Rb.painel-id == "";
     in property <length> largo-cat;
     // com o painel ao lado aberto, os botões ficam só nele
     in property <bool> acoes;
@@ -172,13 +174,13 @@ component Proximas inherits VerticalLayout {
     Fila {
         padding-bottom: 6px;
         Rectangle { width: 20px; }
-        Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 4; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
         Text { width: root.largo-cat; text: "Categoria"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
         // o ícone e o nome de banco mais comprido (SANTANDER) cabem sem partir a palavra
-        Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+        Text { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 0.1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 0.2; min-width: Tema.tamanho * (root.ao-lado ? 17 : 10); preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 0.1; min-width: Tema.tamanho * 7.5; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
     }
     for l in Ct.proximas: Rectangle {
         if l.titulo == "": Moldura { sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
@@ -210,17 +212,17 @@ component Proximas inherits VerticalLayout {
                     }
                 }
                 VerticalLayout {
-                    horizontal-stretch: 2.1; min-width: 0; preferred-width: 0;
+                    horizontal-stretch: 4; min-width: 0; preferred-width: 0;
                     alignment: center;
                     // sem preferred-width: 0 no próprio texto, que tira o ícone da primeira linha
                     TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
                 }
                 VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
-                NomeBanco { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; }
-                TextoIcone { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
-                Situacao { horizontal-stretch: 2; min-width: 0; preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente; }
+                NomeBanco { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; }
+                TextoIcone { horizontal-stretch: 0.1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
+                Situacao { ao-lado: root.ao-lado; horizontal-stretch: 0.2; min-width: Tema.tamanho * (root.ao-lado ? 17 : 10); preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente; }
                 VerticalLayout {
-                    horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0;
+                    horizontal-stretch: 0.1; min-width: Tema.tamanho * 7.5; preferred-width: 0;
                     alignment: center;
                     valor-l := Dinheiro { valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : l.sit == 1 ? Tema.texto : Tema.negativo; }
                 }
@@ -328,11 +330,20 @@ export component TelaMovimento inherits Rectangle {
                         CampoBusca { }
                         Filtros { }
                     }
-                    if Ct.vista != 1: Segmento {
-                        // nas agrupadas só aparece o que falta pagar
-                        opcoes: Ct.vista == 0 ? ["Tudo", "Entradas", "A pagar", "Pagas"] : ["Todas", "A vencer", "Em atraso"];
-                        atual: Ct.f-status;
-                        escolher(i) => { Ct.f-status = i; Ct.filtrar(); }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+                        if Ct.vista != 0: Segmento {
+                            opcoes: ["Por data", "Agrupadas"];
+                            atual: Ct.agrupar ? 1 : 0;
+                            escolher(i) => { Ct.agrupar = i == 1; Ct.mudar-vista(); }
+                        }
+                        if Ct.vista != 1: Segmento {
+                            // nas agrupadas só aparece o que falta pagar
+                            opcoes: Ct.vista == 0 ? ["Tudo", "Entradas", "A pagar", "Pagas"] : ["Todas", "A vencer", "Em atraso"];
+                            atual: Ct.f-status;
+                            escolher(i) => { Ct.f-status = i; Ct.filtrar(); }
+                        }
                     }
                     if Ct.vista == 0: Dica { txt: "A busca procura em todos os meses. Clique numa linha para ver tudo dela ou corrigir a data e o banco do que já foi pago ou recebido."; }
                     if Ct.vista == 2: Dica { txt: "Contas em aberto, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as que faltam pagar."; }

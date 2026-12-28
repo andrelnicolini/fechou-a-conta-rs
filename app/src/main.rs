@@ -116,7 +116,6 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ui.on_ir_para(move |tela, vis| {
         let Some(ui) = fraca.upgrade() else { return };
-        telas::cadastros::terminar(&ui);
         if telas::config::eu::pendente(&ui, &est.borrow().dados) {
             if (tela.as_str(), vis.as_str()) != ("config", "eu") {
                 telas::config::eu::perguntar(&ui, &est, move |ui| ui.invoke_ir_para(tela, vis));

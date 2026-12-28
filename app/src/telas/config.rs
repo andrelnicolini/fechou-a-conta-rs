@@ -9,6 +9,7 @@ mod comportamento;
 pub mod dados;
 pub mod eu;
 mod eu_listas;
+pub use eu_listas::mascara_tel;
 pub mod lancar;
 pub mod listas;
 mod perfil;
@@ -37,7 +38,12 @@ const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
     ("app", "Claro ou escuro, versão, novidades, tour e abrir com o Windows.", &["app"], &[]),
     ("avisos", "O que o app avisa, quando e em que horário.", &["avisos"], &["avisos"]),
     ("dados", "Cópias de segurança, sincronização com o tablet e o que está guardado.", &["dados"], &["sync"]),
-    ("bancos", "Bancos, subcategorias e lembretes de entradas.", &["bancos"], &["categorias"]),
+    (
+        "bancos",
+        "A ordem das contas e a categoria que o app aprendeu para cada descrição.",
+        &["bancos"],
+        &["categorias"],
+    ),
     ("lancar", "O que já vem preenchido ao lançar, metas e cálculos.", &["lancar"], &["calculos"]),
     ("listas", "Ordem e colunas das listas, confirmações, sons e teclas de atalho.", &["listas"], &["comportamento"]),
     ("relatorios", "O que vai no PDF e como sai a planilha.", &["relatorios"], &[]),
@@ -49,7 +55,7 @@ const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
 const FIM_DO_QUANDO: &str = "alerta";
 
 /// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
-const QUADROS: [(&str, &str, &str); 26] = [
+const QUADROS: [(&str, &str, &str); 23] = [
     ("eu", "Foto ou avatar", "imagem emoji"),
     ("eu", "Dados pessoais", "nome cpf cnpj nascimento endereço telefone e-mail contato"),
     ("perfil", "Perfis", "trocar usuário novo perfil"),
@@ -59,13 +65,10 @@ const QUADROS: [(&str, &str, &str); 26] = [
     ("seguranca", "Recuperar o acesso", "esqueci pergunta secreta windows hello"),
     ("seguranca", "Seus dados", "privacidade lgpd internet baixar pdf apagar pessoais"),
     ("seguranca", "Histórico de acessos", "entradas senha errada pin errado"),
-    ("lancar", "Banco padrão por categoria", ""),
     ("lancar", "Lançamento rápido", "favoritos dashboard"),
     ("listas", "Colunas visíveis", "esconder mostrar"),
-    ("bancos", "Bancos", "conta saldo encerrado"),
-    ("categorias", "Subcategorias", ""),
+    ("bancos", "Bancos", "conta ordem"),
     ("categorias", "Regras aprendidas", "categoria automática"),
-    ("categorias", "Entradas fixas", "lembrete fontes salário"),
     ("relatorios", "O que vai no relatório em PDF", "imprimir"),
     ("relatorios", "Exportar para Excel", "planilha"),
     ("comportamento", "Atalhos de teclado", "teclas"),

@@ -1,4 +1,4 @@
-// Tela "Conciliação bancária" (renderExtrato): importa o extrato (OFX, CSV ou print da tela), compara o saldo do banco com o do app
+// Tela "Conciliação bancária" (renderExtrato): com o extrato importado em Meus Bancos › Extratos, compara o saldo do banco com o do app
 // e liga cada lançamento do extrato a uma conta paga ou entrada recebida.
 import { ComboBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
@@ -42,7 +42,7 @@ export global Ex {
     in property <string> largo;
     in property <string> vazio;
     in property <string> fora;
-    callback importar();
+    callback ver-extrato();
     callback filtrar();
     callback auto();
     callback apagar-pendentes();
@@ -216,7 +216,7 @@ export component TelaExtrato inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: end;
-                            Botao { texto: "📥 Importar arquivo ou print do extrato…"; clicked => { Ex.importar(); } }
+                            Botao { texto: "📑 Ver o extrato e importar"; clicked => { Ex.ver-extrato(); } }
                         }
                     }
                 }

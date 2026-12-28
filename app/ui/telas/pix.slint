@@ -1,98 +1,11 @@
-// Tela "Chaves PIX" (renderPix): nova chave, as minhas e as de terceiros, com copiar e excluir.
-import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
-import { TextoIcone } from "../icone.slint";
-import { Tema } from "../tema.slint";
-import { Gd } from "protegido.slint";
-import { Botao, Campo, Moldura, Fila, NomeBanco } from "../comum.slint";
-import { Painel, Acao, Linha, Dica } from "contas.slint";
-
-export struct LinhaPix { id: string, nome: string, tipo: string, chave: string, banco: string }
-
+// O formulário de chave PIX (Cadastros › PIX); a lista fica em cadastros.slint.
 export global Px {
     in-out property <string> nome;
     in-out property <int> tipo: 2;
     in-out property <string> chave;
     in-out property <string> banco;
     in-out property <int> dono: 1;
-    in property <[LinhaPix]> minhas;
-    in property <[LinhaPix]> terceiros;
     callback adicionar();
     callback excluir(string);
-    // a tela copia (TextInput escondido) e avisa
     out property <[string]> tipos: ["Aleatória", "CNPJ", "CPF", "E-mail", "Telefone"];
-}
-
-component Cab inherits TextoIcone {
-    color: Tema.apagado;
-    font-weight: 600;
-    preferred-width: 0;
-    wrap: word-wrap;
-}
-
-component Lista inherits VerticalLayout {
-    in property <string> titulo;
-    in property <string> quem;
-    in property <string> vazio;
-    in property <[LinhaPix]> linhas;
-    callback copiar(string);
-    padding: 20px;
-    spacing: 0;
-    TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
-    Rectangle { height: 12px; }
-    if root.linhas.length == 0: TextoIcone { txt: root.vazio; color: Tema.apagado; wrap: word-wrap; }
-    if root.linhas.length > 0: Fila {
-        padding-bottom: 6px;
-        Cab { horizontal-stretch: 1.5; min-width: 0; txt: root.quem; }
-        Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; txt: "Tipo"; }
-        Cab { horizontal-stretch: 2.4; min-width: 0; txt: "Chave"; }
-        Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 8.2; txt: "Banco"; }
-        Rectangle { width: 150px; }
-    }
-    for p in root.linhas: Rectangle {
-        Moldura { }
-        Fila {
-            padding-top: Tema.linha;
-            padding-bottom: Tema.linha;
-            TextoIcone { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; txt: p.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-            TextoIcone { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: p.tipo; color: Tema.apagado; vertical-alignment: center; }
-            // a chave não tem espaço para quebrar: quebra em qualquer ponto (e-mail e aleatória são compridas)
-            TextoIcone { horizontal-stretch: 2.4; min-width: 0; preferred-width: 0; txt: p.chave; color: Tema.texto; vertical-alignment: center; wrap: char-wrap; }
-            NomeBanco { horizontal-stretch: 1; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: p.banco; color: Tema.apagado; }
-            HorizontalLayout {
-                width: 150px;
-                alignment: end;
-                Acao { texto: "📋 Copiar"; descricao: "Copiar a chave de " + p.nome; clicked => { root.copiar(p.chave); } }
-                Acao { width: 44px; texto: "🗑️"; descricao: "Excluir chave de " + p.nome; clicked => { Px.excluir(p.id); } }
-            }
-        }
-    }
-}
-
-export component TelaPix inherits Rectangle {
-    in property <string> vis;
-    ScrollView {
-        VerticalLayout {
-            padding: 28px;
-            spacing: 16px;
-            alignment: start;
-            Painel {
-                Lista {
-                    titulo: "🙋 Minhas chaves";
-                    quem: "Nome";
-                    vazio: "Nenhuma chave sua cadastrada.";
-                    linhas: Px.minhas;
-                    copiar(t) => { Gd.copiar(t, true); }
-                }
-            }
-            Painel {
-                Lista {
-                    titulo: "👥 Chaves de terceiros";
-                    quem: "Favorecido";
-                    vazio: "Nenhuma chave de terceiros cadastrada.";
-                    linhas: Px.terceiros;
-                    copiar(t) => { Gd.copiar(t, true); }
-                }
-            }
-        }
-    }
 }

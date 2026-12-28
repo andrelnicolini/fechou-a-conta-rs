@@ -1,11 +1,11 @@
-//! Configurações › Bancos: ordem dos bancos e encerrado. A cor e o símbolo mudam em Cadastros › Contas.
+//! Configurações › Bancos: a ordem das contas; o resto muda em Cadastros › Contas.
 
 use fc_core::entidades::Dados;
 use slint::ComponentHandle;
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{gravar, modelo, selo_banco};
-use crate::{CfBancos, LinhaBancoCfg, Principal, servicos};
+use crate::{CfBancos, LinhaBancoCfg, Principal};
 
 /// Troca o banco `i` com o vizinho (`passo` = -1 sobe, 1 desce). `false` se não dá.
 fn mover(d: &mut Dados, i: usize, passo: i32) -> bool {
@@ -33,7 +33,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     selo_fundo: fundo,
                     selo_letra: letra,
                     selo: inicial.into(),
-                    encerrado: b.encerrado == Some(true),
                 }
             })
             .collect(),
@@ -49,15 +48,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         if usize::try_from(i).is_ok_and(|i| mover(&mut e.dados, i, passo)) {
             gravar(&ui, &mut e);
         }
-    });
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    c.on_encerrado(move |i, sim| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        let Some(b) = usize::try_from(i).ok().and_then(|i| e.dados.bancos.get_mut(i)) else { return };
-        b.encerrado = sim.then_some(true);
-        gravar(&ui, &mut e);
-        servicos::avisar(&ui, if sim { "🏦 Banco encerrado: some das listas" } else { "🏦 Banco ativo de novo" });
     });
 }
 

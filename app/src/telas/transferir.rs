@@ -227,11 +227,12 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     }
 }
 
-/// Abre a janela, já com a conta de onde sai.
-pub fn abrir(ui: &Principal, de: Option<&Id>, e: &AppEstado) {
+/// Abre a janela, já com o que se sabe: de onde sai e para onde vai.
+pub fn abrir(ui: &Principal, de: Option<&Id>, para: Option<&Id>, e: &AppEstado) {
     limpar(ui);
     mostrar(ui, e);
     ui.global::<Tf>().set_de(LUGARES.with_borrow(|l| indice(l, &de.cloned())).max(0));
+    ui.global::<Tf>().set_para(LUGARES.with_borrow(|l| indice(l, &para.cloned())).max(0));
     ui.global::<Form>().set_aberto("transferir".into());
 }
 
@@ -244,7 +245,7 @@ pub fn abrir_no_lugar(ui: &Principal, e: &AppEstado, id: &Id) {
         (_, Some(r)) => (&r.banco_id, r.valor, r.recebido_em().unwrap_or(r.data)),
         _ => return,
     };
-    abrir(ui, None, e);
+    abrir(ui, None, None, e);
     let tf = ui.global::<Tf>();
     let i = LUGARES.with_borrow(|l| indice(l, banco)).max(0);
     if conta.is_some() {

@@ -168,6 +168,7 @@ fn alcance(opcao: i32) -> i64 {
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss, reason = "frações para a tela")]
 pub fn mostrar_previsao(ui: &Principal, e: &AppEstado) {
+    crate::telas::projecao::mostrar(ui, e);
     let (d, hoje) = (&e.dados, e.hoje);
     let pl = ui.global::<Pl>();
     let l = dias(d, hoje, add_dias(hoje, alcance(pl.get_alcance())), hoje);

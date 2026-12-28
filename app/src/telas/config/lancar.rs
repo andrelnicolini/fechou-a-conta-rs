@@ -1,17 +1,17 @@
-//! Configurações › Lançamentos: o banco padrão por categoria (`cfg.bancoCat`, usado na conta nova) e os
+//! Configurações › Lançamentos: os
 //! ⚡ favoritos do Dashboard (`cfg.favLanc`: `{desc, valor (reais ou null), catId, bancoId}`, como no original).
 
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados};
 use fc_core::id::Id;
 use fc_core::regras::analises as an;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use slint::{ComponentHandle, SharedString};
 
 use crate::estado::{AppEstado, Estado};
-use crate::telas::comum::{gravar, indice, modelo, nome_banco, opcoes};
+use crate::telas::comum::{gravar, modelo, nome_banco, opcoes};
 use crate::telas::contas::cats_em_ordem;
-use crate::{CfLancar, LinhaBancoCat, LinhaFavLanc, Principal, servicos};
+use crate::{CfLancar, LinhaFavLanc, Principal, servicos};
 
 /// Um ⚡ favorito: com valor lança paga hoje com 1 clique; sem valor abre a conta nova preenchida.
 #[derive(Debug, PartialEq)]
@@ -58,19 +58,6 @@ pub fn conta_do_fav(f: &Fav, novo: Id, hoje: chrono::NaiveDate) -> Option<Conta>
     Some(c)
 }
 
-/// `bancoCat`: vazio tira a escolha (a categoria volta a usar o banco padrão).
-fn banco_da_cat(d: &mut Dados, cat: &Id, banco: Option<&Id>) {
-    let v = d.cfg.extras.entry("bancoCat".to_owned()).or_insert_with(|| Value::Object(Map::new()));
-    if !v.is_object() {
-        *v = Value::Object(Map::new());
-    }
-    let m = v.as_object_mut().expect("acabou de virar objeto");
-    match banco {
-        Some(b) => m.insert(cat.0.clone(), b.0.clone().into()),
-        None => m.remove(&cat.0),
-    };
-}
-
 fn bancos(d: &Dados) -> Vec<(Id, String)> {
     an::bancos_ativos(d).map(|b| (b.id.clone(), b.nome.clone())).collect()
 }
@@ -83,17 +70,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let c = ui.global::<CfLancar>();
     let (cats, bs) = (cats_em_ordem(d), bancos(d));
-    let ids_b: Vec<Option<Id>> = std::iter::once(None).chain(bs.iter().map(|(i, _)| Some(i.clone()))).collect();
-    let escolhido = |cat: &Id| {
-        let b = d.cfg.extras.get("bancoCat").and_then(|m| m.get(cat.as_str())).and_then(Value::as_str);
-        indice(&ids_b, &b.map(|b| Id(b.to_owned()))).max(0)
-    };
     c.set_cats(nomes("— sem categoria —", &cats));
     c.set_bancos(nomes("— nenhum —", &bs));
-    c.set_bancos_cat(nomes("— o banco padrão —", &bs));
-    c.set_por_cat(modelo(
-        cats.iter().map(|(id, nome)| LinhaBancoCat { cat: nome.as_str().into(), banco: escolhido(id) }).collect(),
-    ));
     c.set_favs(modelo(
         favoritos(d)
             .iter()
@@ -149,15 +127,6 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             }
         }
     };
-    c.on_banco_cat(com(|ui, e, i, b| {
-        let cats = cats_em_ordem(&e.dados);
-        let Some((cat, _)) = usize::try_from(i).ok().and_then(|i| cats.get(i)) else { return };
-        let bs = bancos(&e.dados);
-        let banco = usize::try_from(b - 1).ok().and_then(|b| bs.get(b)).map(|(id, _)| id);
-        banco_da_cat(&mut e.dados, cat, banco);
-        gravar(ui, e);
-        servicos::avisar(ui, "✅ Salvo");
-    }));
     let f = com(|ui, e, _, _| adicionar(ui, e));
     c.on_adicionar(move || f(0, 0));
     let f = com(|ui, e, i, _| {
@@ -211,9 +180,5 @@ mod tests {
         d.bancos.push(novo_banco("b3", false));
         assert_eq!(de_onde_sai(&d, &c), None, "o padrão foi encerrado: pergunta");
         assert!(conta_do_fav(&f[1], Id("y".into()), hoje).is_none());
-        banco_da_cat(&mut d, &Id("c1".into()), Some(&Id("b2".into())));
-        assert_eq!(d.cfg.extras["bancoCat"]["c1"], "b2");
-        banco_da_cat(&mut d, &Id("c1".into()), None);
-        assert!(d.cfg.extras["bancoCat"].get("c1").is_none());
     }
 }

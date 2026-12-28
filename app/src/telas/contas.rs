@@ -775,6 +775,16 @@ pub(super) fn cats_em_ordem(d: &Dados) -> Vec<(Id, String)> {
     .collect()
 }
 
+/// Deixa a lista de Meu Movimento filtrada, para quem vai para ela de outra tela.
+pub(super) fn filtrar(ui: &Principal, busca: &str, cat: Escolha) {
+    LISTAS.with(|l| l.borrow_mut().cats_filtro = vec![Escolha::Todos, cat]);
+    let ct = ui.global::<Ct>();
+    ct.set_busca(busca.into());
+    ct.set_f_cat(1);
+    ct.set_f_banco(0);
+    ct.set_f_status(0);
+}
+
 fn filtros(ui: &Principal) -> Filtros {
     let ct = ui.global::<Ct>();
     let mes = ct.get_vista() == 0;
@@ -925,7 +935,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         limpar_lote(ui, e);
     }
     // as abas não têm os mesmos filtros: cada uma abre em "Tudo"
-    let v = vista(&e.vis);
+    let v = vista(&e.vis, ct.get_agrupar());
     if ct.get_vista() != v {
         ct.set_vista(v);
         ct.set_f_status(0);
@@ -942,11 +952,11 @@ fn limite(d: &Dados) -> usize {
     }
 }
 
-/// A aba: 0 o mês (entradas e saídas), 1 as próximas contas, 2 as agrupadas.
-fn vista(vis: &str) -> i32 {
+/// O que a lista mostra: 0 o mês (entradas e saídas), 1 as próximas contas por data, 2 as próximas agrupadas.
+fn vista(vis: &str, agrupar: bool) -> i32 {
     match vis {
+        "proximas" if agrupar => 2,
         "proximas" => 1,
-        "agrupadas" => 2,
         _ => 0,
     }
 }
@@ -1606,6 +1616,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         LISTAS.with(|l| l.borrow_mut().lim = 0);
         mostrar_lista(ui, e);
     }));
+    ct.on_mudar_vista(com(|ui, e| mostrar(ui, e)));
     ct.on_mostrar_mais(com(|ui, e| {
         LISTAS.with(|l| {
             let mut l = l.borrow_mut();

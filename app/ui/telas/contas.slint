@@ -67,8 +67,10 @@ export global Ct {
     callback mostrar-mais();
     // no formulário: 0 = uma conta, 1 = lote
     in-out property <int> modo;
-    // 0 = o mês (entradas e saídas), 1 = próximas contas, 2 = contas agrupadas
+    // 0 = o mês (entradas e saídas), 1 = próximas contas por data, 2 = próximas contas agrupadas
     in property <int> vista;
+    in-out property <bool> agrupar;
+    callback mudar-vista();
     in property <[LinhaProxima]> proximas;
     // a categoria mais comprida da lista: a largura de todas as etiquetas
     in property <string> largo-cat;

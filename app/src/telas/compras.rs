@@ -1,73 +1,17 @@
-//! As abas "Etiquetas" (Meu Movimento; a das assinaturas está em `assinaturas.rs`), "Preços" e "Garantias" (Minhas Notas Fiscais).
+//! As abas "Etiquetas" (Meu Movimento; a das assinaturas está em `assinaturas.rs`) e "Garantias" (Minhas Notas Fiscais).
 
 use fc_core::data::{data_br, dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::id::Id;
 use fc_core::regras::analises::no_mes;
-use fc_core::regras::categorizacao::sem_acento;
 use fc_core::regras::compras::{garantias, por_etiqueta};
-use slint::{ComponentHandle, SharedString};
+use slint::ComponentHandle;
 
-use super::comum::{com, confirmar_exclusao, gravar, modelo};
-use super::gastos::{Produto, dividir, nome_prod, produtos};
+use super::comum::{confirmar_exclusao, gravar, modelo};
+use super::gastos::nome_prod;
 use crate::estado::{AppEstado, Estado};
-use crate::{Cx, LinhaEtq, LinhaGar, LinhaRl, Principal, Resumo, servicos};
-
-/// O preço por unidade de um produto numa loja, na compra mais recente.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Preco {
-    pub loja: String,
-    pub valor: Centavos,
-    pub em: chrono::NaiveDate,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Comparado {
-    pub nome: String,
-    /// Uma por loja, da mais barata para a mais cara.
-    pub precos: Vec<Preco>,
-    /// O preço da compra de antes, se mudou: (antes, agora, dia).
-    pub mudou: Option<(Centavos, Centavos, chrono::NaiveDate)>,
-}
-
-fn comparado(p: &Produto) -> Option<Comparado> {
-    // as compras vêm da mais recente para a mais antiga
-    let mut precos: Vec<Preco> = Vec::new();
-    for c in &p.compras {
-        let loja = nome_prod(&c.loja);
-        if !precos.iter().any(|x| x.loja == loja) {
-            precos.push(Preco { loja, valor: dividir(c.valor, c.qtd), em: c.data });
-        }
-    }
-    precos.sort_by_key(|x| x.valor);
-    let [agora, antes, ..] = p.compras.as_slice() else { return None };
-    let (antes, novo) = (dividir(antes.valor, antes.qtd), dividir(agora.valor, agora.qtd));
-    let mudou = (antes != novo && antes.0 > 0).then_some((antes, novo, agora.data));
-    Some(Comparado { nome: nome_prod(&p.desc), precos, mudou })
-}
-
-/// Os produtos comprados mais de uma vez: primeiro os de maior diferença entre as lojas.
-#[must_use]
-pub fn precos(d: &Dados, busca: &str) -> Vec<Comparado> {
-    let busca = sem_acento(busca.trim());
-    let todos = produtos(d, |_| true);
-    let mut l: Vec<Comparado> = todos.iter().filter(|p| p.k.contains(&busca)).filter_map(comparado).collect();
-    l.sort_by_cached_key(|c| (-economia(c), sem_acento(&c.nome)));
-    l
-}
-
-/// Quantos % a loja mais barata custa a menos que a mais cara.
-fn economia(c: &Comparado) -> i64 {
-    match (c.precos.first(), c.precos.last()) {
-        (Some(a), Some(z)) if z.valor.0 > 0 => (z.valor.0 - a.valor.0) * 100 / z.valor.0,
-        _ => 0,
-    }
-}
-
-fn linha(c: Vec<String>) -> LinhaRl {
-    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg: false, total: false, tom: 0 }
-}
+use crate::{Cx, LinhaEtq, LinhaGar, Principal, Resumo, servicos};
 
 pub(super) fn card(rot: &str, valor: String, det: String, dinheiro: bool) -> Resumo {
     Resumo { rotulo: rot.into(), valor: valor.into(), detalhe: det.into(), dinheiro, tom: 0 }
@@ -91,47 +35,6 @@ fn mostrar_etiquetas(cx: &Cx, e: &AppEstado) {
                 n: format!("{} lançamento(s)", t.1).into(),
                 mes: m.2.to_string().into(),
                 total: t.2.to_string().into(),
-            })
-            .collect(),
-    ));
-}
-
-fn mostrar_precos(cx: &Cx, e: &AppEstado) {
-    let l = precos(&e.dados, &cx.get_busca());
-    // em quantos produtos cada loja é a mais barata, entre os que há em mais de uma
-    let mut lojas: Vec<(&str, usize)> = Vec::new();
-    for c in l.iter().filter(|c| c.precos.len() > 1 && economia(c) > 0) {
-        match lojas.iter_mut().find(|x| x.0 == c.precos[0].loja) {
-            Some(x) => x.1 += 1,
-            None => lojas.push((&c.precos[0].loja, 1)),
-        }
-    }
-    let subiram = l.iter().filter(|c| c.mudou.is_some_and(|m| m.1 > m.0)).count();
-    let mut cards = vec![
-        card("🛒 Produtos comprados mais de uma vez", l.len().to_string(), String::new(), false),
-        card("📈 Subiram de preço", subiram.to_string(), "na última compra".into(), false),
-    ];
-    if let Some((loja, n)) = lojas.iter().max_by_key(|x| x.1) {
-        cards.push(card("🏆 A que mais ganha", (*loja).to_owned(), format!("mais barata em {n} produto(s)"), false));
-    }
-    cx.set_cards(modelo(cards));
-    cx.set_precos(modelo(
-        l.iter()
-            .map(|c| {
-                let um = |p: &Preco| format!("{} · {} · {}", p.valor, p.loja, data_br(p.em));
-                let (a, z) = (&c.precos[0], &c.precos[c.precos.len() - 1]);
-                let duas = c.precos.len() > 1;
-                let mudou = c.mudou.map_or_else(
-                    || "—".into(),
-                    |(antes, agora, em)| format!("{} em {}", variacao(antes, agora), data_br(em)),
-                );
-                linha(vec![
-                    c.nome.clone(),
-                    um(a),
-                    if duas { um(z) } else { "só nesta loja".into() },
-                    if duas { format!("{}%", economia(c)) } else { "—".into() },
-                    mudou,
-                ])
             })
             .collect(),
     ));
@@ -165,9 +68,8 @@ fn mostrar_garantias(cx: &Cx, e: &AppEstado) {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let cx = ui.global::<Cx>();
     match e.vis.as_str() {
-        "assinaturas" => super::assinaturas::mostrar(&cx, e),
+        "assinaturas" | "assinaturas-cad" => super::assinaturas::mostrar(&cx, e),
         "etiquetas" => mostrar_etiquetas(&cx, e),
-        "precos" => mostrar_precos(&cx, e),
         "garantias" => mostrar_garantias(&cx, e),
         _ => {}
     }
@@ -185,7 +87,6 @@ fn tirar_garantia(d: &mut Dados, id: &str) -> bool {
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let cx = ui.global::<Cx>();
-    cx.on_filtrar(com(ui, estado, |ui, e| mostrar(ui, e)));
     let (fraca, est) = (ui.as_weak(), estado.clone());
     cx.on_tirar_garantia(move |id| {
         let Some(ui) = fraca.upgrade() else { return };
@@ -206,21 +107,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mais_barato_por_loja_e_quanto_subiu() {
-        let nota = |id: &str, loja: &str, venc: &str, itens: serde_json::Value| serde_json::json!({ "id": id, "desc": loja, "valor": 1, "venc": venc, "nota": { "loja": loja, "itens": itens } });
+    fn tira_a_garantia_uma_vez() {
         let mut d: Dados = serde_json::from_value(serde_json::json!({ "contas": [
-            nota("1", "Mercado A", "2026-10-01", serde_json::json!([{ "desc": "Arroz", "qtd": 2, "valor": 4_000 }, { "desc": "Sal", "valor": 300 }])),
-            nota("2", "Mercado B", "2026-11-01", serde_json::json!([{ "desc": "ARROZ", "valor": 2_500 }])),
-            nota("3", "Mercado A", "2026-12-01", serde_json::json!([{ "desc": "Arroz", "valor": 2_200, "garantia": "2027-01-01" }]))
+            { "id": "3", "desc": "Loja", "valor": 1, "venc": "2026-12-01", "nota": { "itens": [{ "desc": "Fone", "valor": 2_200, "garantia": "2027-01-01" }] } }
         ]}))
         .unwrap();
-        let l = precos(&d, "");
-        assert_eq!(l.len(), 1, "o sal só foi comprado uma vez");
-        let v: Vec<_> = l[0].precos.iter().map(|p| (p.loja.as_str(), p.valor.0)).collect();
-        assert_eq!(v, [("Mercado A", 2_200), ("Mercado B", 2_500)], "vale o último preço de cada loja");
-        assert_eq!((economia(&l[0]), l[0].mudou.map(|m| (m.0.0, m.1.0))), (12, Some((2_500, 2_200))));
         assert_eq!(variacao(Centavos(2_500), Centavos(2_200)), "▼ 12%");
-        assert_eq!(precos(&d, "feijao"), []);
         assert!(tirar_garantia(&mut d, "3:0") && !tirar_garantia(&mut d, "3:0") && !tirar_garantia(&mut d, "3:9"));
     }
 }

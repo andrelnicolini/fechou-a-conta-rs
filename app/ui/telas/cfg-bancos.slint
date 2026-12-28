@@ -1,16 +1,15 @@
-// Configurações › Bancos: ordem e "encerrado" dos bancos.
+// Configurações › Bancos: a ordem das contas.
 // A lógica fica em src/telas/config/bancos.rs.
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Marcar, Selo } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
-export struct LinhaBancoCfg { id: string, nome: string, selo-fundo: color, selo-letra: color, selo: string, encerrado: bool }
+export struct LinhaBancoCfg { id: string, nome: string, selo-fundo: color, selo-letra: color, selo: string }
 
 export global CfBancos {
     in property <[LinhaBancoCfg]> bancos;
     callback mover(int, int);
-    callback encerrado(int, bool);
 }
 
 component Linha inherits Rectangle {
@@ -20,7 +19,7 @@ component Linha inherits Rectangle {
 
 export component OrdemBancos inherits Bloco {
     titulo: "🏦 Bancos";
-    Dica { txt: "Use as setas para a ordem em que aparecem nas listas. Um banco encerrado some das listas de escolha e dos avisos, mas o histórico continua. A cor e o símbolo se mudam em Cadastros › Contas."; }
+    Dica { txt: "Use as setas para a ordem em que as contas aparecem. A cor, o símbolo e “Encerrada” mudam em Cadastros › Contas."; }
     if CfBancos.bancos.length == 0: Text { text: "Nenhum banco cadastrado."; color: Tema.apagado; }
     VerticalLayout {
         for b[i] in CfBancos.bancos: VerticalLayout {
@@ -39,12 +38,6 @@ export component OrdemBancos inherits Bloco {
                     }
                 }
                 TextoIcone { txt: b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-                Marcar {
-                    chave: true;
-                    text: "Encerrado";
-                    checked: b.encerrado;
-                    toggled => { CfBancos.encerrado(i, self.checked); }
-                }
             }
             Linha { }
         }

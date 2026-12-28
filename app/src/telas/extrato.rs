@@ -983,10 +983,10 @@ fn ligar_linhas(ui: &Principal, estado: &Estado) {
 fn ligar_topo(ui: &Principal, estado: &Estado) {
     let ex = ui.global::<Ex>();
     let (fraca, est) = (ui.as_weak(), estado.clone());
-    ex.on_importar(move || {
+    ex.on_ver_extrato(move || {
         let Some(ui) = fraca.upgrade() else { return };
         let banco = banco_da_tela(&ui, &est.borrow().dados);
-        escolher_e_importar(&ui, &est, banco);
+        super::extratos::abrir(&ui, banco.as_ref().map_or("", Id::as_str));
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     ex.on_filtrar(move || {

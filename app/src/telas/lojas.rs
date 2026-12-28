@@ -1,17 +1,14 @@
-//! Tela "Estabelecimentos" (`renderLojas`): as lojas, a categoria que as notas delas recebem e o que já se gastou.
+//! Estabelecimentos (Cadastros): criar, excluir e achar a loja de uma nota.
 
-use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados, Extras, Loja};
 use fc_core::id::Id;
-use fc_core::regras::analises::mes_de;
 use fc_core::regras::categorizacao::sem_acento;
 use slint::{ComponentHandle, SharedString};
 
-use super::bancos::fmt_doc;
-use super::comum::{com, gravar, indice, modelo, opcoes};
+use super::comum::{com, gravar, opcoes};
 use super::contas::cats_em_ordem;
 use crate::estado::{AppEstado, Estado};
-use crate::{LinhaLoja, Lj, Principal, servicos};
+use crate::{Lj, Principal, servicos};
 
 /// `achaLoja`: pelo CNPJ, ou pelo nome quando um dos dois não tem CNPJ.
 #[must_use]
@@ -107,31 +104,9 @@ pub fn cats(d: &Dados) -> Vec<Option<Id>> {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
     let lj = ui.global::<Lj>();
-    let ids = cats(d);
     lj.set_cats(opcoes(
         std::iter::once(SharedString::from("Sem categoria"))
             .chain(cats_em_ordem(d).into_iter().map(|(_, n)| SharedString::from(n)))
-            .collect(),
-    ));
-    let mut lojas: Vec<&Loja> = d.lojas.iter().collect();
-    lojas.sort_by_key(|l| sem_acento(&l.nome));
-    lj.set_linhas(modelo(
-        lojas
-            .into_iter()
-            .map(|l| {
-                let (qtd, total) = contas_da_loja(d, l).fold((0, Centavos(0)), |(n, t), c| (n + 1, t + c.valor));
-                let no_mes: Centavos =
-                    contas_da_loja(d, l).filter(|c| mes_de(&d.cfg, c.venc) == e.mes).map(|c| c.valor).sum();
-                LinhaLoja {
-                    id: l.id.as_str().into(),
-                    nome: l.nome.as_str().into(),
-                    cnpj: l.cnpj.as_deref().filter(|c| !c.is_empty()).map_or_else(|| "—".into(), fmt_doc).into(),
-                    cat: indice(&ids, &l.cat_id),
-                    qtd: qtd.to_string().into(),
-                    total: total.to_string().into(),
-                    no_mes: no_mes.to_string().into(),
-                }
-            })
             .collect(),
     ));
 }
@@ -155,17 +130,6 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
 pub fn ligar(ui: &Principal, estado: &Estado) {
     let lj = ui.global::<Lj>();
     lj.on_adicionar(com(ui, estado, ao_adicionar));
-    let (fraca, est) = (ui.as_weak(), estado.clone());
-    lj.on_mudar_cat(move |id, i| {
-        let Some(ui) = fraca.upgrade() else { return };
-        let mut e = est.borrow_mut();
-        let cat = cats(&e.dados).get(usize::try_from(i).unwrap_or(0)).cloned().flatten();
-        if let Some(l) = e.dados.lojas.iter_mut().find(|l| l.id.as_str() == id.as_str()) {
-            l.cat_id = cat;
-            servicos::avisar(&ui, "🏷️ Categoria do estabelecimento atualizada");
-            gravar(&ui, &mut e);
-        }
-    });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     lj.on_excluir(move |id| {
         let Some(ui) = fraca.upgrade() else { return };

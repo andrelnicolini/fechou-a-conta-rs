@@ -11,10 +11,10 @@ import { CfSeg, UsuarioSenha, Pin, Recuperar } from "cfg-seguranca.slint";
 import { Backup, Guardado, Demonstracao, Perigo, SeusDados, Acessos } from "cfg-dados.slint";
 import { Perfis, LevarConfig } from "cfg-perfil.slint";
 import { Tablet, Historico } from "cfg-sync.slint";
-import { BancoPorCategoria, Favoritos } from "cfg-lancar.slint";
+import { Favoritos } from "cfg-lancar.slint";
 import { Colunas } from "cfg-listas.slint";
 import { OrdemBancos } from "cfg-bancos.slint";
-import { Subcategorias, Regras, EntradasFixas } from "cfg-categorias.slint";
+import { Regras } from "cfg-categorias.slint";
 import { PartesPdf, Excel } from "cfg-relatorios.slint";
 import { Atalhos } from "cfg-atalhos.slint";
 import { ComWindows, Ajuda } from "cfg-ajuda.slint";
@@ -142,7 +142,6 @@ component Esquerda inherits VerticalLayout {
     if Cf.secao == "dados": Demonstracao { }
     if Cf.secao == "dados": Perigo { }
     if Cf.secao == "bancos": OrdemBancos { }
-    if Cf.secao == "bancos": EntradasFixas { }
     if Cf.secao == "lancar": Favoritos { }
     if Cf.secao == "listas": Colunas { }
     if Cf.secao == "relatorios": PartesPdf { }
@@ -159,9 +158,7 @@ component Direita inherits VerticalLayout {
     if Cf.secao == "dados": Tablet { }
     if Cf.secao == "dados": Historico { }
     if Cf.secao == "dados": Guardado { }
-    if Cf.secao == "bancos": Subcategorias { }
     if Cf.secao == "bancos": Regras { }
-    if Cf.secao == "lancar": BancoPorCategoria { }
     if Cf.secao == "listas": Atalhos { }
     if Cf.secao == "relatorios": Excel { }
     if Cf.secao == "seguranca" && CfSeg.com-sessao: Recuperar { }

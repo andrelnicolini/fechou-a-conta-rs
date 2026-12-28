@@ -461,34 +461,6 @@ pub fn cada_100(d: &Dados, m: AnoMes) -> Vec<(String, Centavos, f64)> {
     top.into_iter().map(|(k, v)| (k, v, (v.reais() / base.reais() * 100.0).round())).collect()
 }
 
-/// Item de "Próximos vencimentos": contas em aberto (valor negativo) e entradas a receber, por data.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Proximo {
-    pub data: NaiveDate,
-    pub texto: String,
-    pub valor: Centavos,
-}
-
-#[must_use]
-pub fn proximos(d: &Dados) -> Vec<Proximo> {
-    let mut v: Vec<Proximo> = d
-        .contas
-        .iter()
-        .filter(|c| !c.paga)
-        .map(|c| Proximo { data: c.venc, texto: c.desc.clone(), valor: -c.valor })
-        .chain(d.receb.iter().filter(|r| !r.recebido).map(|r| {
-            let origem = r.origem.clone().unwrap_or_else(|| "undefined".into());
-            let texto = match r.desc.as_deref().filter(|s| !s.is_empty()) {
-                Some(desc) => format!("{origem} · {desc}"),
-                None => origem,
-            };
-            Proximo { data: r.data, texto, valor: r.valor }
-        }))
-        .collect();
-    v.sort_by_key(|p| p.data);
-    v
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

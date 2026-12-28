@@ -11,7 +11,7 @@ use slint::{ComponentHandle, Model, SharedString};
 
 use super::comum::{self, gravar, modelo, opcoes};
 use crate::estado::{AppEstado, Estado};
-use crate::{CompraProd, Gs, LinhaProd, Principal, Resumo, servicos};
+use crate::{CompraProd, Gs, LinhaProd, PrecoLoja, Principal, Resumo, servicos};
 
 /// `nomeProd`: o que vem da nota todo em maiúsculas aparece só com a primeira letra maiúscula.
 #[must_use]
@@ -293,6 +293,19 @@ fn abrir_painel(ui: &Principal, d: &Dados, k: &str) {
         std::iter::once("— não juntar —".into()).chain(outros.iter().map(|x| nome_prod(&x.desc).into())).collect(),
     ));
     gs.set_p_junto(0);
+    let precos = preco_por_loja(p);
+    // numa loja só não há o que comparar
+    gs.set_p_precos(modelo(if precos.len() < 2 {
+        Vec::new()
+    } else {
+        let um = |(loja, v, em): (String, Centavos, NaiveDate)| PrecoLoja {
+            loja: loja.into(),
+            valor: v.to_string().into(),
+            em: comum::dia(em).into(),
+        };
+        precos.into_iter().map(um).collect()
+    }));
+    gs.set_p_mudou(mudanca(p).unwrap_or_default().into());
     gs.set_p_compras(modelo(
         p.compras
             .iter()
@@ -307,6 +320,28 @@ fn abrir_painel(ui: &Principal, d: &Dados, k: &str) {
             })
             .collect(),
     ));
+}
+
+/// O último preço por unidade em cada loja, do mais barato para o mais caro.
+fn preco_por_loja(p: &Produto) -> Vec<(String, Centavos, NaiveDate)> {
+    let mut l: Vec<(String, Centavos, NaiveDate)> = Vec::new();
+    // as compras vêm da mais recente para a mais antiga
+    for c in &p.compras {
+        let loja = nome_prod(&c.loja);
+        if !l.iter().any(|x| x.0 == loja) {
+            l.push((loja, dividir(c.valor, c.qtd), c.data));
+        }
+    }
+    l.sort_by_key(|x| x.1);
+    l
+}
+
+/// Quanto o preço por unidade mudou da compra de antes para a última.
+fn mudanca(p: &Produto) -> Option<String> {
+    let [agora, antes, ..] = p.compras.as_slice() else { return None };
+    let (antes, agora) = (dividir(antes.valor, antes.qtd), dividir(agora.valor, agora.qtd));
+    (antes != agora && antes.0 > 0)
+        .then(|| format!("{} na última compra: de {antes} para {agora}", super::compras::variacao(antes, agora)))
 }
 
 fn ler_ref(r: &str) -> Option<(Id, usize)> {
@@ -535,6 +570,22 @@ mod tests {
             extras: Extras::default(),
         });
         c
+    }
+
+    #[test]
+    fn mais_barato_por_loja_e_quanto_mudou() {
+        let nota = |id: &str, loja: &str, venc: &str, itens: serde_json::Value| serde_json::json!({ "id": id, "desc": loja, "valor": 1, "venc": venc, "nota": { "loja": loja, "itens": itens } });
+        let d: Dados = serde_json::from_value(serde_json::json!({ "contas": [
+            nota("1", "Mercado A", "2026-10-01", serde_json::json!([{ "desc": "Arroz", "qtd": 2, "valor": 4_000 }, { "desc": "Sal", "valor": 300 }])),
+            nota("2", "Mercado B", "2026-11-01", serde_json::json!([{ "desc": "ARROZ", "valor": 2_500 }])),
+            nota("3", "Mercado A", "2026-12-01", serde_json::json!([{ "desc": "Arroz", "valor": 2_200 }]))
+        ]}))
+        .unwrap();
+        let l = produtos(&d, |_| true);
+        let v: Vec<_> = preco_por_loja(&l[0]).into_iter().map(|p| (p.0, p.1.0)).collect();
+        assert_eq!(v, [("Mercado A".into(), 2_200), ("Mercado B".into(), 2_500)], "vale o último preço de cada loja");
+        assert!(mudanca(&l[0]).unwrap().starts_with("▼ 12%"));
+        assert_eq!(mudanca(&l[1]), None, "o sal só foi comprado uma vez");
     }
 
     #[test]

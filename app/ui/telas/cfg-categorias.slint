@@ -1,4 +1,4 @@
-// Configurações › Categorias e entradas: subcategorias, regras aprendidas e entradas fixas (lembrete sem valor).
+// Configurações › Bancos: as regras aprendidas (a categoria de cada descrição).
 // A lógica fica em src/telas/config/categorias.rs.
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
@@ -6,37 +6,22 @@ import { Tema } from "../tema.slint";
 import { Botao, Campo } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
-export struct LinhaSubcat { nome: string, opcoes: [string], pai: int, grupo: bool, contas: int }
 export struct LinhaRegra { chave: string, cat: int, i: int }
-export struct LinhaFonteCfg { nome: string, dia: string, entradas: int }
 
 export global CfCats {
-    in property <[LinhaSubcat]> subcats;
     in property <[string]> cats;
     in property <[string]> cats-nova;
     in property <[LinhaRegra]> regras;
-    in property <[LinhaFonteCfg]> fontes;
     in-out property <string> chave;
     in-out property <int> cat-nova;
-    callback grupo(int, int);
     callback regra-cat(int, int);
     callback regra-tirar(int);
     callback regra-nova();
-    callback dia(int, string);
 }
 
 component Linha inherits Rectangle {
     height: 1px;
     background: Tema.borda;
-}
-
-// larguras só pelo stretch, para as colunas ficarem iguais em todas as linhas
-component Titulo inherits TextoIcone {
-    min-width: 0;
-    preferred-width: 0;
-    color: Tema.apagado;
-    font-weight: 600;
-    vertical-alignment: center;
 }
 
 component Celula inherits TextoIcone {
@@ -45,38 +30,6 @@ component Celula inherits TextoIcone {
     color: Tema.texto;
     vertical-alignment: center;
     wrap: word-wrap;
-}
-
-export component Subcategorias inherits Bloco {
-    titulo: "🗂️ Subcategorias";
-    Dica { txt: "Escolha o grupo de cada categoria. Ex.: Aluguel e Condomínio dentro de Moradia. Para criar categorias, use Cadastros › Categorias."; }
-    HorizontalLayout {
-        spacing: 12px;
-        Titulo { txt: "Categoria"; horizontal-stretch: 2; }
-        Titulo { txt: "Fica dentro de"; horizontal-stretch: 2; }
-        Titulo { txt: "Contas"; horizontal-stretch: 0.6; horizontal-alignment: right; }
-    }
-    VerticalLayout {
-        for s[i] in CfCats.subcats: VerticalLayout {
-            HorizontalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-                spacing: 12px;
-                Celula { txt: s.nome; horizontal-stretch: 2; }
-                if s.grupo: Celula { txt: "Já é um grupo"; color: Tema.apagado; horizontal-stretch: 2; }
-                if !s.grupo: ComboBox {
-                    horizontal-stretch: 2;
-                    min-width: 0;
-                    preferred-width: 0;
-                    model: s.opcoes;
-                    current-index: s.pai;
-                    selected => { CfCats.grupo(i, self.current-index); }
-                }
-                Celula { txt: s.contas; horizontal-stretch: 0.6; horizontal-alignment: right; }
-            }
-            Linha { }
-        }
-    }
 }
 
 export component Regras inherits Bloco {
@@ -114,42 +67,6 @@ export component Regras inherits Bloco {
                     selected => { CfCats.regra-cat(r.i, self.current-index); }
                 }
                 Botao { horizontal-stretch: 0; texto: "🗑️ Apagar"; clicked => { CfCats.regra-tirar(r.i); } }
-            }
-            Linha { }
-        }
-    }
-}
-
-export component EntradasFixas inherits Bloco {
-    titulo: "🔁 Entradas fixas (lembrete sem valor)";
-    Dica { txt: "Para entradas que chegam todo mês com valor diferente (salário, comissão): o app lembra de lançar no dia escolhido, sem inventar o valor. Vazio = sem lembrete."; }
-    HorizontalLayout {
-        spacing: 12px;
-        Titulo { txt: "Fonte"; horizontal-stretch: 2; }
-        Titulo { txt: "Lembrar todo dia"; horizontal-stretch: 1; }
-        Titulo { txt: "Entradas"; horizontal-stretch: 0.6; horizontal-alignment: right; }
-    }
-    VerticalLayout {
-        for f[i] in CfCats.fontes: VerticalLayout {
-            HorizontalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-                spacing: 12px;
-                Celula { txt: f.nome; horizontal-stretch: 2; }
-                LineEdit {
-                    horizontal-stretch: 1;
-                    min-width: 80px;
-                    preferred-width: 0;
-                    text: f.dia;
-                    placeholder-text: "—";
-                    input-type: number;
-                    accessible-label: "Dia do lembrete de " + f.nome;
-                    accepted => { CfCats.dia(i, self.text); }
-                    changed has-focus => {
-                        if !self.has-focus { CfCats.dia(i, self.text); }
-                    }
-                }
-                Celula { txt: f.entradas; horizontal-stretch: 0.6; horizontal-alignment: right; }
             }
             Linha { }
         }

@@ -1,10 +1,10 @@
 //! Tela "Dashboard" (`renderPainel2`, notebook, refeita a partir do saldo): um só desenho, sem opções. Os avisos, quanto
-//! tenho e com quanto fecho o mês, os próximos vencimentos e os gráficos.
+//! tenho e com quanto fecho o mês e os gráficos.
 
 use std::f64::consts::PI;
 
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-use fc_core::data::{AnoMes, MESES, MESES_LONGOS, add_dias, data_br, dias};
+use fc_core::data::{AnoMes, MESES, MESES_LONGOS, add_dias, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises as an;
@@ -18,10 +18,9 @@ use slint::{Color, ComponentHandle, SharedString};
 use super::comum::{self, cor, cor_hex, modelo};
 use super::{pagar, saldos};
 use crate::estado::{AppEstado, Estado};
-use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Ponto, Principal, Prox, Rb, Resumo};
+use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Ponto, Principal, Rb, Resumo};
 
 /// Até quantos dias para a frente vão os "Próximos vencimentos"; o resto vira "+ N — ver todas".
-const DIAS_PROX: i64 = 30;
 const CINZA: u32 = 0x94_a3b8;
 
 fn ligado(d: &Dados, chave: &str) -> bool {
@@ -368,7 +367,7 @@ pub fn fluxo(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Option<Fluxo> {
 
 /// Fatias da rosca "Para onde vai cada R$ 100": anel com raio externo 47 e interno 33 numa caixa 100 × 100.
 #[must_use]
-pub fn fatias(d: &Dados, m: AnoMes) -> Vec<(String, f64, String, Option<Color>)> {
+pub fn fatias(d: &Dados, m: AnoMes) -> Vec<(String, Centavos, f64, String, Option<Color>)> {
     let itens = an::cada_100(d, m);
     let total: f64 = itens.iter().map(|x| x.1.reais()).sum::<f64>().max(0.01);
     let mut acc = 0.0;
@@ -383,7 +382,7 @@ pub fn fatias(d: &Dados, m: AnoMes) -> Vec<(String, f64, String, Option<Color>)>
                 "Outras" => Some(cor(CINZA)),
                 _ => Some(cor_cat_nome(d, &nome)),
             };
-            (nome, x100, cmd, c)
+            (nome, v, x100, cmd, c)
         })
         .collect()
 }
@@ -431,43 +430,6 @@ fn barras(itens: Vec<(String, Centavos, String, Option<Color>)>) -> Vec<Barra> {
         .collect()
 }
 
-/// Atrasados e os próximos 30 dias; quanto há a pagar e a receber neles e quantos ficam para depois.
-fn proximos(d: &Dados, hoje: NaiveDate) -> (Vec<Prox>, [Centavos; 2], usize) {
-    let mut todos = an::proximos(d);
-    let ate = add_dias(hoje, DIAS_PROX);
-    let mais = todos.iter().filter(|p| p.data > ate).count();
-    todos.retain(|p| p.data <= ate);
-    let soma = |sinal: i64| Centavos(todos.iter().map(|p| (p.valor.0 * sinal).max(0)).sum());
-    let alerta = d.cfg.alerta;
-    let linhas = todos
-        .iter()
-        .map(|p| {
-            let (sit, tom) = if p.valor.0 < 0 {
-                let s = if p.data < hoje {
-                    StatusConta::Vencida
-                } else if dias(hoje, p.data) <= i64::from(alerta) {
-                    StatusConta::Vence
-                } else {
-                    StatusConta::Aberta
-                };
-                (format!("{} {}", s.icone(), s.rotulo()), if s == StatusConta::Vencida { -1 } else { 0 })
-            } else {
-                let s = if p.data < hoje { StatusReceb::Atrasado } else { StatusReceb::Previsto };
-                (format!("{} {}", s.icone(), s.rotulo()), 0)
-            };
-            Prox {
-                data: comum::dia(p.data).into(),
-                texto: p.texto.as_str().into(),
-                valor: p.valor.to_string().into(),
-                neg: p.valor.0 < 0,
-                sit: sit.into(),
-                tom,
-            }
-        })
-        .collect();
-    (linhas, [soma(-1), soma(1)], mais)
-}
-
 fn colunas(d: &Dados, m: AnoMes) -> (Vec<Coluna>, Vec<Marca>) {
     let sr: Vec<_> = an::serie_meses(d, m, 6).iter().map(|x| (x.mes, x.entradas, x.saidas)).collect();
     grafico_meses(&sr, m, |x| format!("{}/{:02}", MESES[x.mes as usize - 1], x.ano % 100))
@@ -497,15 +459,8 @@ pub fn grafico_meses(
     (cols, eixo)
 }
 
-/// Os gráficos de barras: saídas por categoria, entradas por fonte e os orçamentos.
-fn detalhes(d: &Dados, m: AnoMes) -> (Vec<Barra>, Vec<Barra>, Vec<Orc>) {
-    let cats = an::saidas_por_categoria(d, m)
-        .into_iter()
-        .map(|g| {
-            let c = cor_cat_nome(d, &g.nome);
-            (g.nome, g.previsto, format!("Pago: {}", g.realizado), Some(c))
-        })
-        .collect();
+/// Os gráficos de barras: entradas por fonte e os orçamentos.
+fn detalhes(d: &Dados, m: AnoMes) -> (Vec<Barra>, Vec<Orc>) {
     let fontes = an::entradas_por_fonte(d, m)
         .into_iter()
         .map(|g| {
@@ -523,7 +478,7 @@ fn detalhes(d: &Dados, m: AnoMes) -> (Vec<Barra>, Vec<Barra>, Vec<Orc>) {
             tom: if o.pct >= 100.0 { 2 } else { i32::from(o.pct >= 80.0) },
         })
         .collect();
-    (barras(cats), barras(fontes), orcs)
+    (barras(fontes), orcs)
 }
 
 /// A rosca "Para onde vai cada R$ 100" (no Dashboard e no Relatório do mês).
@@ -538,9 +493,10 @@ pub fn mostrar_rosca(pn: &Pn, d: &Dados, m: AnoMes) {
     pn.set_fatias(modelo(
         fatias(d, m)
             .into_iter()
-            .map(|(nome, x100, cmd, c)| Fatia {
+            .map(|(nome, v, x100, cmd, c)| Fatia {
                 nome: nome.into(),
                 valor: format!("R$\u{a0}{x100:.0}").into(),
+                total: v.to_string().into(),
                 cmd: cmd.into(),
                 sobra: c.is_none(),
                 cor: c.unwrap_or_default(),
@@ -587,16 +543,10 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         None => pn.set_fluxo_vazio(true),
     }
     mostrar_rosca(&pn, d, m);
-    let (prox, [pagar, receber], mais) = proximos(d, hoje);
-    pn.set_prox_pagar(pagar.to_string().into());
-    pn.set_prox_receber(receber.to_string().into());
-    pn.set_proximos(modelo(prox));
-    pn.set_prox_mais(i32::try_from(mais).unwrap_or(i32::MAX));
     let (cols, eixo) = colunas(d, m);
     pn.set_meses(modelo(cols));
     pn.set_meses_eixo(modelo(eixo));
-    let (cats, fontes, orcs) = detalhes(d, m);
-    pn.set_categorias(modelo(cats));
+    let (fontes, orcs) = detalhes(d, m);
     pn.set_fontes(modelo(fontes));
     pn.set_orcs(modelo(orcs));
 }
@@ -754,8 +704,6 @@ mod tests {
         assert_eq!((f.fim, f.acaba), (Centavos(90_000), None));
         assert!(f.cmd.starts_with("M16.1 "));
         assert_eq!(fluxo(&d, jan, hoje).unwrap().acaba.map(|x| (x.0.day(), x.1)), Some((10, Centavos(110_000))));
-        let (l, soma, mais) = proximos(&d, hoje);
-        assert_eq!((l.len(), soma, mais), (3, [Centavos(235_000), Centavos(0)], 0));
     }
 
     #[test]

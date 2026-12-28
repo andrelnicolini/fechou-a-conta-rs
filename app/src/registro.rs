@@ -17,7 +17,7 @@ const fn t(id: &'static str, titulo: &'static str, icone: &'static str, passo: &
 
 /// As 26 telas: as de `docs/legado/telas.md` (contas a pagar e a receber viraram uma só, "Meu Movimento"), "Aplicações"
 /// (`data-view="aplic cofrinhos"`) "Extratos das contas", "Planejamento", "Imposto de renda" e "Compras" (assinaturas, etiquetas, preços e garantias), que o original não tem.
-pub const TELAS: [Tela; 26] = [
+pub const TELAS: [Tela; 25] = [
     t("painel", "Dashboard", "📊", "13e"),
     t("contas", "Meu Movimento: contas a pagar, salários, vendas e PIX", "🧾", "13a"),
     t("comissoes", "Comissões", "🤝", "13a"),
@@ -31,7 +31,6 @@ pub const TELAS: [Tela; 26] = [
     t("fechamento", "Fechamento do mês", "✅", "13g"),
     t("relatorio", "Relatório do mês", "📑", "13e"),
     t("anual", "Relatório anual", "📆", "13g"),
-    t("projecao", "Projeção dos próximos 3 meses", "📈", "13g"),
     t("comparar", "Comparar meses", "⚖️", "13g"),
     t("entradas", "Fontes de entrada", "💰", "13a"),
     t("categorias", "Categorias e orçamentos", "🏷️", "13a"),
@@ -40,7 +39,7 @@ pub const TELAS: [Tela; 26] = [
     t("gastos", "Gastos por produto", "🛒", "13c"),
     t("lojas", "Estabelecimentos", "🏪", "13c"),
     t("imposto", "Resumo do ano para o imposto de renda", "🏛️", "—"),
-    t("compras", "Assinaturas, etiquetas, preços e garantias", "🛒", "—"),
+    t("compras", "Assinaturas, etiquetas e garantias", "🛒", "—"),
     t("planejar", "Planejamento: calendário, previsão, patrimônio, dívidas e metas", "🧭", "—"),
     t("sobre", "Sobre, ajuda e desenvolvedor", "ℹ️", "13f"),
     t("config", "Configurações", "⚙️", "13f"),
@@ -82,7 +81,6 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
         &[
             i("contas", "con", "🧾", "Entradas e saídas"),
             i("contas", "proximas", "📅", "Próximas contas"),
-            i("contas", "agrupadas", "🗂️", "Contas agrupadas"),
             i("compras", "assinaturas", "🔄", "Assinaturas"),
             i("compras", "etiquetas", "🏷️", "Etiquetas"),
         ],
@@ -95,7 +93,6 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
             i("aplic", "con", "📈", "Aplicações"),
             i("cartoes", "con", "💳", "Cartões"),
             i("extratos", "", "📑", "Extratos"),
-            i("pix", "con", "⚡", "Chaves PIX"),
         ],
     ),
     (
@@ -110,9 +107,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
             i("notas", "cad", "📤", "Enviar documentos"),
             i("gastos", "", "🛒", "Gastos por produto"),
-            i("compras", "precos", "⚖️", "Preços"),
             i("compras", "garantias", "🛡️", "Garantias"),
-            i("lojas", "con", "🏪", "Estabelecimentos"),
         ],
     ),
     (
@@ -140,9 +135,10 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
     (
         CADASTROS,
         "📋",
-        // nomes curtos, em ordem alfabética: as nove abas cabem numa linha só
+        // nomes curtos, em ordem alfabética, para caberem numa linha só
         &[
             i("aplic", "cad", "📈", "Aplicações"),
+            i("compras", "assinaturas-cad", "🔄", "Assinaturas"),
             i("cartoes", "cad", "💳", "Cartões"),
             i("categorias", "", "🏷️", "Categorias"),
             i("bancos", "cad", "🏦", "Contas"),
@@ -172,10 +168,9 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
 ];
 
 /// O que fica dentro da aba Relatórios de Meu Fechamento.
-pub const RELATORIOS: [Item; 5] = [
+pub const RELATORIOS: [Item; 4] = [
     i("relatorio", "", "📑", "Relatório do mês"),
     i("anual", "", "📆", "Relatório anual"),
-    i("projecao", "", "📈", "Próximos 3 meses"),
     i("comparar", "", "⚖️", "Comparar meses"),
     i("imposto", "", "🏛️", "Imposto de renda"),
 ];
@@ -198,11 +193,8 @@ pub fn em_relatorios(tela: &str) -> bool {
 #[must_use]
 pub fn tem_mes(tela: &str, vis: &str) -> bool {
     MENU[grupo(tela, vis)].0 != CADASTROS
-        && !matches!(tela, "projecao" | "comparar" | "imposto" | "pix" | "sobre" | "config")
-        && !matches!(
-            vis,
-            "proximas" | "agrupadas" | "previsao" | "patrimonio" | "dividas" | "assinaturas" | "precos" | "garantias"
-        )
+        && !matches!(tela, "comparar" | "imposto" | "pix" | "sobre" | "config")
+        && !matches!(vis, "proximas" | "previsao" | "patrimonio" | "dividas" | "assinaturas" | "garantias")
 }
 
 /// Item da barra e aba de uma tela: a aba com a mesma tela e vista, senão a primeira com a mesma tela.
@@ -246,7 +238,7 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
         "categorias" => ("➕ Nova categoria", "", "nome"),
         "entradas" => ("➕ Nova fonte", "", "nome"),
         "motivos" => ("➕ Novo motivo", "", "nome"),
-        "compras" if vis == "assinaturas" => ("➕ Nova assinatura", "", "assinatura"),
+        "compras" if vis.starts_with("assinaturas") => ("➕ Nova assinatura", "", "assinatura"),
         "planejar" if vis == "patrimonio" => ("➕ Novo bem", "", "bem"),
         "planejar" if vis == "dividas" => ("➕ Nova dívida", "", "divida"),
         _ => return None,
@@ -263,7 +255,12 @@ pub fn botoes(tela: &str, vis: &str) -> Vec<Botao> {
         }
         _ => None,
     };
-    antes.into_iter().chain(cadastro(tela, vis)).collect()
+    // em Cadastros a aba já diz o quê: "➕ Nova", e as abas cabem numa linha só
+    let curto = |b: Botao| match b.0.match_indices(' ').nth(1) {
+        Some((i, _)) if MENU[grupo(tela, vis)].0 == CADASTROS => (&b.0[..i], b.1, b.2),
+        _ => b,
+    };
+    antes.into_iter().chain(cadastro(tela, vis).map(curto)).collect()
 }
 
 /// Tira acentos e caixa para comparar ("Comissões" acha "comisso").
@@ -403,7 +400,7 @@ mod testes {
         assert_eq!(textos("contas", "con"), ["➕ Entrada", "➕ Saída"]);
         assert_eq!(textos("aplic", "con"), ["🔁 Transferir", "➕ Nova aplicação"]);
         assert_eq!(textos("aplic", "transferir-cad"), ["🔁 Transferir"]);
-        assert_eq!(textos("aplic", "cad"), ["➕ Nova aplicação"], "em Cadastros não se transfere");
+        assert_eq!(textos("aplic", "cad"), ["➕ Nova"], "em Cadastros não se transfere");
         assert_eq!(textos("painel", ""), [""; 0]);
     }
 

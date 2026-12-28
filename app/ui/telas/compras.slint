@@ -1,10 +1,10 @@
-// Abas "Assinaturas" e "Etiquetas" (Meu Movimento), "Preços" e "Garantias" (Minhas Notas Fiscais).
-import { LineEdit, ScrollView } from "std-widgets.slint";
+// Abas "Assinaturas" e "Etiquetas" (Meu Movimento) e "Garantias" (Minhas Notas Fiscais).
+import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit } from "../comum.slint";
 import { Ct, Acao, Dica, Chip } from "contas.slint";
-import { LinhaRl, Tabela, Secao } from "relatorio.slint";
+import { Secao } from "relatorio.slint";
 
 export struct LinhaEtq { nome: string, n: string, mes: string, total: string }
 export struct LinhaGar { id: string, produto: string, loja: string, comprado: string, ate: string, sit: string, urgente: bool }
@@ -37,10 +37,7 @@ export global Cx {
     callback lancar-assinatura(string);
     callback cadastrar-descoberta(int);
     in property <[LinhaEtq]> etiquetas;
-    in property <[LinhaRl]> precos;
     in property <[LinhaGar]> garantias;
-    in-out property <string> busca;
-    callback filtrar();
     callback tirar-garantia(string);
 }
 
@@ -58,6 +55,8 @@ component Cel inherits TextoIcone {
 component Assinaturas inherits VerticalLayout {
     in property <length> largo-cat;
     property <length> botoes: Tema.tamanho * 13;
+    // o total do ano já está no quadro de cima: numa janela estreita, o nome precisa mais do espaço
+    property <bool> larga: Tema.largura-tela >= 1600px;
     spacing: 16px;
     alignment: start;
     Cartoes { itens: Cx.cards; }
@@ -67,13 +66,13 @@ component Assinaturas inherits VerticalLayout {
         if Cx.assinaturas.length > 0: VerticalLayout {
             Fila {
                 padding-bottom: 6px;
-                Cel { parte: 1.6; txt: "Assinatura"; color: Tema.apagado; font-weight: 600; }
+                Cel { parte: 4; min-width: Tema.tamanho * 10; txt: "Assinatura"; color: Tema.apagado; font-weight: 600; }
                 Text { width: root.largo-cat; text: "Categoria"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
-                Cel { parte: 1.4; txt: "Cobrada em"; color: Tema.apagado; font-weight: 600; }
-                Cel { txt: "Quando"; color: Tema.apagado; font-weight: 600; }
+                Cel { parte: 1.4; min-width: Tema.tamanho * 8.2; txt: "Cobrada em"; color: Tema.apagado; font-weight: 600; }
+                Cel { min-width: Tema.tamanho * 6; txt: "Quando"; color: Tema.apagado; font-weight: 600; }
                 Cel { min-width: Tema.tamanho * 6; txt: "Próxima"; color: Tema.apagado; font-weight: 600; }
                 Cel { min-width: Tema.tamanho * 6; num: true; txt: "Valor"; color: Tema.apagado; font-weight: 600; }
-                Cel { min-width: Tema.tamanho * 7; num: true; txt: "Por ano"; color: Tema.apagado; font-weight: 600; }
+                if root.larga: Cel { min-width: Tema.tamanho * 7; num: true; txt: "Por ano"; color: Tema.apagado; font-weight: 600; }
                 Rectangle { width: root.botoes; }
             }
             for a in Cx.assinaturas: Rectangle {
@@ -81,13 +80,13 @@ component Assinaturas inherits VerticalLayout {
                 Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
-                    Cel { parte: 1.6; txt: a.nome; font-weight: 700; }
+                    Cel { parte: 4; min-width: Tema.tamanho * 10; txt: a.nome; font-weight: 700; }
                     VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: a.cat; cor: a.cat-cor; } }
-                    NomeBanco { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; txt: a.onde; color: Tema.apagado; }
-                    Cel { txt: a.cada; color: Tema.apagado; }
+                    NomeBanco { horizontal-stretch: 1.4; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: a.onde; color: Tema.apagado; }
+                    Cel { min-width: Tema.tamanho * 6; txt: a.cada; color: Tema.apagado; }
                     Cel { min-width: Tema.tamanho * 6; txt: a.quando; color: a.sit == 2 ? Tema.negativo : Tema.texto; font-weight: a.sit == 0 ? 400 : 700; }
                     Cel { min-width: Tema.tamanho * 6; num: true; txt: Tema.discreto ? "•••" : a.valor; font-weight: 700; }
-                    Cel { min-width: Tema.tamanho * 7; num: true; txt: Tema.discreto ? "•••" : a.por-ano; color: Tema.apagado; }
+                    if root.larga: Cel { min-width: Tema.tamanho * 7; num: true; txt: Tema.discreto ? "•••" : a.por-ano; color: Tema.apagado; }
                     HorizontalLayout {
                         width: root.botoes;
                         alignment: end;
@@ -155,24 +154,6 @@ component Etiquetas inherits VerticalLayout {
     Dica { txt: "Clique numa etiqueta para ver as contas dela em todos os meses. As compras no cartão com etiqueta entram na soma."; }
 }
 
-component Precos inherits VerticalLayout {
-    spacing: 16px;
-    alignment: start;
-    Cartoes { itens: Cx.cards; }
-    Secao {
-        titulo: "Onde é mais barato";
-        LineEdit { text <=> Cx.busca; placeholder-text: "Buscar produto. Ex.: arroz"; edited => { Cx.filtrar(); } }
-        Tabela {
-            cab: ["Produto", "Mais barato", "Mais caro", "Diferença", "Última mudança"];
-            larg: [1.7, 2.3, 2.3, 0.8, 1.2];
-            num: [false, false, false, true, true];
-            linhas: Cx.precos;
-            vazio: "Nenhum produto comprado mais de uma vez. Envie as notas e cupons: os preços se comparam sozinhos.";
-        }
-    }
-    Dica { txt: "Vale o último preço por unidade em cada estabelecimento. Produtos iguais com nomes diferentes podem ser juntados em Gastos por produto."; }
-}
-
 component Garantias inherits VerticalLayout {
     spacing: 16px;
     alignment: start;
@@ -208,7 +189,6 @@ export component TelaCompras inherits Rectangle {
             alignment: start;
             if root.vis == "assinaturas": Assinaturas { largo-cat: min(max(m-cat.preferred-width, Tema.tamanho * 8), Tema.tamanho * 17); }
             if root.vis == "etiquetas": Etiquetas { ver(t) => { Ct.busca = "#" + t; root.ver-contas(); } }
-            if root.vis == "precos": Precos { }
             if root.vis == "garantias": Garantias { }
         }
     }
