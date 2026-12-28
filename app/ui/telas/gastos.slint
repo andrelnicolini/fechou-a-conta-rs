@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, CampoData } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Fila, CampoData } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaProd {
@@ -185,7 +185,7 @@ export component TelaGastos inherits Rectangle {
                     VerticalLayout {
                         spacing: 0;
                         if Gs.linhas.length == 0: TextoIcone { txt: Gs.vazio; color: Tema.apagado; wrap: word-wrap; }
-                        if Gs.linhas.length > 0: Linha {
+                        if Gs.linhas.length > 0: Fila {
                             padding-bottom: 6px;
                             Cab { horizontal-stretch: 2; min-width: root.w-nome; txt: "Produto"; }
                             Cab { width: Tema.tamanho * 5; txt: "Compras"; horizontal-alignment: right; }
@@ -202,7 +202,7 @@ export component TelaGastos inherits Rectangle {
                             accessible-label: "Editar " + p.nome;
                             toque := TouchArea { mouse-cursor: pointer; clicked => { Gs.abrir(p.k); } }
                             Moldura { sobre: toque.has-hover; escolhida: Gs.aberto == p.k; }
-                            Linha {
+                            Fila {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
                                 TextoIcone { horizontal-stretch: 2; min-width: root.w-nome; preferred-width: 0; txt: p.nome + "  ✏️"; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }

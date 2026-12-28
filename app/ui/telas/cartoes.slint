@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Dinheiro, Moldura, NomeBanco, Selo } from "../comum.slint";
+import { Dinheiro, Moldura, Fila, NomeBanco, Selo } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // pct < 0: sem limite cadastrado
@@ -200,7 +200,7 @@ export component TelaCartoes inherits Rectangle {
                     TextoIcone { txt: Cc.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; wrap: word-wrap; }
                     Rectangle { height: 12px; }
                     if Cc.compras.length == 0: TextoIcone { txt: Cc.vazio; color: Tema.apagado; wrap: word-wrap; }
-                    if Cc.compras.length > 0: Linha {
+                    if Cc.compras.length > 0: Fila {
                         padding-bottom: 6px;
                         Cab { width: root.w-data; txt: "Data"; }
                         Cab { horizontal-stretch: 1; min-width: root.w-cartao; txt: "Cartão"; }
@@ -212,7 +212,7 @@ export component TelaCartoes inherits Rectangle {
                     }
                     for p in Cc.compras: Rectangle {
                         Moldura { }
-                        Linha {
+                        Fila {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
                             TextoIcone { width: root.w-data; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
@@ -239,7 +239,7 @@ export component TelaCartoes inherits Rectangle {
                             }
                         }
                     }
-                    if Cc.compras.length > 0: Linha {
+                    if Cc.compras.length > 0: Fila {
                         padding-top: Tema.linha;
                         Text { horizontal-stretch: 1; text: "Total"; color: Tema.texto; font-weight: 700; }
                         Dinheiro { width: root.w-valor; valor: Cc.total; font-weight: 700; }

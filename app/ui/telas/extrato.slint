@@ -3,7 +3,7 @@
 import { ComboBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Dinheiro, Campo, Moldura, Janela, EscolhaBanco, TextoData } from "../comum.slint";
+import { Botao, Marcar, Dinheiro, Campo, Moldura, Fila, Janela, EscolhaBanco, TextoData } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // tem = o banco já tem saldo de extrato; bate = diferença zero
@@ -228,7 +228,7 @@ export component TelaExtrato inherits Rectangle {
                     Titulo { txt: "Saldo: banco × app"; }
                     if Ex.saldos.length == 0: Text { text: "Cadastre suas contas bancárias primeiro."; color: Tema.apagado; wrap: word-wrap; }
                     if Ex.saldos.length > 0: VerticalLayout {
-                        Linha {
+                        Fila {
                             padding-bottom: 6px;
                             Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 8; txt: "Conta"; }
                             Cab { width: root.w-valor + m-data.preferred-width; txt: "Saldo no extrato"; horizontal-alignment: right; }
@@ -240,7 +240,7 @@ export component TelaExtrato inherits Rectangle {
                         for s in Ex.saldos: Rectangle {
                             Moldura { }
                             VerticalLayout {
-                                if !s.tem: Linha {
+                                if !s.tem: Fila {
                                     padding-top: Tema.linha;
                                     padding-bottom: Tema.linha;
                                     Celula { horizontal-stretch: 0; min-width: Tema.tamanho * 8; txt: s.nome; font-weight: 700; }
@@ -250,7 +250,7 @@ export component TelaExtrato inherits Rectangle {
                                         color: Tema.apagado;
                                     }
                                 }
-                                if s.tem: Linha {
+                                if s.tem: Fila {
                                     padding-top: Tema.linha;
                                     padding-bottom: Tema.linha;
                                     Celula { horizontal-stretch: 1; min-width: Tema.tamanho * 8; txt: s.nome; font-weight: 700; }
@@ -300,7 +300,7 @@ export component TelaExtrato inherits Rectangle {
                     if Ex.fora != "": TextoIcone { txt: Ex.fora; color: Tema.apagado; wrap: word-wrap; }
                     if Ex.linhas.length == 0: TextoIcone { txt: Ex.vazio; color: Tema.apagado; wrap: word-wrap; }
                     if Ex.linhas.length > 0: VerticalLayout {
-                        Linha {
+                        Fila {
                             padding-bottom: 6px;
                             Cab { width: m-data.preferred-width; txt: "Data"; }
                             Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: "Banco"; }
@@ -314,7 +314,7 @@ export component TelaExtrato inherits Rectangle {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
                                 spacing: 6px;
-                                Linha {
+                                Fila {
                                     Celula { width: m-data.preferred-width; txt: l.data; color: Tema.apagado; }
                                     Celula { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: l.banco; }
                                     Celula { horizontal-stretch: 3; min-width: m-desc.preferred-width; txt: l.desc; }
@@ -330,6 +330,7 @@ export component TelaExtrato inherits Rectangle {
                                 HorizontalLayout {
                                     alignment: end;
                                     spacing: 8px;
+                                    padding-right: 10px;
                                     if l.conc: Acao { texto: "Desfazer"; descricao: "Desfazer a conciliação de " + l.desc; clicked => { Ex.desfazer(l.id); } }
                                     if !l.conc && l.cands.length > 0: ComboBox {
                                         min-width: Tema.tamanho * 16;

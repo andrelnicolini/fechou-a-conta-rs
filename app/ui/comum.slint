@@ -144,18 +144,22 @@ export component Etiqueta inherits Rectangle {
     }
 }
 
-// Moldura de cartão de uma linha de lista: vai dentro do Rectangle da linha, por baixo do conteúdo. Passa 8 px para
-// os lados (o respiro do quadro), assim as colunas continuam alinhadas com o cabeçalho.
+// Cabeçalho, linha ou total de uma lista. O respiro é por dentro e igual nos três: as colunas ficam alinhadas e a
+// moldura da linha fica na mesma medida dos campos e botões de cima.
+export component Fila inherits HorizontalLayout {
+    spacing: 12px;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+// Moldura de cartão de uma linha de lista: vai dentro do Rectangle da linha, por baixo da `Fila`.
 export component Moldura inherits Rectangle {
     in property <bool> sobre;
     in property <bool> escolhida;
     in property <color> faixa: transparent;
-    // 0 = na linha dos campos e botões de cima; aí o cabeçalho e a linha têm o respiro por dentro
-    in property <length> sobra: 8px;
     Rectangle {
-        x: -root.sobra;
         y: 0.5px;
-        width: parent.width + 2 * root.sobra;
+        width: parent.width;
         height: parent.height - 1px;
         border-radius: Tema.raio;
         border-width: 1px;

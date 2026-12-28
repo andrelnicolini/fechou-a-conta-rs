@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Moldura } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Moldura, Fila } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // cat: índice em cats (0 = sem categoria)
@@ -45,7 +45,7 @@ export component TelaLojas inherits Rectangle {
                         color: Tema.apagado;
                         wrap: word-wrap;
                     }
-                    if Lj.linhas.length > 0: Linha {
+                    if Lj.linhas.length > 0: Fila {
                         padding-bottom: 6px;
                         Cab { horizontal-stretch: 2; min-width: 0; txt: "Estabelecimento"; }
                         Cab { width: m-cnpj.preferred-width; txt: "CNPJ"; }
@@ -57,7 +57,7 @@ export component TelaLojas inherits Rectangle {
                     }
                     for l in Lj.linhas: Rectangle {
                         Moldura { }
-                        Linha {
+                        Fila {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
                             TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: "🏪 " + l.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }

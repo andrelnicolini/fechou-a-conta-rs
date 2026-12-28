@@ -3,7 +3,7 @@
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Dinheiro, Campo, CampoTexto, CampoValor, CampoData, Segmento, Moldura, EscolhaBanco } from "../comum.slint";
+import { Botao, Dinheiro, Campo, CampoTexto, CampoValor, CampoData, Segmento, Moldura, Fila, EscolhaBanco } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // sit: 0 para confirmar, 1 só no app, 2 conferido com o banco
@@ -160,7 +160,7 @@ export component TelaExtratos inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if Et.linhas.length == 0: TextoIcone { txt: Et.vazio; color: Tema.apagado; wrap: word-wrap; }
-                    if Et.linhas.length > 0: Linha {
+                    if Et.linhas.length > 0: Fila {
                         padding-bottom: 4px;
                         Cab { width: m-data.preferred-width; txt: "Data"; }
                         Cab { horizontal-stretch: 3; preferred-width: 0; min-width: m-desc.preferred-width; txt: "Descrição"; }
@@ -177,7 +177,7 @@ export component TelaExtratos inherits Rectangle {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
                                 spacing: 6px;
-                                Linha {
+                                Fila {
                                     Text { width: m-data.preferred-width; text: l.data; color: Tema.apagado; vertical-alignment: center; }
                                     VerticalLayout {
                                         horizontal-stretch: 3; preferred-width: 0; min-width: m-desc.preferred-width;
@@ -199,6 +199,7 @@ export component TelaExtratos inherits Rectangle {
                                 if l.sit == 0: HorizontalLayout {
                                     alignment: end;
                                     spacing: 8px;
+                                    padding-right: 10px;
                                     if l.tem-cands: TextoIcone { txt: "É"; color: Tema.texto; vertical-alignment: center; }
                                     if l.tem-cands: ComboBox { min-width: Tema.tamanho * 26; model: l.cands; current-index <=> l.cand; }
                                     if l.tem-cands: Acao { texto: "✅ É este"; clicked => { Et.e-este(l.id, l.cand); } }

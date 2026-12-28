@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, CampoData, TextoData, Editavel, EscolhaBanco } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, Fila, CampoData, TextoData, Editavel, EscolhaBanco } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo, Ct } from "contas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
 
@@ -278,7 +278,7 @@ component Lista inherits VerticalLayout {
     in property <length> w-nome;
     spacing: 0;
     if Nt.linhas.length == 0: TextoIcone { txt: Nt.vazio; color: Tema.apagado; wrap: word-wrap; }
-    if Nt.linhas.length > 0: Linha {
+    if Nt.linhas.length > 0: Fila {
         padding-bottom: 6px;
         Cab { width: root.w-data; txt: "Data"; }
         Cab { horizontal-stretch: 2; min-width: root.w-nome; txt: "Estabelecimento / conta"; }
@@ -292,7 +292,7 @@ component Lista inherits VerticalLayout {
         accessible-label: "Abrir " + n.titulo;
         toque := TouchArea { mouse-cursor: pointer; clicked => { Nt.abrir(n.id); } }
         Moldura { sobre: toque.has-hover; escolhida: Nt.aberto == n.id; }
-        Linha {
+        Fila {
             padding-top: Tema.linha;
             padding-bottom: Tema.linha;
             TextoIcone { width: root.w-data; txt: n.data; color: Tema.texto; vertical-alignment: center; }

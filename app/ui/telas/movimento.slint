@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Segmento, Marcar, Moldura, Sit, Etiqueta, CampoData, EscolhaBanco, NomeBanco } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Segmento, Marcar, Moldura, Fila, Sit, Etiqueta, CampoData, EscolhaBanco, NomeBanco } from "../comum.slint";
 import { Ct, BlocoConta, Painel, Dica, Acao, Chip, Prazo, Linha, PainelLado } from "contas.slint";
 import { Rb, PainelEntrada } from "receb.slint";
 
@@ -121,13 +121,13 @@ component Bloco inherits Rectangle {
             }
         }
         if root.b.aberto: VerticalLayout {
-            padding-left: 40px;
-            padding-right: 14px;
+            padding-left: 30px;
+            padding-right: 4px;
             padding-bottom: 8px;
             for p in root.b.parcelas: Rectangle {
                 Moldura { sobre: linha-toque.has-hover; escolhida: Ct.painel-id == p.id; faixa: Sit.cor(p.sit); }
                 linha-toque := TouchArea { mouse-cursor: pointer; clicked => { Ct.abrir(p.id); }
-                Linha {
+                Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
                     Marcar {
@@ -172,9 +172,7 @@ component Proximas inherits VerticalLayout {
     // com o painel ao lado aberto, os botões ficam só nele
     in property <bool> acoes;
     spacing: 0;
-    Linha {
-        padding-left: 10px;
-        padding-right: 10px;
+    Fila {
         padding-bottom: 6px;
         Rectangle { width: 20px; }
         Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
@@ -186,7 +184,7 @@ component Proximas inherits VerticalLayout {
         Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
     }
     for l in Ct.proximas: Rectangle {
-        if l.titulo == "": Moldura { sobra: 0; sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
+        if l.titulo == "": Moldura { sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
         linha-toque := TouchArea {
             mouse-cursor: l.titulo == "" ? pointer : default;
             clicked => {
@@ -201,9 +199,7 @@ component Proximas inherits VerticalLayout {
                 TextoIcone { horizontal-stretch: 1; txt: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
                 if l.valor != "": Dinheiro { valor: l.valor; font-weight: 700; }
             }
-            if l.titulo == "": Linha {
-                padding-left: 10px;
-                padding-right: 10px;
+            if l.titulo == "": Fila {
                 padding-top: Tema.linha;
                 padding-bottom: Tema.linha;
                 Rectangle {

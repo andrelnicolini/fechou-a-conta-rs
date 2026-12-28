@@ -3,7 +3,7 @@ import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Gd } from "protegido.slint";
-import { Botao, Campo, Moldura, NomeBanco } from "../comum.slint";
+import { Botao, Campo, Moldura, Fila, NomeBanco } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaPix { id: string, nome: string, tipo: string, chave: string, banco: string }
@@ -40,7 +40,7 @@ component Lista inherits VerticalLayout {
     TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.25; font-weight: 700; }
     Rectangle { height: 12px; }
     if root.linhas.length == 0: TextoIcone { txt: root.vazio; color: Tema.apagado; wrap: word-wrap; }
-    if root.linhas.length > 0: Linha {
+    if root.linhas.length > 0: Fila {
         padding-bottom: 6px;
         Cab { horizontal-stretch: 1.5; min-width: 0; txt: root.quem; }
         Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 5.5; txt: "Tipo"; }
@@ -50,7 +50,7 @@ component Lista inherits VerticalLayout {
     }
     for p in root.linhas: Rectangle {
         Moldura { }
-        Linha {
+        Fila {
             padding-top: Tema.linha;
             padding-bottom: Tema.linha;
             TextoIcone { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; txt: p.nome; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }

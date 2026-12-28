@@ -2,7 +2,7 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro, Moldura } from "../comum.slint";
+import { Cartoes, Resumo, Dinheiro, Moldura, Fila } from "../comum.slint";
 import { Ct, Acao, Dica } from "contas.slint";
 import { LinhaRl, Tabela, Secao } from "relatorio.slint";
 
@@ -44,8 +44,7 @@ component Etiquetas inherits VerticalLayout {
     Secao {
         titulo: "Quanto foi para cada etiqueta";
         if Cx.etiquetas.length == 0: TextoIcone { txt: "Nenhuma etiqueta ainda. Escreva uma (ex.: viagem) ao lançar ou editar uma conta ou compra."; color: Tema.apagado; wrap: word-wrap; }
-        if Cx.etiquetas.length > 0: HorizontalLayout {
-            spacing: 12px;
+        if Cx.etiquetas.length > 0: Fila {
             for t[i] in ["Etiqueta", "Lançamentos", "Neste mês", "No total"]: Text { text: t; color: Tema.apagado; font-weight: 600; horizontal-stretch: i == 0 ? 2 : 1; preferred-width: 0; min-width: 0; horizontal-alignment: i == 0 ? left : right; }
         }
         for l in Cx.etiquetas: Rectangle {
@@ -54,8 +53,7 @@ component Etiquetas inherits VerticalLayout {
             accessible-label: "Ver " + l.nome;
             toque := TouchArea { mouse-cursor: pointer; clicked => { root.ver(l.nome); } }
             Moldura { sobre: toque.has-hover; }
-            HorizontalLayout {
-                spacing: 12px;
+            Fila {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: "🏷️ " + l.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; vertical-alignment: center; }

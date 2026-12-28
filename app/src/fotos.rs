@@ -352,6 +352,22 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             }
         }
         "lista" => com_comissoes(ui),
+        "lojas" => {
+            let lojas = serde_json::json!([
+                { "id": "l1", "nome": "Farmácia Exemplo" },
+                { "id": "l2", "nome": "Supermercado Exemplo", "cnpj": "12345678000190" }
+            ]);
+            crate::acesso::tela::estado().borrow_mut().dados.lojas = serde_json::from_value(lojas).expect("lojas");
+            ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
+        }
+        // as parcelas de uma conta agrupada
+        "aberta" => {
+            use slint::Model;
+            let blocos = ui.global::<Ct>().get_blocos();
+            if let Some(b) = blocos.row_data(0) {
+                blocos.set_row_data(0, crate::BlocoConta { aberto: true, ..b });
+            }
+        }
         "novo" => {
             com_novidades(ui);
             // com a pasta de teste, também salva o PDF e a planilha do imposto
@@ -501,6 +517,8 @@ pub fn ligar(ui: &Principal) -> bool {
         ("bancos", "cad", "variados"),
         ("contas", "con", "variados"),
         ("comissoes", "con", "lista"),
+        ("lojas", "con", "lojas"),
+        ("contas", "agrupadas", "aberta"),
         ("aplic", "con", "dobro"),
         ("aplic", "con", "dobro-aviso"),
         ("config", "avisos", "mouse"),
