@@ -15,15 +15,12 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 8] = [
-    "🏦 Cada banco tem um símbolo e uma cor, em todas as telas e no PDF do mês. Para trocar: Cadastros › Contas, clique no símbolo.",
-    "💳 Os cartões aparecem desenhados lado a lado, com cor, bandeira, apelido e os 4 últimos números. Tudo em Cadastros › Cartões.",
-    "🔒 CPF, RG, nascimento e renda ficam escondidos no Meu Perfil: aparecem com o PIN ou a senha e somem ao sair da tela ou em 5 minutos.",
-    "🔐 O app também pede o PIN ou a senha para editar o Meu Perfil, copiar CPF e chave PIX, salvar PDF com CPF, salvar arquivo sem cifra e apagar tudo.",
-    "🛡️ Em Configurações › Senha e perfis, o quadro Seus dados mostra o que fica guardado e o que vai à internet. Dá para baixar tudo em PDF ou apagar só os dados pessoais.",
-    "🕘 O histórico de acessos mostra quando alguém entrou ou errou a senha ou o PIN.",
-    "🌙 O claro e o escuro podem mudar sozinhos, pelo Windows ou pela hora: Configurações › App.",
-    "👤 Meu Perfil foi para baixo na barra, e as abas das Configurações estão por ordem de importância. O app abre sempre no Dashboard.",
+const NOVIDADES: [&str; 5] = [
+    "📥 O banco não dá o extrato em arquivo (Shopee, Emana Pay, Caixa Tem)? Tire um print da lista e escolha em Meus Bancos › Extratos › Importar arquivo ou print. Pode ser mais de um de uma vez.",
+    "✏️ Antes de gravar, o app mostra o que leu do print: corrija a data, a descrição e o valor, troque entre Entrou e Saiu ou tire a linha.",
+    "🔁 O que se repete entre os prints, ou já foi importado antes, não entra de novo.",
+    "🔒 O print é lido neste computador, sem internet, e a imagem não fica guardada no app.",
+    "📋 Todas as listas estão alinhadas: títulos, linhas e totais na mesma medida.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
