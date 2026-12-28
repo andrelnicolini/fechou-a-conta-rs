@@ -1,4 +1,4 @@
-// O topo de todas as telas: boas-vindas, a data de hoje, o mês em que se digita (só nas telas que têm mês) e os ícones de
+// O topo de todas as telas: boas-vindas, a data de hoje e a hora, o mês em que se digita (só nas telas que têm mês) e os ícones de
 // buscar, ocultar valores e claro/escuro.
 import { BalaoDica } from "comum.slint";
 import { Tema } from "tema.slint";
@@ -26,6 +26,8 @@ export component Topo inherits Rectangle {
     in property <string> nome;
     in property <string> hoje;
     in property <string> mes-rotulo;
+    property <string> hora: Ac.hora();
+    Timer { interval: 1s; running: true; triggered => { root.hora = Ac.hora(); } }
     callback mudar-mes(int);
     callback ocultar();
     callback buscar();
@@ -51,16 +53,17 @@ export component Topo inherits Rectangle {
                 font-weight: 800;
                 wrap: word-wrap;
             }
-            Text { text: root.hoje; color: Tema.apagado; font-weight: 500; }
+            Text { text: root.hoje + " · " + root.hora; color: Tema.apagado; font-weight: 500; }
         }
         if root.mes-rotulo != "": VerticalLayout {
             alignment: center;
             HorizontalLayout {
                 spacing: 2px;
                 BotaoTopo { icone: "◀"; dica: "Mês anterior (Alt + ←)"; clicado => { root.mudar-mes(-1); } }
-                Text {
-                    // a largura de "SETEMBRO/2026": as setas não andam quando o mês muda
-                    width: Tema.tamanho * 11.5;
+                // o nome mais largo guarda o lugar: as setas não andam quando o mês muda
+                maior := Text { visible: false; width: 0; text: "Novembro/2026"; font-size: rotulo.font-size; font-weight: rotulo.font-weight; }
+                rotulo := Text {
+                    width: max(maior.preferred-width, self.preferred-width) + 4px;
                     text: root.mes-rotulo;
                     color: Tema.texto;
                     font-size: Tema.tamanho * 1.3;
@@ -96,6 +99,8 @@ export component Topo inherits Rectangle {
                     dica: Tema.escuro ? "Mudar para o modo claro" : "Mudar para o modo escuro";
                     clicado => { Tema.trocar-modo(); }
                 }
+                if Ac.tem-pin && !Ac.em-demo: BotaoTopo { icone: "🔒"; dica: "Bloquear com o PIN"; clicado => { Ac.bloquear(); } }
+                if !Ac.em-demo: BotaoTopo { icone: "🚪"; dica: "Sair do perfil"; clicado => { Ac.pedir-sair(); } }
             }
         }
     }

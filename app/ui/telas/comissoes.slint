@@ -60,6 +60,12 @@ export global Cm {
     callback excluir(string);
 }
 
+// numa janela larga os filtros cabem numa linha e as colunas respiram
+global Largo {
+    out property <bool> sim: Tema.largura-tela >= 1040px;
+    out property <length> entre: self.sim ? 18px : 6px;
+}
+
 export struct LargCom { fonte: length, produto: length, valor: length }
 
 component Cabecalho inherits TextoIcone {
@@ -69,9 +75,15 @@ component Cabecalho inherits TextoIcone {
     wrap: word-wrap;
 }
 
+component Datas inherits HorizontalLayout {
+    spacing: 14px;
+    Campo { horizontal-stretch: 0; rotulo: "De"; CampoData { text <=> Cm.de; mudou => { Cm.filtrar(); } } }
+    Campo { horizontal-stretch: 0; rotulo: "Até"; CampoData { text <=> Cm.ate; mudou => { Cm.filtrar(); } } }
+}
+
 component Titulos inherits Linha {
     in property <LargCom> w;
-    spacing: 6px;
+    spacing: Largo.entre;
     padding-bottom: 6px;
     Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; txt: "Validação"; }
     Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 6.2; txt: "Recebimento"; }
@@ -89,7 +101,7 @@ component LinhaUma inherits Rectangle {
     in property <LargCom> w;
     Moldura { }
     Linha {
-        spacing: 6px;
+        spacing: Largo.entre;
         padding-top: Tema.linha;
         padding-bottom: Tema.linha;
         TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: root.l.validacao; color: Tema.apagado; vertical-alignment: center; }
@@ -167,11 +179,11 @@ export component TelaComissoes inherits Rectangle {
                         Campo { horizontal-stretch: 2; rotulo: "Buscar produto"; LineEdit { text <=> Cm.busca; placeholder-text: "Produto"; edited => { Cm.filtrar(); } } }
                         Campo { rotulo: "Plataforma"; ComboBox { model: Cm.f-fontes; current-index <=> Cm.f-fonte; selected => { Cm.filtrar(); } } }
                         Campo { rotulo: "Situação"; ComboBox { model: ["Todas", "A receber", "Recebidas"]; current-index <=> Cm.f-sit; selected => { Cm.filtrar(); } } }
+                        if Largo.sim: Datas { }
                     }
-                    Linha {
+                    if !Largo.sim: Linha {
                         padding-bottom: 14px;
-                        Campo { horizontal-stretch: 0; rotulo: "De"; CampoData { text <=> Cm.de; mudou => { Cm.filtrar(); } } }
-                        Campo { horizontal-stretch: 0; rotulo: "Até"; CampoData { text <=> Cm.ate; mudou => { Cm.filtrar(); } } }
+                        Datas { }
                         Rectangle { horizontal-stretch: 1; }
                     }
                     Titulos { w: root.w; }
@@ -184,6 +196,7 @@ export component TelaComissoes inherits Rectangle {
                     }
                     // rodapé com as somas das colunas de dinheiro (o data-soma do original)
                     if Cm.vazio == "": Linha {
+                        spacing: Largo.entre;
                         padding-top: 8px;
                         Text { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; text: "Total"; color: Tema.texto; font-weight: 700; }
                         Rectangle { horizontal-stretch: 1; min-width: Tema.tamanho * 6.2; preferred-width: 0; }

@@ -34,7 +34,7 @@ import { Ex, Pv, JanelaPrevia } from "telas/extrato.slint";
 import { Et } from "telas/extratos.slint";
 import { Pn } from "telas/painel.slint";
 import { Rl, LinhaRl } from "telas/relatorio.slint";
-import { Cf, BuscaConfig, Opcao, SecaoCf } from "telas/config.slint";
+import { Cf, Opcao, SecaoCf, QuadroCf } from "telas/config.slint";
 import { CfSeg } from "telas/cfg-seguranca.slint";
 import { CfDados, InfoPar } from "telas/cfg-dados.slint";
 import { Sb } from "telas/sobre.slint";
@@ -51,10 +51,10 @@ import { CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg } from "telas/cfg-catego
 import { CfRel } from "telas/cfg-relatorios.slint";
 import { CfAtalhos } from "telas/cfg-atalhos.slint";
 import { CfAjuda } from "telas/cfg-ajuda.slint";
-import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, ListaEuV } from "telas/cfg-eu.slint";
+import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, FichaEu, LinhaFichas, CardMural, LinhaMural, ListaEuV } from "telas/cfg-eu.slint";
 import { Resumo } from "comum.slint";
 
-export { Tf, Form, Mascara, Digitado, Icones, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, BlocoConta, ParcelaConta, Resumo }
+export { Tf, Form, Mascara, Digitado, Icones, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, LinhaCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaBancoCat, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, LinhaCartaoCfg, CfCats, LinhaSubcat, LinhaRegra, LinhaFonteCfg, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, FichaEu, LinhaFichas, CardMural, LinhaMural, BlocoConta, ParcelaConta, Resumo }
 
 // atalho: as teclas ("" = não tem); form: a janela que abre (Form.aberto)
 export struct BotaoTela { texto: string, atalho: string, form: string }
@@ -174,7 +174,8 @@ export component Principal inherits Window {
                         ocultar => { root.ocultar(); teclado.focus(); }
                         buscar => { root.busca-visivel = true; }
                     }
-                    if root.tela != "painel": HorizontalLayout {
+                    // Meu Perfil é um mural: a faixa dele já é o título
+                    if root.tela != "painel" && root.grupo != 0: HorizontalLayout {
                         vertical-stretch: 0;
                         padding-left: 28px;
                         padding-right: 28px;
@@ -209,10 +210,6 @@ export component Principal inherits Window {
                                     primario: true;
                                     clicked => { Form.aberto = b.form; }
                                 }
-                                // Meu Perfil
-                                if root.grupo == 0 && Ac.tem-pin && !Ac.em-demo: Botao { texto: "🔒 Bloquear"; clicked => { Ac.bloquear(); } }
-                                if root.grupo == 0: Botao { texto: "🚪 Sair"; clicked => { Ac.sair(); } }
-                                if root.tela == "config" && root.grupo != 0: BuscaConfig { }
                             }
                         }
                     }

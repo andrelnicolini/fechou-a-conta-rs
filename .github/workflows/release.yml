@@ -5,8 +5,22 @@ on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
+# Os testes e o instalador rodam ao mesmo tempo, com as dependências que o CI deixou prontas na main; só publica se os
+# dois passarem.
 jobs:
+  testes:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Strawberry Perl (o OpenSSL do SQLCipher não aceita o perl do Git)
+        run: |
+          choco install strawberryperl -y --no-progress
+          "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" | Out-File -Append $env:GITHUB_ENV
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { shared-key: testes, save-if: false }
+      - run: cargo test --workspace
   msi:
     runs-on: windows-latest
     defaults: { run: { shell: pwsh } }
@@ -16,6 +30,8 @@ jobs:
         run: |
           choco install strawberryperl -y --no-progress
           "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" | Out-File -Append $env:GITHUB_ENV
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { shared-key: msi, save-if: false }
       - name: WiX Toolset 3.14 (as imagens novas do GitHub não trazem)
         run: |
           Invoke-WebRequest https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
@@ -27,12 +43,22 @@ jobs:
           $v = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq "fechou-a-conta" | ForEach-Object version
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} diferente da versão $v do Cargo.toml" }
           "VERSAO=$v" | Out-File -Append $env:GITHUB_ENV
-      - name: Testes (sem passar, não há instalador)
-        run: cargo test --workspace
       - name: Gerar o .msi
         working-directory: app
         run: cargo wix -p fechou-a-conta --bin-path C:\wix314 --nocapture --output "..\FechouAConta-$env:VERSAO.msi"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: msi, path: "FechouAConta-*.msi", if-no-files-found: error }
+  publicar:
+    needs: [testes, msi]
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: msi }
       - name: Publicar na release
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
+          $env:VERSAO = "${{ github.ref_name }}".TrimStart("v")
           gh release create "${{ github.ref_name }}" "FechouAConta-$env:VERSAO.msi" --title "Fechou a Conta! $env:VERSAO" --notes "Instalador para Windows (por usuário, não pede administrador). Sem assinatura de código: o Windows pode mostrar o aviso do SmartScreen; clique em Mais informações › Executar assim mesmo."

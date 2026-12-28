@@ -56,49 +56,46 @@ component Info inherits TextoIcone {
     wrap: word-wrap;
 }
 
-export component SecaoSeguranca inherits VerticalLayout {
-    spacing: 16px;
-    Bloco {
-        titulo: "👤 Usuário e senha";
-        Info { txt: CfSeg.info-acesso; }
-        if CfSeg.com-sessao: HorizontalLayout {
-            spacing: 12px;
-            Campo { rotulo: "Senha atual"; texto <=> CfSeg.senha-atual; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
-            Campo { rotulo: "Nova senha (6 ou mais)"; texto <=> CfSeg.senha-nova; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
-            Campo { rotulo: "Repita a nova senha"; texto <=> CfSeg.senha-repete; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
-        }
-        if CfSeg.com-sessao: HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao {
-                texto: CfSeg.ocupado ? "Trocando…" : "Trocar senha";
-                primario: true;
-                ativo: !CfSeg.ocupado;
-                clicked => { CfSeg.trocar-senha(); }
-            }
-            Botao { texto: "🚪 Sair"; clicked => { Ac.sair(); } }
+export component UsuarioSenha inherits Bloco {
+    titulo: "👤 Usuário e senha";
+    Info { txt: CfSeg.info-acesso; }
+    if CfSeg.com-sessao: HorizontalLayout {
+        spacing: 12px;
+        Campo { rotulo: "Senha atual"; texto <=> CfSeg.senha-atual; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
+        Campo { rotulo: "Nova senha (6 ou mais)"; texto <=> CfSeg.senha-nova; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
+        Campo { rotulo: "Repita a nova senha"; texto <=> CfSeg.senha-repete; ativo: !CfSeg.ocupado; ok => { CfSeg.trocar-senha(); } }
+    }
+    if CfSeg.com-sessao: FlexboxLayout {
+        spacing: 10px;
+        Botao {
+            texto: CfSeg.ocupado ? "Trocando…" : "Trocar senha";
+            primario: true;
+            ativo: !CfSeg.ocupado;
+            clicked => { CfSeg.trocar-senha(); }
         }
     }
-    Bloco {
-        titulo: "🔒 PIN de acesso";
-        Info { txt: CfSeg.info-pin; }
-        if CfSeg.com-sessao: HorizontalLayout {
-            spacing: 12px;
-            if CfSeg.tem-pin: Campo { rotulo: "PIN atual (ou a senha)"; texto <=> CfSeg.pin-atual; ok => { CfSeg.salvar-pin(); } }
-            Campo { rotulo: "Novo PIN (4 a 8 números)"; texto <=> CfSeg.pin-novo; ok => { CfSeg.salvar-pin(); } }
-            Campo { rotulo: "Repita o novo PIN"; texto <=> CfSeg.pin-repete; ok => { CfSeg.salvar-pin(); } }
-        }
-        if CfSeg.com-sessao: HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "Salvar PIN"; primario: true; clicked => { CfSeg.salvar-pin(); } }
-            if CfSeg.tem-pin: Botao { texto: "Remover PIN"; clicked => { CfSeg.tirar-pin(); } }
-            if CfSeg.tem-pin: Botao { texto: "🔒 Bloquear agora"; clicked => { Ac.bloquear(); } }
-        }
-        Dica {
-            txt: "O PIN só trava a tela: os dados já ficam cifrados pela sua senha. Esqueceu o PIN? Digite a senha no campo do PIN atual para trocar ou remover.";
-        }
+}
+
+export component Pin inherits Bloco {
+    titulo: "🔒 PIN de acesso";
+    Info { txt: CfSeg.info-pin; }
+    if CfSeg.com-sessao: HorizontalLayout {
+        spacing: 12px;
+        if CfSeg.tem-pin: Campo { rotulo: "PIN atual (ou a senha)"; texto <=> CfSeg.pin-atual; ok => { CfSeg.salvar-pin(); } }
+        Campo { rotulo: "Novo PIN (4 a 8 números)"; texto <=> CfSeg.pin-novo; ok => { CfSeg.salvar-pin(); } }
+        Campo { rotulo: "Repita o novo PIN"; texto <=> CfSeg.pin-repete; ok => { CfSeg.salvar-pin(); } }
     }
+    if CfSeg.com-sessao: FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "Salvar PIN"; primario: true; clicked => { CfSeg.salvar-pin(); } }
+        if CfSeg.tem-pin: Botao { texto: "Remover PIN"; clicked => { CfSeg.tirar-pin(); } }
+    }
+    Dica {
+        txt: "O PIN só trava a tela: os dados já ficam cifrados pela sua senha. Esqueceu o PIN? Digite a senha no campo do PIN atual para trocar ou remover.";
+    }
+}
+
+export component Recuperar inherits VerticalLayout {
     if CfSeg.com-sessao: Bloco {
         titulo: "🔑 Recuperar o acesso";
         Info { txt: "Se esquecer a senha, a tela de entrada tem \"Esqueci a senha\": você cria uma senha nova respondendo à pergunta secreta ou com o Windows Hello."; }

@@ -35,81 +35,80 @@ component Info inherits TextoIcone {
     wrap: word-wrap;
 }
 
-export component SecaoDados inherits VerticalLayout {
-    spacing: 16px;
-    Bloco {
-        titulo: "💾 Backup";
-        if CfDados.com-sessao: TextoIcone {
-            txt: "Backup automático ligado: ao entrar no app e a cada " + CfDados.horas + " hora(s). O arquivo .fcbak é cifrado: abre com a senha que o perfil tinha no dia (ou com a pergunta secreta daquele dia).";
-            color: Tema.texto;
-            wrap: word-wrap;
-        }
-        if CfDados.com-sessao: Info { txt: CfDados.info; }
-        if CfDados.com-sessao: Info { txt: "Pasta: " + CfDados.pasta; }
-        if CfDados.com-sessao: HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "💾 Fazer backup agora"; primario: true; clicked => { CfDados.backup-agora(); } }
-            Botao { texto: "📁 Escolher pasta…"; clicked => { CfDados.escolher-pasta(); } }
-            Botao { texto: "📂 Abrir pasta dos backups"; clicked => { CfDados.abrir-pasta(); } }
-        }
-        if CfDados.com-sessao: Info {
-            txt: CfDados.segunda == ""
-                ? "☁️ Segunda cópia: desligada. Se este computador quebrar, os backups daqui vão junto. Guarde uma cópia também no OneDrive ou no Google Drive."
-                : "☁️ Segunda cópia: " + CfDados.segunda;
-        }
-        if CfDados.com-sessao: HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            if CfDados.nuvem != "" && CfDados.segunda == "": Botao { texto: "☁️ Guardar também no " + CfDados.nuvem; clicked => { CfDados.segunda-nuvem(); } }
-            Botao { texto: CfDados.segunda == "" ? "📁 Escolher a pasta da segunda cópia…" : "📁 Trocar a pasta da segunda cópia…"; clicked => { CfDados.segunda-escolher(); } }
-            if CfDados.segunda != "": Botao { texto: "Desligar"; clicked => { CfDados.segunda-desligar(); } }
-        }
-        if !CfDados.com-sessao: Info { txt: "Nos dados de exemplo não há backup: nada aqui é gravado."; }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "♻️ Restaurar um backup…"; clicked => { Ac.restaurar(); } }
-            Botao { texto: "📄 Exportar backup legível (.json)"; clicked => { CfDados.exportar-json(); } }
-        }
-        if CfDados.guardadas != "": Info { txt: CfDados.guardadas; }
-        if CfDados.guardadas != "": HorizontalLayout {
-            alignment: start;
-            Botao { texto: "🗑️ Apagar essas cópias…"; clicked => { CfDados.apagar-guardadas(); } }
-        }
-        Dica { txt: "Restaurar troca os dados do perfil pelos do backup (os de agora ficam guardados à parte). O .json legível fica sem cifra, no formato do app antigo: serve para levar os dados a outro programa."; }
+export component Backup inherits Bloco {
+    titulo: "💾 Backup";
+    if CfDados.com-sessao: TextoIcone {
+        txt: "Backup automático ligado: ao entrar no app e a cada " + CfDados.horas + " hora(s). O arquivo .fcbak é cifrado: abre com a senha que o perfil tinha no dia (ou com a pergunta secreta daquele dia).";
+        color: Tema.texto;
+        wrap: word-wrap;
     }
-    Bloco {
-        titulo: "📊 O que está guardado";
-        VerticalLayout {
-            for l in CfDados.resumo: VerticalLayout {
-                HorizontalLayout {
-                    padding-top: 9px;
-                    padding-bottom: 9px;
-                    spacing: 16px;
-                    TextoIcone { txt: l.a; color: Tema.apagado; horizontal-stretch: 1; wrap: word-wrap; }
-                    TextoIcone { txt: l.b; color: Tema.texto; font-weight: 700; horizontal-alignment: right; }
-                }
-                Rectangle { height: 1px; background: Tema.borda; }
+    if CfDados.com-sessao: Info { txt: CfDados.info; }
+    if CfDados.com-sessao: Info { txt: "Pasta: " + CfDados.pasta; }
+    if CfDados.com-sessao: FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "💾 Fazer backup agora"; primario: true; clicked => { CfDados.backup-agora(); } }
+        Botao { texto: "📁 Escolher pasta…"; clicked => { CfDados.escolher-pasta(); } }
+        Botao { texto: "📂 Abrir pasta dos backups"; clicked => { CfDados.abrir-pasta(); } }
+    }
+    if CfDados.com-sessao: Info {
+        txt: CfDados.segunda == ""
+            ? "☁️ Segunda cópia: desligada. Se este computador quebrar, os backups daqui vão junto. Guarde uma cópia também no OneDrive ou no Google Drive."
+            : "☁️ Segunda cópia: " + CfDados.segunda;
+    }
+    if CfDados.com-sessao: FlexboxLayout {
+        spacing: 10px;
+        if CfDados.nuvem != "" && CfDados.segunda == "": Botao { texto: "☁️ Guardar também no " + CfDados.nuvem; clicked => { CfDados.segunda-nuvem(); } }
+        Botao { texto: CfDados.segunda == "" ? "📁 Escolher a pasta da segunda cópia…" : "📁 Trocar a pasta da segunda cópia…"; clicked => { CfDados.segunda-escolher(); } }
+        if CfDados.segunda != "": Botao { texto: "Desligar"; clicked => { CfDados.segunda-desligar(); } }
+    }
+    if !CfDados.com-sessao: Info { txt: "Nos dados de exemplo não há backup: nada aqui é gravado."; }
+    FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "♻️ Restaurar um backup…"; clicked => { Ac.restaurar(); } }
+        Botao { texto: "📄 Exportar backup legível (.json)"; clicked => { CfDados.exportar-json(); } }
+    }
+    if CfDados.guardadas != "": Info { txt: CfDados.guardadas; }
+    if CfDados.guardadas != "": HorizontalLayout {
+        alignment: start;
+        Botao { texto: "🗑️ Apagar essas cópias…"; clicked => { CfDados.apagar-guardadas(); } }
+    }
+    Dica { txt: "Restaurar troca os dados do perfil pelos do backup (os de agora ficam guardados à parte). O .json legível fica sem cifra, no formato do app antigo: serve para levar os dados a outro programa."; }
+}
+
+export component Guardado inherits Bloco {
+    titulo: "📊 O que está guardado";
+    VerticalLayout {
+        for l in CfDados.resumo: VerticalLayout {
+            HorizontalLayout {
+                padding-top: 9px;
+                padding-bottom: 9px;
+                spacing: 16px;
+                TextoIcone { txt: l.a; color: Tema.apagado; horizontal-stretch: 1; wrap: word-wrap; }
+                TextoIcone { txt: l.b; color: Tema.texto; font-weight: 700; horizontal-alignment: right; }
             }
+            Rectangle { height: 1px; background: Tema.borda; }
         }
     }
-    Bloco {
-        titulo: "🧪 Modo demonstração";
-        Info {
-            txt: Ac.em-demo
-                ? "Você está vendo os dados de exemplo. Para voltar aos seus dados, clique em “Sair do exemplo” e entre com a sua senha."
-                : "Mostra o app cheio de dados fictícios (uma família com 12 meses de contas, cartão, aplicações e extrato), para testar e conhecer as telas. Seus dados ficam guardados: para voltar, clique em “Sair do exemplo” e entre com a sua senha.";
-        }
-        HorizontalLayout {
-            alignment: start;
-            Botao {
-                texto: Ac.em-demo ? "Recomeçar os dados de exemplo" : "Ver com dados de exemplo";
-                primario: !Ac.em-demo;
-                clicked => { Ac.demo(); }
-            }
+}
+
+export component Demonstracao inherits Bloco {
+    titulo: "🧪 Modo demonstração";
+    Info {
+        txt: Ac.em-demo
+            ? "Você está vendo os dados de exemplo. Para voltar aos seus dados, clique em “Sair do exemplo” e entre com a sua senha."
+            : "Mostra o app cheio de dados fictícios (uma família com 12 meses de contas, cartão, aplicações e extrato), para testar e conhecer as telas. Seus dados ficam guardados: para voltar, clique em “Sair do exemplo” e entre com a sua senha.";
+    }
+    HorizontalLayout {
+        alignment: start;
+        Botao {
+            texto: Ac.em-demo ? "Recomeçar os dados de exemplo" : "Ver com dados de exemplo";
+            primario: !Ac.em-demo;
+            clicked => { Ac.demo(); }
         }
     }
+}
+
+export component Perigo inherits VerticalLayout {
     if CfDados.com-sessao: Bloco {
         titulo: "⚠️ Zona de perigo";
         Info { txt: "Apaga contas, entradas, bancos, cartões, documentos e comprovantes deste perfil. Antes, o app guarda uma cópia na pasta de backups. A senha e o PIN continuam."; }

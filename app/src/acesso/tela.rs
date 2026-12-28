@@ -464,6 +464,24 @@ fn ligar_sessao(ui: &Principal) {
         servicos::depois_do_campo(&ui, sair);
     });
 
+    ac.on_hora(|| chrono::Local::now().format("%H:%M").to_string().into());
+    let fraca = ui.as_weak();
+    ac.on_pedir_sair(move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        servicos::depois_do_campo(&ui, |ui| {
+            if crate::telas::config::eu::pendente(ui, &estado().borrow().dados) {
+                return crate::telas::config::eu::perguntar(ui, &estado(), sair);
+            }
+            let fraca = ui.as_weak();
+            servicos::confirmar(ui, "Sair do perfil e voltar à tela de entrada?", move || {
+                if let Some(ui) = fraca.upgrade() {
+                    sair(&ui);
+                }
+            });
+            servicos::rotulo_sim(ui, "Sair");
+        });
+    });
+
     let fraca = ui.as_weak();
     ac.on_bloquear(move || {
         if let Some(ui) = fraca.upgrade() {
@@ -674,7 +692,7 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
         servicos::alertar(
             ui,
             &format!(
-                "⚠️ {ilegiveis} registro(s) estavam estragados e não puderam ser lidos. O resto abriu normalmente. Eles ficaram guardados à parte; se faltar alguma conta, restaure um backup em Configurações › Backup e dados."
+                "⚠️ {ilegiveis} registro(s) estavam estragados e não puderam ser lidos. O resto abriu normalmente. Eles ficaram guardados à parte; se faltar alguma conta, restaure um backup em Configurações › Backup."
             ),
         );
     }

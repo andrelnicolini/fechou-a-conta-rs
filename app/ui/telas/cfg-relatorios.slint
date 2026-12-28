@@ -17,39 +17,36 @@ export global CfRel {
     callback exportar(bool);
 }
 
-export component SecaoRelatorios inherits VerticalLayout {
-    spacing: 16px;
-    Bloco {
-        titulo: "📄 O que vai no relatório em PDF";
-        VerticalLayout {
-            for p[i] in CfRel.partes: Marcar {
-                chave: true;
-                min-height: 32px;
-                text: p.rotulo;
-                checked: p.ver;
-                toggled => { CfRel.parte(i, self.checked); }
-            }
-        }
-        HorizontalLayout {
-            padding-top: 6px;
-            spacing: 12px;
-            Botao { texto: "📁 Pasta do relatório automático…"; clicked => { CfRel.escolher-pasta(); } }
-            TextoIcone { txt: CfRel.info-pasta; color: Tema.apagado; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+export component PartesPdf inherits Bloco {
+    titulo: "📄 O que vai no relatório em PDF";
+    VerticalLayout {
+        for p[i] in CfRel.partes: Marcar {
+            chave: true;
+            min-height: 32px;
+            text: p.rotulo;
+            checked: p.ver;
+            toggled => { CfRel.parte(i, self.checked); }
         }
     }
-    Bloco {
-        titulo: "📊 Exportar para Excel";
-        Dica { txt: "Gera planilhas (CSV, abrem direto no Excel) para o contador ou a declaração do Imposto de Renda."; }
-        HorizontalLayout {
-            spacing: 12px;
-            Campo { rotulo: "De"; CampoData { text <=> CfRel.de; } }
-            Campo { rotulo: "Até"; CampoData { text <=> CfRel.ate; } }
-        }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "📊 Contas e entradas"; primario: true; clicked => { CfRel.exportar(false); } }
-            Botao { texto: "🧾 Notas e itens comprados"; clicked => { CfRel.exportar(true); } }
-        }
+    HorizontalLayout {
+        padding-top: 6px;
+        spacing: 12px;
+        Botao { texto: "📁 Pasta do relatório automático…"; clicked => { CfRel.escolher-pasta(); } }
+        TextoIcone { txt: CfRel.info-pasta; color: Tema.apagado; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+    }
+}
+
+export component Excel inherits Bloco {
+    titulo: "📊 Exportar para Excel";
+    Dica { txt: "Gera planilhas (CSV, abrem direto no Excel) para o contador ou a declaração do Imposto de Renda."; }
+    HorizontalLayout {
+        spacing: 12px;
+        Campo { rotulo: "De"; CampoData { text <=> CfRel.de; } }
+        Campo { rotulo: "Até"; CampoData { text <=> CfRel.ate; } }
+    }
+    FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "📊 Contas e entradas"; primario: true; clicked => { CfRel.exportar(false); } }
+        Botao { texto: "🧾 Notas e itens comprados"; clicked => { CfRel.exportar(true); } }
     }
 }

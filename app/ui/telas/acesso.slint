@@ -173,6 +173,10 @@ export global Ac {
     in property <bool> travado;
     callback desbloquear(string);
     callback sair();
+    // o ícone do topo: pergunta antes
+    callback pedir-sair();
+    // a hora do computador, "21:45"
+    pure callback hora() -> string;
     // barra de cima e Dashboard
     in property <bool> em-demo;
     in property <bool> tem-pin;

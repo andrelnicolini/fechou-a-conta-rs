@@ -601,7 +601,7 @@ export component BalaoDica inherits Rectangle {
         padding: 6px;
         padding-left: 9px;
         padding-right: 9px;
-        Text { text: root.texto; color: #ffffff; font-size: Tema.tamanho * 0.92; }
+        Text { width: min(self.preferred-width, 340px); text: root.texto; color: #ffffff; font-size: Tema.tamanho * 0.92; wrap: word-wrap; }
     }
 }
 

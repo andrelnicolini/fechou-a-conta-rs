@@ -15,16 +15,13 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 9] = [
-    "🧭 Barra lateral verde com nome em cada ícone: Meu Perfil, Dashboard, Meu Movimento, Meus Bancos, Minhas Vendas, Minhas Notas Fiscais e Meu Fechamento. Embaixo: Cadastros, Configurações e Sobre.",
-    "🧾 Meu Movimento: as entradas e as saídas do mês numa lista só, com o que entrou, o que saiu e o que falta sempre à vista.",
-    "🏦 Meus Bancos: contas, aplicações, cartões, extratos e chaves PIX em abas, com o botão Transferir.",
-    "📑 Os quatro relatórios agora ficam em Meu Fechamento.",
-    "📊 Dashboard com um desenho só: quanto tenho, o que falta pagar e receber, com quanto fecho, os próximos vencimentos e os gráficos.",
-    "🌙 Só dois visuais, claro e escuro: troque no sol e na lua, no alto da tela.",
-    "✍️ Uma letra só (Jost, tamanho 11), tudo em maiúsculas nas telas e nos PDFs. O que você digitou continua guardado como estava.",
-    "📅 Toda data no formato DD/MM/AAAA.",
-    "👤 Meu Perfil: foto, dados, senha, PIN, pergunta secreta, troca de perfil, bloquear e sair no mesmo lugar.",
+const NOVIDADES: [&str; 6] = [
+    "👤 Meu Perfil virou um mural: foto, dados, endereços e contatos na tela toda. O lápis edita tudo, com Salvar e Cancelar. Clique num cartão para copiar.",
+    "⚙️ Configurações em oito abas, com os quadros em duas colunas. Pare o mouse numa opção para ver a explicação.",
+    "🔒 Senha, PIN, pergunta secreta e troca de perfil agora ficam em Configurações › Senha e perfis.",
+    "🚪 Bloquear e Sair ficam no alto de todas as telas.",
+    "📋 As abas de Cadastros ganharam nomes curtos.",
+    "📅 O nome do mês no alto da tela não fica mais cortado.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
@@ -37,7 +34,7 @@ const TOUR: [(&str, &str); 6] = [
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Meu Movimento", "Tudo o que entra e sai no mês. Os botões Entrada e Saída lançam; os totais ficam embaixo."),
     ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
-    ("Busca", "Ctrl + K procura em tudo. Este tour fica em Configurações › App e ajuda."),
+    ("Busca", "Ctrl + K procura em tudo. Este tour fica em Configurações › App."),
 ];
 
 fn tour_passo(ui: &Principal, estado: &Estado, i: usize) {

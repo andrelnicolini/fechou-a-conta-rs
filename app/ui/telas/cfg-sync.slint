@@ -22,39 +22,36 @@ component Info inherits TextoIcone {
     wrap: word-wrap;
 }
 
-export component SecaoSync inherits VerticalLayout {
-    spacing: 16px;
-    Bloco {
-        titulo: "🔄 PC e tablet com os mesmos dados";
-        if !CfSync.com-sessao: Info { txt: "Nos dados de exemplo não há sincronização."; }
-        if CfSync.com-sessao: Info { txt: CfSync.info; }
-        if CfSync.com-sessao: HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "📁 Escolher pasta do Google Drive…"; primario: !CfSync.ligada; clicked => { CfSync.escolher-pasta(); } }
-            if CfSync.ligada: Botao { texto: "🔄 Sincronizar agora"; clicked => { CfSync.agora(); } }
-            if CfSync.ligada: Botao { texto: "Desligar"; clicked => { CfSync.desligar(); } }
-        }
-        Dica {
-            txt: "Escolha uma pasta do Google Drive para computador (ex.: G:\\Meu Drive\\Fechou a Conta). O app grava ali minhas-contas-sync.json 3 segundos depois de cada mudança e, ao entrar, avisa se o tablet salvou algo mais novo.";
-        }
-        Dica { txt: "⚠️ Esse arquivo não é cifrado (o app do tablet só lê assim). Os comprovantes (fotos e PDFs) ficam só neste computador."; }
+export component Tablet inherits Bloco {
+    titulo: "🔄 PC e tablet com os mesmos dados";
+    if !CfSync.com-sessao: Info { txt: "Nos dados de exemplo não há sincronização."; }
+    if CfSync.com-sessao: Info { txt: CfSync.info; }
+    if CfSync.com-sessao: FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "📁 Escolher pasta do Google Drive…"; primario: !CfSync.ligada; clicked => { CfSync.escolher-pasta(); } }
+        if CfSync.ligada: Botao { texto: "🔄 Sincronizar agora"; clicked => { CfSync.agora(); } }
+        if CfSync.ligada: Botao { texto: "Desligar"; clicked => { CfSync.desligar(); } }
     }
-    Bloco {
-        titulo: "🕘 Histórico de sincronizações";
-        if CfSync.historico.length == 0: Info { txt: "Nenhuma sincronização ainda."; color: Tema.apagado; }
-        VerticalLayout {
-            for h in CfSync.historico: VerticalLayout {
-                HorizontalLayout {
-                    padding-top: 9px;
-                    padding-bottom: 9px;
-                    spacing: 16px;
-                    TextoIcone { txt: h.quando; color: Tema.apagado; width: 170px; }
-                    TextoIcone { txt: h.oque; color: Tema.texto; horizontal-stretch: 1; wrap: word-wrap; }
-                    TextoIcone { txt: h.itens; color: Tema.texto; horizontal-alignment: right; }
-                }
-                Rectangle { height: 1px; background: Tema.borda; }
+    Dica {
+        txt: "Escolha uma pasta do Google Drive para computador (ex.: G:\\Meu Drive\\Fechou a Conta). O app grava ali minhas-contas-sync.json 3 segundos depois de cada mudança e, ao entrar, avisa se o tablet salvou algo mais novo.";
+    }
+    Dica { txt: "⚠️ Esse arquivo não é cifrado (o app do tablet só lê assim). Os comprovantes (fotos e PDFs) ficam só neste computador."; }
+}
+
+export component Historico inherits Bloco {
+    titulo: "🕘 Histórico de sincronizações";
+    if CfSync.historico.length == 0: Info { txt: "Nenhuma sincronização ainda."; color: Tema.apagado; }
+    VerticalLayout {
+        for h in CfSync.historico: VerticalLayout {
+            HorizontalLayout {
+                padding-top: 9px;
+                padding-bottom: 9px;
+                spacing: 16px;
+                TextoIcone { txt: h.quando; color: Tema.apagado; width: 170px; }
+                TextoIcone { txt: h.oque; color: Tema.texto; horizontal-stretch: 1; wrap: word-wrap; }
+                TextoIcone { txt: h.itens; color: Tema.texto; horizontal-alignment: right; }
             }
+            Rectangle { height: 1px; background: Tema.borda; }
         }
     }
 }

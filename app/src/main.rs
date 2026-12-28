@@ -85,7 +85,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let apelido = e.dados.cfg.extras.get("nome").and_then(serde_json::Value::as_str).filter(|s| !s.is_empty());
     let perfil = e.sessao.as_ref().map(acesso::Sessao::perfil);
     ui.set_nome(apelido.or(perfil).unwrap_or_default().into());
-    telas::config::eu::mostrar_avatar(ui, &e.dados);
+    telas::config::eu::mostrar_topo(ui, e);
     ui.set_hoje(telas::comum::dia_da_semana(e.hoje).into());
     ui.set_mes_rotulo(if registro::tem_mes(e.tela, &e.vis) { e.rotulo_mes() } else { String::new() }.into());
     ui.global::<Tema>().set_discreto(e.discreto);
@@ -115,6 +115,14 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
     ui.on_ir_para(move |tela, vis| {
         let Some(ui) = fraca.upgrade() else { return };
         telas::cadastros::terminar(&ui);
+        if telas::config::eu::pendente(&ui, &est.borrow().dados) {
+            if (tela.as_str(), vis.as_str()) != ("config", "eu") {
+                telas::config::eu::perguntar(&ui, &est, move |ui| ui.invoke_ir_para(tela, vis));
+            }
+            return;
+        }
+        // trocar de aba também sai da busca das Configurações
+        ui.global::<Cf>().set_busca("".into());
         let mut e = est.borrow_mut();
         e.mexeu();
         if e.ir_para(&tela, &vis) {
@@ -187,20 +195,22 @@ fn ligar_atalhos(ui: &Principal, estado: &Estado) {
         est.borrow_mut().mexeu();
         let desligados = est.borrow().atalhos_desligados();
         let Some(acao) = registro::atalho(&tecla, ctrl, alt, &desligados) else { return false };
+        // pelo mesmo caminho do menu, que pergunta por mudanças não salvas
+        if let Some(tela) = match acao {
+            Acao::NovaConta => Some("contas"),
+            Acao::NovaEntrada => Some("receb"),
+            _ => None,
+        } {
+            ui.invoke_navegar(tela.into(), "cad".into());
+            return true;
+        }
         let mut e = est.borrow_mut();
         match acao {
             Acao::Buscar | Acao::BuscaDaTela => {
                 ui.set_resultados(ModelRc::default());
                 ui.set_busca_visivel(true);
             }
-            Acao::NovaConta => {
-                e.ir_para("contas", "cad");
-                abrir_cadastro(&ui, "contas", "cad");
-            }
-            Acao::NovaEntrada => {
-                e.ir_para("receb", "cad");
-                abrir_cadastro(&ui, "receb", "cad");
-            }
+            Acao::NovaConta | Acao::NovaEntrada => {}
             Acao::MesAnterior => e.mudar_mes(-1),
             Acao::MesProximo => e.mudar_mes(1),
             Acao::Discreto => ocultar(&ui, &mut e),

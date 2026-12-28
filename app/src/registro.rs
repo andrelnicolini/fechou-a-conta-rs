@@ -63,7 +63,7 @@ const fn i(tela: &'static str, vis: &'static str, icone: &'static str, rotulo: &
 
 /// Só o que se cadastra uma vez (categorias, bancos, chaves…); lançamentos ficam nas outras telas.
 pub const CADASTROS: &str = "Cadastros";
-/// A foto, a senha e os perfis (três seções de Configurações com item próprio na barra).
+/// O mural com a foto e os dados pessoais.
 pub const PERFIL: &str = "Meu Perfil";
 
 /// Quantos itens do `MENU` ficam no alto da barra lateral; os outros (Cadastros, Configurações e Sobre) ficam embaixo.
@@ -71,15 +71,7 @@ pub const NO_ALTO: usize = 7;
 
 /// Barra lateral, na ordem que o André pediu: (título, ícone, abas da tela). Com uma aba só, a tela não mostra abas.
 pub const MENU: [(&str, &str, &[Item]); 10] = [
-    (
-        PERFIL,
-        "👤",
-        &[
-            i("config", "eu", "👤", "Foto e dados"),
-            i("config", "seguranca", "🔒", "Senha, PIN e pergunta secreta"),
-            i("config", "perfil", "👥", "Trocar ou criar perfil"),
-        ],
-    ),
+    (PERFIL, "👤", &[i("config", "eu", "👤", PERFIL)]),
     ("Dashboard", "📊", &[i("painel", "", "📊", "Dashboard")]),
     (
         "Meu Movimento",
@@ -125,33 +117,32 @@ pub const MENU: [(&str, &str, &[Item]); 10] = [
     (
         CADASTROS,
         "📋",
+        // nomes curtos, em ordem alfabética: as nove abas cabem numa linha só
         &[
             i("aplic", "cad", "📈", "Aplicações"),
             i("cartoes", "cad", "💳", "Cartões"),
-            i("categorias", "", "🏷️", "Categorias e orçamentos"),
-            i("pix", "cad", "⚡", "Chaves PIX"),
-            i("bancos", "cad", "🏦", "Contas bancárias"),
+            i("categorias", "", "🏷️", "Categorias"),
+            i("bancos", "cad", "🏦", "Contas"),
+            i("motivos", "", "💸", "Descontos"),
             i("lojas", "cad", "🏪", "Estabelecimentos"),
-            i("entradas", "", "💰", "Fontes de entrada"),
+            i("entradas", "", "💰", "Fontes"),
             i("bancos", "fornecedores-cad", "👥", "Fornecedores"),
-            i("motivos", "", "💸", "Motivos de desconto"),
+            i("pix", "cad", "⚡", "PIX"),
         ],
     ),
     (
         "Configurações",
         "⚙️",
+        // o que cada aba junta está em `ABAS`, em telas/config.rs
         &[
-            i("config", "app", "📱", "App e ajuda"),
-            i("config", "comportamento", "⌨️", "Atalhos e comportamento"),
+            i("config", "app", "📱", "App"),
             i("config", "avisos", "🔔", "Avisos"),
-            i("config", "dados", "💾", "Backup e dados"),
-            i("config", "bancos", "💳", "Bancos e cartões"),
-            i("config", "calculos", "🧮", "Cálculos e metas"),
-            i("config", "categorias", "🏷️", "Categorias e entradas"),
+            i("config", "dados", "💾", "Backup"),
+            i("config", "bancos", "💳", "Bancos"),
             i("config", "lancar", "✍️", "Lançamentos"),
-            i("config", "listas", "📋", "Listas e telas"),
-            i("config", "relatorios", "📑", "Relatórios e planilhas"),
-            i("config", "sync", "🔄", "Sincronização"),
+            i("config", "listas", "📋", "Listas"),
+            i("config", "relatorios", "📑", "Relatórios"),
+            i("config", "seguranca", "🔒", "Senha e perfis"),
         ],
     ),
     ("Sobre", "ℹ️", &[i("sobre", "", "ℹ️", "Sobre, ajuda e desenvolvedor")]),
@@ -368,9 +359,10 @@ mod testes {
         assert_eq!(nome("anual", ""), ("Meu Fechamento", "Relatórios"));
         assert_eq!(nome("aplic", "transferir-cad"), ("Meus Bancos", "Aplicações"));
         assert_eq!(nome("cartoes", "compra-cad"), ("Meus Bancos", "Cartões"));
-        assert_eq!(nome("bancos", "cad"), (CADASTROS, "Contas bancárias"));
+        assert_eq!(nome("bancos", "cad"), (CADASTROS, "Contas"));
         assert_eq!(nome("notas", "cad"), ("Minhas Notas Fiscais", "Enviar documentos"));
-        assert_eq!(nome("config", "seguranca").0, PERFIL);
+        assert_eq!(nome("config", "eu").0, PERFIL);
+        assert_eq!(nome("config", "seguranca").0, "Configurações");
         assert_eq!(nome("config", "dados").0, "Configurações");
         assert!(tem_mes("bancos", "con") && !tem_mes("bancos", "cad"));
         assert!(tem_mes("contas", "con") && !tem_mes("contas", "proximas"));
@@ -394,7 +386,7 @@ mod testes {
         assert_eq!(buscar("  "), []);
         assert!(buscar("relatorio anual").iter().all(|i| i.tela == "anual"));
         assert!(buscar("entrada").iter().any(|i| i.tela == "receb"), "lançar também se acha");
-        assert!(buscar("perfil senha").iter().any(|i| i.vis == "seguranca"));
+        assert!(buscar("senha perfis").iter().any(|i| i.vis == "seguranca"));
     }
 
     #[test]

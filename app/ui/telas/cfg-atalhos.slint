@@ -8,18 +8,16 @@ export global CfAtalhos {
     callback marcar(int, bool);
 }
 
-export component SecaoAtalhos inherits VerticalLayout {
-    Bloco {
-        titulo: "⌨️ Atalhos de teclado";
-        Dica { txt: "Desmarque os que atrapalham (por exemplo, se outro programa usa a mesma tecla)."; }
-        VerticalLayout {
-            for a[i] in CfAtalhos.lista: Marcar {
-                chave: true;
-                min-height: 32px;
-                text: a.rotulo;
-                checked: a.ver;
-                toggled => { CfAtalhos.marcar(i, self.checked); }
-            }
+export component Atalhos inherits Bloco {
+    titulo: "⌨️ Atalhos de teclado";
+    Dica { txt: "Desmarque os que atrapalham (por exemplo, se outro programa usa a mesma tecla)."; }
+    VerticalLayout {
+        for a[i] in CfAtalhos.lista: Marcar {
+            chave: true;
+            min-height: 32px;
+            text: a.rotulo;
+            checked: a.ver;
+            toggled => { CfAtalhos.marcar(i, self.checked); }
         }
     }
 }

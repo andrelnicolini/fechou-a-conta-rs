@@ -24,7 +24,7 @@ Você lança uma vez, e a informação aparece em todas as telas que a usam: con
 
 As telas ficam na barra ao lado, na ordem do dia a dia:
 
-- **Meu Perfil:** foto, dados, senha, PIN, pergunta secreta e troca de perfil.
+- **Meu Perfil:** o mural com foto, dados, endereços e contatos; o lápis edita tudo.
 - **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês, os próximos vencimentos e os gráficos.
 - **Meu Movimento:** as entradas e as saídas do mês numa lista só, por data, com o que entrou, o que saiu e o que falta sempre à vista. Tem parcelas, cadastro em lote e desconto com motivo.
 - **Meus Bancos:** contas, aplicações, cartões, extratos e chaves Pix. Em **Transferir**, o dinheiro sai de um lugar e entra no outro, e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu.

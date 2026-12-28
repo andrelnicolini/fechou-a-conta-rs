@@ -122,6 +122,24 @@ fn com_comissoes(ui: &Principal) {
     crate::mostrar(ui, &e);
 }
 
+/// O perfil preenchido com dados inventados.
+fn com_perfil(ui: &Principal) {
+    let est = crate::acesso::tela::estado();
+    let mut e = est.borrow_mut();
+    let eu = serde_json::json!({
+        "tipo": "pf", "nomeCompleto": "Maria Exemplo da Silva", "doc": "529.982.247-25", "rg": "12.345.678-9",
+        "nasc": "1985-03-07", "profissao": "Professora", "estadoCivil": "Casado(a)", "renda": 920_000,
+        "enderecos": [{"id": "1", "tipo": "Casa", "rua": "Rua das Flores", "numero": "123", "compl": "apto 32",
+            "bairro": "Centro", "cidade": "Porto Alegre", "uf": "RS", "cep": "90000-000", "principal": true}],
+        "contatos": [{"id": "2", "tipo": "Celular", "valor": "(51) 98765-4321", "principal": true},
+            {"id": "3", "tipo": "E-mail", "valor": "maria.exemplo@exemplo.com.br", "principal": true}],
+        "emergencia": [{"id": "4", "nome": "João Exemplo", "parentesco": "Irmão", "tel": "(51) 91234-5678"}],
+        "redes": [{"id": "5", "tipo": "Site", "valor": "https://exemplo.com.br"}],
+    });
+    e.dados.eu = vec![serde_json::from_value(eu).expect("perfil de exemplo")];
+    crate::mostrar(ui, &e);
+}
+
 /// Cada movimento de aplicação aparece também como gasto: a pergunta e o aviso da tela.
 fn com_dobradas(ui: &Principal) {
     let est = crate::acesso::tela::estado();
@@ -187,6 +205,18 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         }
         "lista" => com_comissoes(ui),
         "dobro" => com_dobradas(ui),
+        "cheio" => com_perfil(ui),
+        "oculto" => ui.global::<crate::Tema>().set_discreto(true),
+        "editar" => {
+            ui.global::<crate::Tema>().set_discreto(false);
+            ui.global::<crate::CfEu>().invoke_editar();
+        }
+        // sair com uma mudança não salva
+        "pergunta" => {
+            ui.global::<crate::CfEu>().invoke_editar();
+            ui.global::<crate::CfEu>().set_rg("1".into());
+            ui.invoke_ir_para("painel".into(), "".into());
+        }
         "dobro-aviso" => ui.invoke_confirmar_dispensar(),
         "mouse" => mover(ui),
         "bloqueado" | "clique" => clicar_no_menu(ui, secao == "bloqueado"),
@@ -258,7 +288,12 @@ pub fn ligar(ui: &Principal) -> bool {
         ("comissoes", "con", "lista"),
         ("aplic", "con", "dobro"),
         ("aplic", "con", "dobro-aviso"),
-        ("config", "", "busca"),
+        ("config", "avisos", "mouse"),
+        ("config", "app", "busca"),
+        ("config", "eu", "cheio"),
+        ("config", "eu", "oculto"),
+        ("config", "eu", "editar"),
+        ("config", "eu", "pergunta"),
     ] {
         if quer(tela) {
             fila.push((tela.into(), vis.into(), extra.into()));

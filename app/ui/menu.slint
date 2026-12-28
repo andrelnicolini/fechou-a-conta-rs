@@ -92,10 +92,12 @@ export component Abas inherits FlexboxLayout {
     // as de dentro de uma aba (os quatro relatórios) são menores
     in property <bool> de-dentro;
     callback ir-para(string, string);
+    // muitas abas (Cadastros) numa janela estreita: sem o desenho, cabem numa linha só
+    property <bool> justas: root.itens.length > 8 && Tema.largura-tela < 1120px;
     spacing: root.de-dentro ? 6px : 2px;
     for it[i] in root.itens: aba := Rectangle {
         property <bool> esta: i == root.atual;
-        width: nome.preferred-width + 24px;
+        width: nome.preferred-width + (root.justas ? 14px : 24px);
         height: root.de-dentro ? 26px : 32px;
         border-radius: root.de-dentro ? 13px : Tema.raio;
         background: self.esta && root.de-dentro ? Tema.destaque : self.esta ? Tema.destaque.with-alpha(0.14) : toque.has-hover ? Tema.destaque.with-alpha(0.07) : transparent;
@@ -109,7 +111,7 @@ export component Abas inherits FlexboxLayout {
         nome := TextoIcone {
             width: parent.width;
             height: parent.height;
-            txt: it.icone + " " + it.rotulo;
+            txt: root.justas ? it.rotulo : it.icone + " " + it.rotulo;
             color: parent.esta && root.de-dentro ? Tema.sobre-destaque : Tema.texto;
             font-weight: parent.esta ? 700 : 500;
             horizontal-alignment: center;

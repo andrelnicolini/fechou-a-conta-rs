@@ -27,12 +27,24 @@ use slint::{ComponentHandle, SharedString};
 use super::comum::{gravar, modelo, opcoes};
 use crate::estado::{AppEstado, Estado};
 use crate::registro::{MENU, normalizar};
-use crate::{Cf, Opcao, Principal, SecaoCf, servicos, tema};
+use crate::{Cf, Opcao, Principal, QuadroCf, SecaoCf, servicos, tema};
 
-/// As seções: as abas de Meu Perfil e de Configurações.
-fn secoes() -> impl Iterator<Item = &'static str> {
-    MENU.iter().flat_map(|(_, _, abas)| abas.iter()).filter(|i| i.tela == "config").map(|i| i.vis)
-}
+/// Cada aba de Configurações (e Meu Perfil): `(aba, o que tem nela, assuntos à esquerda, assuntos à direita)`. Os
+/// assuntos são as seções de `OPC`; os avisos se dividem nas duas colunas.
+const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
+    ("app", "Versão, novidades, tour e como o app abre.", &["app"], &[]),
+    ("avisos", "O que o app avisa, quando e em que horário.", &["avisos"], &["avisos"]),
+    ("dados", "Cópias de segurança, sincronização com o tablet e o que está guardado.", &["dados"], &["sync"]),
+    ("bancos", "Bancos, cartões, subcategorias e lembretes de entradas.", &["bancos"], &["categorias"]),
+    ("lancar", "O que já vem preenchido ao lançar, metas e cálculos.", &["lancar"], &["calculos"]),
+    ("listas", "Ordem e colunas das listas, confirmações, sons e teclas de atalho.", &["listas"], &["comportamento"]),
+    ("relatorios", "O que vai no PDF e como sai a planilha.", &["relatorios"], &[]),
+    ("seguranca", "Senha, PIN, pergunta secreta, perfis e valores ocultos.", &["seguranca"], &["perfil"]),
+    ("eu", "", &["eu"], &[]),
+];
+
+/// O último dos avisos que dizem quando avisar; os outros dizem o que avisar.
+const FIM_DO_QUANDO: &str = "alerta";
 
 /// O que as seções têm além das opções de `OPC`, para a busca: `(seção, nome, outras palavras)`.
 const QUADROS: [(&str, &str, &str); 25] = [
@@ -68,12 +80,15 @@ fn procurar(texto: &str) -> (Vec<SecaoCf>, Vec<Opc>) {
     let q = normalizar(texto.trim());
     let tem = |s: &str| q.split_whitespace().all(|p| normalizar(s).contains(p));
     let achado = |k: &str, nome: &str| SecaoCf {
-        k: k.into(),
+        k: secao(k).into(),
         icone: SharedString::new(),
         nome: nome.into(),
-        grupo: texto_de("SECOES_CFG", k).into(),
+        grupo: nome_aba(k).into(),
     };
-    let secoes = secoes().filter(|k| tem(texto_de("SECOES_CFG", k))).map(|k| achado(k, texto_de("DESC_CFG", k)));
+    let secoes = ABAS
+        .iter()
+        .filter(|a| tem(&format!("{} {}", nome_aba(a.0), a.1)))
+        .map(|a| achado(a.0, if a.1.is_empty() { "Foto, dados pessoais, endereços e contatos" } else { a.1 }));
     let quadros = QUADROS.iter().filter(|(_, n, p)| tem(&format!("{n} {p}"))).map(|(k, n, _)| achado(k, n));
     let soltas = opcs().filter(|o| tem(&format!("{} {} {}", o.rot, o.dica, texto_de("SECOES_CFG", o.sec))));
     (secoes.chain(quadros).collect(), soltas.collect())
@@ -139,8 +154,14 @@ fn opcs() -> impl Iterator<Item = Opc> {
             sec,
             k: txt(1)?,
             tipo: txt(2)?,
-            rot: txt(3)?,
-            dica: txt(4).unwrap_or(""),
+            // o app do notebook só avisa pelo Windows
+            rot: txt(3)?.trim_end_matches(" / Android"),
+            // o do original fala de cores e menu, que ficaram fixos
+            dica: if txt(1) == Some("syncCfg") {
+                "Avisos e preferências vão para o outro aparelho. Desligado: só os dados."
+            } else {
+                txt(4).unwrap_or("")
+            },
             padrao: a.get(5).unwrap_or(&Value::Null),
             extra: a.get(6).unwrap_or(&Value::Null),
         })
@@ -151,9 +172,15 @@ fn texto_de(tabela: &str, k: &str) -> &'static str {
     CONSTANTES[tabela][k].as_str().unwrap_or("")
 }
 
-/// A seção pedida em `vis`, ou a primeira aba de Configurações.
-fn secao(vis: &str) -> &'static str {
-    secoes().find(|s| *s == vis).unwrap_or("app")
+/// A aba de um assunto (ou da própria aba); a primeira, se não existe.
+fn secao(k: &str) -> &'static str {
+    ABAS.iter().find(|a| a.0 == k || a.2.contains(&k) || a.3.contains(&k)).map_or("app", |a| a.0)
+}
+
+/// "🔒 Senha e perfis".
+fn nome_aba(k: &str) -> String {
+    let mut itens = MENU.iter().flat_map(|(_, _, abas)| abas.iter());
+    itens.find(|i| i.tela == "config" && i.vis == secao(k)).map_or_default(|i| format!("{} {}", i.icone, i.rotulo))
 }
 
 fn mapa(c: &Config) -> Map<String, Value> {
@@ -300,26 +327,51 @@ fn aplicar(e: &mut AppEstado, k: &str) {
     }
 }
 
-/// As chaves de uma seção com o valor padrão de cada uma.
-fn chaves_da_secao(sec: &str) -> Vec<(&'static str, Value)> {
-    let extra = CONSTANTES["PADRAO_EXTRA"][sec].as_array().into_iter().flatten().filter_map(Value::as_str);
+/// As chaves de uma aba com o valor padrão de cada uma.
+fn chaves_da_secao(aba: &str) -> Vec<(&'static str, Value)> {
+    let extra = CONSTANTES["PADRAO_EXTRA"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(sec, _)| secao(sec) == aba)
+        .flat_map(|(_, l)| l.as_array().into_iter().flatten().filter_map(Value::as_str));
     opcs()
-        .filter(|o| o.sec == sec)
+        .filter(|o| secao(o.sec) == aba)
         .map(|o| (o.k, padrao_nativo(o.k, o.padrao)))
         .chain(extra.map(|k| (k, padrao_legado().get(k).cloned().unwrap_or(Value::Null))))
         .collect()
 }
 
-/// "↺ Voltar ao padrão desta seção": só as chaves desta seção (e as listas de `PADRAO_EXTRA`).
+/// "Voltar esta aba ao padrão": só as chaves desta aba (e as listas de `PADRAO_EXTRA`).
 fn padrao_secao(d: &mut Dados, sec: &str) -> Result<(), &'static str> {
     let chaves = chaves_da_secao(sec);
     if chaves.is_empty() {
-        return Err("Esta seção não tem opções para voltar ao padrão.");
+        return Err("Esta aba não tem opções para voltar ao padrão.");
     }
     for (k, v) in chaves {
         definir(d, k, v);
     }
     Ok(())
+}
+
+/// As opções de uma coluna, um quadro por assunto.
+fn quadros(d: &Dados, m: &Map<String, Value>, aba: &str, direita: bool) -> Vec<QuadroCf> {
+    let Some(a) = ABAS.iter().find(|a| a.0 == aba) else { return Vec::new() };
+    let quadro = |titulo: &str, l: &[Opc]| QuadroCf {
+        titulo: titulo.into(),
+        opcoes: modelo(l.iter().map(|o| opcao(d, m, o)).collect()),
+    };
+    let mut v = Vec::new();
+    for sec in if direita { a.3 } else { a.2 } {
+        let l: Vec<Opc> = opcs().filter(|o| o.sec == *sec).collect();
+        if *sec == "avisos" {
+            let (quando, oque) = l.split_at(l.iter().position(|o| o.k == FIM_DO_QUANDO).map_or(0, |i| i + 1));
+            v.push(if direita { quadro("🔔 O que avisar", oque) } else { quadro("🕘 Quando avisar", quando) });
+        } else if !l.is_empty() {
+            v.push(quadro(texto_de("SECOES_CFG", sec), &l));
+        }
+    }
+    v
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
@@ -332,7 +384,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     if !busca.trim().is_empty() {
         let (achadas, soltas) = procurar(&busca);
         let nada = achadas.is_empty() && soltas.is_empty();
-        cf.set_titulo("🔎 Resultados da busca".into());
+        cf.set_titulo("Resultados da busca".into());
+        cf.set_direita(modelo(Vec::new()));
         let desc = if nada {
             "Nada encontrado. Tente outra palavra."
         } else {
@@ -341,15 +394,17 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         cf.set_desc(desc.into());
         cf.set_tem_padrao(false);
         cf.set_achadas(modelo(achadas));
-        let linha = |o: &Opc| Opcao { sec: texto_de("SECOES_CFG", o.sec).into(), ..opcao(d, &m, o) };
-        cf.set_opcoes(modelo(soltas.iter().map(linha).collect()));
+        let linha = |o: &Opc| Opcao { sec: nome_aba(o.sec).into(), ..opcao(d, &m, o) };
+        let opcoes = modelo(soltas.iter().map(linha).collect());
+        let quadro = QuadroCf { titulo: "⚙️ Opções".into(), opcoes };
+        cf.set_esquerda(modelo(if soltas.is_empty() { Vec::new() } else { vec![quadro] }));
         return;
     }
     cf.set_achadas(modelo(Vec::new()));
-    cf.set_titulo(texto_de("SECOES_CFG", sec).into());
-    cf.set_desc(texto_de("DESC_CFG", sec).into());
+    cf.set_desc(ABAS.iter().find(|a| a.0 == sec).map_or("", |a| a.1).into());
     cf.set_tem_padrao(!chaves_da_secao(sec).is_empty());
-    cf.set_opcoes(modelo(opcs().filter(|o| o.sec == sec).map(|o| opcao(d, &m, &o)).collect()));
+    cf.set_esquerda(modelo(quadros(d, &m, sec, false)));
+    cf.set_direita(modelo(quadros(d, &m, sec, true)));
     seguranca::mostrar(ui, e);
     dados::mostrar(ui, e);
     perfil::mostrar(ui, e);
@@ -406,7 +461,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let Some(ui) = fraca.upgrade() else { return };
         let mut e = est.borrow_mut();
         e.mexeu();
-        k.as_str().clone_into(&mut e.vis);
+        secao(&k).clone_into(&mut e.vis);
         ui.global::<Cf>().set_busca("".into());
         crate::mostrar(&ui, &e);
     });
@@ -441,13 +496,13 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             servicos::avisar(&ui, aviso);
             return;
         }
-        for o in opcs().filter(|o| o.sec == sec) {
+        for o in opcs().filter(|o| secao(o.sec) == sec) {
             aplicar(&mut e, o.k);
         }
         gravar(&ui, &mut e);
         tema::atualizar(&ui, &e.dados.cfg.extras);
         let (fraca, est) = (ui.as_weak(), est.clone());
-        servicos::avisar_com(&ui, "🔄 Seção de volta ao padrão", "Desfazer", move || {
+        servicos::avisar_com(&ui, "🔄 Aba de volta ao padrão", "Desfazer", move || {
             let Some(ui) = fraca.upgrade() else { return };
             let mut e = est.borrow_mut();
             e.dados.cfg = antes;
@@ -473,14 +528,23 @@ mod tests {
         assert!(opcs().all(|o| o.k != "nome"), "\"nome\" é só do celular");
         assert_eq!(secao("seguranca"), "seguranca");
         assert_eq!(secao(""), "app");
-        assert!(opcs().all(|o| secao(o.sec) == o.sec), "toda opção tem uma aba");
-        assert!(secoes().all(|s| !texto_de("SECOES_CFG", s).is_empty()));
+        assert_eq!((secao("sync"), secao("perfil"), secao("eu")), ("dados", "seguranca", "eu"));
+        assert!(ABAS.iter().all(|a| !nome_aba(a.0).is_empty()), "toda aba está no menu");
+        // toda opção aparece uma vez, numa das colunas
+        let (d, m) = (Dados::default(), mapa(&Config::default()));
+        let quantas = |a: &str, dir| -> usize {
+            quadros(&d, &m, a, dir).iter().map(|q| slint::Model::row_count(&q.opcoes)).sum()
+        };
+        assert_eq!(ABAS.iter().map(|a| quantas(a.0, false) + quantas(a.0, true)).sum::<usize>(), opcs().count());
         assert_eq!(texto_de("SECOES_CFG", "avisos"), "🔔 Avisos e lembretes");
     }
 
     #[test]
     fn busca_acha_secao_quadro_e_opcao() {
-        assert!(QUADROS.iter().all(|q| secao(q.0) == q.0), "todo quadro aponta para uma seção que existe");
+        assert!(
+            QUADROS.iter().all(|q| ABAS.iter().any(|a| a.2.contains(&q.0) || a.3.contains(&q.0))),
+            "todo quadro aponta para um assunto que existe"
+        );
         let (secoes, _) = procurar("esqueci");
         assert!(secoes.iter().any(|s| s.k == "seguranca" && s.nome == "Recuperar o acesso"));
         let (_, opcoes) = procurar("VENCIMENTO padrao");

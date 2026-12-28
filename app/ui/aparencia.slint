@@ -15,13 +15,19 @@ export component Dica inherits TextoIcone {
     wrap: word-wrap;
 }
 
-// Parte de uma seção das Configurações: só o subtítulo, sem moldura (a página já é um quadro).
+// Um quadro das Configurações e da edição do perfil.
 export component Bloco inherits Rectangle {
     in property <string> titulo;
+    background: Tema.superficie;
+    border-radius: Tema.raio;
+    border-width: 1px;
+    border-color: Tema.borda;
     VerticalLayout {
-        padding-top: 10px;
-        padding-bottom: 8px;
+        padding: 18px;
+        padding-top: 14px;
+        padding-bottom: 14px;
         spacing: 10px;
+        alignment: start;
         TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.15; font-weight: 700; wrap: word-wrap; }
         @children
     }

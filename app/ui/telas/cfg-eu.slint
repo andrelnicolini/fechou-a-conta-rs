@@ -1,16 +1,30 @@
-// Configurações › Meu perfil: foto ou avatar e dados pessoais. A lógica fica em src/telas/config/eu.rs.
+// Meu Perfil: o mural (faixa verde com foto e nome, os dados e os cartões) e, pelo lápis, a edição de tudo na mesma tela.
+// A lógica fica em src/telas/config/eu.rs e eu_listas.rs.
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { Icone, TextoIcone, Icones } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, TextoData } from "../comum.slint";
+import { Botao, TextoData, BalaoDica } from "../comum.slint";
 import { Acao } from "contas.slint";
 import { Bloco, Dica, GradeIcones } from "../aparencia.slint";
+
+// um dado do mural; `oculta`: some com os valores (renda, CPF e RG)
+export struct FichaEu { rotulo: string, valor: string, oculta: bool }
+export struct LinhaFichas { itens: [FichaEu] }
 
 export global CfEu {
     in property <[string]> emojis;
     in property <string> avatar-emoji;
     in property <image> avatar-foto;
     in property <bool> tem-foto;
+    // o mural
+    in property <string> mural-nome;
+    in property <string> mural-sub;
+    in property <[LinhaFichas]> fichas;
+    // a edição: nada é gravado até Salvar
+    in-out property <bool> editando;
+    in property <string> novo-emoji;
+    in property <image> novo-foto;
+    in property <bool> novo-tem-foto;
     in property <[string]> estados;
     in-out property <bool> pj;
     in-out property <string> nome-completo;
@@ -21,22 +35,26 @@ export global CfEu {
     in-out property <string> profissao;
     in-out property <int> estado;
     in-out property <string> renda;
+    callback editar();
+    callback salvar();
+    callback cancelar();
     callback emoji(string);
     callback escolher-foto();
     callback sem-foto();
-    callback campo(string, string);
-    callback estado-civil(int);
-    callback tipo(bool);
 }
 
 export struct CampoEuF { k: string, rotulo: string, valor: string, opcoes: [string], atual: int, dica: string }
 export struct LinhaEuF { campos: [CampoEuF] }
 export struct CardEu { tit: string, linha: string, sub: string, principal: bool, pode-principal: bool, link: bool, copia: string }
+// cartão do mural: o item `i` da lista `li`; vazio quando a lista não tem nada
+export struct CardMural { li: int, i: int, vazio: bool, c: CardEu }
+export struct LinhaMural { cards: [CardMural] }
 export struct ListaEuV { titulo: string, vazio: string, cards: [CardEu], form-tit: string, editando: bool, versao: int, botao: string, linhas: [LinhaEuF], info: string }
 
 // as listas de Meu perfil (src/telas/config/eu_listas.rs)
 export global CfEuL {
     in property <[ListaEuV]> listas;
+    in property <[LinhaMural]> mural;
     callback campo(int, string, string);
     callback salvar(int);
     callback cancelar(int);
@@ -44,21 +62,31 @@ export global CfEuL {
     callback copiada();
 }
 
-// salva ao apertar Enter ou ao sair do campo, como o "change" do original
 component CampoEu inherits VerticalLayout {
     in property <string> rotulo;
-    in property <string> chave;
     in property <string> dica;
     in-out property <string> valor;
     spacing: 4px;
     horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
     TextoIcone { txt: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
     LineEdit {
         text <=> root.valor;
         placeholder-text: root.dica;
-        accepted => { CfEu.campo(root.chave, self.text); }
-        changed has-focus => { if !self.has-focus { CfEu.campo(root.chave, self.text); } }
+        accessible-label: root.rotulo;
+        accepted => { CfEu.salvar(); }
     }
+}
+
+component Coluna inherits VerticalLayout {
+    in property <string> rotulo;
+    spacing: 4px;
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
+    TextoIcone { txt: root.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
+    @children
 }
 
 export component Avatar inherits Rectangle {
@@ -106,6 +134,8 @@ component CampoLista inherits VerticalLayout {
     callback enter();
     spacing: 4px;
     horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
     TextoIcone { txt: root.f.rotulo; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
     if root.f.opcoes.length > 0: EscolhaLista {
         model: root.f.opcoes;
@@ -158,8 +188,258 @@ component CartaoEu inherits Rectangle {
     }
 }
 
+// quadro clicável do mural: um clique copia (ou abre o site)
+component Clicavel inherits Rectangle {
+    in property <bool> ativo;
+    in property <string> dica;
+    in property <string> nome;
+    callback clicado();
+    horizontal-stretch: 1;
+    min-width: 0;
+    preferred-width: 0;
+    border-radius: Tema.raio;
+    accessible-role: button;
+    accessible-label: root.nome;
+    accessible-enabled: root.ativo;
+    accessible-action-default => { if root.ativo { root.clicado(); } }
+    background: toque.has-hover && root.ativo ? Tema.destaque.with-alpha(0.08) : transparent;
+    toque := TouchArea { enabled: root.ativo; mouse-cursor: root.ativo ? pointer : default; clicked => { root.clicado(); } }
+    if root.ativo: Tooltip { BalaoDica { texto: root.dica; } }
+    @children
+}
+
+component Mural inherits VerticalLayout {
+    callback copiar(string);
+    spacing: 14px;
+    Rectangle {
+        border-radius: Tema.raio;
+        background: Tema.verde;
+        HorizontalLayout {
+            padding: 20px;
+            spacing: 20px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 96px;
+                    height: 96px;
+                    border-radius: 48px;
+                    background: #ffffff;
+                    Avatar { lado: 90px; emoji: CfEu.avatar-emoji; foto: CfEu.avatar-foto; tem-foto: CfEu.tem-foto; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Text { text: CfEu.mural-nome; color: #ffffff; font-size: Tema.tamanho * 2.1; font-weight: 800; wrap: word-wrap; }
+                if CfEu.mural-sub != "": Text { text: CfEu.mural-sub; color: #ffffffd9; font-size: Tema.tamanho * 1.15; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 19px;
+                    background: lapis.has-hover ? #ffffff4d : #ffffff26;
+                    accessible-role: button;
+                    accessible-label: "Editar o perfil";
+                    accessible-action-default => { CfEu.editar(); }
+                    lapis := TouchArea { mouse-cursor: pointer; clicked => { CfEu.editar(); } }
+                    Tooltip { BalaoDica { texto: "Editar o perfil"; } }
+                    Icone { emoji: "✏️"; lado: 20px; cor: #ffffff; }
+                }
+            }
+        }
+    }
+    Rectangle {
+        background: Tema.superficie;
+        border-radius: Tema.raio;
+        border-width: 1px;
+        border-color: Tema.borda;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 4px;
+            for l in CfEu.fichas: HorizontalLayout {
+                spacing: 4px;
+                for f in l.itens: Clicavel {
+                    ativo: f.valor != "";
+                    nome: f.rotulo;
+                    dica: "Copiar";
+                    clicado => { root.copiar(f.valor); }
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 3px;
+                        alignment: start;
+                        TextoIcone { txt: f.rotulo; color: Tema.apagado; wrap: word-wrap; }
+                        Text {
+                            text: f.valor == "" ? "—" : f.oculta && Tema.discreto ? "•••" : f.valor;
+                            color: Tema.texto;
+                            font-size: Tema.tamanho * 1.2;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for l in CfEuL.mural: HorizontalLayout {
+        spacing: 14px;
+        for m in l.cards: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            background: Tema.superficie;
+            border-radius: Tema.raio;
+            border-width: 1px;
+            border-color: Tema.borda;
+            HorizontalLayout {
+                Clicavel {
+                    ativo: !m.vazio;
+                    nome: m.c.tit;
+                    dica: m.c.link ? "Abrir no navegador" : "Copiar";
+                    clicado => {
+                        if m.c.link { CfEuL.acao(m.li, m.i, "abrir"); } else { root.copiar(m.c.copia); }
+                    }
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 5px;
+                        alignment: start;
+                        TextoIcone { txt: m.c.tit + (m.c.principal ? " · principal" : ""); color: Tema.apagado; font-weight: 600; wrap: word-wrap; }
+                        Text { text: m.c.linha; color: m.c.link ? Tema.destaque : Tema.texto; font-size: Tema.tamanho * 1.2; font-weight: 600; wrap: word-wrap; }
+                        if m.c.sub != "": Text { text: m.c.sub; color: Tema.apagado; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ListaEdicao inherits Bloco {
+    in property <int> li;
+    in property <ListaEuV> l;
+    callback copiar(string);
+    titulo: root.l.titulo;
+    if root.l.cards.length == 0: TextoIcone { txt: root.l.vazio; color: Tema.apagado; }
+    for x[i] in root.l.cards: CartaoEu {
+        c: x;
+        acao(a) => { CfEuL.acao(root.li, i, a); }
+        copiar(t) => { root.copiar(t); }
+    }
+    TextoIcone { txt: root.l.form-tit; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.05; wrap: word-wrap; }
+    for linha in root.l.linhas: HorizontalLayout {
+        spacing: 12px;
+        for f in linha.campos: CampoLista {
+            f: f;
+            versao: root.l.versao;
+            mudou(v) => { CfEuL.campo(root.li, f.k, v); }
+            enter => { CfEuL.salvar(root.li); }
+            if f.k == "cep": TextoIcone { txt: root.l.info; color: Tema.apagado; wrap: word-wrap; }
+        }
+        if linha.campos.length == 1: Rectangle { horizontal-stretch: 1; min-width: 0; preferred-width: 0; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 10px;
+        if root.l.editando: Botao { texto: "Cancelar"; clicked => { CfEuL.cancelar(root.li); } }
+        Botao { texto: root.l.botao; clicked => { CfEuL.salvar(root.li); } }
+    }
+}
+
+component Edicao inherits VerticalLayout {
+    callback copiar(string);
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 10px;
+        TextoIcone { txt: "✏️ Editar o perfil"; horizontal-stretch: 1; color: Tema.texto; font-size: Tema.tamanho * 1.45; font-weight: 800; vertical-alignment: center; }
+        Botao { texto: "Cancelar"; clicked => { CfEu.cancelar(); } }
+        Botao { texto: "💾 Salvar"; primario: true; clicked => { CfEu.salvar(); } }
+    }
+    Bloco {
+        titulo: "🖼️ Foto ou avatar";
+        HorizontalLayout {
+            spacing: 18px;
+            VerticalLayout {
+                alignment: center;
+                Avatar { lado: 72px; emoji: CfEu.novo-emoji; foto: CfEu.novo-foto; tem-foto: CfEu.novo-tem-foto; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                GradeIcones { lista: CfEu.emojis; atual: CfEu.novo-emoji; escolhido(x) => { CfEu.emoji(x); } }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                Botao { texto: "📷 Escolher foto…"; clicked => { CfEu.escolher-foto(); } }
+                Botao { texto: "Sem foto"; clicked => { CfEu.sem-foto(); } }
+            }
+        }
+    }
+    Bloco {
+        titulo: "🪪 Dados pessoais";
+        HorizontalLayout {
+            spacing: 12px;
+            Coluna {
+                rotulo: "Tipo";
+                ComboBox {
+                    model: ["Empresa (CNPJ)", "Pessoa física (CPF)"];
+                    current-index: CfEu.pj ? 0 : 1;
+                    selected => { CfEu.pj = self.current-index == 0; }
+                }
+            }
+            CampoEu { rotulo: CfEu.pj ? "Razão social" : "Nome completo"; valor <=> CfEu.nome-completo; }
+            CampoEu { rotulo: CfEu.pj ? "Nome fantasia (aparece no bem-vindo)" : "Apelido (aparece no bem-vindo)"; dica: "Ex.: André"; valor <=> CfEu.apelido; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            CampoEu { rotulo: CfEu.pj ? "CNPJ" : "CPF"; valor <=> CfEu.doc; }
+            CampoEu { rotulo: CfEu.pj ? "Inscrição estadual" : "RG"; valor <=> CfEu.rg; }
+            Coluna {
+                rotulo: CfEu.pj ? "Data de abertura" : "Data de nascimento";
+                TextoData { text <=> CfEu.nasc; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            CampoEu { rotulo: CfEu.pj ? "Ramo de atividade" : "Profissão / onde trabalha"; valor <=> CfEu.profissao; }
+            CampoEu { rotulo: CfEu.pj ? "Faturamento mensal (R$)" : "Renda mensal (R$)"; dica: "0,00"; valor <=> CfEu.renda; }
+            if !CfEu.pj: Coluna {
+                rotulo: "Estado civil";
+                ComboBox { model: CfEu.estados; current-index <=> CfEu.estado; }
+            }
+            if CfEu.pj: Coluna { }
+        }
+        Dica { txt: CfEu.pj
+            ? "O faturamento entra na “renda comprometida” dos meses sem entradas lançadas; a razão social e o CNPJ saem na capa do relatório em PDF."
+            : "A renda entra na “renda comprometida” dos meses sem entradas lançadas; o nome completo e o CPF saem na capa do relatório em PDF."; }
+    }
+    // o endereço tem o formulário mais alto: fica sozinho na coluna da esquerda
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            alignment: start;
+            for l[li] in CfEuL.listas: VerticalLayout {
+                if li == 0: ListaEdicao { li: li; l: l; copiar(t) => { root.copiar(t); } }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            alignment: start;
+            for l[li] in CfEuL.listas: VerticalLayout {
+                padding-top: li > 1 ? 14px : 0px;
+                if li > 0: ListaEdicao { li: li; l: l; copiar(t) => { root.copiar(t); } }
+            }
+        }
+    }
+}
+
 export component SecaoEu inherits VerticalLayout {
-    spacing: 16px;
     // área de transferência: o Slint copia o que está selecionado num TextInput (como em Chaves PIX)
     area := TextInput { visible: false; width: 0; height: 0; }
     function copiar(t: string) {
@@ -168,105 +448,6 @@ export component SecaoEu inherits VerticalLayout {
         area.copy();
         CfEuL.copiada();
     }
-    Bloco {
-        titulo: "🖼️ Foto ou avatar";
-        Dica { txt: "Aparece no alto de todas as telas, ao lado do bem-vindo."; }
-        HorizontalLayout {
-            spacing: 16px;
-            Avatar { lado: 72px; emoji: CfEu.avatar-emoji; foto: CfEu.avatar-foto; tem-foto: CfEu.tem-foto; }
-            VerticalLayout {
-                spacing: 8px;
-                alignment: center;
-                horizontal-stretch: 1;
-                GradeIcones { lista: CfEu.emojis; atual: CfEu.avatar-emoji; escolhido(x) => { CfEu.emoji(x); } }
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 10px;
-                    Botao { texto: "📷 Escolher foto…"; clicked => { CfEu.escolher-foto(); } }
-                    Botao { texto: "Sem foto"; clicked => { CfEu.sem-foto(); } }
-                }
-            }
-        }
-    }
-    Bloco {
-        titulo: "🪪 Dados pessoais";
-        HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout {
-                spacing: 4px;
-                horizontal-stretch: 1;
-                Text { text: "Tipo"; color: Tema.texto; font-weight: 600; }
-                ComboBox {
-                    model: ["Empresa (CNPJ)", "Pessoa física (CPF)"];
-                    current-index: CfEu.pj ? 0 : 1;
-                    selected => { CfEu.tipo(self.current-index == 0); }
-                }
-            }
-            CampoEu { rotulo: CfEu.pj ? "Razão social" : "Nome completo"; chave: "nomeCompleto"; valor <=> CfEu.nome-completo; }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            CampoEu { rotulo: CfEu.pj ? "Nome fantasia (aparece no bem-vindo)" : "Apelido (aparece no bem-vindo)"; chave: "apelido"; dica: "Ex.: André"; valor <=> CfEu.apelido; }
-            CampoEu { rotulo: CfEu.pj ? "CNPJ" : "CPF"; chave: "doc"; valor <=> CfEu.doc; }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            CampoEu { rotulo: CfEu.pj ? "Inscrição estadual" : "RG"; chave: "rg"; valor <=> CfEu.rg; }
-            VerticalLayout {
-                spacing: 4px;
-                horizontal-stretch: 1;
-                TextoIcone { txt: CfEu.pj ? "Data de abertura" : "Data de nascimento"; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
-                TextoData { text <=> CfEu.nasc; pronto(t) => { CfEu.campo("nasc", t); } }
-            }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            CampoEu { rotulo: CfEu.pj ? "Ramo de atividade" : "Profissão / onde trabalha"; chave: "profissao"; valor <=> CfEu.profissao; }
-            CampoEu { rotulo: CfEu.pj ? "Faturamento mensal (R$)" : "Renda mensal (R$)"; chave: "renda"; dica: "0,00"; valor <=> CfEu.renda; }
-        }
-        if !CfEu.pj: HorizontalLayout {
-            spacing: 12px;
-            VerticalLayout {
-                spacing: 4px;
-                horizontal-stretch: 1;
-                Text { text: "Estado civil"; color: Tema.texto; font-weight: 600; }
-                ComboBox { model: CfEu.estados; current-index: CfEu.estado; selected => { CfEu.estado-civil(self.current-index); } }
-            }
-            Rectangle { horizontal-stretch: 1; }
-        }
-        Dica { txt: CfEu.pj
-            ? "Salva sozinho ao sair de cada campo. O faturamento entra na “renda comprometida” dos meses sem entradas lançadas; a razão social e o CNPJ saem na capa do relatório em PDF."
-            : "Salva sozinho ao sair de cada campo. A renda entra na “renda comprometida” dos meses sem entradas lançadas; o nome completo e o CPF saem na capa do relatório em PDF."; }
-    }
-    for l[li] in CfEuL.listas: Bloco {
-        titulo: l.titulo;
-        if l.cards.length == 0: TextoIcone { txt: l.vazio; color: Tema.apagado; }
-        FlexboxLayout {
-            spacing: 10px;
-            for x[i] in l.cards: CartaoEu {
-                width: 300px;
-                c: x;
-                acao(a) => { CfEuL.acao(li, i, a); }
-                copiar(t) => { root.copiar(t); }
-            }
-        }
-        TextoIcone { txt: l.form-tit; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.05; wrap: word-wrap; }
-        for linha in l.linhas: HorizontalLayout {
-            spacing: 12px;
-            for f in linha.campos: CampoLista {
-                f: f;
-                versao: l.versao;
-                mudou(v) => { CfEuL.campo(li, f.k, v); }
-                enter => { CfEuL.salvar(li); }
-                if f.k == "cep": TextoIcone { txt: l.info; color: Tema.apagado; wrap: word-wrap; }
-            }
-            if linha.campos.length == 1: Rectangle { horizontal-stretch: 1; }
-        }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            if l.editando: Botao { texto: "Cancelar"; clicked => { CfEuL.cancelar(li); } }
-            Botao { texto: l.botao; primario: true; clicked => { CfEuL.salvar(li); } }
-        }
-    }
+    if !CfEu.editando: Mural { copiar(t) => { root.copiar(t); } }
+    if CfEu.editando: Edicao { copiar(t) => { root.copiar(t); } }
 }

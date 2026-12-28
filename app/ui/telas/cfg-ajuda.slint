@@ -14,36 +14,32 @@ export global CfAjuda {
     callback reiniciar();
 }
 
-export component SecaoAjuda inherits VerticalLayout {
-    spacing: 14px;
-    Bloco {
-        titulo: "🚀 Abrir com o Windows";
-        Marcar {
-            chave: true;
-            text: "Abrir o app quando o computador ligar";
-            checked: CfAjuda.com-windows;
-            toggled => { CfAjuda.mudar-com-windows(self.checked); }
-        }
-        Dica { txt: "Com “Abrir minimizado com o Windows” ligado, o app fica só no ícone perto do relógio: clique nele para abrir."; }
+export component ComWindows inherits Bloco {
+    titulo: "🚀 Abrir com o Windows";
+    Marcar {
+        chave: true;
+        text: "Abrir o app quando o computador ligar";
+        checked: CfAjuda.com-windows;
+        toggled => { CfAjuda.mudar-com-windows(self.checked); }
     }
-    Bloco {
-        titulo: "🧭 Ajuda";
-        HorizontalLayout {
-            alignment: start;
-            spacing: 12px;
-            Botao { texto: "🔍 Procurar versão nova agora"; clicked => { CfAjuda.procurar-versao(); } }
-            TextoIcone { txt: CfAjuda.versao; color: Tema.apagado; vertical-alignment: center; }
-        }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "🧭 Fazer o tour guiado"; primario: true; clicked => { CfAjuda.tour(); } }
-            Botao { texto: "✨ Ver as novidades desta versão"; clicked => { CfAjuda.novidades(); } }
-        }
-        HorizontalLayout {
-            alignment: start;
-            Botao { texto: "🔄 Mostrar de novo os avisos dispensados"; clicked => { CfAjuda.reiniciar(); } }
-        }
-        Dica { txt: "O tour mostra as telas principais em 1 minuto. “Mostrar de novo” volta o resumo da semana, as novidades e o tour para a próxima vez."; }
+    Dica { txt: "Com “Abrir minimizado com o Windows” ligado, o app fica só no ícone perto do relógio: clique nele para abrir."; }
+}
+
+export component Ajuda inherits Bloco {
+    titulo: "🧭 Ajuda";
+    FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "🔍 Procurar versão nova agora"; clicked => { CfAjuda.procurar-versao(); } }
+        TextoIcone { txt: CfAjuda.versao; color: Tema.apagado; vertical-alignment: center; }
     }
+    FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "🧭 Fazer o tour guiado"; primario: true; clicked => { CfAjuda.tour(); } }
+        Botao { texto: "✨ Ver as novidades desta versão"; clicked => { CfAjuda.novidades(); } }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Botao { texto: "🔄 Mostrar de novo os avisos dispensados"; clicked => { CfAjuda.reiniciar(); } }
+    }
+    Dica { txt: "O tour mostra as telas principais em 1 minuto. “Mostrar de novo” volta o resumo da semana, as novidades e o tour para a próxima vez."; }
 }

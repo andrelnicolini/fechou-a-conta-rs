@@ -12,7 +12,7 @@ use slint::ComponentHandle;
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{gravar, modelo};
-use crate::{CampoEuF, CardEu, CfEuL, LinhaEuF, ListaEuV, Principal, servicos};
+use crate::{CampoEuF, CardEu, CardMural, CfEuL, LinhaEuF, LinhaMural, ListaEuV, Principal, servicos};
 
 struct Campo {
     k: &'static str,
@@ -342,29 +342,47 @@ fn excluir(dados: &mut Dados, li: usize, i: usize) {
     guardar(dados, k, v);
 }
 
+fn card(l: &Lista, x: &Map<String, Value>) -> CardEu {
+    let (tit, linha, sub) = cartao(l.k, x);
+    CardEu {
+        tit: tit.into(),
+        linha: linha.into(),
+        sub: sub.into(),
+        principal: x.get("principal") == Some(&Value::Bool(true)),
+        pode_principal: grupo(l.k, x).is_some(),
+        link: l.k == "redes" && s(x, "valor").starts_with("https://"),
+        copia: texto(l.k, x).into(),
+    }
+}
+
+/// Os cartões do mural, de todas as listas; a lista vazia aparece com um traço.
+fn mural(d: &Dados) -> Vec<CardMural> {
+    let n = |x: usize| i32::try_from(x).unwrap_or(0);
+    let mut v = Vec::new();
+    for (li, l) in LISTAS.iter().enumerate() {
+        let itens = itens(d, l.k);
+        if itens.is_empty() {
+            let c = CardEu { tit: l.titulo.into(), linha: "—".into(), ..CardEu::default() };
+            v.push(CardMural { li: n(li), i: 0, vazio: true, c });
+        }
+        v.extend(itens.iter().enumerate().map(|(i, x)| CardMural { li: n(li), i: n(i), vazio: false, c: card(l, x) }));
+    }
+    v
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let d = &e.dados;
+    let cards = mural(d);
+    ui.global::<CfEuL>().set_mural(modelo(
+        cards.chunks(super::eu::por_linha(cards.len())).map(|l| LinhaMural { cards: modelo(l.to_vec()) }).collect(),
+    ));
     let listas = RASCUNHO.with(|r| {
         let r = r.borrow();
         LISTAS
             .iter()
             .zip(r.iter())
             .map(|(l, rasc)| {
-                let cards = itens(d, l.k)
-                    .iter()
-                    .map(|x| {
-                        let (tit, linha, sub) = cartao(l.k, x);
-                        CardEu {
-                            tit: tit.into(),
-                            linha: linha.into(),
-                            sub: sub.into(),
-                            principal: x.get("principal") == Some(&Value::Bool(true)),
-                            pode_principal: grupo(l.k, x).is_some(),
-                            link: l.k == "redes" && s(x, "valor").starts_with("https://"),
-                            copia: texto(l.k, x).into(),
-                        }
-                    })
-                    .collect();
+                let cards = itens(d, l.k).iter().map(|x| card(l, x)).collect();
                 let email = rasc.campos.get("tipo").map(String::as_str) == Some("E-mail");
                 let campos: Vec<CampoEuF> = l
                     .campos
@@ -615,5 +633,8 @@ mod tests {
         let emerg =
             preparar(&LISTAS[2], &r(&[("nome", "Maria"), ("parentesco", "Mãe"), ("tel", "11987654321")])).unwrap();
         assert_eq!(texto("emergencia", &emerg), "Maria (Mãe): (11) 98765-4321");
+        // mural: 1 endereço, 2 contatos, e um traço para cada lista vazia
+        let m: Vec<(i32, bool)> = mural(&d).iter().map(|c| (c.li, c.vazio)).collect();
+        assert_eq!(m, [(0, false), (1, false), (1, false), (2, true), (3, true)]);
     }
 }

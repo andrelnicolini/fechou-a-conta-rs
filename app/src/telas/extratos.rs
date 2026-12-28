@@ -275,7 +275,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let Some(b) = banco_escolhido(d) else {
         et.set_bancos(opcoes(Vec::new()));
         et.set_linhas(modelo(Vec::new()));
-        et.set_vazio("Cadastre suas contas bancárias primeiro (Cadastros › Contas bancárias).".into());
+        et.set_vazio("Cadastre suas contas bancárias primeiro (Cadastros › Contas).".into());
         return;
     };
     mostrar_listas(&et, d, &b.id);

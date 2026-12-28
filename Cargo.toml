@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/fc-core", "crates/fc-vault", "crates/fc-store", "crates/fc-legacy", "crates/fc-import", "crates/fc-sync", "crates/fc-report", "app", "tools/fontes"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.9.1"
 edition = "2024"
 rust-version = "1.100"
 authors = ["André Luiz Nicolini"]
@@ -72,10 +72,10 @@ doc_markdown = "allow"
 # d, e, m, l… são os mesmos dados, estado, mês e linha no projeto todo
 many_single_char_names = "allow"
 
+# lto "thin": monta o instalador mais rápido no GitHub
 [profile.release]
-lto = true
+lto = "thin"
 strip = true
-codegen-units = 1
 
 # imagem grande do teste de QR fica lenta sem otimização
 [profile.dev.package.image]

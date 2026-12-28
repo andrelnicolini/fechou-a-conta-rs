@@ -1,22 +1,23 @@
-// Tela "Configurações" (notebook): a seção da aba escolhida num só quadro, com "Voltar ao padrão desta seção" no fim.
-// A busca fica ao lado das abas. As opções simples vêm da tabela OPC do original (src/telas/config.rs).
+// Tela "Configurações" (notebook): cada aba junta um ou dois assuntos em quadros, em duas colunas quando a janela é larga.
+// A busca fica no alto. As opções simples vêm da tabela OPC do original (src/telas/config.rs), que também diz em que
+// coluna fica cada assunto; os quadros próprios ficam em Esquerda e Direita. Meu Perfil é a seção "eu", de tela cheia.
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
-import { TextoIcone } from "../icone.slint";
-import { Botao, Marcar } from "../comum.slint";
-import { Dica } from "../aparencia.slint";
+import { TextoIcone, Icone } from "../icone.slint";
+import { Botao, Marcar, BalaoDica } from "../comum.slint";
+import { Bloco } from "../aparencia.slint";
 import { Painel } from "contas.slint";
-import { SecaoSeguranca } from "cfg-seguranca.slint";
-import { SecaoDados } from "cfg-dados.slint";
-import { SecaoPerfil } from "cfg-perfil.slint";
-import { SecaoSync } from "cfg-sync.slint";
-import { SecaoLancar } from "cfg-lancar.slint";
-import { SecaoListas } from "cfg-listas.slint";
-import { SecaoBancos } from "cfg-bancos.slint";
-import { SecaoCategorias } from "cfg-categorias.slint";
-import { SecaoRelatorios } from "cfg-relatorios.slint";
-import { SecaoAtalhos } from "cfg-atalhos.slint";
-import { SecaoAjuda } from "cfg-ajuda.slint";
+import { CfSeg, UsuarioSenha, Pin, Recuperar } from "cfg-seguranca.slint";
+import { Backup, Guardado, Demonstracao, Perigo } from "cfg-dados.slint";
+import { Perfis, LevarConfig } from "cfg-perfil.slint";
+import { Tablet, Historico } from "cfg-sync.slint";
+import { BancoPorCategoria, Favoritos } from "cfg-lancar.slint";
+import { Colunas } from "cfg-listas.slint";
+import { OrdemBancos, LimiteCartoes } from "cfg-bancos.slint";
+import { Subcategorias, Regras, EntradasFixas } from "cfg-categorias.slint";
+import { PartesPdf, Excel } from "cfg-relatorios.slint";
+import { Atalhos } from "cfg-atalhos.slint";
+import { ComWindows, Ajuda } from "cfg-ajuda.slint";
 import { SecaoEu } from "cfg-eu.slint";
 
 // achado da busca: `nome` é o quadro e `grupo`, a seção
@@ -36,6 +37,9 @@ export struct Opcao {
     suf: string,
 }
 
+// as opções de um assunto, num quadro
+export struct QuadroCf { titulo: string, opcoes: [Opcao] }
+
 export global Cf {
     in property <string> secao;
     in property <string> titulo;
@@ -43,7 +47,8 @@ export global Cf {
     in property <bool> tem-padrao;
     in-out property <string> busca;
     in property <[SecaoCf]> achadas;
-    in property <[Opcao]> opcoes;
+    in property <[QuadroCf]> esquerda;
+    in property <[QuadroCf]> direita;
     callback abrir(string);
     callback buscar();
     callback mudar(string, string);
@@ -51,59 +56,116 @@ export global Cf {
     callback padrao();
 }
 
-component LinhaOpcao inherits VerticalLayout {
+// uma opção numa linha só: a explicação aparece ao parar o mouse
+component LinhaOpcao inherits Rectangle {
     in property <Opcao> o;
     in property <bool> ultima;
-    HorizontalLayout {
-        padding-top: 8px;
-        padding-bottom: 8px;
-        spacing: 24px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            spacing: 2px;
-            if o.sec != "": TextoIcone { txt: o.sec; color: Tema.apagado; font-size: Tema.tamanho * 0.8; }
-            TextoIcone { txt: o.rot; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
-            if o.dica != "": Dica { txt: o.dica; }
-        }
-        VerticalLayout {
-            width: 240px;
-            alignment: center;
-            if o.tipo == "sim": HorizontalLayout {
-                alignment: end;
-                Marcar {
+    if o.dica != "": Tooltip { BalaoDica { texto: o.dica; } }
+    VerticalLayout {
+        HorizontalLayout {
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Icone { visible: o.dica != ""; emoji: "ℹ️"; lado: 14px; cor: Tema.apagado; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0;
+                preferred-width: 0;
+                alignment: center;
+                spacing: 2px;
+                if o.sec != "": TextoIcone { txt: o.sec; color: Tema.apagado; font-size: Tema.tamanho * 0.8; }
+                TextoIcone { txt: o.rot; color: Tema.texto; font-weight: 600; wrap: word-wrap; accessible-description: o.dica; }
+            }
+            VerticalLayout {
+                width: o.tipo == "sim" ? 42px : 200px;
+                min-height: 32px;
+                alignment: center;
+                if o.tipo == "sim": Marcar {
                     chave: true;
                     checked: o.ligado;
                     descricao: o.rot;
                     toggled => { Cf.mudar(o.k, self.checked ? "true" : "false"); }
                 }
-            }
-            if o.tipo == "sel" || o.tipo == "selCat" || o.tipo == "selBanco": ComboBox {
-                model: o.escolhas;
-                current-index: o.atual;
-                selected => { Cf.escolher(o.k, self.current-index); }
-            }
-            if o.tipo == "num" || o.tipo == "dinheiro" || o.tipo == "hora" || o.tipo == "texto": HorizontalLayout {
-                spacing: 8px;
-                LineEdit {
-                    text: o.texto;
-                    accessible-label: o.rot;
-                    placeholder-text: o.tipo == "dinheiro" ? "0,00" : o.tipo == "hora" ? "HH:MM" : "";
-                    input-type: o.tipo == "num" ? number : text;
-                    accepted => { Cf.mudar(o.k, self.text); }
-                    changed has-focus => {
-                        if !self.has-focus { Cf.mudar(o.k, self.text); }
-                    }
+                if o.tipo == "sel" || o.tipo == "selCat" || o.tipo == "selBanco": ComboBox {
+                    model: o.escolhas;
+                    current-index: o.atual;
+                    selected => { Cf.escolher(o.k, self.current-index); }
                 }
-                if o.suf != "": TextoIcone { txt: o.suf; color: Tema.apagado; vertical-alignment: center; }
+                if o.tipo == "num" || o.tipo == "dinheiro" || o.tipo == "hora" || o.tipo == "texto": HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        min-width: 60px;
+                        preferred-width: 60px;
+                        text: o.texto;
+                        accessible-label: o.rot;
+                        placeholder-text: o.tipo == "dinheiro" ? "0,00" : o.tipo == "hora" ? "HH:MM" : "";
+                        input-type: o.tipo == "num" ? number : text;
+                        accepted => { Cf.mudar(o.k, self.text); }
+                        changed has-focus => {
+                            if !self.has-focus { Cf.mudar(o.k, self.text); }
+                        }
+                    }
+                    if o.suf != "": TextoIcone { txt: o.suf; color: Tema.apagado; vertical-alignment: center; }
+                }
             }
         }
+        if !root.ultima: Rectangle { height: 1px; background: Tema.borda; }
     }
-    if !root.ultima: Rectangle { height: 1px; background: Tema.borda; }
 }
 
-export component BuscaConfig inherits LineEdit {
-    min-width: 200px;
+component Quadros inherits VerticalLayout {
+    in property <[QuadroCf]> lista;
+    spacing: 14px;
+    for q in root.lista: Bloco {
+        titulo: q.titulo;
+        VerticalLayout {
+            for o[i] in q.opcoes: LinhaOpcao { o: o; ultima: i == q.opcoes.length - 1; }
+        }
+    }
+}
+
+component Esquerda inherits VerticalLayout {
+    spacing: 14px;
+    alignment: start;
+    if Cf.esquerda.length > 0: Quadros { lista: Cf.esquerda; }
+    if Cf.secao == "app": ComWindows { }
+    if Cf.secao == "dados": Backup { }
+    if Cf.secao == "dados": Demonstracao { }
+    if Cf.secao == "dados": Perigo { }
+    if Cf.secao == "bancos": OrdemBancos { }
+    if Cf.secao == "bancos": LimiteCartoes { }
+    if Cf.secao == "bancos": EntradasFixas { }
+    if Cf.secao == "lancar": Favoritos { }
+    if Cf.secao == "listas": Colunas { }
+    if Cf.secao == "relatorios": PartesPdf { }
+    if Cf.secao == "seguranca": UsuarioSenha { }
+    if Cf.secao == "seguranca": Pin { }
+}
+
+component Direita inherits VerticalLayout {
+    spacing: 14px;
+    alignment: start;
+    if Cf.direita.length > 0: Quadros { lista: Cf.direita; }
+    if Cf.secao == "app": Ajuda { }
+    if Cf.secao == "dados": Tablet { }
+    if Cf.secao == "dados": Historico { }
+    if Cf.secao == "dados": Guardado { }
+    if Cf.secao == "bancos": Subcategorias { }
+    if Cf.secao == "bancos": Regras { }
+    if Cf.secao == "lancar": BancoPorCategoria { }
+    if Cf.secao == "listas": Atalhos { }
+    if Cf.secao == "relatorios": Excel { }
+    if Cf.secao == "seguranca" && CfSeg.com-sessao: Recuperar { }
+    if Cf.secao == "seguranca": Perfis { }
+    if Cf.secao == "seguranca": LevarConfig { }
+}
+
+component BuscaConfig inherits LineEdit {
+    width: 250px;
     placeholder-text: "Buscar uma opção";
     accessible-label: "Buscar uma opção nas Configurações";
     text <=> Cf.busca;
@@ -131,54 +193,54 @@ component LinhaAchada inherits Rectangle {
 
 export component TelaConfig inherits Rectangle {
     in property <string> vis;
+    property <bool> buscando: Cf.busca != "";
+    property <bool> duas: Tema.largura-tela >= 1040px;
+    property <bool> perfil: Cf.secao == "eu" && !root.buscando;
     // outra seção ou outra busca começa do topo
     property <string> sec: Cf.secao + Cf.busca;
     changed sec => { rolo.content-y = 0; }
     rolo := ScrollView {
-        HorizontalLayout {
+        VerticalLayout {
+            width: rolo.visible-width;
+            padding: 28px;
+            padding-top: root.perfil ? 16px : 10px;
+            spacing: 12px;
             alignment: start;
-            VerticalLayout {
-                // coluna estreita: a opção fica perto do texto
-                width: min(rolo.visible-width, 900px);
-                padding: 28px;
-                padding-top: 16px;
-                spacing: 14px;
-                alignment: start;
-                VerticalLayout {
-                    spacing: 4px;
-                    // fora da busca, a aba já diz o nome da seção
-                    if Cf.busca != "": TextoIcone { txt: Cf.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.6; font-weight: 800; wrap: word-wrap; }
-                    TextoIcone { txt: Cf.desc; color: Tema.apagado; wrap: word-wrap; }
+            if root.perfil: SecaoEu { }
+            if !root.perfil: HorizontalLayout {
+                spacing: 16px;
+                TextoIcone {
+                    horizontal-stretch: 1;
+                    txt: root.buscando ? Cf.titulo + ": " + Cf.desc : Cf.desc;
+                    color: Tema.apagado;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
                 }
-                Painel {
+                BuscaConfig { }
+            }
+            if root.buscando: VerticalLayout {
+                spacing: 14px;
+                if Cf.achadas.length > 0: Painel {
                     VerticalLayout {
-                        padding-left: 20px;
-                        padding-right: 20px;
-                        padding-top: 8px;
-                        padding-bottom: 10px;
-                        spacing: 6px;
+                        padding: 10px;
                         for s in Cf.achadas: LinhaAchada { s: s; }
-                        if Cf.opcoes.length > 0: VerticalLayout {
-                            for o[i] in Cf.opcoes: LinhaOpcao { o: o; ultima: i == Cf.opcoes.length - 1; }
-                        }
-                        if Cf.secao == "seguranca" && Cf.busca == "": SecaoSeguranca { }
-                        if Cf.secao == "dados" && Cf.busca == "": SecaoDados { }
-                        if Cf.secao == "perfil" && Cf.busca == "": SecaoPerfil { }
-                        if Cf.secao == "sync" && Cf.busca == "": SecaoSync { }
-                        if Cf.secao == "lancar" && Cf.busca == "": SecaoLancar { }
-                        if Cf.secao == "listas" && Cf.busca == "": SecaoListas { }
-                        if Cf.secao == "bancos" && Cf.busca == "": SecaoBancos { }
-                        if Cf.secao == "categorias" && Cf.busca == "": SecaoCategorias { }
-                        if Cf.secao == "relatorios" && Cf.busca == "": SecaoRelatorios { }
-                        if Cf.secao == "comportamento" && Cf.busca == "": SecaoAtalhos { }
-                        if Cf.secao == "app" && Cf.busca == "": SecaoAjuda { }
-                        if Cf.secao == "eu" && Cf.busca == "": SecaoEu { }
                     }
                 }
-                if Cf.tem-padrao: HorizontalLayout {
-                    alignment: end;
-                    Botao { texto: "🔄 Voltar ao padrão desta seção"; clicked => { Cf.padrao(); } }
-                }
+                if Cf.esquerda.length > 0: Quadros { lista: Cf.esquerda; }
+            }
+            if !root.perfil && !root.buscando && root.duas: HorizontalLayout {
+                spacing: 14px;
+                Esquerda { horizontal-stretch: 1; min-width: 0; preferred-width: 0; }
+                Direita { horizontal-stretch: 1; min-width: 0; preferred-width: 0; }
+            }
+            if !root.perfil && !root.buscando && !root.duas: VerticalLayout {
+                spacing: 14px;
+                Esquerda { }
+                Direita { }
+            }
+            if Cf.tem-padrao && !root.perfil: HorizontalLayout {
+                alignment: end;
+                Botao { texto: "🔄 Voltar esta aba ao padrão"; clicked => { Cf.padrao(); } }
             }
         }
     }

@@ -19,41 +19,37 @@ component Info inherits TextoIcone {
     wrap: word-wrap;
 }
 
-export component SecaoPerfil inherits VerticalLayout {
-    spacing: 16px;
-    Bloco {
-        titulo: "👥 Perfis";
-        Info { txt: CfPerfil.info; }
-        Dica { txt: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). O visual claro ou escuro, o PIN e os backups também são de cada perfil."; }
-        if CfPerfil.com-sessao: HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "🔁 Trocar de perfil"; clicked => { Ac.sair(); } }
-            Botao { texto: "➕ Criar outro perfil"; clicked => { Ac.vista = "criar"; Ac.sair(); } }
-            Rectangle {
-                border-radius: Tema.raio;
-                border-width: 1px;
-                border-color: #dc2626;
-                background: perigo.has-hover ? #dc262633 : transparent;
-                width: rotulo.preferred-width + 36px;
-                height: rotulo.preferred-height + 22px;
-                accessible-role: button;
-                accessible-label: "Apagar este perfil";
-                accessible-action-default => { CfPerfil.apagar(); }
-                rotulo := TextoIcone { txt: "🗑️ Apagar este perfil…"; color: #ef4444; cor-icone: self.color; font-weight: 700; }
-                perigo := TouchArea { mouse-cursor: pointer; clicked => { CfPerfil.apagar(); } }
-            }
+export component Perfis inherits Bloco {
+    titulo: "👥 Perfis";
+    Info { txt: CfPerfil.info; }
+    Dica { txt: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). O visual claro ou escuro, o PIN e os backups também são de cada perfil."; }
+    if CfPerfil.com-sessao: FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "🔁 Trocar de perfil"; clicked => { Ac.sair(); } }
+        Botao { texto: "➕ Criar outro perfil"; clicked => { Ac.vista = "criar"; Ac.sair(); } }
+        Rectangle {
+            border-radius: Tema.raio;
+            border-width: 1px;
+            border-color: #dc2626;
+            background: perigo.has-hover ? #dc262633 : transparent;
+            width: rotulo.preferred-width + 36px;
+            height: rotulo.preferred-height + 22px;
+            accessible-role: button;
+            accessible-label: "Apagar este perfil";
+            accessible-action-default => { CfPerfil.apagar(); }
+            rotulo := TextoIcone { txt: "🗑️ Apagar este perfil…"; color: #ef4444; cor-icone: self.color; font-weight: 700; }
+            perigo := TouchArea { mouse-cursor: pointer; clicked => { CfPerfil.apagar(); } }
         }
     }
-    Bloco {
-        titulo: "📦 Levar as configurações";
-        Info { txt: "Salva só as configurações (avisos, listas, preferências), sem nenhum dado, para usar em outro computador ou perfil."; }
-        HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
-            Botao { texto: "⬇️ Exportar configurações"; clicked => { CfPerfil.exportar(); } }
-            Botao { texto: "⬆️ Importar configurações"; clicked => { CfPerfil.importar(); } }
-        }
-        Dica { txt: "Também abre o arquivo de configurações exportado pelo app antigo. A pasta de backup, a sincronização e o PIN ficam como estão neste computador."; }
+}
+
+export component LevarConfig inherits Bloco {
+    titulo: "📦 Levar as configurações";
+    Info { txt: "Salva só as configurações (avisos, listas, preferências), sem nenhum dado, para usar em outro computador ou perfil."; }
+    FlexboxLayout {
+        spacing: 10px;
+        Botao { texto: "⬇️ Exportar configurações"; clicked => { CfPerfil.exportar(); } }
+        Botao { texto: "⬆️ Importar configurações"; clicked => { CfPerfil.importar(); } }
     }
+    Dica { txt: "Também abre o arquivo de configurações exportado pelo app antigo. A pasta de backup, a sincronização e o PIN ficam como estão neste computador."; }
 }

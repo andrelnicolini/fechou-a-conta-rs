@@ -325,7 +325,7 @@ fn limpar(ui: &Principal, e: &mut AppEstado) {
     if com_tablet {
         servicos::alertar(
             ui,
-            "🗑️ Dados apagados. A senha e o PIN continuam os mesmos.\n\nA troca com o tablet foi desligada, para não apagar os dados de lá. Para ligar de novo: Configurações › Sincronização.",
+            "🗑️ Dados apagados. A senha e o PIN continuam os mesmos.\n\nA troca com o tablet foi desligada, para não apagar os dados de lá. Para ligar de novo: Configurações › Backup.",
         );
     } else {
         servicos::avisar(ui, "🗑️ Dados apagados. A senha e o PIN continuam os mesmos.");

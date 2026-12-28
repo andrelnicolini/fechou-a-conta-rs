@@ -9,18 +9,16 @@ export global CfListas {
     callback marcar(int, bool);
 }
 
-export component SecaoListas inherits VerticalLayout {
-    Bloco {
-        titulo: "🧱 Colunas visíveis";
-        Dica { txt: "Desmarque as colunas que não quer ver em Meu Movimento › Contas agrupadas."; }
-        VerticalLayout {
-            for c[i] in CfListas.cols: Marcar {
-                chave: true;
-                min-height: 32px;
-                text: c.rotulo;
-                checked: c.ver;
-                toggled => { CfListas.marcar(i, self.checked); }
-            }
+export component Colunas inherits Bloco {
+    titulo: "🧱 Colunas visíveis";
+    Dica { txt: "Desmarque as colunas que não quer ver em Meu Movimento › Contas agrupadas."; }
+    VerticalLayout {
+        for c[i] in CfListas.cols: Marcar {
+            chave: true;
+            min-height: 32px;
+            text: c.rotulo;
+            checked: c.ver;
+            toggled => { CfListas.marcar(i, self.checked); }
         }
     }
 }
