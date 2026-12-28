@@ -204,6 +204,17 @@ fn sentido(s: &str) -> Option<bool> {
     }
 }
 
+/// O que a descrição diz: `true` = entrou, `false` = saiu, `None` = não dá para saber.
+pub(crate) fn pela_descricao(desc: &str) -> Option<bool> {
+    let t = sem_acento(desc);
+    let entrou =
+        regex!(r"recebid|\bestorno|\breembolso|\bcashback|\bdeposito|\bcredito|\bsalario|\bentrada|\brendimento");
+    let saiu = regex!(
+        r"enviad|\bpag(amento|to|ou)?\b|\bcompra|\brecarga|\bboleto|\bretirada|\bdebito|\bsaque|\btarifa|\bcobranca|\bsaida"
+    );
+    if acha(entrou, &t) { Some(true) } else { acha(saiu, &t).then_some(false) }
+}
+
 /// O banco mandou tudo sem sinal: usa o saldo de cada linha ou, sem ele, o que a descrição diz.
 fn acertar_sinais(l: &mut [Lida]) {
     if l.iter().any(|x| x.valor < 0.0) {
@@ -211,13 +222,10 @@ fn acertar_sinais(l: &mut [Lida]) {
     }
     let saldos: Vec<f64> = l.iter().map(|x| x.saldo).collect();
     let desce = l.first().zip(l.last()).is_some_and(|(a, b)| a.data > b.data);
-    let saiu = regex!(r"enviad|\bpag(amento|to|ou)?\b|\bcompra|\bdebito|\bsaque|\btarifa|\bcobranca|\bsaida");
-    let entrou = regex!(r"recebid|\bestorno|\bdeposito|\bcredito|\bsalario|\bentrada|\brendimento");
     for (i, x) in l.iter_mut().enumerate() {
         let antes = if desce { saldos.get(i + 1) } else { i.checked_sub(1).and_then(|k| saldos.get(k)) };
         let mudou = antes.map_or(f64::NAN, |a| saldos[i] - a);
-        let t = sem_acento(&x.desc);
-        if (mudou + x.valor).abs() < 0.005 || (mudou.is_nan() && acha(saiu, &t) && !acha(entrou, &t)) {
+        if (mudou + x.valor).abs() < 0.005 || (mudou.is_nan() && pela_descricao(&x.desc) == Some(false)) {
             x.valor = -x.valor;
         }
     }
@@ -245,7 +253,7 @@ pub fn parse_csv(txt: &str) -> Extrato {
         Some((rows, 0, k))
     });
     let Some((rows, pular, k)) = achado else {
-        return Extrato { linhas: Vec::new(), saldo: None, ignoradas: 0, cartao: false };
+        return Extrato { linhas: Vec::new(), saldo: None, ignoradas: 0, cartao: false, print: false };
     };
     let pega = |r: &[String], i: Option<usize>| i.and_then(|i| r.get(i)).map_or("", String::as_str).to_owned();
     let mut ignoradas = 0;
@@ -304,7 +312,7 @@ pub fn parse_csv(txt: &str) -> Extrato {
         .into_iter()
         .map(|l| LinhaLida { data: l.data.unwrap_or_default(), desc: l.desc, valor: centavos(l.valor), fitid: l.id })
         .collect();
-    Extrato { linhas, saldo, ignoradas, cartao: k.cartao }
+    Extrato { linhas, saldo, ignoradas, cartao: k.cartao, print: false }
 }
 
 /// Lê o arquivo do banco (OFX ou CSV) como veio do disco.
@@ -318,7 +326,9 @@ pub fn ler_extrato(bytes: &[u8]) -> Result<Extrato, String> {
             .into());
     }
     if bytes.starts_with(b"%PDF") {
-        return Err("Este arquivo é um PDF. Baixe o extrato em OFX ou CSV no site do banco.".into());
+        return Err("Este arquivo é um PDF. Baixe o extrato em OFX ou CSV no site do banco ou, se ele não \
+                    tiver, tire um print da tela com os lançamentos."
+            .into());
     }
     let txt = crate::texto::ler_texto(bytes);
     let ex = if txt.to_uppercase().contains("<OFX>") {

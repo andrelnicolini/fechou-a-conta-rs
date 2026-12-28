@@ -13,12 +13,17 @@ component Situacao inherits VerticalLayout {
     in property <string> texto: Sit.conta(root.sit);
     in property <string> prazo;
     in property <bool> urgente;
-    property <bool> ao-lado: Tema.largura-tela >= 1130px && Ct.painel-id == "" && Rb.painel-id == "";
+    property <bool> ao-lado: Tema.largura-tela >= 1260px && Ct.painel-id == "" && Rb.painel-id == "";
     alignment: center;
     HorizontalLayout {
         alignment: start;
         spacing: 8px;
-        Etiqueta { texto: root.texto; cor: Sit.cor(root.sit); }
+        // ao lado do prazo, todas ocupam a largura da maior ("Vence logo"): as datas começam na mesma linha
+        HorizontalLayout {
+            min-width: root.ao-lado ? Tema.tamanho * 7.2 : 0;
+            alignment: start;
+            Etiqueta { texto: root.texto; cor: Sit.cor(root.sit); }
+        }
         if root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
     }
     if !root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
@@ -168,10 +173,12 @@ component Proximas inherits VerticalLayout {
     in property <bool> acoes;
     spacing: 0;
     Linha {
+        padding-left: 10px;
+        padding-right: 10px;
         padding-bottom: 6px;
         Rectangle { width: 20px; }
         Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 1.8; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
         // o ícone e o nome de banco mais comprido (SANTANDER) cabem sem partir a palavra
         Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
@@ -179,7 +186,7 @@ component Proximas inherits VerticalLayout {
         Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
     }
     for l in Ct.proximas: Rectangle {
-        if l.titulo == "": Moldura { sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
+        if l.titulo == "": Moldura { sobra: 0; sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
         linha-toque := TouchArea {
             mouse-cursor: l.titulo == "" ? pointer : default;
             clicked => {
@@ -189,11 +196,14 @@ component Proximas inherits VerticalLayout {
         VerticalLayout {
             if l.titulo != "": Linha {
                 padding-top: 12px;
+                padding-right: 10px;
                 padding-bottom: 4px;
                 TextoIcone { horizontal-stretch: 1; txt: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
                 if l.valor != "": Dinheiro { valor: l.valor; font-weight: 700; }
             }
             if l.titulo == "": Linha {
+                padding-left: 10px;
+                padding-right: 10px;
                 padding-top: Tema.linha;
                 padding-bottom: Tema.linha;
                 Rectangle {
@@ -213,7 +223,7 @@ component Proximas inherits VerticalLayout {
                     TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
                 }
                 HorizontalLayout {
-                    horizontal-stretch: 1.8; min-width: 0; preferred-width: 0;
+                    horizontal-stretch: 2; min-width: 0; preferred-width: 0;
                     alignment: start;
                     VerticalLayout { alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
                 }
@@ -246,6 +256,7 @@ component Proximas inherits VerticalLayout {
     }
     if Ct.total-proximas != "": Linha {
         padding-top: 10px;
+        padding-right: 10px;
         TextoIcone { horizontal-stretch: 1; txt: Ct.total-proximas; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
         Dinheiro { valor: Ct.total-proximas-valor; font-weight: 700; }
     }
@@ -259,8 +270,8 @@ component CampoBusca inherits LineEdit {
 
 component Filtros inherits HorizontalLayout {
     spacing: 12px;
-    ComboBox { horizontal-stretch: 1; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
-    EscolhaBanco { horizontal-stretch: 1; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
+    ComboBox { horizontal-stretch: 1; preferred-width: 160px; model: Ct.cats-filtro; current-index <=> Ct.f-cat; selected => { Ct.filtrar(); } }
+    EscolhaBanco { horizontal-stretch: 1; preferred-width: 160px; model: Ct.bancos-filtro; current-index <=> Ct.f-banco; selected => { Ct.filtrar(); } }
 }
 
 // entrou, falta receber, saiu, falta pagar: sempre à vista, embaixo da lista
@@ -270,8 +281,9 @@ component Totais inherits Rectangle {
     HorizontalLayout {
         padding-top: 8px;
         padding-bottom: 8px;
-        padding-left: 28px;
-        padding-right: 28px;
+        // a margem da tela mais a do quadro: na linha do texto da lista
+        padding-left: 48px;
+        padding-right: 48px;
         spacing: 14px;
         for r in Ct.totais: VerticalLayout {
             horizontal-stretch: 1;

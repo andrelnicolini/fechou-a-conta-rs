@@ -150,10 +150,12 @@ export component Moldura inherits Rectangle {
     in property <bool> sobre;
     in property <bool> escolhida;
     in property <color> faixa: transparent;
+    // 0 = na linha dos campos e botões de cima; aí o cabeçalho e a linha têm o respiro por dentro
+    in property <length> sobra: 8px;
     Rectangle {
-        x: -8px;
+        x: -root.sobra;
         y: 0.5px;
-        width: parent.width + 16px;
+        width: parent.width + 2 * root.sobra;
         height: parent.height - 1px;
         border-radius: Tema.raio;
         border-width: 1px;
@@ -237,10 +239,10 @@ export component EscolhaBanco inherits Rectangle {
             root.selected();
         }
     }
-    min-width: 120px;
+    min-width: 160px;
     min-height: 32px;
     vertical-stretch: 0;
-    border-radius: 4px;
+    border-radius: 3px;
     border-width: foco.has-focus ? 2px : 1px;
     border-color: foco.has-focus ? Tema.destaque : Tema.borda;
     background: toque.has-hover ? Tema.fundo : Tema.superficie;
@@ -260,13 +262,13 @@ export component EscolhaBanco inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { foco.focus(); root.abrir(); }
         HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 8px;
+            padding-left: 11px;
+            padding-right: 11px;
             padding-top: 4px;
             padding-bottom: 4px;
             spacing: 6px;
             NomeBanco { horizontal-stretch: 1; txt: root.atual; }
-            VerticalLayout { alignment: center; Icone { emoji: "▼"; lado: 14px; cor: Tema.apagado; } }
+            VerticalLayout { alignment: center; Path { width: 12px; height: 6px; viewbox-width: 12; viewbox-height: 6; commands: "M 0 0 L 6 6 L 12 0"; stroke: Tema.apagado; stroke-width: 1px; } }
         }
     }
     lista := PopupWindow {

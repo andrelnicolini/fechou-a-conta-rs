@@ -3,6 +3,7 @@
 
 use chrono::NaiveDate;
 use fc_import::documento::{Contexto, Leitura, ler_documento};
+use fc_import::print::Palavra;
 
 /// Tipo MIME pela extensão (o diálogo de arquivos só dá o nome).
 #[must_use]
@@ -32,10 +33,9 @@ pub fn ler(nome: &str, bytes: &[u8], hoje: NaiveDate) -> Leitura {
     ler_documento(nome, mime(nome), bytes, &ctx)
 }
 
-/// Texto da imagem pelo OCR do Windows. O Windows não dá a confiança: vai 0 (a conferência não mostra).
+/// O que o OCR do Windows reconhece na imagem.
 #[cfg(windows)]
-#[must_use]
-pub fn ocr(bytes: &[u8]) -> Option<(String, u8)> {
+fn reconhecer(bytes: &[u8]) -> Option<windows::Media::Ocr::OcrResult> {
     use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
     use windows::Storage::Streams::DataWriter;
@@ -63,10 +63,39 @@ pub fn ocr(bytes: &[u8]) -> Option<(String, u8)> {
     escrita.WriteBytes(&px).ok()?;
     bmp.CopyFromBuffer(&escrita.DetachBuffer().ok()?).ok()?;
     let motor = OcrEngine::TryCreateFromUserProfileLanguages().ok()?;
-    let res = motor.RecognizeAsync(&bmp).ok()?.join().ok()?;
-    let linhas: Vec<String> =
-        res.Lines().ok()?.into_iter().filter_map(|l| l.Text().ok()).map(|t| t.to_string_lossy()).collect();
+    motor.RecognizeAsync(&bmp).ok()?.join().ok()
+}
+
+/// Texto da imagem pelo OCR do Windows. O Windows não dá a confiança: vai 0 (a conferência não mostra).
+#[cfg(windows)]
+#[must_use]
+pub fn ocr(bytes: &[u8]) -> Option<(String, u8)> {
+    let linhas: Vec<String> = reconhecer(bytes)?
+        .Lines()
+        .ok()?
+        .into_iter()
+        .filter_map(|l| l.Text().ok())
+        .map(|t| t.to_string_lossy())
+        .collect();
     Some((linhas.join("\n"), 0))
+}
+
+/// As palavras da imagem e onde cada uma está, para o print do extrato. `None` = não é uma imagem que dê para abrir.
+#[cfg(windows)]
+#[must_use]
+pub fn palavras(bytes: &[u8]) -> Option<Vec<Palavra>> {
+    let palavra = |p: windows::Media::Ocr::OcrWord| {
+        let r = p.BoundingRect().ok()?;
+        Some(Palavra { txt: p.Text().ok()?.to_string_lossy(), x: r.X, y: r.Y, w: r.Width, h: r.Height })
+    };
+    let linhas = reconhecer(bytes)?.Lines().ok()?;
+    Some(linhas.into_iter().filter_map(|l| l.Words().ok()).flatten().filter_map(palavra).collect())
+}
+
+#[cfg(not(windows))]
+#[must_use]
+pub fn palavras(_bytes: &[u8]) -> Option<Vec<Palavra>> {
+    None
 }
 
 #[cfg(not(windows))]
@@ -145,5 +174,34 @@ mod testes {
         assert_eq!(paginas.len(), 1, "o Windows desenhou a 1ª página");
         let (texto, _) = ocr(&paginas[0]).expect("OCR");
         assert!(!texto.trim().is_empty(), "o OCR leu algum texto");
+    }
+
+    /// Prints inventados, com três desenhos de lista: o valor na linha do título, no meio dos textos e embaixo deles.
+    #[cfg(windows)]
+    #[test]
+    fn prints_do_extrato_pelo_ocr() {
+        let hoje = "2026-12-28".parse().expect("data");
+        let ler = |n: &str| {
+            let b = std::fs::read(format!("{}/../fixtures/entrada/print-{n}.png", env!("CARGO_MANIFEST_DIR")));
+            fc_import::print::ler_print(&palavras(&b.expect("print")).expect("OCR"), hoje)
+        };
+        let valores =
+            |p: &fc_import::print::Print| p.linhas.iter().map(|l| (l.data.clone(), l.valor.0)).collect::<Vec<_>>();
+        let espera = |v: &[(&str, i64)]| v.iter().map(|x| (x.0.to_owned(), x.1)).collect::<Vec<_>>();
+        assert_eq!(
+            valores(&ler("titulo")),
+            espera(&[("2026-12-28", 5_000), ("2026-12-28", -110_090), ("2026-12-22", -4_875), ("2026-12-22", 32_000)])
+        );
+        assert_eq!(
+            valores(&ler("meio")),
+            espera(&[("2026-12-20", -1_230), ("2026-12-18", 500), ("2026-12-15", -23_499), ("2026-12-11", 8_040)])
+        );
+        assert_eq!(
+            valores(&ler("escuro")),
+            espera(&[("2026-12-19", 15_360), ("2026-12-19", -6_000), ("2026-12-12", 21_045)])
+        );
+        // o segundo print da mesma lista repete as duas últimas linhas do primeiro
+        let (tudo, fora) = fc_import::print::juntar(vec![ler("titulo"), ler("titulo-2")]);
+        assert_eq!((tudo.linhas.len(), fora), (6, 2));
     }
 }

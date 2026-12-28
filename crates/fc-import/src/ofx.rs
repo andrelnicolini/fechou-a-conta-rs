@@ -31,6 +31,9 @@ pub struct Extrato {
     /// O arquivo é a fatura de um cartão.
     #[serde(skip)]
     pub cartao: bool,
+    /// Veio do print da tela: a descrição pode mudar de uma leitura para outra.
+    #[serde(skip)]
+    pub print: bool,
 }
 
 /// Quantas contas diferentes há no arquivo.
@@ -80,7 +83,7 @@ pub fn parse_ofx(txt: &str) -> Extrato {
             (!v.is_nan()).then(|| Saldo { valor: centavos(v), data: data8(&c[2]) })
         });
     let cartao = acha(regex!(r"(?i)<CREDITCARDMSGSRSV1>"), txt) && !acha(regex!(r"(?i)<BANKMSGSRSV1>"), txt);
-    Extrato { linhas, saldo, ignoradas, cartao }
+    Extrato { linhas, saldo, ignoradas, cartao, print: false }
 }
 
 #[cfg(test)]

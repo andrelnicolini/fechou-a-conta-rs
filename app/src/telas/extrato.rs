@@ -1,4 +1,4 @@
-//! Tela "Conciliação bancária" (`renderExtrato`): importa o extrato (OFX ou CSV), compara o saldo do banco com o do
+//! Tela "Conciliação bancária" (`renderExtrato`): importa o extrato (OFX, CSV ou print da tela), compara o saldo do banco com o do
 //! app e liga cada lançamento do extrato a uma conta paga ou entrada recebida.
 
 use chrono::NaiveDate;
@@ -96,7 +96,8 @@ type Regra<'a> = &'a dyn Fn(&LinhaExtrato, NaiveDate, &LinhaLida) -> bool;
 /// Para cada linha do arquivo, a do app que é a mesma: pelo número do banco e o valor, por dia, valor e descrição e, por
 /// último, pelo nome (o CSV e o OFX do mesmo banco escrevem diferente, e a transferência pode ter sido digitada). Cada
 /// linha do app serve a uma só: duas compras iguais no mesmo dia são duas.
-fn ja_no_app(d: &Dados, banco: &Id, linhas: &[(NaiveDate, LinhaLida)]) -> Vec<Option<usize>> {
+/// Do print, a mesma linha pode ser lida com uma letra diferente: valem o dia, o valor e o nome.
+fn ja_no_app(d: &Dados, banco: &Id, linhas: &[(NaiveDate, LinhaLida)], print: bool) -> Vec<Option<usize>> {
     let mut livres: Vec<usize> =
         (0..d.extrato.len()).filter(|i| d.extrato[*i].banco_id.as_ref() == Some(banco)).collect();
     let mut achadas = vec![None; linhas.len()];
@@ -110,7 +111,7 @@ fn ja_no_app(d: &Dados, banco: &Id, linhas: &[(NaiveDate, LinhaLida)]) -> Vec<Op
                     (a.data - dia).num_days().abs() <= 3
                 } else {
                     a.data == dia
-                        && sem_numero(a.fitid.as_deref()) != sem_numero(l.fitid.as_deref())
+                        && (print || sem_numero(a.fitid.as_deref()) != sem_numero(l.fitid.as_deref()))
                         && nomes_combinam(&a.desc, &l.desc)
                 }
         },
@@ -158,7 +159,7 @@ pub fn importar(
     let saldos =
         cobre.map(|(de, ate, valor)| preencher_saldos(d, banco, &linhas, (de, ate), valor, hoje, &mut *novo_id));
     let saldos = saldos.unwrap_or_default();
-    let achadas = ja_no_app(d, banco, &linhas);
+    let achadas = ja_no_app(d, banco, &linhas, ex.print);
     let mut r = Importado { lidas: linhas.len(), saldos: saldos.len(), ..Importado::default() };
     for ((data, l), achada) in linhas.into_iter().zip(achadas) {
         if let Some(i) = achada {
@@ -643,14 +644,36 @@ pub fn lancar_linha(ui: &Principal, estado: &Estado, id: &str) {
 }
 
 thread_local! {
-    /// O arquivo lido, esperando a pessoa conferir a prévia.
-    static PREVIA: std::cell::RefCell<Option<Extrato>> = const { std::cell::RefCell::new(None) };
+    /// O arquivo lido, esperando a pessoa conferir a prévia, e o que avisar sobre a leitura.
+    static PREVIA: std::cell::RefCell<Option<(Extrato, String)>> = const { std::cell::RefCell::new(None) };
+    /// Lendo os prints em segundo plano; sair do perfil desiste deles.
+    static LENDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// As linhas que dá para importar (com dia e valor), da mais antiga para a mais nova.
+fn em_ordem(linhas: &[LinhaLida]) -> Vec<usize> {
+    let mut v: Vec<(NaiveDate, usize)> = linhas
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.valor.0 != 0)
+        .filter_map(|(i, l)| Some((iso(&l.data)?, i)))
+        .collect();
+    if v.first().zip(v.last()).is_some_and(|(a, b)| a.0 > b.0) {
+        v.reverse();
+    }
+    v.sort_by_key(|x| x.0);
+    v.into_iter().map(|x| x.1).collect()
+}
+
+fn ordenado(ex: Extrato) -> Extrato {
+    let linhas = em_ordem(&ex.linhas).into_iter().map(|i| ex.linhas[i].clone()).collect();
+    Extrato { linhas, ..ex }
 }
 
 /// A importação feita numa cópia: o que a prévia mostra é o que vai acontecer.
 fn mostrar_previa(ui: &Principal, e: &AppEstado) {
     let pv = ui.global::<Pv>();
-    let Some(ex) = PREVIA.with_borrow(Clone::clone) else { return };
+    let Some((ex, nota)) = PREVIA.with_borrow(Clone::clone) else { return };
     let d = &e.dados;
     let banco = usize::try_from(pv.get_banco() - 1).ok().and_then(|i| bancos_ativos(d).nth(i)).map(|b| b.id.clone());
     let soma = |sinal: i64| ex.linhas.iter().map(|l| l.valor).filter(|v| v.0 * sinal > 0).sum::<Centavos>();
@@ -661,7 +684,12 @@ fn mostrar_previa(ui: &Principal, e: &AppEstado) {
     pv.set_periodo(format!("de {} a {}", br(dias.iter().min()), br(dias.iter().max())).into());
     let saldo = ex.saldo.as_ref().map(|s| format!("{} em {}", s.valor, br(iso(&s.data).as_ref())));
     pv.set_saldo(saldo.unwrap_or_else(|| "o arquivo não traz".into()).into());
-    let mut avisos = Vec::new();
+    let mut avisos: Vec<String> = Some(nota).filter(|n| !n.is_empty()).into_iter().collect();
+    let ordem = em_ordem(&ex.linhas);
+    let faltam = ex.linhas.len() - ordem.len();
+    if faltam > 0 {
+        avisos.push(format!("⚠️ {faltam} linha(s) sem a data ou o valor: preencha ou tire da lista para importar."));
+    }
     if ex.ignoradas > 0 {
         avisos.push(format!("⚠️ {} linha(s) do arquivo não deu para ler e ficam de fora.", ex.ignoradas));
     }
@@ -670,6 +698,7 @@ fn mostrar_previa(ui: &Principal, e: &AppEstado) {
     }
     pv.set_aviso(avisos.join("\n").into());
     let lidas = ex.linhas.clone();
+    let ex = ordenado(ex);
     let (mut copia, mut n) = (d.clone(), 0);
     let r = banco.as_ref().map(|b| {
         importar(&mut copia, b, ex, (e.hoje, ""), pv.get_lancar(), &mut || {
@@ -678,12 +707,9 @@ fn mostrar_previa(ui: &Principal, e: &AppEstado) {
         })
     });
     pv.set_resumo(r.as_ref().map_or_else(|| "Escolha a conta deste extrato.".into(), |r| r.mensagem().into()));
-    pv.set_pode(r.as_ref().is_some_and(|r| r.novas > 0 || r.saldos > 0));
-    let mut lidas: Vec<LinhaLida> = lidas.into_iter().filter(|l| iso(&l.data).is_some()).collect();
-    if lidas.first().zip(lidas.last()).is_some_and(|(a, b)| a.data > b.data) {
-        lidas.reverse();
-    }
-    let destino = |k: usize| match r.as_ref().and_then(|r| r.linhas.get(k)) {
+    pv.set_pode(faltam == 0 && r.as_ref().is_some_and(|r| r.novas > 0 || r.saldos > 0));
+    let na_ordem = |i: usize| ordem.iter().position(|x| *x == i);
+    let destino = |i: usize| match r.as_ref().and_then(|r| r.linhas.get(na_ordem(i)?)) {
         None => String::new(),
         Some(None) => "já estava aqui".into(),
         Some(Some(id)) => match copia.extrato.iter().find(|l| l.id == *id).and_then(|l| l.conc.as_ref()) {
@@ -696,33 +722,68 @@ fn mostrar_previa(ui: &Principal, e: &AppEstado) {
             None => "⏳ você confirma depois".into(),
         },
     };
-    pv.set_linhas(modelo(
-        lidas
-            .iter()
-            .enumerate()
-            .map(|(k, l)| LinhaPv {
-                data: iso(&l.data).map_or_else(String::new, comum::dia).into(),
-                desc: l.desc.as_str().into(),
-                valor: l.valor.to_string().into(),
-                neg: l.valor.0 < 0,
-                destino: destino(k).into(),
-            })
-            .collect(),
-    ));
+    let editar = pv.get_editar();
+    let linhas = lidas.iter().enumerate().map(|(i, l)| LinhaPv {
+        id: i.to_string().into(),
+        data: iso(&l.data).map_or_else(String::new, |x| if editar { data_br(x) } else { comum::dia(x) }).into(),
+        desc: l.desc.as_str().into(),
+        valor: match (editar, l.valor.0) {
+            (false, _) => l.valor.to_string(),
+            (true, 0) => String::new(),
+            (true, v) => Centavos(v.abs()).numero(),
+        }
+        .into(),
+        neg: l.valor.0 < 0,
+        destino: match () {
+            () if iso(&l.data).is_none() => "⚠️ falta a data".into(),
+            () if l.valor.0 == 0 => "⚠️ falta o valor".into(),
+            () => destino(i).into(),
+        },
+    });
+    pv.set_linhas(comum::atualizar(&pv.get_linhas(), linhas.collect(), |l| &l.id));
 }
 
-/// Escolhe o arquivo do banco e abre a prévia, já na conta `banco`.
+/// Troca um campo de uma linha lida do print. O que ainda não é uma data ou um valor fica faltando.
+fn corrigir(l: &mut LinhaLida, campo: &str, texto: &str) {
+    match campo {
+        "data" => l.data = super::contas::ler_data(texto).map_or_else(String::new, |d| d.to_string()),
+        "desc" => texto.trim().clone_into(&mut l.desc),
+        "valor" => {
+            let v = Centavos::ler(texto).map_or(0, |v| v.0.abs());
+            l.valor = Centavos(if l.valor.0 < 0 { -v } else { v });
+        }
+        _ => l.valor = -l.valor,
+    }
+}
+
+/// Os tipos de imagem do print da tela.
+const IMAGENS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "bmp"];
+
+/// Escolhe o arquivo do banco (ou os prints da tela) e abre a prévia, já na conta `banco`.
 pub fn escolher_e_importar(ui: &Principal, estado: &Estado, banco: Option<Id>) {
     // só em testes (build de depuração): FC_ARQUIVOS pula o diálogo, como em Enviar documentos
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ARQUIVOS").ok()).flatten();
-    let Some(caminho) = teste.map(std::path::PathBuf::from).or_else(|| {
+    let arqs = teste.map(|t| t.split(';').map(std::path::PathBuf::from).collect()).or_else(|| {
         rfd::FileDialog::new()
             .set_title("IMPORTAR EXTRATO")
-            .add_filter("Extrato (CSV ou OFX)", &["csv", "ofx", "txt"])
+            .add_filter("Extrato (OFX, CSV ou print da tela)", &[&["csv", "ofx", "txt"], &IMAGENS[..]].concat())
             .add_filter("Todos os arquivos", &["*"])
-            .pick_file()
-    }) else {
-        return;
+            .pick_files()
+    });
+    let Some(arqs) = arqs else { return };
+    let imagem = |p: &std::path::PathBuf| {
+        p.extension().is_some_and(|x| IMAGENS.contains(&x.to_string_lossy().to_lowercase().as_str()))
+    };
+    let caminho = match arqs.as_slice() {
+        [] => return,
+        v if v.iter().all(imagem) => return ler_prints(ui, arqs, banco),
+        [um] => um.clone(),
+        _ => {
+            return servicos::alertar(
+                ui,
+                "Escolha um arquivo do banco por vez. Só os prints da tela podem vir juntos.",
+            );
+        }
     };
     // um extrato de anos tem menos de 5 MB
     if std::fs::metadata(&caminho).is_ok_and(|m| m.len() > 25 * 1024 * 1024) {
@@ -731,31 +792,88 @@ pub fn escolher_e_importar(ui: &Principal, estado: &Estado, banco: Option<Id>) {
     let lido = std::fs::read(&caminho)
         .map_err(|e| format!("Não consegui abrir o arquivo: {e}"))
         .and_then(|b| fc_import::csv::ler_extrato(&b));
-    let lido = match lido {
-        Ok(l) => l,
-        Err(erro) => return servicos::alertar(ui, &erro),
+    match lido {
+        Ok(ex) => abrir_previa(ui, &estado.borrow(), &nome_do_arquivo(&caminho), (ordenado(ex), String::new()), banco),
+        Err(erro) => servicos::alertar(ui, &erro),
+    }
+}
+
+fn nome_do_arquivo(p: &std::path::Path) -> String {
+    p.file_name().map_or_default(|n| n.to_string_lossy().into_owned())
+}
+
+/// Lê os prints em segundo plano (só no computador; a imagem não fica guardada) e abre a prévia para corrigir.
+pub fn ler_prints(ui: &Principal, mut arqs: Vec<std::path::PathBuf>, banco: Option<Id>) {
+    if LENDO.replace(true) {
+        return;
+    }
+    arqs.sort();
+    let estado = crate::acesso::tela::estado();
+    let hoje = estado.borrow().hoje;
+    servicos::avisar(ui, "⏳ Lendo os prints…");
+    let fraca = ui.as_weak();
+    let nome = if let [um] = arqs.as_slice() { nome_do_arquivo(um) } else { format!("{} prints", arqs.len()) };
+    let tarefa = move || -> Result<(Extrato, String), String> {
+        let mut prints = Vec::new();
+        for p in &arqs {
+            let nao = || format!("Não consegui abrir a imagem “{}”.", nome_do_arquivo(p));
+            if std::fs::metadata(p).is_ok_and(|m| m.len() > 25 * 1024 * 1024) {
+                return Err(nao());
+            }
+            let bytes = std::fs::read(p).map_err(|_| nao())?;
+            let palavras = std::panic::catch_unwind(|| crate::leitura::palavras(&bytes)).ok().flatten();
+            prints.push(fc_import::print::ler_print(&palavras.ok_or_else(nao)?, hoje));
+        }
+        let sem_sinal: usize = prints.iter().map(|p| p.sem_sinal).sum();
+        let (ex, repetidas) = fc_import::print::juntar(prints);
+        if ex.linhas.is_empty() {
+            return Err("Não achei lançamentos neste print. Ele precisa mostrar a descrição e o valor de cada um, sem cortar os lados da tela.".into());
+        }
+        let mut nota = vec!["Lido do print: confira cada linha antes de importar.".to_owned()];
+        if sem_sinal > 0 {
+            nota.push(format!(
+                "⚠️ {sem_sinal} linha(s) sem o sinal de entrada ou saída: confira o botão Entrou / Saiu."
+            ));
+        }
+        if repetidas > 0 {
+            nota.push(format!("{repetidas} linha(s) repetida(s) entre os prints ficaram de fora."));
+        }
+        Ok((ex, nota.join("\n")))
     };
-    let e = estado.borrow();
+    crate::trabalho::em_segundo_plano(tarefa, move |lido| {
+        let Some(ui) = fraca.upgrade().filter(|_| LENDO.replace(false)) else { return };
+        match lido {
+            Ok(previa) => {
+                abrir_previa(&ui, &crate::acesso::tela::estado().borrow(), &nome, previa, banco);
+            }
+            Err(erro) => servicos::alertar(&ui, &erro),
+        }
+    });
+}
+
+fn abrir_previa(ui: &Principal, e: &AppEstado, nome: &str, previa: (Extrato, String), banco: Option<Id>) {
     let pv = ui.global::<Pv>();
-    let nome = caminho.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-    pv.set_arquivo(nome.as_str().into());
+    pv.set_arquivo(nome.into());
+    pv.set_editar(previa.0.print);
+    pv.set_linhas(modelo(Vec::new()));
     // sem conta escolhida, a que tem o nome no arquivo ou a única que há
     let ativos: Vec<&Banco> = bancos_ativos(&e.dados).collect();
     let i = banco
         .and_then(|b| ativos.iter().position(|x| x.id == b))
-        .or_else(|| ativos.iter().position(|x| nomes_combinam(&x.nome, &nome)))
+        .or_else(|| ativos.iter().position(|x| nomes_combinam(&x.nome, nome)))
         .or_else(|| (ativos.len() == 1).then_some(0));
     let nomes = ativos.iter().map(|b| b.nome.as_str().into());
     pv.set_bancos(opcoes(std::iter::once("— escolha a conta —".into()).chain(nomes).collect()));
     pv.set_banco(i.and_then(|i| i32::try_from(i + 1).ok()).unwrap_or(0));
     pv.set_lancar(true);
-    PREVIA.set(Some(lido));
-    mostrar_previa(ui, &e);
+    PREVIA.set(Some(previa));
+    mostrar_previa(ui, e);
     pv.set_visivel(true);
 }
 
 pub fn fechar_previa(ui: &Principal) {
     PREVIA.set(None);
+    LENDO.set(false);
     ui.global::<Pv>().set_visivel(false);
 }
 
@@ -770,7 +888,32 @@ fn ligar_previa(ui: &Principal, estado: &Estado) {
     let (fraca, est) = (ui.as_weak(), estado.clone());
     pv.on_trocar_sinais(move || {
         let Some(ui) = fraca.upgrade() else { return };
-        PREVIA.with_borrow_mut(|p| p.iter_mut().flat_map(|x| &mut x.linhas).for_each(|l| l.valor = -l.valor));
+        PREVIA.with_borrow_mut(|p| p.iter_mut().flat_map(|x| &mut x.0.linhas).for_each(|l| l.valor = -l.valor));
+        mostrar_previa(&ui, &est.borrow());
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pv.on_corrigir(move |i, campo, texto| {
+        let Some(ui) = fraca.upgrade() else { return };
+        PREVIA.with_borrow_mut(|p| {
+            let linha = usize::try_from(i).ok().zip(p.as_mut()).and_then(|(i, p)| p.0.linhas.get_mut(i));
+            if let Some(l) = linha {
+                corrigir(l, &campo, &texto);
+            }
+        });
+        mostrar_previa(&ui, &est.borrow());
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    pv.on_tirar(move |i| {
+        let Some(ui) = fraca.upgrade() else { return };
+        PREVIA.with_borrow_mut(|p| {
+            if let Some((i, p)) = usize::try_from(i).ok().zip(p.as_mut())
+                && i < p.0.linhas.len()
+            {
+                p.0.linhas.remove(i);
+            }
+        });
+        // as linhas mudam de número: os campos são refeitos
+        ui.global::<Pv>().set_linhas(modelo(Vec::new()));
         mostrar_previa(&ui, &est.borrow());
     });
     let fraca = ui.as_weak();
@@ -789,7 +932,8 @@ fn ligar_previa(ui: &Principal, estado: &Estado) {
             (i.and_then(|i| bancos_ativos(&e.dados).nth(i)).map(|b| b.id.clone()), e.hoje)
         };
         let (Some(banco), true) = (banco, pv.get_pode()) else { return };
-        let Some(ex) = PREVIA.take() else { return };
+        let Some((ex, _)) = PREVIA.take() else { return };
+        let ex = ordenado(ex);
         pv.set_visivel(false);
         // a lista vai para o mês e a conta do arquivo
         if let Some(ultimo) = ex.linhas.iter().filter_map(|l| iso(&l.data)).max() {
@@ -947,7 +1091,7 @@ mod tests {
     }
 
     fn vazio() -> Extrato {
-        Extrato { linhas: Vec::new(), saldo: None, ignoradas: 0, cartao: false }
+        Extrato { linhas: Vec::new(), saldo: None, ignoradas: 0, cartao: false, print: false }
     }
 
     fn hoje() -> NaiveDate {
@@ -956,6 +1100,38 @@ mod tests {
 
     fn lida(data: &str, desc: &str, valor: i64, fitid: Option<&str>) -> LinhaLida {
         LinhaLida { data: data.into(), desc: desc.into(), valor: Centavos(valor), fitid: fitid.map(Into::into) }
+    }
+
+    #[test]
+    fn print_corrigido_e_lido_de_novo_nao_repete() {
+        let mut d = Dados::default();
+        d.bancos.push(banco());
+        let mut ex = Extrato {
+            linhas: vec![
+                lida("2026-12-20", "Pix recebido · MARIA EXEMPLO", 5_000, None),
+                lida("", "Padana", -80, None),
+            ],
+            print: true,
+            ..vazio()
+        };
+        assert_eq!(em_ordem(&ex.linhas), [0], "sem o dia, não entra");
+        for (campo, texto) in [("data", "19/12/2026"), ("desc", "Padaria Azul"), ("valor", "8,00")] {
+            corrigir(&mut ex.linhas[1], campo, texto);
+        }
+        assert_eq!(ex.linhas[1], lida("2026-12-19", "Padaria Azul", -800, None), "o valor corrigido continua saída");
+        assert_eq!(em_ordem(&ex.linhas), [1, 0]);
+        let mut seq = 0;
+        let mut id = || {
+            seq += 1;
+            Id(format!("x{seq}"))
+        };
+        let b = Id("b".into());
+        assert_eq!(importar(&mut d, &b, ordenado(ex.clone()), (hoje(), "agora"), false, &mut id).novas, 2);
+        // outro print dos mesmos dias, com uma letra trocada pelo OCR
+        ex.linhas[0].desc = "Pix recebido MARlA EXEMPLO".into();
+        assert_eq!(importar(&mut d, &b, ordenado(ex.clone()), (hoje(), "agora"), false, &mut id).novas, 0);
+        corrigir(&mut ex.linhas[1], "sinal", "");
+        assert_eq!(ex.linhas[1].valor, Centavos(800));
     }
 
     #[test]

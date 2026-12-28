@@ -1,9 +1,9 @@
-// Tela "Conciliação bancária" (renderExtrato): importa o extrato (OFX ou CSV), compara o saldo do banco com o do app
+// Tela "Conciliação bancária" (renderExtrato): importa o extrato (OFX, CSV ou print da tela), compara o saldo do banco com o do app
 // e liga cada lançamento do extrato a uma conta paga ou entrada recebida.
-import { ComboBox, ListView, ScrollView } from "std-widgets.slint";
+import { ComboBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Dinheiro, Campo, Moldura, Janela, EscolhaBanco } from "../comum.slint";
+import { Botao, Marcar, Dinheiro, Campo, Moldura, Janela, EscolhaBanco, TextoData } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // tem = o banco já tem saldo de extrato; bate = diferença zero
@@ -54,7 +54,7 @@ export global Ex {
 }
 
 // destino = o que a linha do arquivo vira no app
-export struct LinhaPv { data: string, desc: string, valor: string, neg: bool, destino: string }
+export struct LinhaPv { id: string, data: string, desc: string, valor: string, neg: bool, destino: string }
 
 export global Pv {
     in property <bool> visivel;
@@ -72,6 +72,10 @@ export global Pv {
     in property <[LinhaPv]> linhas;
     callback mudou();
     callback trocar-sinais();
+    // lido do print: dá para corrigir a data, a descrição, o valor e o sinal, ou tirar a linha
+    in property <bool> editar;
+    callback corrigir(int, string, string);
+    callback tirar(int);
     callback ok();
     callback cancelar();
 }
@@ -86,7 +90,7 @@ component Numero inherits VerticalLayout {
 
 export component JanelaPrevia inherits Janela {
     titulo: "📥 Conferir antes de importar";
-    largura: 940px;
+    largura: Pv.editar ? 1080px : 940px;
     cancelar => { Pv.cancelar(); }
     TextoIcone { txt: "Arquivo “" + Pv.arquivo + "”, " + Pv.periodo; color: Tema.apagado; wrap: word-wrap; }
     HorizontalLayout {
@@ -100,7 +104,7 @@ export component JanelaPrevia inherits Janela {
         Numero { rotulo: "Saldo no arquivo"; valor: Pv.saldo; }
         VerticalLayout { alignment: end; Botao { texto: "Trocar os sinais"; clicked => { Pv.trocar-sinais(); } } }
     }
-    if Pv.aviso != "": TextoIcone { txt: Pv.aviso; color: Tema.negativo; wrap: word-wrap; }
+    if Pv.aviso != "": TextoIcone { txt: Pv.aviso; color: Pv.editar ? Tema.texto : Tema.negativo; wrap: word-wrap; }
     Rectangle {
         height: 320px;
         border-width: 1px;
@@ -108,7 +112,7 @@ export component JanelaPrevia inherits Janela {
         border-radius: 8px;
         clip: true;
         ListView {
-            for l in Pv.linhas: Rectangle {
+            for l[i] in Pv.linhas: Rectangle {
                 height: caixa.preferred-height;
                 width: parent.visible-width;
                 caixa := HorizontalLayout {
@@ -116,10 +120,36 @@ export component JanelaPrevia inherits Janela {
                     padding-left: 12px;
                     padding-right: 12px;
                     spacing: 12px;
-                    Text { width: Tema.tamanho * 7; text: l.data; color: Tema.apagado; vertical-alignment: center; }
-                    TextoIcone { horizontal-stretch: 1; preferred-width: 0; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-                    Dinheiro { width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
-                    TextoIcone { width: Tema.tamanho * 17; txt: l.destino; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+                    if Pv.editar: TextoData {
+                        width: Tema.tamanho * 9.5;
+                        text: l.data;
+                        accessible-label: "Data da linha " + (i + 1);
+                        mudou => { Pv.corrigir(i, "data", self.text); }
+                    }
+                    if Pv.editar: LineEdit {
+                        horizontal-stretch: 1;
+                        preferred-width: 0;
+                        text: l.desc;
+                        accessible-label: "Descrição da linha " + (i + 1);
+                        edited(t) => { Pv.corrigir(i, "desc", t); }
+                    }
+                    if Pv.editar: VerticalLayout {
+                        alignment: center;
+                        width: Tema.tamanho * 6;
+                        Acao { texto: l.neg ? "🔁 Saiu" : "🔁 Entrou"; descricao: "Trocar entre entrou e saiu"; clicked => { Pv.corrigir(i, "sinal", ""); } }
+                    }
+                    if Pv.editar: LineEdit {
+                        width: Tema.tamanho * 7.5;
+                        text: l.valor;
+                        horizontal-alignment: right;
+                        accessible-label: "Valor da linha " + (i + 1);
+                        edited(t) => { Pv.corrigir(i, "valor", t); }
+                    }
+                    if !Pv.editar: Text { width: Tema.tamanho * 7; text: l.data; color: Tema.apagado; vertical-alignment: center; }
+                    if !Pv.editar: TextoIcone { horizontal-stretch: 1; preferred-width: 0; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
+                    if !Pv.editar: Dinheiro { width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
+                    TextoIcone { width: Tema.tamanho * (Pv.editar ? 13 : 17); txt: l.destino; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+                    if Pv.editar: Acao { width: 32px; texto: "×"; letra: Tema.tamanho * 1.5; descricao: "Tirar a linha " + (i + 1); clicked => { Pv.tirar(i); } }
                 }
             }
         }
@@ -186,7 +216,7 @@ export component TelaExtrato inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: end;
-                            Botao { texto: "📥 Importar o arquivo do banco (.csv ou .ofx)…"; clicked => { Ex.importar(); } }
+                            Botao { texto: "📥 Importar arquivo ou print do extrato…"; clicked => { Ex.importar(); } }
                         }
                     }
                 }

@@ -290,6 +290,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         let _ = slint::quit_event_loop();
         return;
     };
+    crate::telas::extrato::fechar_previa(ui);
     let inicio = std::time::Instant::now();
     ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
     if numero("FC_FOTOS_ANOS", 0) > 0 {
@@ -405,6 +406,14 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.global::<crate::CfEu>().set_rg("1".into());
             ui.invoke_ir_para("painel".into(), "".into());
         }
+        // dois prints da mesma lista; um só, com o começo sem o dia
+        "print" | "print-falta" => {
+            let banco = crate::acesso::tela::estado().borrow().dados.bancos.first().map(|b| b.id.clone());
+            let nomes: &[&str] = if secao == "print" { &["titulo", "titulo-2"] } else { &["titulo-2"] };
+            let arq =
+                |n: &&str| PathBuf::from(format!("{}/../fixtures/entrada/print-{n}.png", env!("CARGO_MANIFEST_DIR")));
+            crate::telas::extrato::ler_prints(ui, nomes.iter().map(arq).collect(), banco);
+        }
         "dobro-aviso" => ui.invoke_confirmar_dispensar(),
         "mouse" => mover(ui),
         "bloqueado" | "clique" => clicar_no_menu(ui, secao == "bloqueado"),
@@ -444,7 +453,12 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.global::<crate::CfDados>().set_acessos(slint::ModelRc::new(slint::VecModel::from(acessos)));
         }
     }
-    let espera = if ["teclado", "tab", "mouse", "bloqueado", "clique"].contains(&secao.as_str()) { 2500 } else { 250 };
+    let espera = if ["teclado", "tab", "mouse", "bloqueado", "clique", "print", "print-falta"].contains(&secao.as_str())
+    {
+        2500
+    } else {
+        250
+    };
     let fraca = ui.as_weak();
     Timer::single_shot(Duration::from_millis(espera), move || {
         let Some(ui) = fraca.upgrade() else { return };
@@ -455,6 +469,7 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
 }
 
 /// `true` se é uma sessão de fotos: quem chama não mostra a janela.
+#[allow(clippy::too_many_lines, reason = "a lista das cenas")]
 pub fn ligar(ui: &Principal) -> bool {
     let Some(pasta) = std::env::var_os("FC_FOTOS").map(PathBuf::from) else { return false };
     let _ = std::fs::create_dir_all(&pasta);
@@ -511,6 +526,8 @@ pub fn ligar(ui: &Principal) -> bool {
         ("compras", "garantias", "novo"),
         ("compras", "etiquetas", "dividir"),
         ("gastos", "", "produto"),
+        ("extrato", "", "print"),
+        ("extrato", "", "print-falta"),
         ("config", "eu", "pin-errado"),
         ("config", "eu", "pin-certo"),
         ("config", "seguranca", "acessos"),
