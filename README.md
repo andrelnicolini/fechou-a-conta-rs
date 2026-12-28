@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.3.** Novo: o extrato pode vir de um print da tela, para os bancos que não dão arquivo, com uma prévia para corrigir antes de gravar. Todas as listas estão alinhadas. O tablet Android segue com o app original, só para consulta: quem manda é o notebook.
+> **Versão 0.9.4.** Novo: cadastro de assinaturas, com aviso no dia da cobrança e lançamento com 1 clique. Cadastros virou lista com os dados ao lado, e as telas que se repetiam foram juntadas.
 
 Todos os prints usam os dados de exemplo do app.
 

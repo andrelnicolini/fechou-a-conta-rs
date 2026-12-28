@@ -16,11 +16,11 @@ pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
 const NOVIDADES: [&str; 5] = [
-    "📥 O banco não dá o extrato em arquivo (Shopee, Emana Pay, Caixa Tem)? Tire um print da lista e escolha em Meus Bancos › Extratos › Importar arquivo ou print. Pode ser mais de um de uma vez.",
-    "✏️ Antes de gravar, o app mostra o que leu do print: corrija a data, a descrição e o valor, troque entre Entrou e Saiu ou tire a linha.",
-    "🔁 O que se repete entre os prints, ou já foi importado antes, não entra de novo.",
-    "🔒 O print é lido neste computador, sem internet, e a imagem não fica guardada no app.",
-    "📋 Todas as listas estão alinhadas: títulos, linhas e totais na mesma medida.",
+    "🔄 Cadastre suas assinaturas em Cadastros › Assinaturas: o app avisa no dia da cobrança e você lança com 1 clique.",
+    "📇 Cadastros ficou em lista, com os dados de cada item ao lado. O lápis abre todos os campos numa janela só.",
+    "🧩 O que se repetia foi juntado: Agrupadas em Próximas contas, os próximos 3 meses em Previsão e os preços em Gastos por produto.",
+    "🏪 Estabelecimentos e chaves PIX agora ficam só em Cadastros. A chave de telefone aparece sem o +55.",
+    "🏷️ As etiquetas de categoria, pago e recebido têm todas o mesmo tamanho.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
