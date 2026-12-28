@@ -84,6 +84,16 @@ fn mover(ui: &Principal) {
     ui.window().dispatch_event(WindowEvent::PointerMoved { position: LogicalPosition::new(x, y) });
 }
 
+/// Um clique de verdade, com o mouse, na posição medida na foto de 1366 de largura.
+fn clicar_em(ui: &Principal, x: f32, y: f32) {
+    // a foto conta os pontos da tela; o clique, os do app, que mudam com o zoom do Windows
+    let zoom = ui.window().scale_factor();
+    let (position, button) = (LogicalPosition::new(x / zoom, y / zoom), PointerEventButton::Left);
+    ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
 /// Clica em Meu Movimento, na barra lateral; bloqueado, o clique não pode chegar lá e a foto sai no Dashboard.
 fn clicar_no_menu(ui: &Principal, bloqueado: bool) {
     ui.global::<Ac>().set_fase(if bloqueado { "cadeado" } else { "app" }.into());
@@ -346,6 +356,26 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             }
         }
         "lista" => com_comissoes(ui),
+        // o ícone de desfazer da linha do aluguel: a conta volta a ficar em aberto
+        "desfazer" => {
+            let fraca = ui.as_weak();
+            Timer::single_shot(Duration::from_millis(500), move || {
+                if let Some(ui) = fraca.upgrade() {
+                    clicar_em(&ui, 1040.0, 636.0);
+                }
+            });
+        }
+        // na janela do fornecedor, escolher "Estabelecimento" troca de janela
+        "troca" => {
+            ui.global::<crate::Form>().set_aberto("favorecido".into());
+            let fraca = ui.as_weak();
+            Timer::single_shot(Duration::from_millis(500), move || {
+                let Some(ui) = fraca.upgrade() else { return };
+                ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
+                clicar_em(&ui, 683.0, 306.0);
+                teclar(&ui, "\u{F700}\n");
+            });
+        }
         "fornecedor" => ui.global::<crate::Form>().set_aberto("favorecido".into()),
         "lojas" => {
             let lojas = serde_json::json!([
@@ -477,7 +507,8 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.global::<crate::CfDados>().set_acessos(slint::ModelRc::new(slint::VecModel::from(acessos)));
         }
     }
-    let espera = if ["teclado", "tab", "mouse", "bloqueado", "clique", "print", "print-falta"].contains(&secao.as_str())
+    let espera = if ["teclado", "tab", "mouse", "desfazer", "troca", "bloqueado", "clique", "print", "print-falta"]
+        .contains(&secao.as_str())
     {
         2500
     } else {
@@ -516,6 +547,7 @@ pub fn ligar(ui: &Principal) -> bool {
         ("contas", "cad", "erro"),
         ("contas", "cad", "lote"),
         ("contas", "con", "mouse"),
+        ("contas", "con", "desfazer"),
         ("receb", "cad", "teclado"),
         ("receb", "cad", "tab"),
         ("categorias", "", "editar-cad"),
@@ -532,6 +564,7 @@ pub fn ligar(ui: &Principal) -> bool {
         ("comissoes", "con", "lista"),
         ("lojas", "cad", "lojas"),
         ("lojas", "cad", "fornecedor"),
+        ("lojas", "cad", "troca"),
         ("contas", "proximas", "agrupadas"),
         ("contas", "proximas", "mouse"),
         ("aplic", "con", "dobro"),

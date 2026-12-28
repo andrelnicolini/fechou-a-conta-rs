@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.4.** Novo: cadastro de assinaturas, com aviso no dia da cobrança e lançamento com 1 clique. Cadastros virou lista com os dados ao lado, e as telas que se repetiam foram juntadas.
+> **Versão 0.9.5.** Novo: as chaves PIX aparecem em dois grupos, as suas e as de terceiros. Estabelecimentos e fornecedores ficam numa aba só, e os botões de cada linha não cobrem mais o texto.
 
 Todos os prints usam os dados de exemplo do app.
 

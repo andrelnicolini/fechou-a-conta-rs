@@ -16,11 +16,11 @@ pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
 const NOVIDADES: [&str; 5] = [
-    "🔄 Cadastre suas assinaturas em Cadastros › Assinaturas: o app avisa no dia da cobrança e você lança com 1 clique.",
-    "📇 Cadastros ficou em lista, com os dados de cada item ao lado. O lápis abre todos os campos numa janela só.",
-    "🧩 O que se repetia foi juntado: Agrupadas em Próximas contas, os próximos 3 meses em Previsão e os preços em Gastos por produto.",
-    "🏪 Estabelecimentos e chaves PIX agora ficam só em Cadastros. A chave de telefone aparece sem o +55.",
-    "🏷️ As etiquetas de categoria, pago e recebido têm todas o mesmo tamanho.",
+    "⚡ As chaves PIX aparecem em dois grupos, Minhas chaves e Chaves de terceiros, com a chave e o banco embaixo do nome.",
+    "📋 CPF e CNPJ nas chaves PIX têm pontos e traço. O botão de copiar leva só os números.",
+    "🏪 Estabelecimentos e fornecedores ficam numa aba só de Cadastros. Em Novo, você escolhe qual dos dois quer cadastrar.",
+    "✏️ Em Meu Movimento, os botões da linha são só ícones e não cobrem mais o texto. Pare o mouse em cima de um para ver o que ele faz.",
+    "📇 As abas de Cadastros estão em outra ordem: contas, aplicações e cartões vêm primeiro.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
