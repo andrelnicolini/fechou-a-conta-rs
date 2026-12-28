@@ -17,6 +17,7 @@ import { Cd } from "telas/cadastros.slint";
 import { Sd } from "telas/saldos.slint";
 import { EmDolar } from "telas/dolar.slint";
 import { Pl } from "telas/planejar.slint";
+import { Cx } from "telas/compras.slint";
 
 component Rodape inherits HorizontalLayout {
     in property <string> salvar: "Adicionar";
@@ -433,6 +434,25 @@ component FormBem inherits Janela {
     Rodape { salvar: Pl.bem-id != "" ? "Salvar alteração" : "Adicionar"; ok => { Pl.salvar-bem(); } cancelar => { root.cancelar(); } }
 }
 
+component FormAssinatura inherits Janela {
+    titulo: Cx.a-id != "" ? "🔄 Editar a assinatura" : "🔄 Nova assinatura";
+    cancelar => { Form.cancelar(); }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Nome"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Cx.a-nome; placeholder-text: "Ex.: Streaming de filmes"; } }
+        Campo { rotulo: "Categoria"; ComboBox { model: Cx.cats; current-index <=> Cx.a-cat; } }
+    }
+    Linha {
+        Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Cx.a-valor; } }
+        Campo { rotulo: "De quanto em quanto tempo"; ComboBox { model: Cx.cadas; current-index <=> Cx.a-cada; } }
+    }
+    Linha {
+        Campo { rotulo: "Cobrada em (conta ou cartão)"; EscolhaBanco { model: Cx.ondes; current-index <=> Cx.a-onde; } }
+        Campo { rotulo: "Próxima cobrança"; erro-se: "Escreva a próxima"; CampoData { text <=> Cx.a-quando; accepted => { Cx.salvar-assinatura(); } } }
+    }
+    Dica { txt: "Quando chega o dia, o app avisa no Dashboard. Nada é lançado sozinho."; }
+    Rodape { salvar: Cx.a-id != "" ? "Salvar alteração" : "Adicionar"; ok => { Cx.salvar-assinatura(); } cancelar => { root.cancelar(); } }
+}
+
 component FormDivida inherits Janela {
     titulo: Pl.div-id != "" ? "🧾 Editar a dívida" : "🧾 Nova dívida ou empréstimo";
     cancelar => { Form.cancelar(); }
@@ -466,4 +486,5 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "transferir": FormTransferir { }
     if Form.aberto == "bem": FormBem { }
     if Form.aberto == "divida": FormDivida { }
+    if Form.aberto == "assinatura": FormAssinatura { }
 }

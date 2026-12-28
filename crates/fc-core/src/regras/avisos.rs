@@ -7,7 +7,7 @@ use crate::dinheiro::Centavos;
 use crate::entidades::{Dados, Fonte};
 use crate::regras::analises::{bancos_ativos, contas_do_mes, orcamentos, previsao_negativa, to_fixed0};
 use crate::regras::cartao::limite_usado;
-use crate::regras::compras::{assinaturas, garantias};
+use crate::regras::compras::{assinaturas, garantias, proximas};
 use crate::regras::lancamentos::{StatusConta, StatusReceb, status_conta, status_receb};
 
 fn ligado(d: &Dados, chave: &str) -> bool {
@@ -124,6 +124,12 @@ pub fn avisos_extras(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: boo
     for g in garantias(d).iter().filter(|g| (0..=30).contains(&dias(hoje, g.ate))) {
         let texto = format!("A garantia de {} acaba em {}", g.produto, data_br(g.ate));
         avisos.push(AvisoExtra { icone: "🛡️", texto, ir: "compras/garantias" });
+    }
+    if ligado(d, "avVenc") {
+        for (a, quando) in proximas(d).iter().filter(|x| dias(hoje, x.1) <= i64::from(cfg.alerta)) {
+            let texto = format!("{}: cobrança de {} para lançar", a.nome, data_br(*quando));
+            avisos.push(AvisoExtra { icone: "🔄", texto, ir: "compras/assinaturas" });
+        }
     }
     for a in assinaturas(d, hoje) {
         if let Some((antes, _)) = a.mudou.filter(|m| dias(m.1, hoje) <= 30) {

@@ -14,7 +14,7 @@ use fc_core::id::Id;
 use fc_core::regras::analises::{mes_de, partes, receb_do_mes};
 use fc_core::regras::cartao::parcelas;
 use fc_core::regras::categorizacao::{aprender, sem_acento, sugerir_cat};
-use fc_core::regras::compras::{etiquetas, guardar_etiquetas};
+use fc_core::regras::compras::{Cadastrada, etiquetas, guardar_etiquetas};
 use fc_core::regras::conciliacao::soltar;
 use fc_core::regras::lancamentos::{StatusConta, StatusReceb, banco_padrao, economia, status_conta, status_receb};
 use fc_core::regras::pagamento::lugar;
@@ -1018,6 +1018,11 @@ fn linha_entrada(d: &Dados, r: &Recebimento, hoje: NaiveDate) -> LinhaProxima {
 }
 
 /// As linhas do mês e das próximas contas; `total`, o texto e a soma da última linha (só nas próximas).
+/// A categoria mais comprida da lista: as etiquetas ficam todas da largura dela.
+fn largo_cat<'a>(ct: &Ct, cats: impl Iterator<Item = &'a SharedString>) {
+    ct.set_largo_cat(cats.max_by_key(|c| c.chars().count()).cloned().unwrap_or_default());
+}
+
 fn mostrar_linhas(ui: &Principal, e: &AppEstado, grupos: &[Grupo], total: Option<(&str, Centavos)>) {
     let d = &e.dados;
     let ct = ui.global::<Ct>();
@@ -1049,6 +1054,7 @@ fn mostrar_linhas(ui: &Principal, e: &AppEstado, grupos: &[Grupo], total: Option
         }));
         n += ver.len();
     }
+    largo_cat(&ct, linhas.iter().map(|l| &l.cat));
     ct.set_proximas(modelo(linhas));
     let mostrando = if n < todas { format!(" (mostrando {n})") } else { String::new() };
     let (rotulo, valor) =
@@ -1216,6 +1222,17 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     mostrar_resto(ui);
     ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes)).into());
     ct.set_editando(SharedString::new());
+}
+
+/// A conta nova já preenchida (o lançamento de uma assinatura), por cima da tela que estiver aberta.
+pub fn abrir_nova(ui: &Principal, e: &AppEstado, a: &Cadastrada, quando: NaiveDate) {
+    mostrar(ui, e);
+    preencher_nova(ui, e, &a.nome, a.cat_id.as_ref(), a.banco_id.as_ref());
+    let ct = ui.global::<Ct>();
+    ct.set_modo(0);
+    ct.set_valor(a.valor.numero().into());
+    ct.set_venc(data_br(quando).into());
+    ui.global::<crate::Form>().set_aberto("contas".into());
 }
 
 /// Um ⚡ favorito sem valor: a conta nova já com a descrição, a categoria, o banco e o vencimento hoje.

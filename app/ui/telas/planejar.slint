@@ -355,7 +355,7 @@ component Dividas inherits VerticalLayout {
             spacing: 8px;
             HorizontalLayout {
                 spacing: 10px;
-                VerticalLayout { alignment: center; Chip { texto: x.quitada ? "✅ Quitada" : x.devo ? "🧾 Eu devo" : "🤝 Me devem"; cor: x.quitada || !x.devo ? Tema.positivo : Tema.apagado; } }
+                VerticalLayout { width: Tema.tamanho * 9; alignment: center; Chip { texto: x.quitada ? "✅ Quitada" : x.devo ? "🧾 Eu devo" : "🤝 Me devem"; cor: x.quitada || !x.devo ? Tema.positivo : Tema.apagado; } }
                 TextoIcone { horizontal-stretch: 1; preferred-width: 0; min-width: 60px; txt: x.nome; color: Tema.texto; font-weight: 700; font-size: Tema.tamanho * 1.1; wrap: word-wrap; vertical-alignment: center; }
                 Text { text: x.devo ? "Falta pagar" : "Falta receber"; color: Tema.apagado; vertical-alignment: center; }
                 Dinheiro { valor: x.falta; font-weight: 800; font-size: Tema.tamanho * 1.25; vertical-alignment: center; }

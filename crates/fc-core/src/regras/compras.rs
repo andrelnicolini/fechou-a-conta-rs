@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
 
-use crate::data::dias;
+use crate::data::{add_meses, dias};
 use crate::dinheiro::Centavos;
-use crate::entidades::{Dados, Extras};
+use crate::entidades::{Dados, Eu, Extras};
 use crate::id::Id;
 use crate::regras::categorizacao::sem_acento;
 use crate::regras::relatorios::tem_sufixo_parcela;
@@ -79,28 +80,97 @@ impl Assinatura {
 type Cobranca = (NaiveDate, Centavos);
 
 /// As palavras do nome, sem as que têm número ("NETFLIX 4412" e "Netflix" são a mesma).
-fn chave(nome: &str) -> String {
+#[must_use]
+pub fn chave(nome: &str) -> String {
     let nome = sem_acento(nome);
     let palavras = nome.split(|c: char| !c.is_alphanumeric());
     palavras.filter(|p| !p.is_empty() && !p.contains(|c: char| c.is_ascii_digit())).collect::<Vec<_>>().join(" ")
 }
 
-/// Contas, compras à vista no cartão e saídas do extrato que voltam todo mês (3 vezes ou mais) ou todo ano (2 ou mais),
-/// quase sempre com o mesmo valor, e que ainda estão ativas. Da mais cara no ano para a mais barata.
+/// Uma assinatura que a pessoa cadastrou (`eu.extras.assinaturas`). Só avisa: quem lança é a pessoa.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cadastrada {
+    pub id: String,
+    pub nome: String,
+    pub valor: Centavos,
+    /// De quantos em quantos meses cobra.
+    pub meses: u32,
+    /// A primeira cobrança a avisar; as outras contam a partir dela.
+    pub desde: NaiveDate,
+    pub cat_id: Option<Id>,
+    pub banco_id: Option<Id>,
+    /// Cobrada no cartão; senão, sai de `banco_id`.
+    pub cartao_id: Option<Id>,
+}
+
+impl Cadastrada {
+    #[must_use]
+    pub fn por_ano(&self) -> Centavos {
+        Centavos(self.valor.0 * 12 / i64::from(self.meses.max(1)))
+    }
+}
+
 #[must_use]
-pub fn assinaturas(d: &Dados, hoje: NaiveDate) -> Vec<Assinatura> {
+pub fn cadastradas(d: &Dados) -> Vec<Cadastrada> {
+    let l = d.eu.first().and_then(|e| e.extras.get("assinaturas")).and_then(|v| v.as_array());
+    l.into_iter().flatten().filter_map(|a| serde_json::from_value(a.clone()).ok()).collect()
+}
+
+pub fn guardar_cadastradas(d: &mut Dados, l: &[Cadastrada]) {
+    if d.eu.is_empty() {
+        d.eu.push(Eu::default());
+    }
+    d.eu[0].extras.insert("assinaturas".into(), serde_json::to_value(l).unwrap_or_default());
+}
+
+/// As cadastradas com o dia da próxima cobrança que falta lançar, da mais próxima para a mais distante. Uma conta,
+/// compra ou saída do extrato com o mesmo nome vale pela cobrança mais perto da data dela.
+#[must_use]
+pub fn proximas(d: &Dados) -> Vec<(Cadastrada, NaiveDate)> {
+    let l = cadastradas(d);
+    if l.is_empty() {
+        return Vec::new();
+    }
+    let mut ultimas: HashMap<String, NaiveDate> = HashMap::new();
+    for (nome, data, _) in cobrancas(d) {
+        ultimas.entry(chave(nome)).and_modify(|x| *x = data.max(*x)).or_insert(data);
+    }
+    let mut l: Vec<_> = l
+        .into_iter()
+        .map(|a| {
+            let ultima = ultimas.get(&chave(&a.nome));
+            let meses = i32::try_from(a.meses.clamp(1, 120)).unwrap_or(1);
+            let falta = |x: &NaiveDate| ultima.is_none_or(|u| dias(*u, *x) > i64::from(meses) * 15);
+            let quando = (0..1200).map(|i| add_meses(a.desde, i * meses)).find(falta).unwrap_or(a.desde);
+            (a, quando)
+        })
+        .collect();
+    l.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.nome.cmp(&b.0.nome)));
+    l
+}
+
+/// O que pode ser cobrança de assinatura: contas, compras à vista no cartão e saídas do extrato.
+fn cobrancas(d: &Dados) -> impl Iterator<Item = (&str, NaiveDate, Centavos)> {
     let contas = d
         .contas
         .iter()
         .filter(|c| c.cartao_id.is_none() && !c.extras.contains_key("divida") && !tem_sufixo_parcela(&c.desc));
     let compras = d.compras.iter().filter(|c| c.parcelas <= 1);
     let extrato = d.extrato.iter().filter(|l| l.valor.0 < 0 && l.conc.is_none());
-    let todas = contas
+    contas
         .map(|c| (c.desc.as_str(), c.venc, c.valor))
         .chain(compras.map(|c| (c.desc.as_str(), c.data, c.valor)))
-        .chain(extrato.map(|l| (l.desc.as_str(), l.data, -l.valor)));
+        .chain(extrato.map(|l| (l.desc.as_str(), l.data, -l.valor)))
+        .filter(|x| x.2.0 > 0)
+}
+
+/// Contas, compras à vista no cartão e saídas do extrato que voltam todo mês (3 vezes ou mais) ou todo ano (2 ou mais),
+/// quase sempre com o mesmo valor, e que ainda estão ativas. Da mais cara no ano para a mais barata.
+#[must_use]
+pub fn assinaturas(d: &Dados, hoje: NaiveDate) -> Vec<Assinatura> {
     let mut grupos: HashMap<String, (&str, Vec<Cobranca>)> = HashMap::new();
-    for (nome, data, valor) in todas.filter(|x| x.1 <= hoje && x.2.0 > 0) {
+    for (nome, data, valor) in cobrancas(d).filter(|x| x.1 <= hoje) {
         let k = chave(nome);
         if !k.is_empty() {
             grupos.entry(k).or_insert((nome, Vec::new())).1.push((data, valor));
@@ -218,6 +288,36 @@ mod tests {
             [("NETFLIX 1234", 5_990, true, 71_880, Some(4_490)), ("Seguro", 9_500, false, 9_500, Some(9_000))]
         );
         assert_eq!(l[0].vezes, 3, "a do extrato é a mesma de dezembro; luz varia, academia parou, TV é parcela");
+    }
+
+    #[test]
+    fn cadastrada_espera_ate_ser_lancada() {
+        let dia = |s: &str| s.parse::<NaiveDate>().unwrap();
+        let mut d = Dados::default();
+        let a = |nome: &str, meses, desde| Cadastrada {
+            id: nome.into(),
+            nome: nome.into(),
+            valor: Centavos(4_490),
+            meses,
+            desde: dia(desde),
+            ..Cadastrada::default()
+        };
+        guardar_cadastradas(&mut d, &[a("Filmes", 1, "2026-10-31"), a("Domínio", 12, "2027-03-10")]);
+        let quando = |d: &Dados| proximas(d).into_iter().map(|x| x.1.to_string()).collect::<Vec<_>>();
+        assert_eq!(quando(&d), ["2026-10-31", "2027-03-10"], "nada lançado: fica na primeira");
+        let conta = |desc: &str, venc: &str| {
+            serde_json::from_value(serde_json::json!({ "id": venc, "desc": desc, "valor": 5_000, "venc": venc }))
+                .unwrap()
+        };
+        d.contas.push(conta("FILMES 4412", "2026-11-02"));
+        assert_eq!(quando(&d), ["2026-11-30", "2027-03-10"], "com outro valor e dois dias depois, conta por outubro");
+        d.contas.push(conta("Filmes", "2026-11-28"));
+        assert_eq!(quando(&d)[0], "2026-12-31", "volta ao dia 31");
+        d.contas.push(conta("domínio", "2027-03-10"));
+        assert_eq!(quando(&d)[1], "2028-03-10");
+        d.contas.clear();
+        assert_eq!(quando(&d)[0], "2026-10-31", "excluiu os lançamentos: volta a faltar");
+        assert_eq!(cadastradas(&d)[0].por_ano(), Centavos(53_880));
     }
 
     #[test]

@@ -193,6 +193,13 @@ fn com_novidades(ui: &Principal) {
         d.eu.push(fc_core::entidades::Eu::default());
     }
     d.eu[0].extras.insert("bens".into(), bens);
+    let cartao = d.cartoes.first().map(|c| c.id.as_str().to_owned());
+    let hoje_30 = fc_core::data::add_dias(hoje, 30);
+    let assinaturas = serde_json::json!([
+        { "id": "1", "nome": "Música sem anúncio", "valor": 2_390, "meses": 1, "desde": fc_core::data::add_dias(hoje, 1), "catId": cat("Lazer"), "cartaoId": cartao },
+        { "id": "2", "nome": "Academia do bairro", "valor": 11_990, "meses": 1, "desde": fc_core::data::add_dias(hoje, -3), "catId": cat("Saúde"), "bancoId": banco },
+        { "id": "3", "nome": "Domínio do site", "valor": 4_000, "meses": 12, "desde": hoje_30, "catId": null }]);
+    d.eu[0].extras.insert("assinaturas".into(), assinaturas);
     d.cfg.extras.insert("metaComissoes".into(), 80_000.into());
     if let Some(p) = d.plats.iter_mut().find(|p| p.nome == "Natura") {
         p.extras.insert("metaComissoes".into(), 20_000.into());
@@ -376,6 +383,9 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
                 ui.global::<crate::Im>().invoke_csv();
             }
         }
+        "lancar-conta" => ui.global::<crate::Cx>().invoke_lancar_assinatura("2".into()),
+        "lancar-cartao" => ui.global::<crate::Cx>().invoke_lancar_assinatura("1".into()),
+        "assinatura" => ui.global::<crate::Cx>().invoke_cadastrar_descoberta(0),
         "bem" | "divida" => ui.global::<crate::Form>().set_aberto(secao.as_str().into()),
         "dividir" => ui.global::<Ct>().invoke_editar("nv-div".into()),
         "produto" => {
@@ -539,6 +549,9 @@ pub fn ligar(ui: &Principal) -> bool {
         ("comissoes", "con", "dolar"),
         ("imposto", "", "novo"),
         ("compras", "assinaturas", "novo"),
+        ("compras", "assinaturas", "assinatura"),
+        ("compras", "assinaturas", "lancar-conta"),
+        ("compras", "assinaturas", "lancar-cartao"),
         ("compras", "etiquetas", "novo"),
         ("compras", "precos", "novo"),
         ("compras", "garantias", "novo"),

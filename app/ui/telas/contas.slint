@@ -70,6 +70,8 @@ export global Ct {
     // 0 = o mês (entradas e saídas), 1 = próximas contas, 2 = contas agrupadas
     in property <int> vista;
     in property <[LinhaProxima]> proximas;
+    // a categoria mais comprida da lista: a largura de todas as etiquetas
+    in property <string> largo-cat;
     in property <string> total-proximas;
     in property <string> total-proximas-valor;
     // cadastro em lote
@@ -196,6 +198,7 @@ export component Acao inherits Rectangle {
     if root.descricao != "": Tooltip { BalaoDica { texto: root.descricao; } }
 }
 
+// Etiqueta de categoria: ocupa a largura que a coluna der, com o texto no meio; assim ficam todas iguais.
 export component Chip inherits Rectangle {
     in property <string> texto;
     in property <color> cor;
@@ -208,7 +211,7 @@ export component Chip inherits Rectangle {
         padding-right: 7px;
         padding-top: 1px;
         padding-bottom: 1px;
-        TextoIcone { txt: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; wrap: word-wrap; vertical-alignment: center; }
+        TextoIcone { txt: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
     }
 }
 

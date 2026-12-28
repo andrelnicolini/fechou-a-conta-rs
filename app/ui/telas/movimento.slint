@@ -18,12 +18,7 @@ component Situacao inherits VerticalLayout {
     HorizontalLayout {
         alignment: start;
         spacing: 8px;
-        // ao lado do prazo, todas ocupam a largura da maior ("Vence logo"): as datas começam na mesma linha
-        HorizontalLayout {
-            min-width: root.ao-lado ? Tema.tamanho * 7.2 : 0;
-            alignment: start;
-            Etiqueta { texto: root.texto; cor: Sit.cor(root.sit); }
-        }
+        Etiqueta { texto: root.texto; cor: Sit.cor(root.sit); }
         if root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
     }
     if !root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
@@ -41,6 +36,7 @@ component Botoes inherits Rectangle {
 }
 
 component Bloco inherits Rectangle {
+    in property <length> largo-cat;
     in-out property <BlocoConta> b;
     callback alternar();
     border-width: 1px;
@@ -86,7 +82,7 @@ component Bloco inherits Rectangle {
                         }
                         TextoIcone { txt: root.b.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; vertical-alignment: center; }
                     }
-                    HorizontalLayout { alignment: start; Chip { texto: root.b.cat; cor: root.b.cat-cor; } }
+                    HorizontalLayout { alignment: start; Chip { width: root.largo-cat; texto: root.b.cat; cor: root.b.cat-cor; } }
                 }
                 if Ct.ver-info: VerticalLayout {
                     horizontal-stretch: 3; min-width: 0; preferred-width: 0;
@@ -169,6 +165,7 @@ component Bloco inherits Rectangle {
 }
 
 component Proximas inherits VerticalLayout {
+    in property <length> largo-cat;
     // com o painel ao lado aberto, os botões ficam só nele
     in property <bool> acoes;
     spacing: 0;
@@ -176,7 +173,7 @@ component Proximas inherits VerticalLayout {
         padding-bottom: 6px;
         Rectangle { width: 20px; }
         Text { horizontal-stretch: 2.1; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: "Categoria"; color: Tema.apagado; font-weight: 600; }
+        Text { width: root.largo-cat; text: "Categoria"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
         // o ícone e o nome de banco mais comprido (SANTANDER) cabem sem partir a palavra
         Text { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
@@ -218,11 +215,7 @@ component Proximas inherits VerticalLayout {
                     // sem preferred-width: 0 no próprio texto, que tira o ícone da primeira linha
                     TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
                 }
-                HorizontalLayout {
-                    horizontal-stretch: 2; min-width: 0; preferred-width: 0;
-                    alignment: start;
-                    VerticalLayout { alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
-                }
+                VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
                 NomeBanco { horizontal-stretch: 1.05; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; }
                 TextoIcone { horizontal-stretch: 1.0; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
                 Situacao { horizontal-stretch: 2; min-width: 0; preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente; }
@@ -296,6 +289,9 @@ export component TelaMovimento inherits Rectangle {
     property <bool> com-painel: Ct.painel-id != "" || Rb.painel-id != "";
     // o painel ao lado empurra a lista (o recuoPaineis do original)
     property <length> largura-painel: min(380px, root.width * 0.4);
+    m-cat := Chip { visible: false; texto: Ct.largo-cat; }
+    // uma categoria comprida demais quebra linha em vez de espremer a descrição
+    property <length> largo-cat: min(max(m-cat.preferred-width, Tema.tamanho * 8), Tema.tamanho * 17);
     rolagem := ScrollView {
         width: root.com-painel ? root.width - root.largura-painel : root.width;
         x: 0;
@@ -340,11 +336,12 @@ export component TelaMovimento inherits Rectangle {
                     }
                     if Ct.vista == 0: Dica { txt: "A busca procura em todos os meses. Clique numa linha para ver tudo dela ou corrigir a data e o banco do que já foi pago ou recebido."; }
                     if Ct.vista == 2: Dica { txt: "Contas em aberto, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as que faltam pagar."; }
-                    if Ct.vista != 2: Proximas { acoes: !root.com-painel; }
+                    if Ct.vista != 2: Proximas { largo-cat: root.largo-cat; acoes: !root.com-painel; }
                     VerticalLayout {
                         spacing: 3px;
                         for b[i] in Ct.blocos: Bloco {
                             b: b;
+                            largo-cat: root.largo-cat;
                             acoes: !root.com-painel;
                             alternar => { Ct.blocos[i].aberto = !Ct.blocos[i].aberto; }
                         }

@@ -1,4 +1,4 @@
-//! As abas "Assinaturas" e "Etiquetas" (Meu Movimento), "Preços" e "Garantias" (Minhas Notas Fiscais).
+//! As abas "Etiquetas" (Meu Movimento; a das assinaturas está em `assinaturas.rs`), "Preços" e "Garantias" (Minhas Notas Fiscais).
 
 use fc_core::data::{data_br, dias};
 use fc_core::dinheiro::Centavos;
@@ -6,7 +6,7 @@ use fc_core::entidades::Dados;
 use fc_core::id::Id;
 use fc_core::regras::analises::no_mes;
 use fc_core::regras::categorizacao::sem_acento;
-use fc_core::regras::compras::{assinaturas, garantias, por_etiqueta};
+use fc_core::regras::compras::{garantias, por_etiqueta};
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::{com, confirmar_exclusao, gravar, modelo};
@@ -69,42 +69,14 @@ fn linha(c: Vec<String>) -> LinhaRl {
     LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg: false, total: false, tom: 0 }
 }
 
-fn card(rot: &str, valor: String, det: String, dinheiro: bool) -> Resumo {
+pub(super) fn card(rot: &str, valor: String, det: String, dinheiro: bool) -> Resumo {
     Resumo { rotulo: rot.into(), valor: valor.into(), detalhe: det.into(), dinheiro, tom: 0 }
 }
 
 /// "▲ 12%" ou "▼ 8%".
-fn variacao(antes: Centavos, agora: Centavos) -> String {
+pub(super) fn variacao(antes: Centavos, agora: Centavos) -> String {
     let p = (agora.0 - antes.0) * 100 / antes.0.max(1);
     format!("{} {}%", if agora > antes { "▲" } else { "▼" }, p.abs())
-}
-
-fn mostrar_assinaturas(cx: &Cx, e: &AppEstado) {
-    let l = assinaturas(&e.dados, e.hoje);
-    let ano: Centavos = l.iter().map(fc_core::regras::compras::Assinatura::por_ano).sum();
-    cx.set_cards(modelo(vec![
-        card("🔄 Cobranças que se repetem", l.len().to_string(), String::new(), false),
-        card("📅 Por mês, em média", Centavos(ano.0 / 12).to_string(), String::new(), true),
-        card("📆 Por ano", ano.to_string(), String::new(), true),
-    ]));
-    cx.set_assinaturas(modelo(
-        l.iter()
-            .map(|a| {
-                let mudou = a.mudou.map_or_else(
-                    || "—".into(),
-                    |(antes, em)| format!("{} em {} (era {antes})", variacao(antes, a.valor), data_br(em)),
-                );
-                linha(vec![
-                    a.nome.clone(),
-                    if a.mensal { "Todo mês" } else { "Todo ano" }.into(),
-                    data_br(a.ultima),
-                    mudou,
-                    a.valor.to_string(),
-                    a.por_ano().to_string(),
-                ])
-            })
-            .collect(),
-    ));
 }
 
 fn mostrar_etiquetas(cx: &Cx, e: &AppEstado) {
@@ -193,7 +165,7 @@ fn mostrar_garantias(cx: &Cx, e: &AppEstado) {
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let cx = ui.global::<Cx>();
     match e.vis.as_str() {
-        "assinaturas" => mostrar_assinaturas(&cx, e),
+        "assinaturas" => super::assinaturas::mostrar(&cx, e),
         "etiquetas" => mostrar_etiquetas(&cx, e),
         "precos" => mostrar_precos(&cx, e),
         "garantias" => mostrar_garantias(&cx, e),

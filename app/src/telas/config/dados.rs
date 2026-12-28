@@ -6,8 +6,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat, Utc};
-use fc_core::entidades::Dados;
+use fc_core::entidades::{Dados, Eu};
 use fc_core::regras::analises as an;
+use fc_core::regras::compras::cadastradas;
 use fc_report::csv::{Cel, Secao};
 use serde_json::{Value, json};
 use slint::ComponentHandle;
@@ -201,6 +202,7 @@ fn resumo(e: &AppEstado) -> Vec<(&'static str, String)> {
         ("Comprovantes anexados", s.and_then(Sessao::qtd_anexos).map_or_else(|| "—".into(), |n| n.to_string())),
         ("Extrato importado", format!("{} lançamento(s)", d.extrato.len())),
         ("Aplicações", d.aplic.len().to_string()),
+        ("Assinaturas cadastradas", cadastradas(d).len().to_string()),
         ("Tamanho dos dados (cifrados)", s.and_then(Sessao::tamanho).map_or_else(|| "—".into(), tamanho)),
         ("Perfil", s.map_or_else(|| "Dados de exemplo".into(), |s| s.perfil().to_owned())),
     ]
@@ -405,9 +407,15 @@ fn meus_dados(ui: &Principal, est: &Estado) {
     crate::telas::relatorio::salvar_pdf(ui, &format!("meus-dados-{}.pdf", dia.format("%Y-%m-%d")), res);
 }
 
-/// Limpa o Meu Perfil (dados, foto, apelido, endereços e contatos). Contas, vendas e notas ficam.
+/// Limpa o Meu Perfil (dados, foto, apelido, endereços e contatos). Contas, vendas e notas ficam; os bens e as
+/// assinaturas também, que só estão guardados no mesmo lugar.
 fn tirar_pessoais(d: &mut Dados) {
-    d.eu.clear();
+    if let Some(mut eu) = std::mem::take(&mut d.eu).into_iter().next() {
+        eu.extras.retain(|k, _| matches!(k.as_str(), "bens" | "assinaturas"));
+        if !eu.extras.is_empty() {
+            d.eu.push(Eu { extras: eu.extras, ..Eu::default() });
+        }
+    }
     d.cfg.extras.remove("nome");
     d.cfg.extras.remove("avatar");
 }
@@ -568,6 +576,10 @@ mod tests {
         tirar_pessoais(&mut d);
         assert!(d.eu.is_empty() && !d.cfg.extras.contains_key("nome") && !d.cfg.extras.contains_key("avatar"));
         assert_eq!((&d.contas, &d.receb, &d.bancos, &d.pix), (&antes.contas, &antes.receb, &antes.bancos, &antes.pix));
+        d.eu =
+            vec![serde_json::from_value(json!({ "doc": "1", "renda": 5, "bens": [1], "assinaturas": [2] })).unwrap()];
+        tirar_pessoais(&mut d);
+        assert_eq!(serde_json::to_value(&d.eu).unwrap(), json!([{ "bens": [1], "assinaturas": [2] }]));
     }
 
     #[test]

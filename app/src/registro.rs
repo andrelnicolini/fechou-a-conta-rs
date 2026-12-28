@@ -246,6 +246,7 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
         "categorias" => ("➕ Nova categoria", "", "nome"),
         "entradas" => ("➕ Nova fonte", "", "nome"),
         "motivos" => ("➕ Novo motivo", "", "nome"),
+        "compras" if vis == "assinaturas" => ("➕ Nova assinatura", "", "assinatura"),
         "planejar" if vis == "patrimonio" => ("➕ Novo bem", "", "bem"),
         "planejar" if vis == "dividas" => ("➕ Nova dívida", "", "divida"),
         _ => return None,

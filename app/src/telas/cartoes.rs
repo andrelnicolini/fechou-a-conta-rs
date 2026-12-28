@@ -442,10 +442,22 @@ pub fn limpar_compra(cc: &Cc) {
     cc.set_estorno(false);
 }
 
+/// A compra nova já preenchida (o lançamento de uma assinatura), por cima da tela que estiver aberta.
+pub fn abrir_nova(ui: &Principal, e: &AppEstado, cp: &Compra) {
+    mostrar(ui, e);
+    preencher(ui, e, cp, false);
+    ui.global::<Cc>().set_editando(SharedString::new());
+}
+
 /// Abre o formulário com uma compra: para editar, ou para lançar o estorno dela.
 fn abrir_compra(ui: &Principal, e: &AppEstado, id: &Id, estornar: bool) {
+    if let Some(cp) = e.dados.compras.iter().find(|cp| cp.id == *id) {
+        preencher(ui, e, cp, estornar);
+    }
+}
+
+fn preencher(ui: &Principal, e: &AppEstado, cp: &Compra, estornar: bool) {
     let d = &e.dados;
-    let Some(cp) = d.compras.iter().find(|cp| cp.id == *id) else { return };
     let pos = |p: Option<usize>| p.and_then(|i| i32::try_from(i).ok());
     let cc = ui.global::<Cc>();
     cc.set_cartao(pos(cartoes_ids(d).iter().position(|c| *c == cp.cartao_id)).unwrap_or(0));
@@ -457,7 +469,7 @@ fn abrir_compra(ui: &Principal, e: &AppEstado, id: &Id, estornar: bool) {
     cc.set_data(data_br(if estornar { e.hoje } else { cp.data }).into());
     cc.set_parcelas(if estornar { 1 } else { cp.parcelas }.to_string().into());
     cc.set_estorno(estornar || cp.valor.0 < 0);
-    cc.set_editando(if estornar { SharedString::new() } else { id.as_str().into() });
+    cc.set_editando(if estornar { SharedString::new() } else { cp.id.as_str().into() });
     ui.global::<crate::Form>().set_aberto("cartoes".into());
 }
 

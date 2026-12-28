@@ -2,16 +2,40 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro, Moldura, Fila } from "../comum.slint";
-import { Ct, Acao, Dica } from "contas.slint";
+import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit } from "../comum.slint";
+import { Ct, Acao, Dica, Chip } from "contas.slint";
 import { LinhaRl, Tabela, Secao } from "relatorio.slint";
 
 export struct LinhaEtq { nome: string, n: string, mes: string, total: string }
 export struct LinhaGar { id: string, produto: string, loja: string, comprado: string, ate: string, sit: string, urgente: bool }
 
+// onde: a conta ou o cartão que paga; sit: como em Sit (2 = passou do dia, 3 = é logo)
+export struct LinhaAss { id: string, nome: string, cat: string, cat-cor: color, onde: string, cada: string, quando: string, sit: int, valor: string, por-ano: string }
+// a que o app descobriu sozinho; a posição dela na lista é o que o botão Cadastrar manda
+export struct LinhaDesc { nome: string, cada: string, ultima: string, mudou: string, valor: string, por-ano: string }
+
 export global Cx {
     in property <[Resumo]> cards;
-    in property <[LinhaRl]> assinaturas;
+    in property <[LinhaAss]> assinaturas;
+    in property <[LinhaDesc]> descobertas;
+    // a categoria mais comprida: a largura de todas as etiquetas
+    in property <string> largo-cat;
+    // o formulário; a-id vazio = nova
+    in-out property <string> a-id;
+    in-out property <string> a-nome;
+    in-out property <string> a-valor;
+    in-out property <string> a-quando;
+    in-out property <int> a-cada;
+    in-out property <int> a-cat;
+    in-out property <int> a-onde;
+    in property <[string]> cadas;
+    in property <[string]> cats;
+    in property <[string]> ondes;
+    callback salvar-assinatura();
+    callback editar-assinatura(string);
+    callback excluir-assinatura(string);
+    callback lancar-assinatura(string);
+    callback cadastrar-descoberta(int);
     in property <[LinhaEtq]> etiquetas;
     in property <[LinhaRl]> precos;
     in property <[LinhaGar]> garantias;
@@ -20,21 +44,86 @@ export global Cx {
     callback tirar-garantia(string);
 }
 
+component Cel inherits TextoIcone {
+    in property <float> parte: 1;
+    in property <bool> num;
+    horizontal-stretch: root.parte;
+    preferred-width: 0;
+    min-width: 0;
+    wrap: word-wrap;
+    vertical-alignment: center;
+    horizontal-alignment: root.num ? right : left;
+}
+
 component Assinaturas inherits VerticalLayout {
+    in property <length> largo-cat;
+    property <length> botoes: Tema.tamanho * 13;
     spacing: 16px;
     alignment: start;
     Cartoes { itens: Cx.cards; }
     Secao {
-        titulo: "Assinaturas e cobranças que se repetem";
-        Tabela {
-            cab: ["Cobrança", "Quando", "Última", "Mudou de preço", "Valor", "Por ano"];
-            larg: [2, 0.8, 0.9, 2, 1, 1];
-            num: [false, false, false, true, true, true];
-            linhas: Cx.assinaturas;
-            vazio: "Nada se repetindo ainda. O app descobre sozinho quando a mesma cobrança vem 3 meses seguidos.";
+        titulo: "Minhas assinaturas";
+        if Cx.assinaturas.length == 0: TextoIcone { txt: "Nenhuma assinatura cadastrada. Use “Nova assinatura”: o app avisa no Dashboard quando chega o dia."; color: Tema.apagado; wrap: word-wrap; }
+        if Cx.assinaturas.length > 0: VerticalLayout {
+            Fila {
+                padding-bottom: 6px;
+                Cel { parte: 1.6; txt: "Assinatura"; color: Tema.apagado; font-weight: 600; }
+                Text { width: root.largo-cat; text: "Categoria"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
+                Cel { parte: 1.4; txt: "Cobrada em"; color: Tema.apagado; font-weight: 600; }
+                Cel { txt: "Quando"; color: Tema.apagado; font-weight: 600; }
+                Cel { min-width: Tema.tamanho * 6; txt: "Próxima"; color: Tema.apagado; font-weight: 600; }
+                Cel { min-width: Tema.tamanho * 6; num: true; txt: "Valor"; color: Tema.apagado; font-weight: 600; }
+                Cel { min-width: Tema.tamanho * 7; num: true; txt: "Por ano"; color: Tema.apagado; font-weight: 600; }
+                Rectangle { width: root.botoes; }
+            }
+            for a in Cx.assinaturas: Rectangle {
+                Moldura { faixa: Sit.cor(a.sit); }
+                Fila {
+                    padding-top: Tema.linha;
+                    padding-bottom: Tema.linha;
+                    Cel { parte: 1.6; txt: a.nome; font-weight: 700; }
+                    VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: a.cat; cor: a.cat-cor; } }
+                    NomeBanco { horizontal-stretch: 1.4; min-width: 0; preferred-width: 0; txt: a.onde; color: Tema.apagado; }
+                    Cel { txt: a.cada; color: Tema.apagado; }
+                    Cel { min-width: Tema.tamanho * 6; txt: a.quando; color: a.sit == 2 ? Tema.negativo : Tema.texto; font-weight: a.sit == 0 ? 400 : 700; }
+                    Cel { min-width: Tema.tamanho * 6; num: true; txt: Tema.discreto ? "•••" : a.valor; font-weight: 700; }
+                    Cel { min-width: Tema.tamanho * 7; num: true; txt: Tema.discreto ? "•••" : a.por-ano; color: Tema.apagado; }
+                    HorizontalLayout {
+                        width: root.botoes;
+                        alignment: end;
+                        Acao { texto: "✅ Lançar"; descricao: "Lançar " + a.nome + ": abre preenchido para conferir e salvar"; clicked => { Cx.lancar-assinatura(a.id); } }
+                        Acao { texto: "✏️"; descricao: "Editar " + a.nome; clicked => { Cx.editar-assinatura(a.id); } }
+                        Acao { texto: "🗑️"; descricao: "Excluir " + a.nome; clicked => { Cx.excluir-assinatura(a.id); } }
+                    }
+                }
+            }
         }
     }
-    Dica { txt: "O app compara as contas, as compras à vista no cartão e o extrato. Só mostra e avisa: não cria nenhum lançamento."; }
+    Secao {
+        titulo: "Descobertas pelo app";
+        if Cx.descobertas.length == 0: TextoIcone { txt: "Nada novo se repetindo. O app descobre sozinho quando a mesma cobrança vem 3 meses seguidos."; color: Tema.apagado; wrap: word-wrap; }
+        if Cx.descobertas.length > 0: VerticalLayout {
+            Fila {
+                padding-bottom: 6px;
+                for t[i] in ["Cobrança", "Quando", "Última", "Mudou de preço", "Valor", "Por ano"]: Cel { parte: i == 0 || i == 3 ? 2 : 1; num: i > 3; txt: t; color: Tema.apagado; font-weight: 600; }
+                Rectangle { width: root.botoes; }
+            }
+            for l[n] in Cx.descobertas: Rectangle {
+                Moldura { }
+                Fila {
+                    padding-top: Tema.linha;
+                    padding-bottom: Tema.linha;
+                    for t[i] in [l.nome, l.cada, l.ultima, l.mudou, l.valor, l.por-ano]: Cel { parte: i == 0 || i == 3 ? 2 : 1; num: i > 3; txt: Tema.discreto && i > 2 ? "•••" : t; color: i == 0 || i > 3 ? Tema.texto : Tema.apagado; }
+                    HorizontalLayout {
+                        width: root.botoes;
+                        alignment: end;
+                        Acao { texto: "➕ Cadastrar"; descricao: "Cadastrar " + l.nome + " como assinatura"; clicked => { Cx.cadastrar-descoberta(n); } }
+                    }
+                }
+            }
+        }
+    }
+    Dica { txt: "Nada entra sozinho: o botão Lançar abre a conta ou a compra já preenchida, e o valor pode mudar só daquela vez. O app sabe que já foi lançada pelo nome; se mudar o nome no lançamento, corrija aqui a próxima cobrança."; }
 }
 
 component Etiquetas inherits VerticalLayout {
@@ -111,12 +200,13 @@ component Garantias inherits VerticalLayout {
 export component TelaCompras inherits Rectangle {
     in property <string> vis;
     callback ver-contas();
+    m-cat := Chip { visible: false; texto: Cx.largo-cat; }
     ScrollView {
         VerticalLayout {
             padding: 28px;
             spacing: 16px;
             alignment: start;
-            if root.vis == "assinaturas": Assinaturas { }
+            if root.vis == "assinaturas": Assinaturas { largo-cat: min(max(m-cat.preferred-width, Tema.tamanho * 8), Tema.tamanho * 17); }
             if root.vis == "etiquetas": Etiquetas { ver(t) => { Ct.busca = "#" + t; root.ver-contas(); } }
             if root.vis == "precos": Precos { }
             if root.vis == "garantias": Garantias { }

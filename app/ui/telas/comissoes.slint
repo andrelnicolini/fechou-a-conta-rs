@@ -87,7 +87,7 @@ component Titulos inherits Fila {
     padding-bottom: 6px;
     Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; txt: "Validação"; }
     Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 7; txt: "Recebimento"; }
-    Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; txt: "Plataforma"; }
+    Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; txt: "Plataforma"; horizontal-alignment: center; }
     Cabecalho { horizontal-stretch: 2; min-width: root.w.produto; txt: "Produto"; }
     Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Venda"; horizontal-alignment: right; }
     Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; txt: "%"; horizontal-alignment: right; }
@@ -106,10 +106,10 @@ component LinhaUma inherits Rectangle {
         padding-bottom: Tema.linha;
         TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: root.l.validacao; color: Tema.apagado; vertical-alignment: center; }
         TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 7; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
-        HorizontalLayout {
+        VerticalLayout {
             horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0;
-            alignment: start;
-            VerticalLayout { alignment: center; Chip { texto: root.l.fonte; cor: root.l.fonte-cor; } }
+            alignment: center;
+            Chip { texto: root.l.fonte; cor: root.l.fonte-cor; }
         }
         TextoIcone { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; txt: root.l.produto; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
         VerticalLayout {

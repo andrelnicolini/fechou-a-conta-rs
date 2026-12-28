@@ -129,10 +129,11 @@ export global Sit {
     }
 }
 
-// Etiqueta colorida da situação.
+// Etiqueta colorida da situação. Todas têm a largura da maior ("Vence logo"), com o texto no meio.
 export component Etiqueta inherits Rectangle {
     in property <string> texto;
     in property <color> cor;
+    min-width: Tema.tamanho * 7.2;
     border-radius: 4px;
     background: root.cor.with-alpha(0.18);
     HorizontalLayout {
@@ -140,7 +141,7 @@ export component Etiqueta inherits Rectangle {
         padding-right: 7px;
         padding-top: 2px;
         padding-bottom: 2px;
-        Text { text: root.texto; color: Tema.escuro ? root.cor.mix(#ffffff, 0.5) : root.cor.mix(#000000, 0.8); font-size: Tema.tamanho * 0.88; font-weight: 700; vertical-alignment: center; }
+        Text { text: root.texto; color: Tema.escuro ? root.cor.mix(#ffffff, 0.5) : root.cor.mix(#000000, 0.8); font-size: Tema.tamanho * 0.88; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
     }
 }
 

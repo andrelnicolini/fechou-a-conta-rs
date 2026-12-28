@@ -5,6 +5,7 @@ use crate::estado::Estado;
 
 pub mod anual;
 pub mod aplic;
+pub mod assinaturas;
 pub mod bancos;
 pub mod cadastros;
 pub mod cartoes;
@@ -70,6 +71,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     planejar::ligar(ui, estado);
     imposto::ligar(ui, estado);
     compras::ligar(ui, estado);
+    assinaturas::ligar(ui, estado);
     dolar::ligar(ui, estado);
     sobre::ligar(ui, estado);
     config::ligar(ui, estado);
