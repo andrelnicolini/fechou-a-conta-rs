@@ -135,18 +135,17 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
     (
         CADASTROS,
         "📋",
-        // nomes curtos, em ordem alfabética, para caberem numa linha só
+        // na ordem que o André pediu; nomes curtos, para caberem numa linha só
         &[
-            i("aplic", "cad", "📈", "Aplicações"),
-            i("compras", "assinaturas-cad", "🔄", "Assinaturas"),
-            i("cartoes", "cad", "💳", "Cartões"),
-            i("categorias", "", "🏷️", "Categorias"),
             i("bancos", "cad", "🏦", "Contas"),
-            i("motivos", "", "💸", "Descontos"),
-            i("lojas", "cad", "🏪", "Estabelecimentos"),
-            i("entradas", "", "💰", "Fontes"),
-            i("bancos", "fornecedores-cad", "👥", "Fornecedores"),
+            i("aplic", "cad", "📈", "Aplicações"),
+            i("cartoes", "cad", "💳", "Cartões"),
+            i("compras", "assinaturas-cad", "🔄", "Assinaturas"),
             i("pix", "cad", "⚡", "PIX"),
+            i("categorias", "", "🏷️", "Categorias"),
+            i("lojas", "cad", "🏪", "Estabelecimentos e fornecedores"),
+            i("entradas", "", "💰", "Fontes"),
+            i("motivos", "", "💸", "Descontos"),
         ],
     ),
     (
@@ -228,7 +227,6 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
         "comissoes" => ("➕ Nova comissão", "", "comissoes"),
         "cartoes" if vis == "cad" => ("➕ Novo cartão", "", "cartao"),
         "cartoes" => ("➕ Nova compra", "", "cartoes"),
-        "bancos" if vis == "fornecedores-cad" => ("➕ Novo fornecedor", "", "favorecido"),
         "bancos" => ("➕ Nova conta", "", "bancos"),
         "pix" => ("➕ Nova chave", "", "pix"),
         "aplic" if vis == "transferir-cad" => ("🔁 Transferir", "", "transferir"),

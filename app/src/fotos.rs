@@ -346,12 +346,21 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             }
         }
         "lista" => com_comissoes(ui),
+        "fornecedor" => ui.global::<crate::Form>().set_aberto("favorecido".into()),
         "lojas" => {
             let lojas = serde_json::json!([
                 { "id": "l1", "nome": "Farmácia Exemplo" },
                 { "id": "l2", "nome": "Supermercado Exemplo", "cnpj": "12345678000190" }
             ]);
-            crate::acesso::tela::estado().borrow_mut().dados.lojas = serde_json::from_value(lojas).expect("lojas");
+            let est = crate::acesso::tela::estado();
+            est.borrow_mut().dados.lojas = serde_json::from_value(lojas).expect("lojas");
+            let f = crate::telas::bancos::NovoFav {
+                nome: "Pintor Exemplo".into(),
+                banco: "Caixa".into(),
+                ..Default::default()
+            };
+            crate::telas::bancos::adicionar_fav(&mut est.borrow_mut().dados, &f, crate::acesso::novo_id())
+                .expect("fornecedor");
             ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
         }
         // as parcelas de uma conta agrupada
@@ -522,7 +531,9 @@ pub fn ligar(ui: &Principal) -> bool {
         ("contas", "con", "variados"),
         ("comissoes", "con", "lista"),
         ("lojas", "cad", "lojas"),
+        ("lojas", "cad", "fornecedor"),
         ("contas", "proximas", "agrupadas"),
+        ("contas", "proximas", "mouse"),
         ("aplic", "con", "dobro"),
         ("aplic", "con", "dobro-aviso"),
         ("config", "avisos", "mouse"),

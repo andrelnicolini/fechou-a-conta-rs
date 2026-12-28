@@ -46,7 +46,7 @@ Cada diferença entre a versão em Rust e o app original (`reference/`, v1.44.0)
 | Data do aporte e do resgate | sempre o dia de hoje | campo de data, com hoje já preenchido; data depois de hoje não vale | o valor entra no saldo na hora, e nem todo movimento é lançado no dia |
 | Comissões | recebida, entra no saldo do banco | não entram no banco nem no extrato; o dinheiro que cai é "Saque de comissões": mexe no saldo e não conta de novo no mês; data de validação (pode ficar vazia) e data de recebimento (o mês em que conta) | pedido do André |
 | Transferência entre contas próprias | a entrada do outro banco conta no mês | as duas pontas viram uma transferência, fora das entradas e saídas | pedido do André |
-| Ordem dos cadastros e das listas | a de cadastro | alfabética; meses, tamanhos e prazos ficam na ordem natural | pedido do André |
+| Ordem dos cadastros e das listas | a de cadastro | alfabética (menos as abas de Cadastros e Configurações, na ordem que ele pediu); meses, tamanhos e prazos ficam na ordem natural | pedido do André |
 | Temas e ícones | 9 temas, cores à escolha, alto contraste e zoom; ícone é um emoji digitado | só claro e escuro, com o verde do app; quadro de ícones de traço, todos verdes (o emoji continua guardado, para o tablet) | pedido do André (0.9) |
 | Dashboard | quadros que se escondem e mudam de ordem | um desenho só | pedido do André (0.9) |
 | Datas | três formatos à escolha | sempre dd/mm/aaaa | pedido do André (0.9) |

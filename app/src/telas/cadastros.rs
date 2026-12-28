@@ -23,7 +23,7 @@ use super::comum::{
 use super::{aplic, assinaturas, bancos, cartoes, categorias, contas, entradas, lojas, motivos, pix};
 use crate::estado::{AppEstado, Estado};
 use crate::{
-    Amostra, Ap, Bc, CampoCad, Cc, Cd, CelCad, ColCad, Cx, Form, ItemCad, Lj, ParCad, Principal, Px, servicos,
+    Amostra, Ap, Bc, CampoCad, Cc, Cd, CelCad, ColCad, Cx, Form, GrupoCad, ItemCad, Lj, ParCad, Principal, Px, servicos,
 };
 
 mod ficha;
@@ -49,7 +49,6 @@ impl Cad {
         Some(match (tela, vis) {
             ("categorias", _) => Self::Categorias,
             ("bancos", "cad") => Self::Bancos,
-            ("bancos", "fornecedores-cad") => Self::Fornecedores,
             ("cartoes", "cad") => Self::Cartoes,
             ("pix", _) => Self::Pix,
             ("lojas", _) => Self::Lojas,
@@ -71,9 +70,8 @@ impl Cad {
                 "Ao mudar os dias ou o nome, as faturas ainda não pagas acompanham. As compras ficam em Meus Bancos › Cartões."
             }
             Self::Pix => "Cadastro só para controle: o app não faz pagamentos.",
-            Self::Fornecedores => "Quem você paga (pintor, diarista, aluguel…), com o banco à mão na hora de pagar.",
-            Self::Lojas => {
-                "As notas fiscais reconhecem a loja pelo CNPJ e já entram com esta categoria. Lojas novas das notas aparecem aqui sozinhas."
+            Self::Lojas | Self::Fornecedores => {
+                "As notas fiscais reconhecem a loja pelo CNPJ e já entram com esta categoria. Lojas novas das notas aparecem aqui sozinhas. Fornecedor é quem você paga (pintor, diarista, aluguel…), com o banco à mão na hora de pagar."
             }
             Self::Aplicacoes => {
                 "Mudou o saldo aqui? A diferença entra no histórico como rendimento de hoje e a conta do banco não muda. Aportes e resgates, que saem e voltam para a conta, ficam em Meus Bancos › Aplicações."
@@ -90,13 +88,22 @@ impl Cad {
         }
     }
 
+    /// Os grupos da lista desta aba: o cadastro de cada um e o título. Quase todas têm um só, sem título.
+    fn secoes(self) -> Vec<(Self, &'static str)> {
+        match self {
+            Self::Pix => vec![(self, "Minhas chaves"), (self, "Chaves de terceiros")],
+            Self::Lojas => vec![(self, "Estabelecimentos"), (Self::Fornecedores, "Fornecedores")],
+            _ => vec![(self, "")],
+        }
+    }
+
     /// O que a linha de baixo da lista soma; vazio, não tem.
     fn soma(self) -> &'static str {
         match self {
             Self::Categorias => "Orçamento por mês",
             Self::Bancos => "Saldo nas contas",
             Self::Cartoes => "Limite dos cartões",
-            Self::Lojas => "Total gasto",
+            Self::Lojas => "Gasto nos estabelecimentos",
             Self::Aplicacoes => "Total guardado",
             Self::Assinaturas => "Por mês, em média",
             Self::Pix | Self::Fornecedores | Self::Fontes | Self::Motivos => "",
@@ -733,7 +740,7 @@ fn principal(c: Cad, cols: &[Col], l: &Linha) -> (String, Option<Centavos>) {
             let fim = if cel("Final").is_empty() { String::new() } else { format!("Final {}", cel("Final")) };
             (juntar(&[cel("Apelido"), cel("Bandeira"), &fim]), v("Limite"))
         }
-        Cad::Pix => (juntar(&[cel("De quem"), cel("Tipo")]), None),
+        Cad::Pix => (juntar(&[cel("Chave"), cel("Banco")]), None),
         Cad::Fornecedores => (juntar(&[cel("Banco")]), None),
         Cad::Lojas => (juntar(&[cel("Categoria das compras")]), v("Total gasto")),
         Cad::Aplicacoes => (juntar(&[cel("Conta de origem")]), v("Saldo")),
@@ -815,9 +822,33 @@ fn campos(cols: &[Col], l: &Linha) -> Vec<ParCad> {
 /// A partir de quantos itens a lista ganha o campo de busca.
 const COM_BUSCA: usize = 10;
 
+/// Um grupo da lista, já em ordem alfabética.
+struct Secao {
+    cad: Cad,
+    titulo: &'static str,
+    cols: Vec<Col>,
+    linhas: Vec<Linha>,
+}
+
+fn secoes(c: Cad, e: &AppEstado) -> Vec<Secao> {
+    let secao = |(i, (cad, titulo)): (usize, (Cad, &'static str))| {
+        let (cols, mut linhas) = (colunas(cad, &e.dados), linhas(cad, e));
+        if cad == Cad::Pix {
+            // "De quem": 1 = minha
+            linhas.retain(|l| (l.celulas[1].indice == 1) == (i == 0));
+        }
+        linhas.sort_by_cached_key(|l| sem_acento(&l.nome));
+        Secao { cad, titulo, cols, linhas }
+    };
+    c.secoes().into_iter().enumerate().map(secao).collect()
+}
+
 #[derive(Default)]
 struct Aberta {
+    /// A aba.
     cad: Option<Cad>,
+    /// O cadastro do item no painel: numa aba com dois, pode ser o outro.
+    do_item: Option<Cad>,
     ids: Vec<String>,
     /// O item no painel.
     sel: String,
@@ -834,10 +865,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         ABERTA.take();
         return;
     };
-    let cols = colunas(c, &e.dados);
-    let mut ls = linhas(c, e);
-    ls.sort_by_cached_key(|l| sem_acento(&l.nome));
-    let ids: Vec<String> = ls.iter().map(|l| l.id.clone()).collect();
+    let mut ss = secoes(c, e);
+    let ids: Vec<String> = ss.iter().flat_map(|s| &s.linhas).map(|l| l.id.clone()).collect();
+    let quantos = ids.len();
     let sel = ABERTA.with_borrow_mut(|t| {
         if t.cad != Some(c) {
             *t = Aberta::default();
@@ -853,25 +883,40 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         (t.cad, t.ids) = (Some(c), ids);
         t.sel.clone()
     });
-    cd.set_tem_busca(ls.len() >= COM_BUSCA);
-    cd.set_vazio(ls.is_empty());
-    cd.set_total(if c.soma().is_empty() || ls.is_empty() {
+    cd.set_tem_busca(quantos >= COM_BUSCA);
+    cd.set_vazio(quantos == 0);
+    cd.set_total(if c.soma().is_empty() || quantos == 0 {
         SharedString::new()
     } else {
-        total(c, &cols, &ls).to_string().into()
+        ss.iter().map(|s| total(s.cad, &s.cols, &s.linhas)).sum::<Centavos>().to_string().into()
     });
     let busca = sem_acento(cd.get_busca().trim());
-    ls.retain(|l| busca.is_empty() || sem_acento(&format!("{} {}", l.nome, principal(c, &cols, l).0)).contains(&busca));
-    cd.set_itens(modelo(ls.iter().map(|l| item(c, &cols, l)).collect()));
-    let Some(l) = ls.iter().find(|l| l.id == sel).or(ls.first()) else {
+    if quantos == 0 {
+        ss.clear();
+    } else if !busca.is_empty() {
+        for s in &mut ss {
+            let (cad, cols) = (s.cad, &s.cols);
+            s.linhas.retain(|l| sem_acento(&format!("{} {}", l.nome, principal(cad, cols, l).0)).contains(&busca));
+        }
+        ss.retain(|s| !s.linhas.is_empty());
+    }
+    let grupo = |s: &Secao| GrupoCad {
+        titulo: s.titulo.into(),
+        itens: modelo(s.linhas.iter().map(|l| item(s.cad, &s.cols, l)).collect()),
+    };
+    cd.set_grupos(modelo(ss.iter().map(grupo).collect()));
+    let mut todas = ss.iter().flat_map(|s| s.linhas.iter().map(move |l| (s.cad, &s.cols, l)));
+    let Some((c, cols, l)) = todas.clone().find(|x| x.2.id == sel).or_else(|| todas.next()) else {
         cd.set_aberto(ItemCad::default());
         return;
     };
-    ABERTA.with_borrow_mut(|t| t.sel.clone_from(&l.id));
-    cd.set_aberto(item(c, &cols, l));
-    // copia a chave como está guardada, com o +55: é assim que todo banco reconhece um telefone
-    cd.set_copia(e.dados.pix.iter().find(|p| p.id.0 == l.id).map_or_default(|p| p.chave.as_str().into()));
-    cd.set_campos(modelo(campos(&cols, l)));
+    ABERTA.with_borrow_mut(|t| {
+        t.sel.clone_from(&l.id);
+        t.do_item = Some(c);
+    });
+    cd.set_aberto(item(c, cols, l));
+    cd.set_copia(e.dados.pix.iter().find(|p| p.id.0 == l.id).map_or_default(|p| pix::para_copiar(p).into()));
+    cd.set_campos(modelo(campos(cols, l)));
     let f = ficha::ficha(c, &e.dados, &Id(l.id.clone()), &l.nome, e.hoje);
     cd.set_numeros(modelo(f.numeros.chunks(2).map(|p| modelo(p.to_vec())).collect()));
     cd.set_ultimos(modelo(f.ultimos));
@@ -923,7 +968,7 @@ fn ao_adicionar(ui: &Principal, e: &mut AppEstado) {
 
 /// O cadastro e o item que estão no painel.
 fn aberto() -> Option<(Cad, Id)> {
-    ABERTA.with_borrow(|t| Some((t.cad?, Id(t.sel.clone())))).filter(|x| !x.1.0.is_empty())
+    ABERTA.with_borrow(|t| Some((t.do_item?, Id(t.sel.clone())))).filter(|x| !x.1.0.is_empty())
 }
 
 /// O lápis: a janela com os campos do item.
@@ -1201,6 +1246,30 @@ mod testes {
         assert_eq!(principal(Cad::Bancos, &cols, &l[1]).0, "Corrente · Encerrada");
         let pares = campos(&cols, &l[0]);
         assert_eq!((pares[0].a.titulo.as_str(), pares[0].b.texto.as_str()), ("Tipo", "—"));
+    }
+
+    #[test]
+    fn aba_com_dois_grupos() {
+        let mut d = dados();
+        pix::adicionar(&mut d, "Diarista", "Telefone", "(51) 98765-4321", "Caixa", false, Id("t".into())).unwrap();
+        let e = AppEstado::novo(d, hoje());
+        let ver = |c| -> Vec<(&str, Cad, Vec<String>)> {
+            secoes(c, &e)
+                .iter()
+                .map(|s| (s.titulo, s.cad, s.linhas.iter().map(|l| principal(s.cad, &s.cols, l).0).collect()))
+                .collect()
+        };
+        let texto = |t: &str| vec![t.to_owned()];
+        assert_eq!(
+            ver(Cad::Pix),
+            [
+                ("Minhas chaves", Cad::Pix, texto("123.456.789-09")),
+                ("Chaves de terceiros", Cad::Pix, texto("(51) 98765-4321 · Caixa"))
+            ]
+        );
+        let l = ver(Cad::Lojas);
+        assert_eq!((l[0].1, l[1].1, l[1].2.len()), (Cad::Lojas, Cad::Fornecedores, 1));
+        assert_eq!(ver(Cad::Bancos).len(), 1);
     }
 
     #[test]

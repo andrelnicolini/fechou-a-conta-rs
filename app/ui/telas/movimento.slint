@@ -8,31 +8,30 @@ import { Ct, BlocoConta, Painel, Dica, Acao, Chip, Prazo, Linha, PainelLado } fr
 import { Rb, PainelEntrada } from "receb.slint";
 
 // Etiqueta da situação com o prazo ("Venceu há 3 dias"): ao lado quando a janela é larga, senão embaixo.
-component Situacao inherits VerticalLayout {
+// Com o mouse na linha, os botões tomam o lugar do prazo: nada fica por baixo deles.
+component Situacao inherits Rectangle {
     in property <int> sit;
     in property <string> texto: Sit.conta(root.sit);
     in property <string> prazo;
     in property <bool> urgente;
+    in property <bool> botoes;
     in property <bool> ao-lado: Tema.largura-tela >= 1260px && Ct.painel-id == "" && Rb.painel-id == "";
-    alignment: center;
-    HorizontalLayout {
-        alignment: start;
-        spacing: 8px;
-        Etiqueta { texto: root.texto; cor: Sit.cor(root.sit); }
-        if root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            etiqueta := Etiqueta { opacity: root.botoes && !root.ao-lado ? 0 : 1; texto: root.texto; cor: Sit.cor(root.sit); }
+            if root.ao-lado && root.prazo != "": Prazo { opacity: root.botoes ? 0 : 1; txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
+        }
+        if !root.ao-lado && root.prazo != "": Prazo { opacity: root.botoes ? 0 : 1; txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
     }
-    if !root.ao-lado && root.prazo != "": Prazo { txt: root.prazo; urgente: root.urgente; font-size: Tema.tamanho * 0.9; }
-}
-
-// os botões de uma linha, por cima dela, só com o mouse em cima
-component Botoes inherits Rectangle {
-    in property <bool> a-mostra;
-    width: fila.preferred-width + 8px;
-    border-radius: Tema.raio;
-    background: Tema.superficie;
-    opacity: root.a-mostra ? 1 : 0;
-    animate opacity { duration: Tema.menos-anim ? 0ms : 120ms; }
-    fila := HorizontalLayout { alignment: end; spacing: 2px; @children }
+    Rectangle {
+        x: root.ao-lado ? etiqueta.width + 4px : 0px;
+        width: fila.preferred-width;
+        opacity: root.botoes ? 1 : 0;
+        fila := HorizontalLayout { spacing: 2px; @children }
+    }
 }
 
 component Bloco inherits Rectangle {
@@ -96,24 +95,19 @@ component Bloco inherits Rectangle {
                     }
                     TextoIcone { txt: root.b.info; color: Tema.apagado; wrap: word-wrap; }
                 }
-                if Ct.ver-prazo: Situacao { horizontal-stretch: 1.7; min-width: 0; preferred-width: 0; sit: root.b.sit; prazo: root.b.prazo; urgente: root.b.urgente; }
+                if Ct.ver-prazo: Situacao { horizontal-stretch: 1.7; min-width: Tema.tamanho * 10; preferred-width: 0; sit: root.b.sit; prazo: root.b.prazo; urgente: root.b.urgente;
+                    botoes: root.acoes && toque.has-hover;
+                    Acao { texto: "✅"; descricao: "Pagar " + root.b.nome; clicked => { Ct.pagar(root.b.id); } }
+                    if root.b.unica && root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.b.nome; clicked => { Ct.editar(root.b.id); } }
+                    if root.b.unica && root.b.editavel: Acao { texto: "📋"; descricao: "Copiar " + root.b.nome + " para o próximo mês"; clicked => { Ct.duplicar(root.b.id); } }
+                    if root.b.unica: Acao { texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Ct.excluir(root.b.id); } }
+                }
                 VerticalLayout {
                     horizontal-stretch: 1.3; min-width: Tema.tamanho * 8; preferred-width: 0;
                     alignment: center;
                     valor-b := Dinheiro { valor: root.b.valor; font-weight: 700; color: Tema.negativo; }
                     if root.b.detalhe != "": TextoIcone { txt: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
                 }
-            }
-            if root.acoes: Botoes {
-                // antes da coluna do valor, que continua à vista
-                x: parent.width - self.width - Tema.tamanho * 11;
-                y: 2px;
-                height: parent.height - 4px;
-                a-mostra: toque.has-hover;
-                Acao { texto: "✅ Pagar"; descricao: "Pagar " + root.b.nome; clicked => { Ct.pagar(root.b.id); } }
-                if root.b.unica && root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.b.nome; clicked => { Ct.editar(root.b.id); } }
-                if root.b.unica && root.b.editavel: Acao { texto: "📋"; descricao: "Copiar " + root.b.nome + " para o próximo mês"; clicked => { Ct.duplicar(root.b.id); } }
-                if root.b.unica: Acao { texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Ct.excluir(root.b.id); } }
             }
         }
         if root.b.aberto: VerticalLayout {
@@ -134,22 +128,17 @@ component Bloco inherits Rectangle {
                     }
                     TextoIcone { horizontal-stretch: 2; min-width: 0; preferred-width: 0; txt: p.rotulo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
                     TextoIcone { horizontal-stretch: 1.5; min-width: 0; preferred-width: 0; txt: p.venc; color: Tema.apagado; vertical-alignment: center; }
-                    Situacao { horizontal-stretch: 1.2; min-width: 0; preferred-width: 0; sit: p.sit; }
+                    Situacao { horizontal-stretch: 1.2; min-width: Tema.tamanho * 10; preferred-width: 0; sit: p.sit;
+                        botoes: root.acoes && linha-toque.has-hover;
+                        Acao { texto: "✅"; descricao: "Pagar " + p.rotulo; clicked => { Ct.pagar(p.id); } }
+                        if root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + p.rotulo; clicked => { Ct.editar(p.id); } }
+                        Acao { texto: "🗑️"; descricao: "Excluir " + p.rotulo; clicked => { Ct.excluir(p.id); } }
+                    }
                     VerticalLayout {
                         horizontal-stretch: 1.5; min-width: Tema.tamanho * 8; preferred-width: 0;
                         alignment: center;
                         valor-p := Dinheiro { valor: p.valor; font-weight: 700; color: Tema.negativo; }
                     }
-                }
-                if root.acoes: Botoes {
-                    // antes da coluna do valor, que continua à vista
-                    x: parent.width - self.width - Tema.tamanho * 11;
-                    y: 2px;
-                    height: parent.height - 4px;
-                    a-mostra: linha-toque.has-hover;
-                    Acao { texto: "✅ Pagar"; descricao: "Pagar " + p.rotulo; clicked => { Ct.pagar(p.id); } }
-                    if root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + p.rotulo; clicked => { Ct.editar(p.id); } }
-                    Acao { texto: "🗑️"; descricao: "Excluir " + p.rotulo; clicked => { Ct.excluir(p.id); } }
                 }
                 }
             }
@@ -220,28 +209,23 @@ component Proximas inherits VerticalLayout {
                 VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
                 NomeBanco { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; }
                 TextoIcone { horizontal-stretch: 0.1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
-                Situacao { ao-lado: root.ao-lado; horizontal-stretch: 0.2; min-width: Tema.tamanho * (root.ao-lado ? 17 : 10); preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente; }
+                Situacao { ao-lado: root.ao-lado; horizontal-stretch: 0.2; min-width: Tema.tamanho * (root.ao-lado ? 17 : 10); preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente;
+                    botoes: root.acoes && linha-toque.has-hover;
+                    Acao {
+                        texto: l.sit == 1 ? "↩️" : "✅";
+                        descricao: (l.sit == 1 ? "Desfazer " : l.entrada ? "Marcar como recebida: " : "Pagar ") + l.desc;
+                        clicked => { if l.entrada { Rb.receber(l.id); } else { Ct.pagar(l.id); } }
+                    }
+                    if l.editavel: Acao { texto: "✏️"; descricao: "Editar " + l.desc; clicked => { if l.entrada { Rb.editar(l.id); } else { Ct.editar(l.id); } } }
+                    if l.editavel: Acao { texto: "📋"; descricao: "Copiar " + l.desc + " para o próximo mês"; clicked => { if l.entrada { Rb.duplicar(l.id); } else { Ct.duplicar(l.id); } } }
+                    Acao { texto: "🗑️"; descricao: "Excluir " + l.desc; clicked => { if l.entrada { Rb.excluir(l.id); } else { Ct.excluir(l.id); } } }
+                }
                 VerticalLayout {
                     horizontal-stretch: 0.1; min-width: Tema.tamanho * 7.5; preferred-width: 0;
                     alignment: center;
                     valor-l := Dinheiro { valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : l.sit == 1 ? Tema.texto : Tema.negativo; }
                 }
             }
-        }
-        if root.acoes && l.titulo == "": Botoes {
-            // antes da coluna do valor, que continua à vista
-            x: parent.width - self.width - Tema.tamanho * 11;
-            y: 2px;
-            height: parent.height - 4px;
-            a-mostra: linha-toque.has-hover;
-            Acao {
-                texto: l.sit == 1 ? "↩️ Desfazer" : l.entrada ? "✅ Recebi" : "✅ Pagar";
-                descricao: (l.sit == 1 ? "Desfazer " : l.entrada ? "Marcar como recebida: " : "Pagar ") + l.desc;
-                clicked => { if l.entrada { Rb.receber(l.id); } else { Ct.pagar(l.id); } }
-            }
-            if l.editavel: Acao { texto: "✏️"; descricao: "Editar " + l.desc; clicked => { if l.entrada { Rb.editar(l.id); } else { Ct.editar(l.id); } } }
-            if l.editavel: Acao { texto: "📋"; descricao: "Copiar " + l.desc + " para o próximo mês"; clicked => { if l.entrada { Rb.duplicar(l.id); } else { Ct.duplicar(l.id); } } }
-            Acao { texto: "🗑️"; descricao: "Excluir " + l.desc; clicked => { if l.entrada { Rb.excluir(l.id); } else { Ct.excluir(l.id); } } }
         }
         }
     }

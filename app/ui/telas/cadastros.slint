@@ -9,6 +9,8 @@ import { Painel, Acao } from "contas.slint";
 
 // desenho: o ícone ou a inicial; cor transparente = as cores do tema
 export struct ItemCad { id: string, nome: string, cor: color, letra: color, desenho: string, info: string, valor: string }
+// os itens da lista; sem título quando o cadastro tem um grupo só
+export struct GrupoCad { titulo: string, itens: [ItemCad] }
 // alerta: 0 normal, 1 perto do limite, 2 passou
 export struct CampoCad { titulo: string, texto: string, dinheiro: bool, alerta: int }
 export struct ParCad { a: CampoCad, b: CampoCad }
@@ -21,7 +23,7 @@ export global Cd {
     in property <bool> ativo;
     in property <string> titulo;
     in property <string> dica;
-    in property <[ItemCad]> itens;
+    in property <[GrupoCad]> grupos;
     in property <bool> vazio;
     in property <string> total-rot;
     in property <string> total;
@@ -178,14 +180,22 @@ component Lista inherits Painel {
             accessible-label: "Buscar em " + Cd.titulo;
             edited => { Cd.filtrar(); }
         }
-        if Cd.itens.length == 0: Text {
+        if Cd.grupos.length == 0: Text {
             text: Cd.vazio ? "Nada cadastrado ainda: use o botão verde lá em cima." : "Nada encontrado.";
             color: Tema.apagado;
             wrap: word-wrap;
         }
-        VerticalLayout {
+        for g in Cd.grupos: VerticalLayout {
             spacing: 2px;
-            for i in Cd.itens: Item { i: i; }
+            if g.titulo != "": VerticalLayout {
+                padding-left: 6px;
+                padding-top: 6px;
+                padding-bottom: 4px;
+                spacing: 4px;
+                Text { text: g.titulo + " (" + g.itens.length + ")"; color: Tema.destaque; font-weight: 700; wrap: word-wrap; }
+                if g.itens.length == 0: Text { text: "Nada cadastrado ainda."; color: Tema.apagado; }
+            }
+            for i in g.itens: Item { i: i; }
         }
         if Cd.total != "": VerticalLayout {
             Rectangle { height: 1px; background: Tema.borda; }

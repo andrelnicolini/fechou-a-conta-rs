@@ -45,14 +45,22 @@ pub fn normalizar(tipo: &str, chave: &str) -> Option<String> {
     }
 }
 
-/// A chave como aparece no app: o telefone com DDD e traço, sem o +55, que só fica guardado (é o formato oficial do PIX).
+/// A chave como aparece no app: CPF e CNPJ com a pontuação; telefone com DDD e traço, sem o +55.
 #[must_use]
 pub fn na_tela(p: &ChavePix) -> String {
-    let telefone = p.tipo.as_deref() == Some("Telefone") || p.chave.starts_with("+55");
-    match normalizar("Telefone", &p.chave) {
-        Some(n) if telefone => super::config::mascara_tel(&n),
+    let tipo = if p.chave.starts_with("+55") { Some("Telefone") } else { p.tipo.as_deref() };
+    let Some((tipo, chave)) = tipo.and_then(|t| Some((t, normalizar(t, &p.chave)?))) else { return p.chave.clone() };
+    match tipo {
+        "Telefone" => super::config::mascara_tel(&chave),
+        "CPF" | "CNPJ" => super::bancos::fmt_doc(&chave),
         _ => p.chave.clone(),
     }
+}
+
+/// A chave no formato oficial do PIX, que todo banco reconhece: telefone com +55, CPF e CNPJ só com números.
+#[must_use]
+pub fn para_copiar(p: &ChavePix) -> String {
+    p.tipo.as_deref().and_then(|t| normalizar(t, &p.chave)).unwrap_or_else(|| p.chave.clone())
 }
 
 /// `aoEnviar("fPix")`.
@@ -191,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn telefone_aparece_sem_o_55() {
+    fn chave_na_tela_e_ao_copiar() {
         let mut d = Dados::default();
         adicionar(&mut d, "Eu", "Telefone", "+55 51 98765-4321", "", true, Id("a".into())).unwrap();
         let p = &mut d.pix[0];
@@ -199,7 +207,7 @@ mod tests {
         let aparece = na_tela(p);
         assert_eq!(mudar_chave(p, &aparece), Ok(false), "salvar o que está na tela não muda a chave");
         mudar_chave(p, "123.456.789-09").unwrap();
-        assert_eq!(na_tela(p), "12345678909");
+        assert_eq!((na_tela(p).as_str(), para_copiar(p).as_str()), ("123.456.789-09", "12345678909"));
         // DDD 55 (Santa Maria) não é o código do Brasil
         mudar_chave(p, "(55) 3222-1234").unwrap();
         assert_eq!((p.tipo.as_deref(), na_tela(p).as_str()), (Some("Telefone"), "(55) 3222-1234"));

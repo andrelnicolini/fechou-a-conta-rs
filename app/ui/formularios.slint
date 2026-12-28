@@ -299,9 +299,21 @@ component FormBanco inherits Janela {
     Rodape { ok => { Bc.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
+// a mesma aba cadastra os dois: escolher o outro troca de janela
+component OQueCadastrar inherits Campo {
+    in property <int> este;
+    rotulo: "O que cadastrar";
+    ComboBox {
+        model: ["Estabelecimento (onde eu compro)", "Fornecedor (quem eu pago)"];
+        current-index: root.este;
+        selected => { if self.current-index != root.este { Form.aberto = self.current-index == 0 ? "lojas" : "favorecido"; } }
+    }
+}
+
 component FormFavorecido inherits Janela {
-    titulo: "👥 Novo fornecedor (quem eu pago)";
+    titulo: "👥 Novo fornecedor";
     cancelar => { Form.cancelar(); }
+    OQueCadastrar { este: 1; }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome / favorecido"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Bc.f-nome; placeholder-text: "Ex.: João Pintor"; } }
         Campo { rotulo: "CPF ou CNPJ"; erro-se: "CPF tem 11"; CampoTexto { text <=> Bc.f-doc; } }
@@ -354,6 +366,7 @@ component FormPix inherits Janela {
 component FormLoja inherits Janela {
     titulo: "🏪 Novo estabelecimento";
     cancelar => { Form.cancelar(); }
+    OQueCadastrar { este: 0; }
     Campo { rotulo: "Nome"; erro-se: "Es"; CampoTexto { primeiro: true; text <=> Lj.nome; placeholder-text: "Ex.: Supermercado Bom Preço"; } }
     Linha {
         Campo { rotulo: "CNPJ (opcional)"; erro-se: "O CNPJ"; CampoTexto { text <=> Lj.cnpj; placeholder-text: "00.000.000/0000-00"; accepted => { Lj.adicionar(); } } }
