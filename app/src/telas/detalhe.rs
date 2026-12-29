@@ -241,7 +241,9 @@ fn em_aberto(d: &Dados, tipo: &str, nome: &str, hoje: NaiveDate) -> Option<Extra
     let ok = |x: NaiveDate| x <= ate && de.is_none_or(|a| x >= a);
     let mut linhas: Vec<Linha> = Vec::new();
     if tipo != "falta-pagar" {
-        linhas.extend(d.receb.iter().filter(|r| !r.recebido && ok(r.data)).map(|r| da_entrada(d, r, hoje)));
+        // as comissões ficam à parte, como no total clicado
+        let falta = |r: &&Recebimento| !r.recebido && r.comissao != Some(true) && ok(r.data);
+        linhas.extend(d.receb.iter().filter(falta).map(|r| da_entrada(d, r, hoje)));
     }
     if tipo != "falta-receber" {
         linhas.extend(d.contas.iter().filter(|c| !c.paga && ok(c.venc)).map(|c| da_conta(d, c, hoje)));
@@ -268,7 +270,11 @@ fn em_aberto(d: &Dados, tipo: &str, nome: &str, hoje: NaiveDate) -> Option<Extra
     };
     Some(Extrato {
         titulo: titulo.into(),
-        sub: format!("Até {}, com o que está em atraso", data_br(ate)),
+        sub: format!(
+            "Até {}, com o que está em atraso{}",
+            data_br(ate),
+            if tipo == "falta-pagar" { "" } else { " e sem as comissões" }
+        ),
         numeros,
         linhas,
     })
@@ -337,6 +343,8 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
         "pago" => contas(&|c| c.paga && no(c.venc)),
         "entradas" => receb(&|r| no(r.data)),
         "recebido" => receb(&|r| r.recebido && no(r.data)),
+        // no Dashboard, sem as comissões
+        "recebi" => receb(&|r| r.recebido && r.comissao != Some(true) && no(r.data)),
         "mes" => [receb(&|r| no(r.data)), contas(&|c| no(c.venc))].concat(),
         "realizado" => [receb(&|r| r.recebido && no(r.data)), contas(&|c| c.paga && no(c.venc))].concat(),
         "economia" => d
@@ -431,6 +439,7 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
         "pago" => "Saídas já pagas".into(),
         "entradas" => "Entradas".into(),
         "recebido" => "Entradas já recebidas".into(),
+        "recebi" => "Entradas já recebidas, sem as comissões".into(),
         "mes" => "Entradas e saídas".into(),
         "realizado" => "O que de fato entrou e saiu".into(),
         "economia" => "Economizei com descontos".into(),
@@ -471,24 +480,35 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     dt.set_numeros(modelo(x.numeros.into_iter().map(numero).collect()));
     let resto = x.linhas.len().saturating_sub(MAX);
     dt.set_resto(if resto > 0 { format!("E mais {resto}, em Meu Movimento.").into() } else { SharedString::new() });
-    dt.set_linhas(modelo(
-        x.linhas
-            .into_iter()
-            .take(MAX)
-            .map(|l| LinhaDt {
-                ir: l.ir.into(),
-                dia: l.dia.map_or_else(String::new, data_br).into(),
-                desc: l.desc.into(),
-                onde: l.onde.into(),
-                valor: l.valor.to_string().into(),
-                entra: l.valor.0 > 0,
-                quando: l.quando.into(),
-                atraso: l.atraso,
-                baixar: l.baixar.into(),
-            })
-            .collect(),
-    ));
+    dt.set_linhas(modelo(x.linhas.into_iter().take(MAX).map(para_a_tela).collect()));
     dt.set_visivel(true);
+}
+
+fn para_a_tela(l: Linha) -> LinhaDt {
+    LinhaDt {
+        ir: l.ir.into(),
+        dia: l.dia.map_or_else(String::new, data_br).into(),
+        desc: l.desc.into(),
+        onde: l.onde.into(),
+        valor: l.valor.to_string().into(),
+        entra: l.valor.0 > 0,
+        quando: l.quando.into(),
+        atraso: l.atraso,
+        baixar: l.baixar.into(),
+    }
+}
+
+/// As `n` últimas coisas pagas, recebidas ou compradas no cartão até o dia `ate`, da mais nova para a mais antiga.
+#[must_use]
+pub fn ultimos(d: &Dados, ate: NaiveDate, hoje: NaiveDate, n: usize) -> Vec<LinhaDt> {
+    let pagas = d.contas.iter().filter(|c| c.paga).map(|c| (c.paga_em.unwrap_or(c.venc), da_conta(d, c, hoje)));
+    let entradas = d.receb.iter().filter(|r| r.recebido);
+    let entradas = entradas.map(|r| (r.recebido_em().unwrap_or(r.data), da_entrada(d, r, hoje)));
+    let compras = d.compras.iter().map(|c| (c.data, da_compra(d, c)));
+    let mut l: Vec<_> = pagas.chain(entradas).chain(compras).filter(|x| x.0 <= ate).collect();
+    l.sort_by_key(|x| std::cmp::Reverse(x.0));
+    l.truncate(n);
+    l.into_iter().map(|(dia, l)| LinhaDt { dia: data_br(dia)[..5].into(), ..para_a_tela(l) }).collect()
 }
 
 /// Fecha e esquece o que estava escrito.

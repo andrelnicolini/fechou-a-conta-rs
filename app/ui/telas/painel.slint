@@ -1,9 +1,9 @@
-// Tela "Dashboard" (renderPainel2, notebook): um só desenho, sem opções. Avisos, quanto tenho e com quanto fecho o mês
-// e os gráficos.
+// Tela "Dashboard" (renderPainel2, notebook): um só desenho, sem opções, que cabe na janela sem rolar. Também os quadros
+// de gráficos que o Relatório do mês e o anual mostram.
 import { ScrollView } from "std-widgets.slint";
-import { Icone, TextoIcone } from "../icone.slint";
+import { Icone, Icones, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro, Abre } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, Abre, Dt, LinhaDt, NomeBanco, Tons } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
 
 // valor: "" quando o aviso não é de dinheiro; acao: "ir:tela/vis", "pagar:id", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
@@ -17,13 +17,35 @@ export struct Barra { rot: string, valor: string, det: string, tem-cor: bool, co
 export struct Coluna { rot: string, e: float, s: float, atual: bool, tip: string, chave: string }
 // tom: 2 estourou, 1 acima de 80%, 0 normal
 export struct Orc { nome: string, txt: string, frac: float, tom: int, chave: string }
+// um dia: a altura das barras em fração do desenho; previsto: ainda não aconteceu
+export struct DiaPn { e: float, s: float, previsto: bool, tip: string, chave: string }
+// dif: a diferença para o mês passado ("+8%", ou nada); tom: 1 melhor, 2 pior
+export struct TotalPn { rot: string, valor: string, dif: string, tom: int }
+export struct GastoPn { nome: string, icone: string, cor: color, valor: string, frac: float, dif: string, tom: int, chave: string }
+// pct: do limite do cartão já usado (-1 = é uma conta, ou não tem limite)
+export struct ContaPn { nome: string, valor: string, neg: bool, cartao: bool, pct: float, abre: string }
+// recebido e receber: fração da meta (sem meta, do total); falta: o texto da meta
+export struct ComissaoPn { total: string, dif: string, tom: int, recebidas: string, a-receber: string, recebido: float, receber: float, falta: string }
 export global Pn {
     in-out property <bool> avisos-abertos;
     in property <[AvisoPn]> avisos;
     in property <[Resumo]> cards;
+    // num mês que já passou: comecei, paguei, recebi e terminei
+    in property <bool> passado;
+    // entrou e saiu por dia; zero: onde fica a linha do meio
+    in property <[TotalPn]> totais;
+    in property <string> comparado;
+    in property <[DiaPn]> dias;
+    in property <float> dias-zero;
+    in property <[Marca]> dias-eixo;
+    in property <[Marca]> dias-rot;
+    in property <[GastoPn]> gastos;
+    in property <[ContaPn]> contas;
+    in property <string> contas-resto;
+    in property <ComissaoPn> comissao;
+    in property <[LinhaDt]> ultimos;
     in property <string> fluxo-cmd;
     in property <[Marca]> fluxo-eixo;
-    in property <[Marca]> fluxo-dias;
     in property <string> fluxo-previsto;
     in property <string> fluxo-area;
     in property <float> fluxo-hoje: -1;
@@ -96,7 +118,7 @@ component LinhaAviso inherits HorizontalLayout {
     }
 }
 
-// os três avisos mais urgentes; o resto abre num clique
+// os quatro avisos mais urgentes; o resto abre num clique
 component BlocoAvisos inherits Painel {
     property <int> n: Pn.avisos.length;
     VerticalLayout {
@@ -106,13 +128,13 @@ component BlocoAvisos inherits Painel {
         HorizontalLayout {
             padding-bottom: 6px;
             Titulo { horizontal-stretch: 1; txt: "Para fazer hoje"; vertical-alignment: center; }
-            if root.n > 3: Acao {
-                texto: Pn.avisos-abertos ? "Mostrar menos" : root.n == 4 ? "Ver mais 1 aviso" : "Ver mais " + (root.n - 3) + " avisos";
+            if root.n > 4: Acao {
+                texto: Pn.avisos-abertos ? "Mostrar menos" : root.n == 5 ? "Ver mais 1 aviso" : "Ver mais " + (root.n - 4) + " avisos";
                 clicked => { Pn.avisos-abertos = !Pn.avisos-abertos; }
             }
         }
         for a[i] in Pn.avisos: VerticalLayout {
-            if i < 3 || Pn.avisos-abertos: VerticalLayout {
+            if i < 4 || Pn.avisos-abertos: VerticalLayout {
                 Rectangle { height: 1px; background: Tema.borda; }
                 LinhaAviso { a: a; }
             }
@@ -120,107 +142,317 @@ component BlocoAvisos inherits Painel {
     }
 }
 
-component GraficoFluxo inherits Quadro {
-    // altura só do desenho: a tela dá o que sobrar
-    in property <length> alto: 170px;
-    titulo: "Saldo dia a dia";
-    if Pn.fluxo-vazio: Vazio { txt: "Sem saldo nas contas, contas a pagar nem entradas neste mês."; }
-    if !Pn.fluxo-vazio: VerticalLayout {
+// Um quadro do Dashboard: o título, o que leva para a tela dele e o conteúdo.
+component Bloco inherits Painel {
+    in property <string> titulo;
+    // cinza, à direita do título; ou o botão para a tela
+    in property <string> nota;
+    in property <string> tela;
+    in property <string> vis;
+    VerticalLayout {
+        padding: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 7px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 8px;
+            min-height: Tema.tamanho * 1.7;
+            Titulo { horizontal-stretch: 1; min-width: 0; txt: root.titulo; vertical-alignment: center; }
+            if root.nota != "": Text { text: root.nota; color: Tema.apagado; font-size: Tema.tamanho * 0.9; vertical-alignment: center; }
+            if root.tela != "": Acao { texto: "Ver tudo"; descricao: "Ver tudo: " + root.titulo; clicked => { Pn.ir(root.tela, root.vis); } }
+        }
+        @children
+    }
+}
+
+// tom: 1 melhor que no mês passado, 2 pior
+component Diferenca inherits Text {
+    in property <int> tom;
+    color: root.tom == 1 ? Tema.positivo : root.tom == 2 ? Tema.negativo : Tema.apagado;
+    font-weight: 700;
+    vertical-alignment: center;
+}
+
+component Eixo inherits Rectangle {
+    in property <[Marca]> marcas;
+    width: Tema.tamanho * 5.5;
+    for m in root.marcas: Text {
+        y: m.pos * parent.height - self.height / 2;
+        width: parent.width;
+        height: Tema.tamanho * 1.3;
+        text: Tema.discreto ? "•••" : m.texto;
+        color: Tema.apagado;
+        font-size: Tema.tamanho * 0.85;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+component Curva inherits Path {
+    viewbox-width: 1000;
+    viewbox-height: 1000;
+    fit: fill;
+}
+
+// Em cima, a linha do saldo; embaixo, o que entrou (para cima) e o que saiu (para baixo) em cada dia. Cada parte tem a
+// sua medida: com o saldo na mesma, as barras sumiriam.
+component GraficoDias inherits Bloco {
+    // a altura do quadro inteiro
+    in property <length> alto;
+    property <length> desenho: max(130px, root.alto - Tema.tamanho * 5.6 - 48px - (Pn.fluxo-aviso != "" ? Tema.tamanho * 1.5 + 7px : 0px));
+    property <length> alto-linha: Pn.fluxo-vazio ? 0px : root.desenho * 0.36;
+    property <length> alto-barras: root.desenho - root.alto-linha;
+    titulo: "Entrou e saiu por dia";
+    nota: Pn.comparado;
+    HorizontalLayout {
+        spacing: 22px;
+        alignment: start;
+        for t[i] in Pn.totais: HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: i == 0 ? Tema.positivo : Tema.negativo; } }
+            Text { text: t.rot; color: Tema.texto; vertical-alignment: center; }
+            Dinheiro { valor: t.valor; font-weight: 800; font-size: Tema.tamanho * 1.15; vertical-alignment: center; }
+            if t.dif != "": Diferenca { text: t.dif; tom: t.tom; }
+        }
+        if !Pn.fluxo-vazio: HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout { alignment: center; Rectangle { width: 14px; height: 3px; border-radius: 1.5px; background: Tons.cores[3]; } }
+            Text { text: "Saldo"; color: Tema.texto; vertical-alignment: center; }
+        }
+    }
+    if !Pn.fluxo-vazio: HorizontalLayout {
         spacing: 6px;
         accessible-role: image;
         accessible-label: "Saldo dia a dia. Fecha o mês em " + (Tema.discreto ? "valor oculto" : Pn.fluxo-fim);
-        HorizontalLayout {
-            spacing: 6px;
+        Eixo { marcas: Pn.fluxo-eixo; }
+        area := Rectangle {
+            height: root.alto-linha;
+            horizontal-stretch: 1;
+            for m in Pn.fluxo-eixo: Rectangle { y: m.pos * area.height; height: 1px; background: Tema.borda; }
+            Curva { width: area.width; height: area.height; commands: Pn.fluxo-area; fill: Tons.cores[3].with-alpha(0.12); }
+            Curva { width: area.width; height: area.height; commands: Pn.fluxo-cmd; stroke: Tons.cores[3]; stroke-width: 2.5px; }
+            // depois de hoje é previsão: mais claro
+            Curva { width: area.width; height: area.height; commands: Pn.fluxo-previsto; stroke: Tons.cores[3].with-alpha(0.45); stroke-width: 2.5px; }
+            if Pn.fluxo-hoje >= 0: Text {
+                x: Pn.fluxo-hoje > 0.5 ? Pn.fluxo-hoje * area.width - self.preferred-width - 8px : Pn.fluxo-hoje * area.width + 8px;
+                y: Pn.fluxo-hoje-y > 0.5 ? 2px : area.height - self.preferred-height - 2px;
+                text: "Hoje · " + (Tema.discreto ? "R$ •••" : Pn.fluxo-hoje-valor);
+                color: Tema.texto;
+                font-weight: 700;
+                font-size: Tema.tamanho * 0.95;
+            }
+            if Pn.fluxo-hoje >= 0: Rectangle {
+                x: Pn.fluxo-hoje * area.width - 5px;
+                y: Pn.fluxo-hoje-y * area.height - 5px;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Tons.cores[3];
+                border-width: 2px;
+                border-color: Tema.superficie;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        // os números do fim de um desenho e do começo do outro não se encostam
+        padding-top: Pn.fluxo-vazio ? 0px : 10px;
+        Eixo { marcas: Pn.dias-eixo; }
+        barras := Rectangle {
+            height: root.alto-barras;
+            horizontal-stretch: 1;
+            for m in Pn.dias-eixo: Rectangle { y: m.pos * barras.height; height: 1px; background: Tema.borda; }
+            if Pn.fluxo-hoje >= 0: Rectangle { x: Pn.fluxo-hoje * barras.width; width: 1px; background: Tema.apagado.with-alpha(0.5); }
+            HorizontalLayout {
+                for b in Pn.dias: Abre {
+                    chave: b.chave;
+                    nome: b.tip;
+                    horizontal-stretch: 1;
+                    preferred-width: 0;
+                    min-width: 0;
+                    property <length> grossa: min(14px, self.width * 0.62);
+                    Rectangle {
+                        x: (parent.width - parent.grossa) / 2;
+                        y: Pn.dias-zero * root.alto-barras - self.height;
+                        width: parent.grossa;
+                        height: b.e > 0 ? max(2px, b.e * root.alto-barras) : 0px;
+                        border-top-left-radius: 3px;
+                        border-top-right-radius: 3px;
+                        background: Tema.positivo.with-alpha(b.previsto ? 0.4 : 1);
+                    }
+                    Rectangle {
+                        x: (parent.width - parent.grossa) / 2;
+                        y: Pn.dias-zero * root.alto-barras + 1px;
+                        width: parent.grossa;
+                        height: b.s > 0 ? max(2px, b.s * root.alto-barras) : 0px;
+                        border-bottom-left-radius: 3px;
+                        border-bottom-right-radius: 3px;
+                        background: Tema.negativo.with-alpha(b.previsto ? 0.4 : 1);
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tema.tamanho * 5.5 + 6px;
+        dias := Rectangle {
+            height: Tema.tamanho * 1.3;
+            for m in Pn.dias-rot: Text {
+                x: m.pos * dias.width - self.width / 2;
+                width: 30px;
+                height: 100%;
+                text: m.texto;
+                color: Tema.apagado;
+                font-size: Tema.tamanho * 0.85;
+                horizontal-alignment: center;
+            }
+        }
+    }
+    if Pn.fluxo-aviso != "": TextoIcone {
+        txt: Tema.discreto ? "⚠️ O dinheiro não chega até o fim." : Pn.fluxo-aviso;
+        color: Tema.negativo;
+        wrap: word-wrap;
+    }
+}
+
+component BlocoGastos inherits Bloco {
+    titulo: "Onde foi o dinheiro";
+    tela: "gastos";
+    if Pn.gastos.length == 0: Vazio { txt: "Nenhuma conta neste mês."; }
+    for g in Pn.gastos: Abre { chave: g.chave; nome: g.nome; HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
             Rectangle {
-                width: Tema.tamanho * 5.5;
-                for m in Pn.fluxo-eixo: TextoIcone {
-                    y: m.pos * parent.height - self.preferred-height / 2;
-                    width: parent.width;
-                    txt: m.texto;
-                    color: Tema.apagado;
-                    font-size: Tema.tamanho * 0.85;
-                    horizontal-alignment: right;
-                }
-            }
-            area := Rectangle {
-                height: root.alto;
-                horizontal-stretch: 1;
-                for m in Pn.fluxo-eixo: Rectangle {
-                    y: m.pos * area.height;
-                    height: 1px;
-                    background: m.texto == "0" ? Tema.apagado : Tema.borda;
-                }
-                Path {
-                    width: area.width;
-                    height: area.height;
-                    viewbox-width: 1000;
-                    viewbox-height: 1000;
-                    fit: fill;
-                    commands: Pn.fluxo-area;
-                    fill: Tema.destaque.with-alpha(0.1);
-                }
-                Path {
-                    width: area.width;
-                    height: area.height;
-                    viewbox-width: 1000;
-                    viewbox-height: 1000;
-                    fit: fill;
-                    commands: Pn.fluxo-cmd;
-                    stroke: Tema.destaque;
-                    stroke-width: 2.5px;
-                }
-                // depois de hoje é previsão: mais claro
-                Path {
-                    width: area.width;
-                    height: area.height;
-                    viewbox-width: 1000;
-                    viewbox-height: 1000;
-                    fit: fill;
-                    commands: Pn.fluxo-previsto;
-                    stroke: Tema.destaque.with-alpha(0.45);
-                    stroke-width: 2.5px;
-                }
-                if Pn.fluxo-hoje >= 0: Rectangle {
-                    x: Pn.fluxo-hoje * area.width;
-                    width: 1px;
-                    background: Tema.apagado;
-                }
-                if Pn.fluxo-hoje >= 0: Text {
-                    x: Pn.fluxo-hoje > 0.5 ? Pn.fluxo-hoje * area.width - self.preferred-width - 8px : Pn.fluxo-hoje * area.width + 8px;
-                    y: 2px;
-                    text: "Hoje · " + (Tema.discreto ? "R$ •••" : Pn.fluxo-hoje-valor);
-                    color: Tema.texto;
-                    font-weight: 700;
-                    font-size: Tema.tamanho * 0.95;
-                }
-                if Pn.fluxo-hoje >= 0: Rectangle {
-                    x: Pn.fluxo-hoje * area.width - 5px;
-                    y: Pn.fluxo-hoje-y * area.height - 5px;
-                    width: 10px;
-                    height: 10px;
-                    border-radius: 5px;
-                    background: Tema.destaque;
-                    border-width: 2px;
-                    border-color: Tema.superficie;
-                }
+                width: 24px;
+                height: 24px;
+                border-radius: Tema.raio;
+                background: g.cor.with-alpha(0.2);
+                if Icones.nome(g.icone) != "": Icone { emoji: g.icone; lado: 15px; cor: g.cor; }
+                if Icones.nome(g.icone) == "": Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: g.cor; }
             }
         }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 6px;
+                Text { horizontal-stretch: 1; min-width: 0; text: g.nome; color: Tema.texto; overflow: elide; vertical-alignment: center; }
+                Dinheiro { valor: g.valor; font-weight: 700; vertical-alignment: center; }
+                Diferenca { min-width: Tema.tamanho * 3.4; text: g.dif; tom: g.tom; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
+            }
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Tema.borda;
+                Rectangle { x: 0; width: parent.width * g.frac; border-radius: 3px; background: g.cor; }
+            }
+        }
+    } }
+}
+
+// linha que abre alguma coisa no clique
+component Toque inherits Rectangle {
+    in property <string> nome;
+    callback clicked();
+    border-radius: 6px;
+    background: area.has-hover ? Tema.destaque.with-alpha(0.08) : transparent;
+    accessible-role: button;
+    accessible-label: root.nome;
+    accessible-action-default => { root.clicked(); }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    @children
+}
+
+component BlocoContas inherits Bloco {
+    titulo: "Bancos e cartões";
+    tela: "bancos";
+    vis: "con";
+    if Pn.contas.length == 0: Vazio { txt: "Cadastre suas contas em Cadastros."; }
+    for c in Pn.contas: Toque {
+        nome: c.nome;
+        clicked => { if c.cartao { Pn.ir("cartoes", "con"); } else { Dt.clicar(c.abre); } }
+        VerticalLayout {
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 6px;
+                NomeBanco { horizontal-stretch: 1; min-width: 0; txt: c.nome; }
+                Dinheiro { valor: c.valor; font-weight: 700; color: c.neg ? Tema.negativo : Tema.texto; vertical-alignment: center; }
+            }
+            if c.pct >= 0: HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Tema.borda;
+                        Rectangle { x: 0; width: parent.width * c.pct; border-radius: 3px; background: c.pct >= 0.8 ? Tema.negativo : c.pct >= 0.5 ? #eab308 : Tema.positivo; }
+                    }
+                }
+                Text { text: Math.round(c.pct * 100) + "% do limite"; color: c.pct >= 0.8 ? Tema.negativo : Tema.apagado; font-size: Tema.tamanho * 0.85; font-weight: 600; }
+            }
+        }
+    }
+    if Pn.contas-resto != "": Text { text: Pn.contas-resto; color: Tema.apagado; font-size: Tema.tamanho * 0.9; }
+}
+
+component LinhaTotal inherits HorizontalLayout {
+    in property <string> rot;
+    in property <string> valor;
+    in property <color> cor;
+    spacing: 6px;
+    VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: root.cor; } }
+    Text { horizontal-stretch: 1; min-width: 0; text: root.rot; color: Tema.texto; vertical-alignment: center; }
+    Dinheiro { valor: root.valor; font-weight: 700; vertical-alignment: center; }
+}
+
+component BlocoComissoes inherits Bloco {
+    titulo: "Comissões e meta";
+    tela: "comissoes";
+    vis: "con";
+    HorizontalLayout {
+        spacing: 8px;
+        Dinheiro { valor: Pn.comissao.total; font-weight: 800; font-size: Tema.tamanho * 1.9; }
+        Diferenca { horizontal-stretch: 1; text: Pn.comissao.dif; tom: Pn.comissao.tom; }
+    }
+    // verde: já recebidas; amarelo: a receber
+    trilho := Rectangle {
+        height: 16px;
+        border-radius: 8px;
+        background: Tema.borda;
+        clip: true;
+        Rectangle { x: 0; width: trilho.width * Pn.comissao.recebido; background: Tema.positivo; }
+        Rectangle { x: trilho.width * Pn.comissao.recebido; width: trilho.width * Pn.comissao.receber; background: #eab308; }
+    }
+    LinhaTotal { rot: "Recebidas"; valor: Pn.comissao.recebidas; cor: Tema.positivo; }
+    LinhaTotal { rot: "A receber"; valor: Pn.comissao.a-receber; cor: #eab308; }
+    Toque {
+        nome: "Metas";
+        clicked => { Pn.ir("planejar", "metas"); }
+        VerticalLayout { padding-top: 4px; padding-bottom: 4px; TextoIcone { txt: Pn.comissao.falta; color: Tema.texto; font-weight: 600; wrap: word-wrap; } }
+    }
+}
+
+component BlocoUltimos inherits Bloco {
+    titulo: "Últimos lançamentos";
+    tela: "contas";
+    vis: "con";
+    if Pn.ultimos.length == 0: Vazio { txt: "Nada pago nem recebido ainda."; }
+    for l in Pn.ultimos: Toque {
+        nome: l.desc;
+        clicked => { Dt.clicar(l.ir); }
         HorizontalLayout {
-            padding-left: Tema.tamanho * 5.5 + 6px;
-            dias := Rectangle {
-                height: Tema.tamanho * 1.4;
-                for m in Pn.fluxo-dias: TextoIcone {
-                    x: m.pos * dias.width - self.preferred-width / 2;
-                    txt: m.texto;
-                    color: Tema.apagado;
-                    font-size: Tema.tamanho * 0.85;
-                }
-            }
-        }
-        if Pn.fluxo-aviso != "": TextoIcone {
-            txt: Tema.discreto ? "⚠️ O dinheiro não chega até o fim." : Pn.fluxo-aviso;
-            color: Tema.negativo;
-            wrap: word-wrap;
+            spacing: 8px;
+            padding-top: 2.5px;
+            padding-bottom: 2.5px;
+            Text { min-width: Tema.tamanho * 3; text: l.dia; color: Tema.apagado; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; min-width: 0; text: Icones.resto(l.desc, Tema.discreto); color: Tema.texto; overflow: elide; vertical-alignment: center; }
+            Dinheiro { valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; vertical-alignment: center; }
         }
     }
 }
@@ -256,16 +488,13 @@ component Legenda inherits VerticalLayout {
     } }
 }
 
-// anel e legenda da rosca: em pé no Dashboard, deitada no Relatório do mês
+// anel e legenda da rosca, no Relatório do mês
 export component Rosca inherits VerticalLayout {
-    in property <bool> em-pe;
     // numa tela estreita, o espaço vai para os nomes e os valores
-    in property <length> lado: Tema.largura-tela < 1200px && !root.em-pe ? 130px : 176px;
+    property <length> lado: Tema.largura-tela < 1200px ? 130px : 176px;
     spacing: 12px;
     if Pn.rosca-vazia: Vazio { txt: "Sem entradas nem contas neste mês."; }
-    if !Pn.rosca-vazia && root.em-pe: HorizontalLayout { alignment: center; Anel { lado: root.lado; } }
-    if !Pn.rosca-vazia && root.em-pe: Legenda { }
-    if !Pn.rosca-vazia && !root.em-pe: HorizontalLayout {
+    if !Pn.rosca-vazia: HorizontalLayout {
         spacing: root.lado < 170px ? 12px : 18px;
         Anel { lado: root.lado; }
         Legenda { horizontal-stretch: 1; }
@@ -273,13 +502,7 @@ export component Rosca inherits VerticalLayout {
     if Pn.rosca-aviso != "": TextoIcone { txt: Pn.rosca-aviso; color: Tema.negativo; wrap: word-wrap; }
 }
 
-component BlocoRosca inherits Quadro {
-    in property <length> lado;
-    titulo: "Para onde vai cada R$ 100 que entra";
-    Rosca { em-pe: true; lado: root.lado; }
-}
-
-// também no Relatório anual, com os 12 meses do ano
+// no Relatório do mês, com 6 meses, e no anual, com os 12
 export component GraficoMeses inherits Quadro {
     in property <[Coluna]> colunas: Pn.meses;
     in property <[Marca]> eixo: Pn.meses-eixo;
@@ -348,11 +571,9 @@ export component GraficoMeses inherits Quadro {
     }
 }
 
-component Barras inherits VerticalLayout {
+export component Barras inherits VerticalLayout {
     in property <[Barra]> itens;
-    in property <string> vazio;
     spacing: 10px;
-    if root.itens.length == 0: Vazio { txt: root.vazio; }
     for b in root.itens: Abre { chave: b.chave; nome: b.rot; VerticalLayout {
         spacing: 4px;
         HorizontalLayout {
@@ -375,7 +596,7 @@ component Barras inherits VerticalLayout {
     } }
 }
 
-component BlocoOrcamento inherits Quadro {
+export component BlocoOrcamento inherits Quadro {
     titulo: "Orçamento do mês por categoria";
     for o in Pn.orcs: Abre { chave: o.chave; nome: o.nome; VerticalLayout {
         spacing: 4px;
@@ -400,10 +621,16 @@ component BlocoOrcamento inherits Quadro {
 
 export component TelaPainel inherits Rectangle {
     in property <string> vis;
+    property <bool> largo: Tema.largura-tela >= Tema.tamanho * 82;
+    // o que sobra da janela embaixo dos totais, para tudo aparecer sem rolar
+    property <length> sobra: root.height - 28px - 2 * Tema.vao - cartoes.preferred-height - (Pn.favs.length > 0 || Tema.apertado ? 34px + Tema.vao : 0px);
+    property <length> alto1: max(250px, root.sobra * 0.52);
+    property <length> alto2: max(0px, root.sobra - root.alto1);
     ScrollView {
         VerticalLayout {
             padding: 28px;
             padding-top: 14px;
+            padding-bottom: 14px;
             spacing: Tema.vao;
             alignment: start;
             if Pn.favs.length > 0 || Tema.apertado: FlexboxLayout {
@@ -412,29 +639,35 @@ export component TelaPainel inherits Rectangle {
                 if Tema.apertado: Botao { texto: "➕ Saída"; primario: true; clicked => { Pn.ir("contas", "cad"); } }
                 for f[i] in Pn.favs: Botao { texto: f; clicked => { Pn.fav(i); } }
             }
-            cartoes := Cartoes { itens: Pn.cards; }
-            HorizontalLayout {
+            cartoes := Cartoes { itens: Pn.cards; cores: Pn.passado ? [Tons.cores[3], Tons.cores[1], Tons.cores[0], Tons.cores[3]] : Tons.cores; }
+            if root.largo: HorizontalLayout {
                 spacing: Tema.vao;
-                VerticalLayout {
-                    horizontal-stretch: 3;
-                    min-width: 420px;
-                    preferred-width: 0;
-                    spacing: Tema.vao;
-                    afazer := BlocoAvisos { }
-                    // o que sobra da janela, para tudo isto aparecer sem rolar
-                    GraficoFluxo {
-                        vertical-stretch: 1;
-                        alto: clamp(root.height - 42px - 2 * Tema.vao - cartoes.preferred-height - afazer.preferred-height - 100px, 150px, 330px);
-                    }
-                }
-                BlocoRosca { horizontal-stretch: 2; min-width: 290px; preferred-width: 0; lado: clamp(root.height - 450px, 150px, 250px); }
+                // com todos os avisos abertos, a linha cresce
+                min-height: max(root.alto1, afazer.preferred-height);
+                GraficoDias { horizontal-stretch: 3; min-width: 400px; preferred-width: 0; alto: root.alto1; }
+                afazer := BlocoAvisos { horizontal-stretch: 2; min-width: 290px; preferred-width: 0; }
             }
-            HorizontalLayout {
+            // numa janela estreita, um embaixo do outro, e os menores dois em cada linha
+            if !root.largo: BlocoAvisos { }
+            if !root.largo: GraficoDias { alto: 280px; min-height: 280px; }
+            if root.largo: HorizontalLayout {
                 spacing: Tema.vao;
-                GraficoMeses { horizontal-stretch: 1; min-width: 320px; }
-                Quadro { titulo: "Entradas do mês por fonte"; horizontal-stretch: 1; min-width: 200px; Barras { itens: Pn.fontes; vazio: "Nenhuma entrada neste mês."; } }
+                min-height: root.alto2;
+                BlocoGastos { horizontal-stretch: 1.15; min-width: 240px; preferred-width: 0; }
+                BlocoContas { horizontal-stretch: 1; min-width: 230px; preferred-width: 0; }
+                BlocoComissoes { horizontal-stretch: 0.85; min-width: 200px; preferred-width: 0; }
+                BlocoUltimos { horizontal-stretch: 1.15; min-width: 240px; preferred-width: 0; }
             }
-            if Pn.orcs.length > 0: BlocoOrcamento { }
+            if !root.largo: HorizontalLayout {
+                spacing: Tema.vao;
+                BlocoGastos { horizontal-stretch: 1; min-width: 240px; preferred-width: 0; }
+                BlocoContas { horizontal-stretch: 1; min-width: 230px; preferred-width: 0; }
+            }
+            if !root.largo: HorizontalLayout {
+                spacing: Tema.vao;
+                BlocoComissoes { horizontal-stretch: 1; min-width: 200px; preferred-width: 0; }
+                BlocoUltimos { horizontal-stretch: 1; min-width: 240px; preferred-width: 0; }
+            }
         }
     }
 }

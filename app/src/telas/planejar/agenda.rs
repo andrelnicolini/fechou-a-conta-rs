@@ -12,7 +12,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{self, gravar, modelo};
 use crate::telas::detalhe::chave;
 use crate::telas::painel::{caminho, curto, saldo_no_dia, teto_bonito};
-use crate::{DiaCal, LinhaRl, Marca, Pl, Principal, Resumo, servicos};
+use crate::{DiaCal, ItemCal, LinhaRl, Marca, Pl, Principal, Resumo, servicos};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Item {
@@ -47,10 +47,9 @@ impl Dia {
     }
 }
 
-/// Os dias de `de` até `ate`. O que está atrasado aparece no dia dele e pesa no saldo de hoje.
+/// Tudo o que entra e sai: o dia (o do pagamento, no que já foi pago), o que é e se ainda está em aberto.
 #[must_use]
-pub fn dias(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) -> Vec<Dia> {
-    // (dia, item, ainda em aberto)
+pub fn itens(d: &Dados, hoje: NaiveDate) -> Vec<(NaiveDate, Item, bool)> {
     let mut l: Vec<(NaiveDate, Item, bool)> = Vec::new();
     for c in &d.contas {
         let dia = if c.paga { c.paga_em.unwrap_or(c.venc) } else { c.venc };
@@ -70,6 +69,13 @@ pub fn dias(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) -> Vec<Di
         let item = Item { texto, valor: r.valor, tipo: if comissao { 2 } else { 1 }, sit };
         l.push((r.recebido_em().unwrap_or(r.data), item, !r.recebido));
     }
+    l
+}
+
+/// Os dias de `de` até `ate`. O que está atrasado aparece no dia dele e pesa no saldo de hoje.
+#[must_use]
+pub fn dias(d: &Dados, de: NaiveDate, ate: NaiveDate, hoje: NaiveDate) -> Vec<Dia> {
+    let l = itens(d, hoje);
     let tenho = saldo_no_dia(d, hoje, hoje);
     let falta = |ate: NaiveDate, tipo: i32| -> Centavos {
         l.iter().filter(|(dia, i, aberto)| *aberto && *dia <= ate && i.tipo == tipo).map(|(_, i, _)| i.valor).sum()
@@ -95,8 +101,44 @@ pub fn aperto(d: &Dados, hoje: NaiveDate) -> Option<(NaiveDate, Centavos)> {
     dias(d, hoje, add_dias(hoje, 45), hoje).into_iter().find(|x| x.certo < d.cfg.limite_neg).map(|x| (x.data, x.certo))
 }
 
-fn sinal(v: Centavos, s: &str) -> SharedString {
-    if v.0 == 0 { SharedString::new() } else { format!("{s}{v}").into() }
+/// O dia no calendário: do maior valor para o menor, com o atrasado que pesa em hoje na frente. A cor não conta as
+/// comissões, como o saldo: no banco entra o saque delas.
+fn celula(x: &Dia, hoje: NaiveDate, alerta: i64) -> DiaCal {
+    let item = |nome: &str, v: Centavos, tipo: i32, sit: i32| ItemCal {
+        nome: nome.into(),
+        valor: v.to_string().into(),
+        entra: tipo != 0,
+        sit,
+    };
+    let mut l: Vec<&Item> = x.itens.iter().collect();
+    l.sort_by_key(|i| std::cmp::Reverse(i.valor));
+    let atraso = (0..3).filter(|t| x.atraso[*t].0 != 0).map(|t| {
+        let nome = if t == 0 { "Contas em atraso" } else { "Entradas em atraso" };
+        item(nome, x.atraso[t], i32::try_from(t).unwrap_or(0), 2)
+    });
+    let itens = l.into_iter().map(|i| {
+        let sit = match i.sit {
+            "paga" | "recebida" => 1,
+            _ if x.data < hoje => 2,
+            "a pagar" if entre(hoje, x.data) <= alerta => 3,
+            _ => 0,
+        };
+        item(&i.texto, i.valor, i.tipo, sit)
+    });
+    DiaCal {
+        data: data_br(x.data).into(),
+        n: x.data.day().to_string().into(),
+        itens: modelo(atraso.chain(itens).collect()),
+        saldo: x.certo.to_string().into(),
+        tom: match x.mexe(1).cmp(&x.mexe(0)) {
+            std::cmp::Ordering::Greater => 1,
+            std::cmp::Ordering::Less => 2,
+            std::cmp::Ordering::Equal => 0,
+        },
+        neg: x.certo.0 < 0,
+        hoje: x.data == hoje,
+        passou: x.data < hoje,
+    }
 }
 
 const SEMANA: [&str; 7] = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -110,16 +152,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     pl.set_semana(modelo((0..7).map(|i| SEMANA[(i + ini) % 7].into()).collect()));
     let vazios = (d1.weekday().num_days_from_sunday() as usize + 7 - ini) % 7;
     let mut cels = vec![DiaCal::default(); vazios];
-    cels.extend(l.iter().map(|x| DiaCal {
-        data: data_br(x.data).into(),
-        n: x.data.day().to_string().into(),
-        entra: sinal(x.mexe(1), "+"),
-        comissao: sinal(x.mexe(2), "+"),
-        sai: sinal(x.mexe(0), "-"),
-        neg: x.certo.0 < 0,
-        hoje: x.data == hoje,
-        passou: x.data < hoje,
-    }));
+    cels.extend(l.iter().map(|x| celula(x, hoje, i64::from(d.cfg.alerta))));
     cels.resize(cels.len().div_ceil(7) * 7, DiaCal::default());
     pl.set_linhas_cal(modelo(cels.chunks(7).map(|c| modelo(c.to_vec())).collect()));
     let soma = |t| l.iter().map(|x| x.soma(t)).sum::<Centavos>();
@@ -270,6 +303,8 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
 
 #[cfg(test)]
 mod tests {
+    use slint::Model;
+
     use super::*;
 
     #[test]
@@ -294,6 +329,12 @@ mod tests {
         assert_eq!((l[3].soma(0).0, l[3].soma(1).0, l[3].soma(2).0), (20_000, 0, 7_000));
         assert_eq!(l[1].atraso.map(|v| v.0), [10_000, 0, 0], "o atrasado explica a queda de hoje");
         assert!(l.iter().filter(|x| x.data != dia("2027-01-10")).all(|x| x.atraso == [Centavos::ZERO; 3]));
+        // no calendário: hoje abre com o atrasado, e a cor é a do que pesou mais
+        let c: Vec<DiaCal> = l.iter().map(|x| celula(x, dia("2027-01-10"), 1)).collect();
+        let nomes = |i: usize| c[i].itens.iter().map(|x| (x.nome.to_string(), x.sit)).collect::<Vec<_>>();
+        assert_eq!(nomes(1), [("Contas em atraso".to_owned(), 2)]);
+        assert_eq!(nomes(3), [("Luz".to_owned(), 0), ("Venda".to_owned(), 0)]);
+        assert_eq!(c.iter().map(|x| x.tom).collect::<Vec<_>>(), [0, 2, 0, 2, 1]);
         d.cfg.limite_neg = Centavos(80_000);
         assert_eq!(aperto(&d, dia("2027-01-10")), Some((dia("2027-01-12"), Centavos(70_000))));
     }

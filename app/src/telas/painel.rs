@@ -1,10 +1,10 @@
 //! Tela "Dashboard" (`renderPainel2`, notebook, refeita a partir do saldo): um só desenho, sem opções. Os avisos, quanto
-//! tenho e com quanto fecho o mês e os gráficos.
+//! tenho e com quanto fecho o mês e os quadros do mês. Os gráficos do Relatório do mês também são feitos aqui.
 
 use std::f64::consts::PI;
 
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-use fc_core::data::{AnoMes, MESES, MESES_LONGOS, add_dias, data_br};
+use fc_core::data::{AnoMes, MESES, MESES_LONGOS, add_dias, data_br, dias as dias_entre};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises as an;
@@ -17,11 +17,14 @@ use slint::{Color, ComponentHandle, SharedString};
 
 use super::comum::{self, cor, cor_hex, modelo, quantas};
 use super::detalhe::chave;
+use super::planejar::{agenda, metas};
 use super::{pagar, saldos};
 use crate::estado::{AppEstado, Estado};
-use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Principal, Rb, Resumo};
+use crate::{
+    AvisoPn, Barra, Coluna, ComissaoPn, ContaPn, DiaPn, Fatia, GastoPn, Marca, Orc, Pn, Principal, Rb, Resumo, TotalPn,
+};
 
-/// Até quantos dias para a frente vão os "Próximos vencimentos"; o resto vira "+ N — ver todas".
+/// A cor do que não tem categoria nem fonte.
 const CINZA: u32 = 0x94_a3b8;
 
 fn ligado(d: &Dados, chave: &str) -> bool {
@@ -238,9 +241,11 @@ pub fn saldo_no_dia(d: &Dados, x: NaiveDate, hoje: NaiveDate) -> Centavos {
     bancos + aplic + previsto
 }
 
-/// O que falta pagar e receber, com quantas contas e entradas.
+/// O que falta pagar e receber, com quantas contas e entradas. As comissões ficam à parte, como no calendário: no banco
+/// entra o saque delas.
 #[derive(Default)]
 struct EmAberto {
+    comissoes: Centavos,
     pagar: Centavos,
     receber: Centavos,
     contas: usize,
@@ -262,6 +267,10 @@ fn em_aberto(d: &Dados, de: Option<NaiveDate>, ate: NaiveDate) -> EmAberto {
         r.contas += 1;
     }
     for x in d.receb.iter().filter(|x| !x.recebido && ok(x.data)) {
+        if x.comissao == Some(true) {
+            r.comissoes += x.valor;
+            continue;
+        }
         r.receber += x.valor;
         r.entradas += 1;
     }
@@ -289,16 +298,25 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
     let antes = saldo_no_dia(d, add_dias(d1, -1), hoje);
     if d2 < hoje {
         let r = an::resumo_mes(d, m);
+        // as comissões à parte, como em "Entrou e saiu por dia"
+        let soma = |comissao: bool, tudo: bool| -> Centavos {
+            let do_mes = d.receb.iter().filter(|x| an::no_mes(&d.cfg, x.data, m));
+            do_mes.filter(|x| (x.comissao == Some(true)) == comissao && (tudo || x.recebido)).map(|x| x.valor).sum()
+        };
+        let (recebi, comissoes) = (soma(false, false), soma(true, false));
         let aberto = |v: Centavos, o_que: &str| if v.0 > 0 { format!("{v} {o_que}") } else { String::new() };
         return vec![
             card("💰 Comecei o mês com", antes, String::new(), 0, chave("tenho", "", &add_dias(d1, -1).to_string())),
             card("🧾 Paguei", r.pago, aberto(r.saidas - r.pago, "ainda em aberto"), 0, chave("pago", m, "")),
             card(
                 "💵 Recebi",
-                r.recebido,
-                aberto(r.entradas - r.recebido, "ainda a receber"),
+                recebi,
+                match soma(false, true) - recebi {
+                    Centavos(0) if comissoes.0 > 0 => format!("mais {comissoes} em comissões"),
+                    falta => aberto(falta, "ainda a receber"),
+                },
                 0,
-                chave("recebido", m, ""),
+                chave("recebi", m, ""),
             ),
             card(
                 "🎯 Terminei o mês com",
@@ -350,21 +368,27 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
         card(
             "🎯 Fecho o mês com",
             tenho + falta.falta(),
-            "depois de pagar e receber tudo".into(),
+            {
+                let v = tenho + falta.falta() - antes;
+                let como = if v.0 < 0 { "a menos" } else { "a mais" };
+                match falta.comissoes {
+                    Centavos(0) => format!("{} {como} do que no começo", v.abs()),
+                    c => format!("mais {c} em comissões a receber"),
+                }
+            },
             0,
             chave("fecho", "", &janela),
         ),
     ]
 }
 
-/// O gráfico "Saldo dia a dia", numa caixa de 1000 × 1000: a linha até hoje, a prevista e a área embaixo da primeira.
+/// A linha do saldo dia a dia, numa caixa de 1000 × 1000: a linha até hoje, a prevista e a área embaixo da primeira.
 #[derive(Debug, Default, PartialEq)]
 pub struct Fluxo {
     pub cmd: String,
     pub previsto: String,
     pub area: String,
     pub eixo: Vec<(f32, String)>,
-    pub dias: Vec<(f32, String)>,
     /// Onde fica hoje (frações da largura e da altura) e o saldo do dia; `None` noutro mês.
     pub hoje: Option<(f32, f32, Centavos)>,
     pub fim: Centavos,
@@ -411,14 +435,209 @@ pub fn fluxo(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Option<Fluxo> {
         previsto: if ate + 1 < pts.len() { caminho(pts[ate..].iter().copied()) } else { String::new() },
         area: caminho(pts[..=ate].iter().copied().chain(base)) + " Z",
         eixo,
-        dias: (0..f.len())
-            .filter(|i| *i == 0 || (i + 1) % 5 == 0)
-            .map(|i| (x(i) as f32, datas[i].day().to_string()))
-            .collect(),
         hoje: i_hoje.map(|i| (x(i) as f32, y(f[i].reais()) as f32, f[i])),
         fim: f.last().copied().unwrap_or(Centavos::ZERO),
         acaba: datas.iter().zip(&f).find(|(x, p)| **x >= hoje && p.0 < 0).map(|(x, p)| (*x, -*p)),
     })
+}
+
+/// O que entrou e o que saiu de `de` até `ate`: até hoje, só o que já foi recebido ou pago; depois, o previsto. Sem as
+/// comissões: no banco entra o saque delas.
+fn moveu(
+    l: &[(NaiveDate, agenda::Item, bool)],
+    de: NaiveDate,
+    ate: NaiveDate,
+    hoje: NaiveDate,
+) -> (Centavos, Centavos) {
+    let soma = |tipo: i32| -> Centavos {
+        l.iter()
+            .filter(|(x, i, aberto)| i.tipo == tipo && (de..=ate).contains(x) && (!aberto || *x > hoje))
+            .map(|x| x.1.valor)
+            .sum()
+    };
+    (soma(1), soma(0))
+}
+
+/// "+8%", "-12%" ou "igual"; nada quando não havia com o que comparar.
+fn diferenca(agora: Centavos, antes: Centavos) -> String {
+    if antes.0 <= 0 {
+        return String::new();
+    }
+    let p = ((agora.reais() / antes.reais() - 1.0) * 100.0).round();
+    if p == 0.0 { "igual".into() } else { format!("{p:+.0}%") }
+}
+
+/// 1 quando a diferença é boa, 2 quando é ruim, 0 quando não há: receber mais é bom, gastar mais é ruim.
+fn tom_dif(agora: Centavos, antes: Centavos, mais_e_bom: bool) -> i32 {
+    match diferenca(agora, antes).chars().next() {
+        Some('+') if mais_e_bom => 1,
+        Some('-') if !mais_e_bom => 1,
+        Some('+' | '-') => 2,
+        _ => 0,
+    }
+}
+
+/// "Entrou e saiu por dia": os totais comparados com o mês passado (o mês em curso, até o mesmo dia) e as barras.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss, reason = "frações para a tela")]
+fn mostrar_dias(pn: &Pn, d: &Dados, m: AnoMes, hoje: NaiveDate) {
+    let l = agenda::itens(d, hoje);
+    let (d1, d2) = an::faixa_mes(&d.cfg, m);
+    let (a1, a2) = an::faixa_mes(&d.cfg, m.somar(-1));
+    let em_curso = (d1..=d2).contains(&hoje);
+    let ate = if em_curso { hoje } else { d2 };
+    let agora = moveu(&l, d1, ate, hoje);
+    let antes = moveu(&l, a1, if em_curso { add_dias(a1, dias_entre(d1, hoje)).min(a2) } else { a2 }, hoje);
+    let futuro = d1 > hoje;
+    let total = |rot: &str, v: Centavos, a: Centavos, mais_e_bom| TotalPn {
+        rot: rot.into(),
+        valor: v.to_string().into(),
+        dif: diferenca(v, a).into(),
+        tom: tom_dif(v, a, mais_e_bom),
+    };
+    pn.set_totais(modelo(vec![
+        total(if futuro { "Deve entrar" } else { "Entrou" }, agora.0, antes.0, true),
+        total(if futuro { "Deve sair" } else { "Saiu" }, agora.1, antes.1, false),
+    ]));
+    let mes = MESES_LONGOS[m.somar(-1).mes as usize - 1];
+    pn.set_comparado(
+        match (antes, em_curso) {
+            ((Centavos(0), Centavos(0)), _) => String::new(),
+            (_, true) => format!("comparado com {mes} até o mesmo dia"),
+            _ => format!("comparado com {mes}"),
+        }
+        .into(),
+    );
+    let dias: Vec<_> = d1.iter_days().take_while(|x| *x <= d2).map(|x| (x, moveu(&l, x, x, hoje))).collect();
+    let teto = |f: fn(&(Centavos, Centavos)) -> Centavos| {
+        let v = dias.iter().map(|x| f(&x.1).reais()).fold(0.0, f64::max);
+        if v > 0.0 { teto_bonito(v) } else { 0.0 }
+    };
+    let (alto, baixo) = (teto(|v| v.0), teto(|v| v.1));
+    let caixa = if alto + baixo > 0.0 { alto + baixo } else { 1.0 };
+    pn.set_dias_zero((alto / caixa) as f32);
+    // uma ponta muito curta não tem lugar para o número dela
+    let pontas = [(0.0, alto, curto(alto)), (alto / caixa, 1.0, curto(0.0)), (1.0, baixo, curto(-baixo))];
+    let cabe = |v: f64, i: usize| i == 1 || v / caixa > 0.12;
+    pn.set_dias_eixo(modelo(
+        pontas
+            .into_iter()
+            .enumerate()
+            .filter(|(i, x)| cabe(x.1, *i))
+            .map(|(_, (pos, _, t))| Marca { pos: pos as f32, texto: t.into() })
+            .collect(),
+    ));
+    let n = dias.len() as f64;
+    pn.set_dias_rot(modelo(
+        dias.iter()
+            .enumerate()
+            .filter(|(i, _)| *i == 0 || (i + 1) % 5 == 0)
+            .map(|(i, x)| Marca { pos: ((i as f64 + 0.5) / n) as f32, texto: x.0.day().to_string().into() })
+            .collect(),
+    ));
+    pn.set_dias(modelo(
+        dias.into_iter()
+            .map(|(x, (e, s))| DiaPn {
+                e: (e.reais() / caixa) as f32,
+                s: (s.reais() / caixa) as f32,
+                previsto: x > hoje,
+                tip: format!("{}: entrou {e}, saiu {s}", data_br(x)).into(),
+                chave: if e.0 + s.0 == 0 { SharedString::new() } else { chave("dia", "", &data_br(x)) },
+            })
+            .collect(),
+    ));
+}
+
+/// "Onde foi o dinheiro": as cinco maiores categorias e o resto junto, com a diferença para o mês passado.
+fn gastos(d: &Dados, m: AnoMes) -> Vec<GastoPn> {
+    let antes = an::saidas_por_categoria(d, m.somar(-1));
+    let antes_de = |nome: &str| antes.iter().find(|g| g.nome == nome).map_or(Centavos::ZERO, |g| g.previsto);
+    let mut l: Vec<(String, Centavos, Centavos)> =
+        an::saidas_por_categoria(d, m).into_iter().map(|g| (g.nome.clone(), g.previsto, antes_de(&g.nome))).collect();
+    if l.len() > 6 {
+        let resto = l.split_off(5);
+        let maiores: Centavos = l.iter().map(|x| x.2).sum();
+        let outras = antes.iter().map(|g| g.previsto).sum::<Centavos>() - maiores;
+        l.push(("Outras".into(), resto.iter().map(|x| x.1).sum(), outras));
+    }
+    let resto = l.len() == 6 && l[5].0 == "Outras";
+    let max = l.iter().map(|x| x.1.reais()).fold(0.01, f64::max);
+    l.into_iter()
+        .enumerate()
+        .map(|(i, (nome, v, a))| {
+            let cat = d.cats.iter().find(|c| c.nome == nome || an::nome_cat(d, Some(&c.id)) == nome);
+            GastoPn {
+                chave: chave(if resto && i == 5 { "outras" } else { "cat" }, m, &nome),
+                icone: cat.and_then(|c| c.icone.as_deref()).unwrap_or_default().into(),
+                cor: cor_cat_nome(d, &nome),
+                valor: v.to_string().into(),
+                #[allow(clippy::cast_possible_truncation, reason = "fração para a tela")]
+                frac: (v.reais() / max).clamp(0.0, 1.0) as f32,
+                dif: diferenca(v, a).into(),
+                tom: tom_dif(v, a, false),
+                nome: nome.into(),
+            }
+        })
+        .collect()
+}
+
+/// "Bancos e cartões": os cartões com mais limite usado e as contas com mais dinheiro, no que cabe no quadro. O texto diz
+/// o que ficou de fora.
+fn bancos_e_cartoes(d: &Dados, m: AnoMes, hoje: NaiveDate) -> (Vec<ContaPn>, String) {
+    let mut cartoes: Vec<ContaPn> = super::cartoes::faturas(d, m)
+        .into_iter()
+        .map(|c| ContaPn {
+            nome: format!("💳 Fatura {}", c.nome).into(),
+            valor: c.valor,
+            cartao: true,
+            pct: c.pct / 100.0,
+            ..ContaPn::default()
+        })
+        .collect();
+    cartoes.sort_by(|a, b| b.pct.total_cmp(&a.pct));
+    let mut bancos: Vec<_> = an::bancos_ativos(d).map(|b| (b, saldo_real(d, b, hoje, hoje))).collect();
+    bancos.sort_by_key(|x| std::cmp::Reverse(x.1));
+    let (nc, nb) = (cartoes.len(), bancos.len());
+    let ficam = nc.min(6 - nb.min(4));
+    cartoes.truncate(ficam);
+    bancos.truncate(6 - ficam);
+    let fora = [(nb - bancos.len(), "conta", "contas"), (nc - cartoes.len(), "cartão", "cartões")];
+    let fora: Vec<String> = fora.iter().filter(|x| x.0 > 0).map(|x| quantas(x.0, x.1, x.2)).collect();
+    let linhas = bancos.into_iter().map(|(b, v)| ContaPn {
+        nome: b.nome.as_str().into(),
+        valor: v.to_string().into(),
+        neg: v.0 < 0,
+        cartao: false,
+        pct: -1.0,
+        abre: format!("banco:{}", b.id).into(),
+    });
+    let resto = if fora.is_empty() { String::new() } else { format!("E mais {}", fora.join(" e ")) };
+    (linhas.chain(cartoes).collect(), resto)
+}
+
+/// "Comissões e meta": as do mês, quanto já caiu e quanto falta para a meta.
+#[allow(clippy::cast_possible_truncation, reason = "frações para a tela")]
+fn comissoes(d: &Dados, m: AnoMes) -> ComissaoPn {
+    let t = metas::lista(d, m).swap_remove(0);
+    let antes = metas::lista(d, m.somar(-1)).swap_remove(0).feito;
+    let receber = t.feito - t.recebido;
+    // passando da meta, a barra cheia é o que foi feito
+    let cheia = t.alvo.max(t.feito).reais().max(0.01);
+    ComissaoPn {
+        total: t.feito.to_string().into(),
+        dif: diferenca(t.feito, antes).into(),
+        tom: tom_dif(t.feito, antes, true),
+        recebidas: t.recebido.to_string().into(),
+        a_receber: receber.to_string().into(),
+        recebido: (t.recebido.reais() / cheia) as f32,
+        receber: (receber.reais() / cheia) as f32,
+        falta: if t.alvo.0 == 0 {
+            "🎯 Sem meta neste mês. Clique para definir.".into()
+        } else if t.feito >= t.alvo {
+            format!("🎯 Meta de {} batida!", t.alvo).into()
+        } else {
+            format!("🎯 Faltam {} para a meta de {}", t.alvo - t.feito, t.alvo).into()
+        },
+    }
 }
 
 /// Fatias da rosca "Para onde vai cada R$ 100": anel com raio externo 47 e interno 33 numa caixa 100 × 100.
@@ -427,6 +646,8 @@ pub fn fatias(d: &Dados, m: AnoMes) -> Vec<(String, Centavos, f64, String, Optio
     let itens = an::cada_100(d, m);
     let total: f64 = itens.iter().map(|x| x.1.reais()).sum::<f64>().max(0.01);
     let mut acc = 0.0;
+    // o verde é da sobra e o cinza, das outras: duas fatias nunca ficam da mesma cor
+    let mut usadas = vec![cor(0x15_803d), cor(0x22_c55e), cor(CINZA)];
     itens
         .into_iter()
         .map(|(nome, v, x100)| {
@@ -436,11 +657,27 @@ pub fn fatias(d: &Dados, m: AnoMes) -> Vec<(String, Centavos, f64, String, Optio
             let c = match nome.as_str() {
                 "Sobra" => None,
                 "Outras" => Some(cor(CINZA)),
-                _ => Some(cor_cat_nome(d, &nome)),
+                _ => {
+                    let c = distinta(cor_cat_nome(d, &nome), &usadas);
+                    usadas.push(c);
+                    Some(c)
+                }
             };
             (nome, v, x100, cmd, c)
         })
         .collect()
+}
+
+/// A cor, ou a primeira da paleta que não se confunde com as já usadas.
+fn distinta(c: Color, usadas: &[Color]) -> Color {
+    const PALETA: [u32; 8] = [0x25_63eb, 0xf9_7316, 0xdb_2777, 0x06_b6d4, 0x7c_3aed, 0xea_b308, 0xdc_2626, 0x92_400e];
+    let longe = |c: &Color| {
+        usadas.iter().all(|u| {
+            let d = |a: u8, b: u8| u32::from(a.abs_diff(b));
+            d(c.red(), u.red()) + d(c.green(), u.green()) + d(c.blue(), u.blue()) > 90
+        })
+    };
+    std::iter::once(c).chain(PALETA.map(cor)).find(longe).unwrap_or(c)
 }
 
 fn ponto(frac: f64, r: f64) -> (f64, f64) {
@@ -492,7 +729,7 @@ fn colunas(d: &Dados, m: AnoMes) -> (Vec<Coluna>, Vec<Marca>) {
     grafico_meses(&sr, m, |x| format!("{}/{:02}", MESES[x.mes as usize - 1], x.ano % 100))
 }
 
-/// Colunas de entradas × saídas e as marcas do eixo (Dashboard e Relatório anual); `atual` fica em negrito.
+/// Colunas de entradas × saídas e as marcas do eixo (Relatório do mês e anual); `atual` fica em negrito.
 pub fn grafico_meses(
     sr: &[(AnoMes, Centavos, Centavos)],
     atual: AnoMes,
@@ -540,8 +777,9 @@ fn detalhes(d: &Dados, m: AnoMes) -> (Vec<Barra>, Vec<Orc>) {
     (barras(fontes), orcs)
 }
 
-/// A rosca "Para onde vai cada R$ 100" (no Dashboard e no Relatório do mês).
-pub fn mostrar_rosca(pn: &Pn, d: &Dados, m: AnoMes) {
+/// Os gráficos do Relatório do mês: a rosca "Para onde vai cada R$ 100", os últimos 6 meses, as entradas por fonte e os
+/// orçamentos.
+pub fn mostrar_graficos(pn: &Pn, d: &Dados, m: AnoMes) {
     let r = an::resumo_mes(d, m);
     pn.set_rosca_vazia(r.entradas.0 == 0 && r.contas == 0);
     pn.set_rosca_aviso(if r.saidas > r.entradas && r.entradas.0 > 0 {
@@ -571,6 +809,12 @@ pub fn mostrar_rosca(pn: &Pn, d: &Dados, m: AnoMes) {
             })
             .collect(),
     ));
+    let (cols, eixo) = colunas(d, m);
+    pn.set_meses(modelo(cols));
+    pn.set_meses_eixo(modelo(eixo));
+    let (fontes, orcs) = detalhes(d, m);
+    pn.set_fontes(modelo(fontes));
+    pn.set_orcs(modelo(orcs));
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
@@ -593,33 +837,35 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             })
             .collect(),
     ));
+    let fim = an::faixa_mes(&d.cfg, m).1;
     pn.set_cards(modelo(cards(d, m, hoje)));
-    match fluxo(d, m, hoje) {
-        Some(f) => {
-            pn.set_fluxo_cmd(f.cmd.into());
-            pn.set_fluxo_eixo(modelo(f.eixo.into_iter().map(|(pos, t)| Marca { pos, texto: t.into() }).collect()));
-            pn.set_fluxo_dias(modelo(f.dias.into_iter().map(|(pos, t)| Marca { pos, texto: t.into() }).collect()));
-            pn.set_fluxo_previsto(f.previsto.into());
-            pn.set_fluxo_area(f.area.into());
-            let (x, y, valor) = f.hoje.map_or((-1.0, 0.0, String::new()), |(x, y, v)| (x, y, v.to_string()));
-            pn.set_fluxo_hoje(x);
-            pn.set_fluxo_hoje_y(y);
-            pn.set_fluxo_hoje_valor(valor.into());
-            pn.set_fluxo_fim(f.fim.to_string().into());
-            pn.set_fluxo_aviso(f.acaba.map_or_else(SharedString::new, |(dia, falta)| {
-                format!("⚠️ O dinheiro não chega até o fim: em {} faltam {falta}.", comum::dia(dia)).into()
-            }));
-            pn.set_fluxo_vazio(false);
-        }
-        None => pn.set_fluxo_vazio(true),
+    pn.set_passado(fim < hoje);
+    mostrar_dias(&pn, d, m, hoje);
+    pn.set_gastos(modelo(gastos(d, m)));
+    let (contas, resto) = bancos_e_cartoes(d, m, hoje);
+    pn.set_contas(modelo(contas));
+    pn.set_contas_resto(resto.into());
+    pn.set_comissao(comissoes(d, m));
+    pn.set_ultimos(modelo(super::detalhe::ultimos(d, fim.min(hoje), hoje, 7)));
+    if let Some(f) = fluxo(d, m, hoje) {
+        pn.set_fluxo_cmd(f.cmd.into());
+        pn.set_fluxo_eixo(modelo(f.eixo.into_iter().map(|(pos, t)| Marca { pos, texto: t.into() }).collect()));
+        pn.set_fluxo_previsto(f.previsto.into());
+        pn.set_fluxo_area(f.area.into());
+        let (x, y, valor) = f.hoje.map_or((-1.0, 0.0, String::new()), |(x, y, v)| (x, y, v.to_string()));
+        pn.set_fluxo_hoje(x);
+        pn.set_fluxo_hoje_y(y);
+        pn.set_fluxo_hoje_valor(valor.into());
+        pn.set_fluxo_fim(f.fim.to_string().into());
+        pn.set_fluxo_aviso(f.acaba.map_or_else(SharedString::new, |(dia, falta)| {
+            format!("⚠️ O dinheiro não chega até o fim: em {} faltam {falta}.", comum::dia(dia)).into()
+        }));
+        pn.set_fluxo_vazio(false);
+    } else {
+        pn.set_fluxo_vazio(true);
+        pn.set_fluxo_hoje(-1.0);
+        pn.set_fluxo_aviso(SharedString::new());
     }
-    mostrar_rosca(&pn, d, m);
-    let (cols, eixo) = colunas(d, m);
-    pn.set_meses(modelo(cols));
-    pn.set_meses_eixo(modelo(eixo));
-    let (fontes, orcs) = detalhes(d, m);
-    pn.set_fontes(modelo(fontes));
-    pn.set_orcs(modelo(orcs));
 }
 
 /// O botão de um aviso: abre a tela, lança a fonte do mês ou vai digitar os saldos.
@@ -770,11 +1016,34 @@ mod tests {
     #[test]
     fn dinheiro_do_mes_parte_do_saldo_real() {
         let (d, hoje) = dezembro();
+        let dia = |x: u32| NaiveDate::from_ymd_opt(2026, 12, x).unwrap();
         let valores = |m| cards(&d, m, hoje).iter().map(|c| c.valor.replace('\u{a0}', " ")).collect::<Vec<_>>();
         let (dez, jan) = (AnoMes::new(2026, 12), AnoMes::new(2027, 1));
         assert_eq!(valores(dez), ["R$ 1.250,00", "R$ 350,00", "R$ 0,00", "R$ 900,00"]);
         assert_eq!(valores(jan), ["R$ 900,00", "R$ 2.000,00", "R$ 0,00", "-R$ 1.100,00"]);
+        let mut com = d.clone();
+        com.receb.push(
+            from_value(serde_json::json!(
+            { "id": "c", "valor": 7_000, "data": "2026-11-26", "comissao": true, "recebido": true }))
+            .unwrap(),
+        );
+        let recebi = &cards(&com, AnoMes::new(2026, 11), hoje)[2];
+        assert_eq!(
+            (recebi.valor.as_str(), recebi.detalhe.as_str()),
+            ("R$\u{a0}0,00", "mais R$\u{a0}70,00 em comissões")
+        );
         assert_eq!(valores(AnoMes::new(2026, 11))[3], "R$ 1.000,00", "terminou com o que foi digitado");
+        // a comissão a receber não muda com quanto fecho: aparece à parte, como no calendário
+        let mut com = d.clone();
+        com.receb.push(
+            from_value(serde_json::json!({ "id": "c", "valor": 7_000, "data": "2026-12-26", "comissao": true }))
+                .unwrap(),
+        );
+        let fecho = &cards(&com, dez, hoje)[3];
+        assert_eq!(fecho.valor, cards(&d, dez, hoje)[3].valor);
+        assert_eq!(fecho.detalhe, "mais R$\u{a0}70,00 em comissões a receber");
+        let dia_31 = agenda::dias(&com, dia(31), dia(31), hoje)[0].certo;
+        assert_eq!(fecho.valor, dia_31.to_string(), "igual ao calendário");
         // o gráfico começa no saldo do dia 1º e fecha igual ao cartão
         let f = fluxo(&d, dez, hoje).unwrap();
         assert_eq!((f.fim, f.acaba), (Centavos(90_000), None));
@@ -805,6 +1074,33 @@ mod tests {
         assert_eq!(textos(&d), ["Inter não bate: faltam R$\u{a0}50,00 de saídas"]);
         d.saldos.pop();
         assert_eq!(textos(&d), ["1 conta sem o saldo do banco digitado"]);
+    }
+
+    #[test]
+    fn compara_com_o_mes_passado_so_o_que_ja_aconteceu() {
+        let (mut d, hoje) = dezembro();
+        let dia = |m: u32, x: u32| NaiveDate::from_ymd_opt(2026, m, x).unwrap();
+        d.receb.push(
+            from_value(serde_json::json!({ "id": "n", "valor": 40_000, "data": "2026-11-05", "recebido": true }))
+                .unwrap(),
+        );
+        let l = agenda::itens(&d, hoje);
+        assert_eq!(moveu(&l, dia(12, 1), hoje, hoje), (Centavos(50_000), Centavos(20_000)));
+        assert_eq!(moveu(&l, dia(12, 28), dia(12, 28), hoje).1, Centavos(30_000), "depois de hoje, o previsto");
+        assert_eq!(moveu(&l, dia(11, 1), dia(11, 30), hoje), (Centavos(40_000), Centavos::ZERO), "a atrasada não saiu");
+        assert_eq!(diferenca(Centavos(50_000), Centavos(40_000)), "+25%");
+        assert_eq!(diferenca(Centavos(50_000), Centavos::ZERO), "");
+        assert_eq!(diferenca(Centavos(40_001), Centavos(40_000)), "igual");
+        assert_eq!([true, false].map(|bom| tom_dif(Centavos(5), Centavos(4), bom)), [1, 2], "gastar mais é pior");
+        let u = super::super::detalhe::ultimos(&d, hoje, hoje, 2);
+        assert_eq!(u.iter().map(|x| x.dia.as_str()).collect::<Vec<_>>(), ["10/12", "05/12"]);
+    }
+
+    #[test]
+    fn rosca_sem_cor_repetida() {
+        let rosa = cor(0xec_4899);
+        assert_eq!(distinta(rosa, &[]), rosa);
+        assert_ne!(distinta(rosa, &[rosa]), rosa);
     }
 
     #[test]

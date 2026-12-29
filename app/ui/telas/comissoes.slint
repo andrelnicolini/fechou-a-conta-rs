@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Moldura, Fila, CampoData } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Moldura, Fila, CampoData, Sit } from "../comum.slint";
 import { Painel, Acao, Chip, Linha, Dica } from "contas.slint";
 
 // sit: 0 a receber, 1 recebido, 2 a receber (atrasada)
@@ -99,7 +99,7 @@ component Titulos inherits Fila {
 component LinhaUma inherits Rectangle {
     in property <LinhaCom> l;
     in property <LargCom> w;
-    Moldura { }
+    Moldura { faixa: Sit.cor(root.l.sit); }
     Fila {
         spacing: Largo.entre;
         padding-top: Tema.linha;

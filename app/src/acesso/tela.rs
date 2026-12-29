@@ -686,7 +686,7 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::telas::config::sync::ao_entrar(ui, &est);
     // e as novidades, na primeira vez numa versão nova
     crate::telas::config::ajuda::ao_entrar(ui, &est);
-    // e se há versão nova (uma vez por dia)
+    // e se há versão nova
     crate::telas::config::ajuda::checar_versao(ui, &est.borrow(), false);
     ui.invoke_focar();
     // nos primeiros dias do mês, a janela para digitar os saldos do mês que acabou

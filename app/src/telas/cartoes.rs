@@ -297,6 +297,22 @@ fn desenhos(d: &Dados, m: AnoMes, do_mes: &[(&Compra, u32, Centavos)]) -> Vec<Ca
         .collect()
 }
 
+/// As parcelas que caem na fatura do mês, pela data da compra.
+fn do_mes(d: &Dados, m: AnoMes) -> Vec<(&Compra, u32, Centavos)> {
+    let mut l: Vec<_> = d
+        .compras
+        .iter()
+        .flat_map(|cp| parcelas(cp, &d.cartoes).into_iter().filter(|p| p.ym == m).map(move |p| (cp, p.n, p.valor)))
+        .collect();
+    l.sort_by_key(|(cp, ..)| cp.data);
+    l
+}
+
+/// Os cartões com a fatura do mês e quanto do limite já foi usado.
+pub fn faturas(d: &Dados, m: AnoMes) -> Vec<CartaoDes> {
+    desenhos(d, m, &do_mes(d, m))
+}
+
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (d, m) = (&e.dados, e.mes);
     let cc = ui.global::<Cc>();
@@ -307,13 +323,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     if cc.get_data().is_empty() {
         cc.set_data(data_br(e.hoje).into());
     }
-    // parcelas que caem na fatura do mês, pela data da compra
-    let mut do_mes: Vec<(&Compra, u32, Centavos)> = d
-        .compras
-        .iter()
-        .flat_map(|cp| parcelas(cp, &d.cartoes).into_iter().filter(|p| p.ym == m).map(move |p| (cp, p.n, p.valor)))
-        .collect();
-    do_mes.sort_by_key(|(cp, ..)| cp.data);
+    let do_mes = do_mes(d, m);
     cc.set_desenhos(modelo(desenhos(d, m, &do_mes)));
     let filtradas: Vec<&(&Compra, u32, Centavos)> =
         do_mes.iter().filter(|(cp, ..)| filtro.is_empty() || cp.cartao_id.as_str() == filtro.as_str()).collect();

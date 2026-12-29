@@ -10,7 +10,7 @@ use slint::ComponentHandle;
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::gravar;
-use crate::{CfAjuda, Principal, servicos};
+use crate::{CfAjuda, Form, Principal, servicos};
 
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
@@ -134,25 +134,16 @@ fn texto_versao() -> String {
     })
 }
 
-/// `checarAtualizacao`: uma vez por dia ao entrar (com "Avisar quando houver versão nova" ligado) ou pelo botão.
+/// `checarAtualizacao`: sempre que o app abre, sem clicar em nada, ou pelo botão. A versão achada só é oferecida uma vez
+/// até o app ser fechado.
 pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
-    let hoje = e.hoje.format("%Y-%m-%d").to_string();
     let ligado = e.dados.cfg.extras.get("checarAtualizacao").and_then(Value::as_bool).unwrap_or(true);
-    let visto = e.dados.cfg.extras.get("atualizacaoVista").and_then(Value::as_str) == Some(hoje.as_str());
-    if !manual && (e.demo || !ligado || visto) {
+    if !manual && (e.demo || !ligado || NOVA.with(|n| n.borrow().is_some())) {
         return;
     }
     let fraca = ui.as_weak();
     crate::trabalho::em_segundo_plano(fc_import::versao::ultima, move |r| {
         let Some(ui) = fraca.upgrade() else { return };
-        if r.is_ok() {
-            let est = crate::acesso::tela::estado();
-            let mut e = est.borrow_mut();
-            if e.sessao.is_some() {
-                e.dados.cfg.extras.insert("atualizacaoVista".into(), hoje.into());
-                servicos::salvou(&ui, e.salvar().err().as_ref());
-            }
-        }
         match r {
             Ok(Some(p)) if fc_import::versao::maior(&p.versao, VERSAO) => {
                 NOVA.with(|n| *n.borrow_mut() = Some(p.versao.clone()));
@@ -162,16 +153,11 @@ pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
                 } else {
                     "https://github.com/andrelnicolini/fechou-a-conta-rs/releases".into()
                 };
-                let texto = format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao);
                 // na compilação de testes não: instalaria a versão publicada no computador de quem programa
                 if let Some(i) = p.instalador.filter(|_| cfg!(not(debug_assertions))) {
-                    let fraca = ui.as_weak();
-                    servicos::avisar_com(&ui, &texto, "Atualizar", move || {
-                        if let Some(ui) = fraca.upgrade() {
-                            perguntar_atualizar(&ui, &p.versao, pagina, i);
-                        }
-                    });
+                    quando_livre(&ui, move |ui| perguntar_atualizar(ui, &p.versao, pagina, i));
                 } else {
+                    let texto = format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao);
                     servicos::avisar_com(&ui, &texto, "Ver", move || drop(open::that_detached(&pagina)));
                 }
             }
@@ -183,10 +169,24 @@ pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
     });
 }
 
-/// Pergunta, baixa, confere, faz um backup, fecha o app e abre o instalador, que o abre de novo no fim.
-fn perguntar_atualizar(ui: &Principal, versao: &str, pagina: String, i: Instalador) {
+/// Espera a pessoa fechar a janela ou a pergunta que está aberta (ou voltar ao perfil) para então rodar `f`.
+fn quando_livre(ui: &Principal, f: impl FnOnce(&Principal) + 'static) {
+    let com_perfil = crate::acesso::tela::estado().borrow().sessao.is_some();
+    if com_perfil && !ui.get_confirmar_visivel() && ui.global::<Form>().get_aberto().is_empty() {
+        return f(ui);
+    }
+    let fraca = ui.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_secs(2), move || {
+        if let Some(ui) = fraca.upgrade() {
+            quando_livre(&ui, f);
+        }
+    });
+}
+
+/// Pergunta no centro do app, baixa, confere, faz um backup, fecha o app e abre o instalador, que o abre de novo no fim.
+pub fn perguntar_atualizar(ui: &Principal, versao: &str, pagina: String, i: Instalador) {
     let texto = format!(
-        "Instalar a versão {versao} agora?\n\nO app baixa {} MB do GitHub, confere se o arquivo é o publicado, faz um backup, fecha, instala e abre de novo. Os seus dados continuam.",
+        "✨ Versão {versao} disponível (você tem a {VERSAO}). Instalar agora?\n\nO app baixa {} MB do GitHub, confere se o arquivo é o publicado, faz um backup, fecha, instala e abre de novo. Os seus dados continuam.",
         i.tamanho / 1_000_000 + 1
     );
     let fraca = ui.as_weak();
@@ -214,6 +214,7 @@ fn perguntar_atualizar(ui: &Principal, versao: &str, pagina: String, i: Instalad
         );
     });
     servicos::rotulo_sim(ui, "Baixar e instalar");
+    ui.set_confirmar_nao("Agora não".into());
 }
 
 /// `iniciarMin` ligada?

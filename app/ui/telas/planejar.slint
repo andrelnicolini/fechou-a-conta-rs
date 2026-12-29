@@ -1,16 +1,18 @@
 // Telas de "Planejamento": calendário, previsão, patrimônio, dívidas e metas. As contas são feitas em src/telas/planejar.
 import { ScrollView } from "std-widgets.slint";
-import { TextoIcone } from "../icone.slint";
+import { Icones, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Abre, Botao, Cartoes, Dt, Resumo, Dinheiro, Segmento, ValorLinha } from "../comum.slint";
+import { Abre, Botao, Cartoes, Dt, Resumo, Dinheiro, Segmento, Sit, Tons, ValorLinha } from "../comum.slint";
 import { Ct, Painel, Acao, Dica } from "contas.slint";
 import { Rb } from "receb.slint";
 import { LinhaRl, Tabela, Secao } from "relatorio.slint";
 import { Marca } from "painel.slint";
 import { ProximosMeses } from "projecao.slint";
 
-// data vazia: quadradinho fora do mês
-export struct DiaCal { data: string, n: string, entra: string, comissao: string, sai: string, neg: bool, hoje: bool, passou: bool }
+// um lançamento dentro do dia: a tarja é a situação dele (Sit)
+export struct ItemCal { nome: string, valor: string, entra: bool, sit: int }
+// data vazia: quadradinho fora do mês. tom: 1 entrou mais do que saiu, 2 saiu mais, 0 nada; neg: o saldo fecha negativo
+export struct DiaCal { data: string, n: string, itens: [ItemCal], saldo: string, tom: int, neg: bool, hoje: bool, passou: bool }
 export struct LinhaBem { id: string, nome: string, tipo: string, valor: string, custo: string, desde: string }
 // parcelas: 0 em aberto, 1 quitada, 2 atrasada; prox: o lançamento da próxima ("" = quitada)
 export struct LinhaDivida { id: string, nome: string, falta: string, det: string, frac: float, parcelas: [int], prox: string, prox-valor: string }
@@ -74,31 +76,47 @@ export global Pl {
     callback mudar-meta(string, string);
 }
 
-component Mini inherits TextoIcone {
-    font-size: Tema.tamanho * 0.9;
-    horizontal-alignment: right;
-    overflow: elide;
-    visible: self.txt != "";
+component LinhaCal inherits Rectangle {
+    in property <ItemCal> i;
+    in property <bool> duas;
+    border-radius: 3px;
+    background: Tema.superficie.with-alpha(0.75);
+    Rectangle { x: 0; width: 3px; border-radius: 1.5px; background: Sit.cor(root.i.sit); }
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 4px;
+        spacing: 4px;
+        Text { horizontal-stretch: 1; min-width: 0; preferred-width: 0; text: Icones.resto(root.i.nome, Tema.discreto); color: Tema.texto; font-size: Tema.tamanho * 0.88; wrap: root.duas ? word-wrap : no-wrap; overflow: elide; vertical-alignment: center; }
+        Text { text: Tema.discreto ? "R$ •••" : root.i.valor; color: root.i.entra ? Tema.positivo : Tema.texto; font-size: Tema.tamanho * 0.88; font-weight: 600; vertical-alignment: center; }
+    }
 }
 
 component Quadradinho inherits Rectangle {
     in property <DiaCal> d;
+    // o espaço entre o número do dia e o saldo, e quantos lançamentos cabem nele
+    in property <length> espaco;
+    in property <length> linha;
+    property <int> cabem: floor(root.espaco / root.linha);
+    // com poucos lançamentos, o nome comprido usa duas linhas
+    property <length> dupla: Tema.tamanho * 0.88 * 1.445 * 2 + 2px;
+    property <bool> duas: root.d.itens.length * root.dupla <= root.espaco;
     property <bool> tem: root.d.data != "";
+    property <color> tom: root.d.tom == 1 ? Tema.positivo : root.d.tom == 2 ? Tema.negativo : Tema.apagado;
     horizontal-stretch: 1;
     preferred-width: 0;
     min-width: 0;
     border-radius: Tema.raio;
     border-width: !root.tem ? 0 : root.d.hoje ? 2px : 1px;
-    border-color: root.d.hoje || toque.has-hover ? Tema.destaque : Tema.borda;
-    // o dia que fecha no vermelho aparece de longe
-    background: !root.tem ? transparent : root.d.neg ? Tema.negativo.with-alpha(0.12) : root.d.passou ? Tema.fundo : Tema.superficie;
+    border-color: root.d.hoje || toque.has-hover ? Tema.destaque : root.d.tom == 0 ? Tema.borda : root.tom.with-alpha(0.35);
+    // verde: entrou mais do que saiu; vermelho: saiu mais
+    background: !root.tem ? transparent : root.d.tom != 0 ? root.tom.with-alpha(Tema.escuro ? 0.2 : 0.13) : root.d.passou ? Tema.fundo : Tema.superficie;
     accessible-role: button;
     accessible-label: root.d.data;
     accessible-action-default => { toque.clicked(); }
-    if root.tem: HorizontalLayout {
-        padding: 5px;
-        VerticalLayout {
-            alignment: start;
+    if root.tem: VerticalLayout {
+        padding: 4px;
+        HorizontalLayout {
+            height: Tema.tamanho * 1.6;
             Rectangle {
                 width: max(num.preferred-width + 12px, self.height);
                 height: Tema.tamanho * 1.6;
@@ -110,14 +128,28 @@ component Quadradinho inherits Rectangle {
                     font-weight: 700;
                 }
             }
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0;
+                text: root.d.itens.length > root.cabem ? "+ " + (root.d.itens.length - root.cabem) + (root.d.itens.length == root.cabem + 1 ? " lançamento" : " lançamentos") : "";
+                color: Tema.apagado;
+                font-size: Tema.tamanho * 0.85;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            spacing: 1px;
-            if root.d.entra != "": Mini { txt: Tema.discreto ? "+R$ •••" : root.d.entra; color: Tema.positivo; font-weight: 600; }
-            if root.d.comissao != "": Mini { txt: Tema.discreto ? "+R$ •••" : root.d.comissao; color: Tema.apagado; }
-            if root.d.sai != "": Mini { txt: Tema.discreto ? "-R$ •••" : root.d.sai; color: Tema.texto; font-weight: 600; }
+        for i[k] in root.d.itens: VerticalLayout {
+            if k < root.cabem: VerticalLayout {
+                padding-bottom: 2px;
+                LinhaCal { height: (root.duas ? root.dupla : root.linha) - 2px; i: i; duas: root.duas; }
+            }
+        }
+        Rectangle { vertical-stretch: 1; min-height: 0; }
+        HorizontalLayout {
+            height: Tema.tamanho * 1.25;
+            Text { text: "Saldo"; color: Tema.apagado; font-size: Tema.tamanho * 0.85; vertical-alignment: center; }
+            Text { horizontal-stretch: 1; min-width: 0; text: Tema.discreto ? "R$ •••" : root.d.saldo; color: root.d.neg ? Tema.negativo : Tema.apagado; font-size: Tema.tamanho * 0.9; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
         }
     }
     toque := TouchArea {
@@ -127,19 +159,29 @@ component Quadradinho inherits Rectangle {
     }
 }
 
-// O mês ocupa a tela toda; o que há em cada dia aparece no clique.
+// O mês ocupa a tela toda: o nome do que há em cada dia, a cor do que pesou mais e o saldo. O resto abre no clique.
 component Calendario inherits VerticalLayout {
     in property <length> alto;
+    property <length> linha: Tema.tamanho * 1.45 + 2px;
+    property <length> semana: max(Tema.tamanho * 2.85 + 8px + 2 * root.linha, (root.alto - topo.preferred-height - nomes.preferred-height - dica.preferred-height - 24px + 6px) / max(1, Pl.linhas-cal.length) - 6px);
     spacing: 8px;
     alignment: start;
     topo := HorizontalLayout {
-        spacing: 24px;
-        for r in Pl.do-mes: HorizontalLayout {
-            spacing: 6px;
-            TextoIcone { txt: r.rotulo; color: Tema.apagado; vertical-alignment: center; }
-            Dinheiro { valor: r.valor; font-weight: 700; font-size: Tema.tamanho * 1.15; vertical-alignment: center; color: r.tom == 1 ? Tema.positivo : r.tom == 2 ? Tema.negativo : Tema.texto; }
+        spacing: 10px;
+        for r[i] in Pl.do-mes: Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0;
+            border-radius: Tema.raio;
+            background: Tons.fundo(Tons.cores[mod(i, 4)]);
+            HorizontalLayout {
+                padding: 7px;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                TextoIcone { horizontal-stretch: 1; min-width: 0; txt: r.rotulo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                Dinheiro { valor: r.valor; font-weight: 800; font-size: Tema.tamanho * 1.3; vertical-alignment: center; color: r.tom == 2 ? Tema.negativo : Tema.texto; }
+            }
         }
-        Rectangle { horizontal-stretch: 1; }
     }
     nomes := HorizontalLayout {
         spacing: 6px;
@@ -158,11 +200,11 @@ component Calendario inherits VerticalLayout {
         spacing: 6px;
         for l in Pl.linhas-cal: HorizontalLayout {
             spacing: 6px;
-            height: max(Tema.tamanho * 4.9, (root.alto - topo.preferred-height - nomes.preferred-height - dica.preferred-height - 24px + 6px) / max(1, Pl.linhas-cal.length) - 6px);
-            for d in l: Quadradinho { d: d; }
+            height: root.semana;
+            for d in l: Quadradinho { d: d; linha: root.linha; espaco: root.semana - Tema.tamanho * 2.85 - 8px; }
         }
     }
-    dica := Dica { txt: "Clique num dia para ver o extrato completo. Verde: entra. Cinza: comissão. Preto: sai. Fundo vermelho: o saldo fecha negativo."; }
+    dica := Dica { txt: "Clique num dia para ver o extrato completo. Bloco verde: entrou mais do que saiu. Vermelho: saiu mais. Tarja: verde já pago ou recebido, amarela em aberto, laranja vence logo, vermelha em atraso."; }
 }
 
 component Grafico inherits VerticalLayout {

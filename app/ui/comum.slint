@@ -165,6 +165,14 @@ export global Sit {
     }
 }
 
+// As cores dos quadros de totais: verde (tenho, entrou), vermelho (sai), amarelo (falta receber), azul (como termina).
+export global Tons {
+    out property <[color]> cores: [Tema.destaque, #dc2626, #eab308, #2563eb];
+    public pure function fundo(c: color) -> color {
+        return Tema.superficie.mix(c, Tema.escuro ? 0.8 : 0.87);
+    }
+}
+
 // Etiqueta colorida da situação. Todas têm a largura da maior ("Vence logo"), com o texto no meio.
 export component Etiqueta inherits Rectangle {
     in property <string> texto;
@@ -360,6 +368,8 @@ export component EscolhaBanco inherits Rectangle {
 // quebra em mais linhas quando não cabe (o painel ao lado aberto, janela estreita): o valor nunca se parte
 export component Cartoes inherits FlexboxLayout {
     in property <[Resumo]> itens;
+    // a cor de cada quadro; sem ela, brancos
+    in property <[color]> cores;
     // filas parelhas: nenhum cartão fica sozinho na linha de baixo (28px de margem de cada lado, 12px entre eles)
     property <length> util: Tema.largura-tela - 56px;
     property <int> cabem: max(1, floor((root.util + 12px) / 202px));
@@ -367,14 +377,14 @@ export component Cartoes inherits FlexboxLayout {
     property <length> largura: (root.util - (root.colunas - 1) * 12px) / max(1, root.colunas) - 1px;
     spacing: 12px;
     alignment: stretch;
-    for c in root.itens: Rectangle {
+    for c[i] in root.itens: Rectangle {
         horizontal-stretch: 1;
         min-width: max(root.largura, valor.preferred-width + 28px);
         preferred-width: self.min-width;
-        background: Tema.superficie;
+        background: i < root.cores.length ? Tons.fundo(root.cores[i]) : Tema.superficie;
         border-radius: Tema.raio;
         border-width: 1px;
-        border-color: Tema.borda;
+        border-color: i < root.cores.length ? root.cores[i].with-alpha(0.35) : Tema.borda;
         Abre { chave: c.abre; nome: c.rotulo; border-radius: Tema.raio; width: 100%; height: 100%; }
         VerticalLayout {
             padding: 12px;

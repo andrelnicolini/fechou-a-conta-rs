@@ -127,7 +127,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     rl.set_lancamentos(modelo(lanc));
     rl.set_lojas(modelo(lojas));
     rl.set_itens(modelo(itens));
-    super::painel::mostrar_rosca(&ui.global::<Pn>(), d, m);
+    super::painel::mostrar_graficos(&ui.global::<Pn>(), d, m);
 }
 
 /// Pergunta onde salvar (começando em Documentos) e grava. Devolve o caminho, ou `None` se a pessoa desistiu.

@@ -5,7 +5,7 @@ import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Cartoes, Resumo, Abre } from "../comum.slint";
 import { Painel } from "contas.slint";
-import { Rosca } from "painel.slint";
+import { Barras, BlocoOrcamento, GraficoMeses, Pn, Rosca } from "painel.slint";
 
 // uma linha de tabela: c = células; neg pinta o valor de vermelho; total em negrito; tom -1 pinta a situação
 export struct LinhaRl { c: [string], neg: bool, total: bool, tom: int, chave: string }
@@ -116,6 +116,7 @@ export component TelaRelatorio inherits Rectangle {
                     alignment: start;
                     Secao {
                         titulo: "Entradas por fonte";
+                        Barras { itens: Pn.fontes; }
                         Tabela {
                             cab: ["Fonte", "Previsto", "Recebido"];
                             larg: [2, 1, 1];
@@ -148,6 +149,11 @@ export component TelaRelatorio inherits Rectangle {
                         vazio: "Nenhuma saída neste mês.";
                     }
                 }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                GraficoMeses { horizontal-stretch: 1; min-width: 320px; preferred-width: 0; }
+                if Pn.orcs.length > 0: BlocoOrcamento { horizontal-stretch: 1; min-width: 290px; preferred-width: 0; }
             }
             Secao {
                 titulo: "Todos os lançamentos do mês";

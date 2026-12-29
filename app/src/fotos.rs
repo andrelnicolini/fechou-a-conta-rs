@@ -613,6 +613,23 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         }
         "dobro-aviso" => ui.invoke_confirmar_dispensar(),
         "mouse" => mover(ui),
+        "mais-avisos" => {
+            crate::telas::detalhe::fechar(ui);
+            ui.global::<crate::Pn>().set_avisos_abertos(true);
+        }
+        "mes-passado" | "mes-que-vem" => {
+            crate::telas::detalhe::fechar(ui);
+            let est = crate::acesso::tela::estado();
+            let mut e = est.borrow_mut();
+            e.mes = e.mes.somar(if secao == "mes-passado" { -1 } else { 1 });
+            crate::mostrar(ui, &e);
+            e.mes = e.mes.somar(if secao == "mes-passado" { 1 } else { -1 });
+        }
+        "atualizar" => {
+            let i =
+                fc_import::versao::Instalador { endereco: String::new(), tamanho: 46_764_032, sha256: String::new() };
+            crate::telas::config::ajuda::perguntar_atualizar(ui, "9.9.9", String::new(), i);
+        }
         "bloqueado" | "clique" => clicar_no_menu(ui, secao == "bloqueado"),
         // o que o menu do relógio pede
         "pagar" => ui.invoke_bandeja("pagar".into()),
@@ -780,8 +797,13 @@ pub fn ligar(ui: &Principal) -> bool {
         ("config", "eu", "pin-errado"),
         ("config", "eu", "pin-certo"),
         ("config", "seguranca", "acessos"),
+        ("painel", "", "mes-passado"),
+        ("painel", "", "mes-que-vem"),
+        ("planejar", "calendario", "mes-que-vem"),
+        ("painel", "", "mais-avisos"),
         // por último: a pergunta fica aberta por cima das seguintes
         ("config", "eu", "pergunta"),
+        ("painel", "", "atualizar"),
     ] {
         if quer(tela) {
             fila.push((tela.into(), vis.into(), extra.into()));
