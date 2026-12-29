@@ -15,13 +15,9 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 6] = [
-    "🔎 Clique num total para ver, ao lado, os lançamentos que somam aquele valor. Clique numa linha para corrigir.",
-    "📅 O calendário ocupa a tela toda. Clique num dia para ver o extrato completo dele.",
-    "📊 O Dashboard mostra primeiro o que fazer hoje. Lance por uma frase, como “mercado 85,90 nubank ontem”.",
-    "🔤 Em Configurações › Aparência, escolha entre 25 letras, o tamanho, o espaço entre as linhas e tudo em maiúsculas.",
-    "🧭 Mudaram de lugar: Extratos e Etiquetas em Meu Fechamento, Metas em Minhas Vendas e Patrimônio em Meus Bancos.",
-    "🔔 Resumo da semana num aviso do Windows, às segundas. O dia muda em Configurações › Avisos.",
+const NOVIDADES: [&str; 2] = [
+    "✏️ Contas em lote: em Próximas contas › Agrupadas, o lápis do grupo edita todas as parcelas de uma vez.",
+    "🏷️ A tarja mostra a situação: em aberto amarelo, vence logo laranja, em atraso vermelho e paga verde.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.

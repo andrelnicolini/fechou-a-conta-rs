@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.6.** Novo: clique em qualquer total para ver os lançamentos que somam aquele valor. O calendário ocupa a tela toda, o Dashboard mostra o que fazer hoje, o menu encolhe e você escolhe a letra, o tamanho e o espaçamento.
+> **Versão 0.9.7.** Novo: o lápis de um grupo de parcelas edita todas de uma vez, e as tarjas mostram a situação pela cor: em aberto amarelo, vence logo laranja, em atraso vermelho e paga verde.
 
 Todos os prints usam os dados de exemplo do app.
 
