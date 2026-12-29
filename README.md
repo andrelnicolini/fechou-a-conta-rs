@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.8.** Novo: aba Marketplace em Notas Fiscais, com entrega, devolução, número do pedido e rastreio das compras. Tudo volta a ficar em maiúsculas, e todo valor mostra o R$.
+> **Versão 0.9.9.** Novo: calendário com o nome dos lançamentos em cada dia, Dashboard numa tela só com gráficos novos, tarjas coloridas nas comissões e procura de versão nova sempre que o app abre.
 
 Todos os prints usam os dados de exemplo do app.
 
