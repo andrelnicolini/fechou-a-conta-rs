@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.5.** Novo: as chaves PIX aparecem em dois grupos, as suas e as de terceiros. Estabelecimentos e fornecedores ficam numa aba só, e os botões de cada linha não cobrem mais o texto.
+> **Versão 0.9.6.** Novo: clique em qualquer total para ver os lançamentos que somam aquele valor. O calendário ocupa a tela toda, o Dashboard mostra o que fazer hoje, o menu encolhe e você escolhe a letra, o tamanho e o espaçamento.
 
 Todos os prints usam os dados de exemplo do app.
 

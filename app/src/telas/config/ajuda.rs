@@ -15,12 +15,13 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 5] = [
-    "⚡ As chaves PIX aparecem em dois grupos, Minhas chaves e Chaves de terceiros, com a chave e o banco embaixo do nome.",
-    "📋 CPF e CNPJ nas chaves PIX têm pontos e traço. O botão de copiar leva só os números.",
-    "🏪 Estabelecimentos e fornecedores ficam numa aba só de Cadastros. Em Novo, você escolhe qual dos dois quer cadastrar.",
-    "✏️ Em Meu Movimento, os botões da linha são só ícones e não cobrem mais o texto. Pare o mouse em cima de um para ver o que ele faz.",
-    "📇 As abas de Cadastros estão em outra ordem: contas, aplicações e cartões vêm primeiro.",
+const NOVIDADES: [&str; 6] = [
+    "🔎 Clique num total para ver, ao lado, os lançamentos que somam aquele valor. Clique numa linha para corrigir.",
+    "📅 O calendário ocupa a tela toda. Clique num dia para ver o extrato completo dele.",
+    "📊 O Dashboard mostra primeiro o que fazer hoje. Lance por uma frase, como “mercado 85,90 nubank ontem”.",
+    "🔤 Em Configurações › Aparência, escolha entre 25 letras, o tamanho, o espaço entre as linhas e tudo em maiúsculas.",
+    "🧭 Mudaram de lugar: Extratos e Etiquetas em Meu Fechamento, Metas em Minhas Vendas e Patrimônio em Meus Bancos.",
+    "🔔 Resumo da semana num aviso do Windows, às segundas. O dia muda em Configurações › Avisos.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
@@ -30,7 +31,7 @@ const TOUR: [(&str, &str); 7] = [
         "No alto da tela",
         "O dia de hoje e, nas telas que precisam, o mês (nas setas ou com Alt + ← / →). À direita: buscar, ocultar os valores e trocar entre claro e escuro.",
     ),
-    ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
+    ("Para fazer hoje", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Meu Movimento", "Tudo o que entra e sai no mês. Os botões Entrada e Saída lançam; os totais ficam embaixo."),
     ("Planejamento", "O calendário do mês, o saldo previsto dia a dia e as dívidas."),
     ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
