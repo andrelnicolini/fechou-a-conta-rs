@@ -98,7 +98,7 @@ component Bloco inherits Rectangle {
                 if Ct.ver-prazo: Situacao { horizontal-stretch: 1.7; min-width: Tema.tamanho * 10; preferred-width: 0; sit: root.b.sit; prazo: root.b.prazo; urgente: root.b.urgente;
                     botoes: root.acoes && toque.has-hover;
                     Acao { texto: "✅"; descricao: "Pagar " + root.b.nome; clicked => { Ct.pagar(root.b.id); } }
-                    if root.b.unica && root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + root.b.nome; clicked => { Ct.editar(root.b.id); } }
+                    if root.b.editavel: Acao { texto: "✏️"; descricao: "Editar " + (root.b.unica ? "" : "todas as parcelas: ") + root.b.nome; clicked => { if root.b.unica { Ct.editar(root.b.id); } else { Ct.editar-lote(root.b.id); } } }
                     if root.b.unica && root.b.editavel: Acao { texto: "📋"; descricao: "Copiar " + root.b.nome + " para o próximo mês"; clicked => { Ct.duplicar(root.b.id); } }
                     if root.b.unica: Acao { texto: "🗑️"; descricao: "Excluir " + root.b.nome; clicked => { Ct.excluir(root.b.id); } }
                 }
@@ -330,7 +330,7 @@ export component TelaMovimento inherits Rectangle {
                         }
                     }
                     if Ct.vista == 0: Dica { txt: "Clique numa linha para ver tudo dela. A busca procura em todos os meses."; }
-                    if Ct.vista == 2: Dica { txt: "Clique num bloco para ver as parcelas que faltam."; }
+                    if Ct.vista == 2: Dica { txt: "Clique num bloco para ver as parcelas que faltam. O lápis edita todas de uma vez."; }
                     if Ct.vista != 2: Proximas { largo-cat: root.largo-cat; acoes: !root.com-painel; }
                     VerticalLayout {
                         spacing: 3px;

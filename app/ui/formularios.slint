@@ -186,6 +186,21 @@ component FormConta inherits Janela {
     if Ct.modo == 0 || Ct.editando != "": UmaConta { }
 }
 
+// O lápis de um bloco em Próximas contas › Agrupadas
+component FormLote inherits Janela {
+    titulo: Ct.editando;
+    lado: true;
+    cancelar => { Form.aberto = ""; Ct.cancelar(); }
+    Dica { txt: Ct.lote-info; }
+    ContaDesc { }
+    ContaCat { }
+    Linha { Campo { rotulo: "Valor de cada (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; } } Campo { rotulo: "Próximo vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } } }
+    ContaBanco { }
+    Campo { rotulo: "Etiquetas (opcional)"; CampoTexto { text <=> Ct.tags; placeholder-text: "Ex.: viagem, reforma"; accepted => { Ct.salvar-lote(); } } }
+    Dica { txt: "Só muda o que você alterar aqui. O nome e a categoria valem para todas as parcelas; o resto, só para as que faltam pagar. Com outro vencimento, as seguintes acompanham."; }
+    Rodape { salvar: "Salvar em todas"; ok => { Ct.salvar-lote(); } cancelar => { root.cancelar(); } }
+}
+
 component EntradaFonte inherits Campo { rotulo: "Fonte"; ComboBox { model: Rb.fontes; current-index <=> Rb.fonte; } }
 component EntradaDesc inherits Campo {
     rotulo: "Descrição";
@@ -545,6 +560,7 @@ component FormDivida inherits Janela {
 
 export component Formularios inherits Rectangle {
     if Form.aberto == "contas": FormConta { }
+    if Form.aberto == "lote": FormLote { }
     if Form.aberto == "receb": FormReceb { }
     if Form.aberto == "comissoes": FormComissao { }
     if Form.aberto == "cartoes": FormCompra { }

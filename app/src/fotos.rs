@@ -424,6 +424,22 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
         }
         // as parcelas de uma conta agrupada
+        "editar-lote" | "lote-salvo" => {
+            use slint::Model;
+            let ct = ui.global::<Ct>();
+            ct.set_agrupar(true);
+            ct.invoke_mudar_vista();
+            if let Some(b) =
+                ct.get_blocos().iter().filter(|b| !b.unica && b.editavel).max_by_key(|b| b.parcelas.row_count())
+            {
+                ct.invoke_editar_lote(b.id);
+                if secao == "lote-salvo" {
+                    ct.set_desc(format!("{} (novo)", ct.get_desc()).into());
+                    ct.set_valor("123,45".into());
+                    ct.invoke_salvar_lote();
+                }
+            }
+        }
         "agrupadas" => {
             use slint::Model;
             ui.global::<Ct>().set_agrupar(true);
@@ -649,6 +665,8 @@ pub fn ligar(ui: &Principal) -> bool {
         ("lojas", "cad", "fornecedor"),
         ("lojas", "cad", "troca"),
         ("contas", "proximas", "agrupadas"),
+        ("contas", "proximas", "editar-lote"),
+        ("contas", "proximas", "lote-salvo"),
         ("contas", "proximas", "mouse"),
         ("aplic", "con", "dobro"),
         ("aplic", "con", "dobro-aviso"),

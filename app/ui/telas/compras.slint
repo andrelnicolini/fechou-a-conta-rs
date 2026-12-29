@@ -76,7 +76,7 @@ component Assinaturas inherits VerticalLayout {
                 Rectangle { width: root.botoes; }
             }
             for a in Cx.assinaturas: Rectangle {
-                Moldura { faixa: Sit.cor(a.sit); }
+                Moldura { faixa: a.sit == 0 ? Tema.borda : Sit.cor(a.sit); }
                 Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;

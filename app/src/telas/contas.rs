@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 
 use chrono::{Datelike, NaiveDate};
-use fc_core::data::{AnoMes, MESES, add_dias, add_meses, data_br, dias};
+use fc_core::data::{AnoMes, MESES, add_dias, add_meses, data_br, dia_no_mes, dias};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Conta, Dados, Recebimento};
 use fc_core::id::Id;
@@ -309,11 +309,7 @@ pub fn salvar(
     if let Some(id) = editando {
         let c = d.contas.iter_mut().find(|c| c.id == *id).ok_or("A conta não existe mais.")?;
         aplicar(c);
-        // o valor novo chegou ao cheio ou passou dele: não há mais desconto
-        c.valor_original = c.valor_original.filter(|o| *o != valor);
-        if economia(c) <= Centavos::ZERO {
-            c.motivo_desc = None;
-        }
+        acertar_desconto(c);
         Ok(("✏️ Conta atualizada".into(), venc))
     } else {
         let mut c = Conta::nova(novo_id(), desc.clone(), valor, venc);
@@ -321,6 +317,107 @@ pub fn salvar(
         d.contas.push(c);
         Ok(("✅ Conta adicionada".into(), venc))
     }
+}
+
+/// Quando o valor novo chega ao cheio ou passa dele, não há mais desconto.
+fn acertar_desconto(c: &mut Conta) {
+    c.valor_original = c.valor_original.filter(|o| *o != c.valor);
+    if economia(c) <= Centavos::ZERO {
+        c.motivo_desc = None;
+    }
+}
+
+/// As parcelas em aberto do bloco da conta `id`, por vencimento.
+fn abertas_do_bloco<'a>(d: &'a Dados, id: &Id) -> Vec<&'a Conta> {
+    let chave = d.contas.iter().find(|c| c.id == *id).map(chave_conta);
+    let mut l: Vec<&Conta> = d.contas.iter().filter(|c| !c.paga && Some(chave_conta(c)) == chave).collect();
+    l.sort_by_key(|c| c.venc);
+    l
+}
+
+/// Edita de uma vez o bloco da conta `id`: só o que mudou entre `antes` e `f`. O nome e a categoria valem para todas as
+/// parcelas (com outro nome, as pagas sairiam do bloco); o resto, só para as que faltam pagar. O vencimento é o da
+/// próxima, e as outras acompanham. Devolve quantas mudaram.
+///
+/// # Errors
+/// Texto para mostrar quando falta o nome, o valor ou a data, ou quando uma parcela dividida não cabe no valor novo.
+pub fn editar_lote(d: &mut Dados, id: &Id, antes: &Formulario, f: &Formulario) -> Result<usize, String> {
+    let nome = f.desc.trim().to_owned();
+    if nome.is_empty() {
+        return Err("Escreva a descrição da conta.".into());
+    }
+    let valor = (f.valor.trim() != antes.valor)
+        .then(|| Centavos::ler(&f.valor).filter(|v| v.0 > 0).ok_or("Escreva um valor maior que zero."))
+        .transpose()?;
+    let venc = (f.venc != antes.venc)
+        .then(|| ler_data(&f.venc).ok_or("Escreva o vencimento no formato dd/mm/aaaa."))
+        .transpose()?;
+    let (muda_nome, muda_cat, muda_banco) = (nome != antes.desc, f.cat != antes.cat, f.banco != antes.banco);
+    let obrig = |chave: &str| d.cfg.extras.get(chave).and_then(Value::as_bool) == Some(true);
+    if muda_cat && f.cat.is_none() && obrig("obrigCat") {
+        return Err("Escolha a categoria da conta.".into());
+    }
+    if muda_banco && f.banco.is_none() && obrig("obrigBanco") {
+        return Err("Escolha o banco da conta.".into());
+    }
+    let abertas = abertas_do_bloco(d, id);
+    let Some(primeira) = abertas.first().map(|c| (chave_conta(c), c.venc)) else {
+        return Err("Esta conta não tem mais parcelas em aberto.".into());
+    };
+    if let Some(v) = valor
+        && let Some(c) = abertas.iter().find(|c| {
+            let guardadas = c.extras.get("partes").and_then(Value::as_array).map_or(0, Vec::len);
+            partes(c).iter().take(guardadas).map(|p| p.1).sum::<Centavos>() > v
+        })
+    {
+        return Err(format!("{} está dividida entre categorias e a divisão não cabe nesse valor.", rotulo_parcela(c)));
+    }
+    let (chave, era) = primeira;
+    // todas no mesmo dia do mês (ou no último, quando o mês é curto): a mudança é do dia, e não de tantos dias
+    let dia = abertas.iter().map(|c| c.venc.day()).max().unwrap_or(1);
+    let mensal = abertas.iter().all(|c| c.venc == dia_no_mes(AnoMes::de(c.venc), dia));
+    let mover = |x: NaiveDate, novo: NaiveDate| {
+        if mensal {
+            let meses = (x.year() - era.year()) * 12 + x.month0().cast_signed() - era.month0().cast_signed();
+            dia_no_mes(AnoMes::de(novo).somar(meses), novo.day())
+        } else {
+            add_dias(novo, dias(era, x))
+        }
+    };
+    let mut n = 0;
+    for c in d.contas.iter_mut().filter(|c| chave_conta(c) == chave) {
+        let igual = c.clone();
+        if muda_nome {
+            c.desc = format!("{nome}{}", &c.desc[sem_sufixo(&c.desc).len()..]);
+            if let Some(m) = c.extras.get_mut("divida") {
+                m["nome"] = nome.as_str().into();
+            }
+        }
+        if muda_cat {
+            c.cat_id.clone_from(&f.cat);
+        }
+        if !c.paga {
+            if let Some(v) = valor {
+                c.valor = v;
+                acertar_desconto(c);
+            }
+            if let Some(novo) = venc {
+                c.venc = mover(c.venc, novo);
+                c.extras.remove("diaCheio");
+            }
+            if muda_banco {
+                c.banco_id.clone_from(&f.banco);
+            }
+            if f.tags != antes.tags {
+                guardar_etiquetas(&mut c.extras, &f.tags);
+            }
+        }
+        n += usize::from(*c != igual);
+    }
+    if muda_cat && let Some(cat) = &f.cat {
+        aprender(d, &nome, cat);
+    }
+    Ok(n)
 }
 
 /// `duplicarConta`: a mesma conta no mês seguinte, em aberto, sem nota, anexos nem desconto. `None` numa fatura de
@@ -740,6 +837,8 @@ struct Listas {
     cats_filtro: Vec<Escolha>,
     bancos_filtro: Vec<Escolha>,
     editando: Option<Id>,
+    /// Como estavam os campos ao abrir a edição do lote: só muda o que ficou diferente.
+    lote: Option<Formulario>,
     /// Linhas da prévia do lote como estão escritas (descrição, vencimento, valor), com a categoria e o banco do
     /// momento em que foi gerada (como o original).
     previa: Vec<(String, String, String)>,
@@ -1228,6 +1327,7 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     LISTAS.with(|l| {
         let mut l = l.borrow_mut();
         l.editando = None;
+        l.lote = None;
         let cat_padrao =
             d.cfg.extras.get("catPadrao").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| Id(s.to_owned()));
         ct.set_cat(indice(&l.cats_form, &cat_padrao));
@@ -1526,6 +1626,61 @@ pub(super) fn ao_editar(ui: &Principal, e: &mut AppEstado, id: Id) {
     ui.global::<crate::Form>().set_aberto("contas".into());
 }
 
+/// O lápis de um bloco: a mesma janela, com o que vale para todas as parcelas.
+fn ao_editar_lote(ui: &Principal, e: &mut AppEstado, id: Id) {
+    let l: Vec<Conta> = abertas_do_bloco(&e.dados, &id).into_iter().cloned().collect();
+    let (Some(a), Some(z)) = (l.first(), l.last()) else { return };
+    ao_editar(ui, e, id);
+    let ct = ui.global::<Ct>();
+    let nome = sem_sufixo(&a.desc);
+    let iguais = l.iter().all(|c| c.valor == a.valor);
+    ct.set_desc(nome.into());
+    if !iguais {
+        ct.set_valor(SharedString::new());
+    }
+    ct.set_editando(format!("✏️ Editando em lote: {nome}").into());
+    ct.set_lote_info(
+        format!(
+            "{} em aberto, {}.{}",
+            comum::quantas(l.len(), "parcela", "parcelas"),
+            if l.len() == 1 {
+                format!("com vencimento em {}", data_br(a.venc))
+            } else {
+                format!("de {} a {}", data_br(a.venc), data_br(z.venc))
+            },
+            if iguais { "" } else { " Os valores são diferentes: em branco, cada uma fica com o seu." }
+        )
+        .into(),
+    );
+    let antes = formulario(ui);
+    LISTAS.with(|l| l.borrow_mut().lote = Some(antes));
+    ui.global::<crate::Form>().set_aberto("lote".into());
+}
+
+fn ao_salvar_lote(ui: &Principal, estado: &Estado) {
+    let Some((id, antes)) = LISTAS.with(|l| {
+        let l = l.borrow();
+        l.editando.clone().zip(l.lote.clone())
+    }) else {
+        return;
+    };
+    let f = formulario(ui);
+    let mut feito = Ok(0);
+    let mudou = com_desfazer(ui, estado, |d, _| {
+        feito = editar_lote(d, &id, &antes, &f);
+        let n = feito.as_ref().ok().filter(|n| **n > 0)?;
+        Some(format!("✏️ {} de uma vez", comum::quantas(*n, "parcela alterada", "parcelas alteradas")))
+    });
+    if let Err(erro) = feito {
+        return servicos::erro_form(ui, &erro);
+    }
+    servicos::fechar_form(ui);
+    limpar_form(ui, &estado.borrow());
+    if !mudou {
+        servicos::avisar(ui, "Nada foi alterado.");
+    }
+}
+
 pub(super) fn ao_excluir(ui: &Principal, estado: &Estado, id: Id) {
     let e = estado.borrow();
     let Some(c) = e.dados.contas.iter().find(|c| c.id == id) else { return };
@@ -1688,6 +1843,13 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
     ct.on_cat_mudou(com(ao_mudar_cat));
     ct.on_boleto_mudou(com(ao_colar_boleto));
     ct.on_editar(com_id(ao_editar));
+    ct.on_editar_lote(com_id(ao_editar_lote));
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ct.on_salvar_lote(move || {
+        if let Some(ui) = fraca.upgrade() {
+            ao_salvar_lote(&ui, &est);
+        }
+    });
     ct.on_duplicar(com_id(|ui, e, id| {
         if let Some(venc) = duplicar(&mut e.dados, &id, crate::acesso::novo_id()) {
             servicos::avisar(ui, &format!("📋 Copiada para {} — ajuste o valor se mudar", comum::dia(venc)));
@@ -1947,6 +2109,59 @@ mod testes {
         let cat = Id("c".into());
         assert_eq!(criar_lote(&mut dados, &linhas, Some(&cat), None, &mut id).unwrap(), (2, d("2027-01-10")));
         assert_eq!((dados.contas[1].valor, dados.contas[1].cat_id.as_ref()), (Centavos(5_500), Some(&cat)));
+    }
+
+    #[test]
+    fn editar_o_lote_muda_so_o_que_a_pessoa_mudou() {
+        let mut dados = Dados {
+            contas: vec![
+                conta("1", "Curso (01/04)", 10_000, "2026-11-30", true),
+                conta("2", "Curso (02/04)", 10_000, "2026-12-31", false),
+                conta("3", "Curso (03/04)", 12_000, "2027-01-31", false),
+                conta("4", "Curso (04/04)", 10_000, "2027-02-28", false),
+                conta("5", "Luz", 5_000, "2026-12-31", false),
+            ],
+            ..Dados::default()
+        };
+        let luz = dados.contas[4].clone();
+        let id = Id("2".into());
+        let antes = Formulario { desc: "Curso".into(), venc: "31/12/2026".into(), ..Formulario::default() };
+        assert_eq!(editar_lote(&mut dados, &id, &antes, &antes), Ok(0), "nada mudou");
+        // nome e categoria em todas; banco só nas que faltam; os valores diferentes ficam
+        let (cat, banco) = (Some(Id("c".into())), Some(Id("b".into())));
+        let f = Formulario { desc: "Pós".into(), cat: cat.clone(), banco: banco.clone(), ..antes.clone() };
+        assert_eq!(editar_lote(&mut dados, &id, &antes, &f), Ok(4));
+        assert_eq!(dados.contas.iter().map(|c| c.valor.0).collect::<Vec<_>>(), [10_000, 10_000, 12_000, 10_000, 5_000]);
+        assert_eq!((dados.contas[0].desc.as_str(), dados.contas[3].desc.as_str()), ("Pós (01/04)", "Pós (04/04)"));
+        assert!(dados.contas[..4].iter().all(|c| c.cat_id == cat));
+        assert_eq!(
+            (&dados.contas[0].banco_id, &dados.contas[1].banco_id),
+            (&None, &banco),
+            "a paga fica como foi paga"
+        );
+        // valor e dia: as pagas não mudam, e cada uma continua no seu mês
+        let f = Formulario { valor: "90,40".into(), venc: "08/01/2027".into(), ..antes.clone() };
+        let antes = Formulario { desc: "Pós".into(), ..antes };
+        assert_eq!(editar_lote(&mut dados, &id, &antes, &Formulario { desc: "Pós".into(), ..f }), Ok(3));
+        let vencs: Vec<_> = dados.contas[..4].iter().map(|c| (c.valor.0, c.venc)).collect();
+        let certo = [(10_000, "2026-11-30"), (9_040, "2027-01-08"), (9_040, "2027-02-08"), (9_040, "2027-03-08")];
+        assert_eq!(vencs, certo.map(|(v, x)| (v, d(x))));
+        assert_eq!(dados.contas[4], luz, "a outra conta não muda");
+        let ruim = |valor: &str, venc: &str| Formulario { valor: valor.into(), venc: venc.into(), ..antes.clone() };
+        assert!(editar_lote(&mut dados, &id, &antes, &ruim("abc", "31/12/2026")).is_err());
+        assert!(editar_lote(&mut dados, &id, &antes, &ruim("", "99/99/2026")).is_err());
+        // semanal: todas andam os mesmos dias
+        let mut dados = Dados {
+            contas: vec![
+                conta("1", "Feira (1/2)", 1_000, "2027-01-28", false),
+                conta("2", "Feira (2/2)", 1_000, "2027-02-04", false),
+            ],
+            ..Dados::default()
+        };
+        let antes = Formulario { desc: "Feira".into(), venc: "28/01/2027".into(), ..Formulario::default() };
+        let f = Formulario { venc: "30/01/2027".into(), ..antes.clone() };
+        assert_eq!(editar_lote(&mut dados, &Id("1".into()), &antes, &f), Ok(2));
+        assert_eq!(dados.contas[1].venc, d("2027-02-06"));
     }
 
     #[test]

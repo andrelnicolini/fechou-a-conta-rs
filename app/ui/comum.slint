@@ -154,10 +154,11 @@ export component Abre inherits Rectangle {
     @children
 }
 
-// Situação de um lançamento: 0 em aberto, 1 paga ou recebida, 2 vencida ou atrasada, 3 vence hoje.
+// Situação de um lançamento: 0 em aberto (amarelo), 1 paga ou recebida (verde), 2 vencida ou atrasada (vermelho), 3 vence
+// logo (laranja).
 export global Sit {
     public pure function cor(sit: int) -> color {
-        return sit == 1 ? Tema.positivo : sit == 2 ? #dc2626 : sit == 3 ? #d97706 : #64748b;
+        return sit == 1 ? Tema.positivo : sit == 2 ? #dc2626 : sit == 3 ? #ea580c : #eab308;
     }
     public pure function conta(sit: int) -> string {
         return sit == 1 ? "Paga" : sit == 2 ? "Em atraso" : sit == 3 ? "Vence logo" : "Em aberto";
@@ -176,7 +177,7 @@ export component Etiqueta inherits Rectangle {
         padding-right: 7px;
         padding-top: 2px;
         padding-bottom: 2px;
-        Text { text: root.texto; color: Tema.escuro ? root.cor.mix(#ffffff, 0.5) : root.cor.mix(#000000, 0.8); font-size: Tema.tamanho * 0.88; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        Text { text: root.texto; color: Tema.escuro ? root.cor.mix(#ffffff, 0.5) : root.cor.mix(#000000, 0.6); font-size: Tema.tamanho * 0.88; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
     }
 }
 

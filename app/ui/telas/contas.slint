@@ -161,6 +161,10 @@ export global Ct {
     // ações
     callback pagar(string);
     callback editar(string);
+    // todas as parcelas de um bloco de uma vez
+    callback editar-lote(string);
+    callback salvar-lote();
+    in property <string> lote-info;
     callback duplicar(string);
     callback excluir(string);
 }
