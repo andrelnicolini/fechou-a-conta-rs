@@ -15,9 +15,10 @@ use crate::{CfAjuda, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 2] = [
-    "✏️ Contas em lote: em Próximas contas › Agrupadas, o lápis do grupo edita todas as parcelas de uma vez.",
-    "🏷️ A tarja mostra a situação: em aberto amarelo, vence logo laranja, em atraso vermelho e paga verde.",
+const NOVIDADES: [&str; 3] = [
+    "🛒 Marketplace, em Notas Fiscais: gasto, entrega, devolução, número do pedido e rastreio das suas compras.",
+    "🎨 Tudo em maiúsculas de novo. Para mudar, use Configurações › Aparência.",
+    "💰 Todo valor mostra o R$, também dentro dos campos de digitar.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
