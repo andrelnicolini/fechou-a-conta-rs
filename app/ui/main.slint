@@ -1,16 +1,65 @@
 // Janela principal: barra lateral, topo (boas-vindas, data, mês), abas e conteúdo da tela atual e as camadas comuns (busca
 // Ctrl+K, confirmação, aviso). A lógica fica no Rust (src/main.rs e src/telas/).
-// a letra do app (licença OFL ao lado): a Jost e a cópia dela só com maiúsculas (tools/gerar-maiusculas.py)
+// as letras para escolher (licenças OFL ao lado) e a cópia de cada uma só com maiúsculas (tools/gerar-maiusculas.py)
+import "../fonts/cinzel.ttf";
+import "../fonts/comfortaa.ttf";
+import "../fonts/cormorant-garamond.ttf";
+import "../fonts/dm-sans.ttf";
+import "../fonts/eb-garamond.ttf";
+import "../fonts/figtree.ttf";
+import "../fonts/inter.ttf";
+import "../fonts/josefin-sans.ttf";
 import "../fonts/jost.ttf";
+import "../fonts/lexend.ttf";
+import "../fonts/lora.ttf";
+import "../fonts/manrope.ttf";
+import "../fonts/montserrat.ttf";
+import "../fonts/nunito-sans.ttf";
+import "../fonts/outfit.ttf";
+import "../fonts/playfair-display.ttf";
+import "../fonts/plus-jakarta-sans.ttf";
+import "../fonts/quicksand.ttf";
+import "../fonts/raleway.ttf";
+import "../fonts/red-hat-display.ttf";
+import "../fonts/rubik.ttf";
+import "../fonts/sora.ttf";
+import "../fonts/suse.ttf";
+import "../fonts/urbanist.ttf";
+import "../fonts/work-sans.ttf";
+import "../fonts/maiusculas/cinzel.ttf";
+import "../fonts/maiusculas/comfortaa.ttf";
+import "../fonts/maiusculas/cormorant-garamond.ttf";
+import "../fonts/maiusculas/dm-sans.ttf";
+import "../fonts/maiusculas/eb-garamond.ttf";
+import "../fonts/maiusculas/figtree.ttf";
+import "../fonts/maiusculas/inter.ttf";
+import "../fonts/maiusculas/josefin-sans.ttf";
 import "../fonts/maiusculas/jost.ttf";
+import "../fonts/maiusculas/lexend.ttf";
+import "../fonts/maiusculas/lora.ttf";
+import "../fonts/maiusculas/manrope.ttf";
+import "../fonts/maiusculas/montserrat.ttf";
+import "../fonts/maiusculas/nunito-sans.ttf";
+import "../fonts/maiusculas/outfit.ttf";
+import "../fonts/maiusculas/playfair-display.ttf";
+import "../fonts/maiusculas/plus-jakarta-sans.ttf";
+import "../fonts/maiusculas/quicksand.ttf";
+import "../fonts/maiusculas/raleway.ttf";
+import "../fonts/maiusculas/red-hat-display.ttf";
+import "../fonts/maiusculas/rubik.ttf";
+import "../fonts/maiusculas/sora.ttf";
+import "../fonts/maiusculas/suse.ttf";
+import "../fonts/maiusculas/urbanist.ttf";
+import "../fonts/maiusculas/work-sans.ttf";
 import { TextoIcone } from "icone.slint";
 import { Button, Palette } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Abas, Lateral, GrupoMenu, ItemMenu } from "menu.slint";
 import { Topo } from "barra.slint";
 import { Icones } from "icone.slint";
-import { Aviso, Confirmar, Busca, ResultadoBusca, Botao, Form, Mascara, Digitado, Selos } from "comum.slint";
+import { Aviso, Confirmar, Busca, ResultadoBusca, Botao, Form, Mascara, Digitado, Selos, Dt, NumeroDt, LinhaDt } from "comum.slint";
 import { Formularios } from "formularios.slint";
+import { JanelaDetalhe } from "detalhe.slint";
 import { Conteudo } from "telas.slint";
 import { Acesso, Cadeado, Ac, PerfilAntigo } from "telas/acesso.slint";
 import { BoasVindas } from "telas/primeira.slint";
@@ -42,7 +91,7 @@ import { ParteConta } from "telas/contas.slint";
 import { Cx, LinhaAss, LinhaDesc, LinhaEtq, LinhaGar } from "telas/compras.slint";
 import { Im } from "telas/imposto.slint";
 import { Pt, PedacoPt, ColunaPt, LinhaPt } from "telas/plataformas.slint";
-import { Pl, DiaCal, ItemDia, LinhaBem, LinhaDivida, LinhaMeta } from "telas/planejar.slint";
+import { Pl, DiaCal, LinhaBem, LinhaDivida, LadoDivida, LinhaMeta } from "telas/planejar.slint";
 import { Sb } from "telas/sobre.slint";
 import { Pj } from "telas/projecao.slint";
 import { Cp } from "telas/comparar.slint";
@@ -61,13 +110,13 @@ import { CfEu, CfEuL, CampoEuF, LinhaEuF, CardEu, FichaEu, LinhaFichas, CardMura
 import { Gd, JanelaProtegida } from "telas/protegido.slint";
 import { Resumo } from "comum.slint";
 
-export { Gd, PrecoLoja, ParteConta, Cx, LinhaAss, LinhaDesc, LinhaEtq, LinhaGar, Us, Im, Pt, PedacoPt, ColunaPt, LinhaPt, Pl, DiaCal, ItemDia, LinhaBem, LinhaDivida, LinhaMeta, Tf, Form, Mascara, Digitado, Icones, Selos, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, GrupoCad, ItemCad, CampoCad, ParCad, UltCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, CfCats, LinhaRegra, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, FichaEu, LinhaFichas, CardMural, LinhaMural, BlocoConta, ParcelaConta, Resumo }
+export { Dt, NumeroDt, LinhaDt, Gd, PrecoLoja, ParteConta, Cx, LinhaAss, LinhaDesc, LinhaEtq, LinhaGar, Us, Im, Pt, PedacoPt, ColunaPt, LinhaPt, Pl, DiaCal, LinhaBem, LinhaDivida, LadoDivida, LinhaMeta, Tf, Form, Mascara, Digitado, Icones, Selos, Tema, Palette, GrupoMenu, ItemMenu, ResultadoBusca, Ac, PerfilAntigo, Ct, Pg, Rb, Cd, CelCad, ColCad, GrupoCad, ItemCad, CampoCad, ParCad, UltCad, Cm, Bc, Px, Ap, Cc, Lj, Gs, Nt, Ev, Sd, Ex, Pv, Et, Pn, Rl, Cf, CfSeg, CfDados, CfPerfil, CfSync, LinhaSync, CfLancar, LinhaFavLanc, CfListas, ColunaVis, CfBancos, LinhaBancoCfg, CfCats, LinhaRegra, CfRel, CfAtalhos, CfAjuda, CfEu, CfEuL, Sb, InfoPar, Pj, Cp, An, Fc, PassoFech, BotaoFech, CampoEuF, LinhaEuF, CardEu, ListaEuV, FichaEu, LinhaFichas, CardMural, LinhaMural, BlocoConta, ParcelaConta, Resumo }
 
 // atalho: as teclas ("" = não tem); form: a janela que abre (Form.aberto)
 export struct BotaoTela { texto: string, atalho: string, form: string }
 
 export component Principal inherits Window {
-    title: "FECHOU A CONTA!";
+    title: "Fechou a Conta!";
     icon: @image-url("imagens/icone.png");
     preferred-width: 1280px;
     preferred-height: 820px;
@@ -77,7 +126,18 @@ export component Principal inherits Window {
     default-font-family: Tema.fonte;
     default-font-size: Tema.tamanho;
     background: Tema.fundo;
-    changed width => { Tema.largura-tela = self.width - Tema.lateral; }
+    // muda com a janela e com o menu encolhido
+    property <length> util: self.width - lateral.width;
+    changed util => { Tema.largura-tela = self.util; }
+    // a largura da letra escolhida em relação à Jost
+    esta-letra := Text { visible: false; text: "Notas Fiscais"; font-size: 20px; font-family: Tema.fonte-senha; }
+    jost := Text { visible: false; text: "Notas Fiscais"; font-size: 20px; font-family: "Jost"; }
+    property <float> ajuste: clamp(jost.preferred-width / max(1px, esta-letra.preferred-width), 0.8, 1.15);
+    changed ajuste => { Tema.ajuste = self.ajuste; }
+    // quantos espaços dão a largura do ícone do começo do texto: em cada letra o espaço tem uma largura
+    espacos := Text { visible: false; text: "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}"; font-size: 20px; font-family: Tema.fonte-senha; }
+    property <int> recuo: clamp(ceil(290px / max(1px, espacos.preferred-width)), 5, 9);
+    changed recuo => { Tema.recuo = self.recuo; }
 
     in property <[GrupoMenu]> menu;
     // quantos itens do menu ficam no alto da barra lateral
@@ -122,6 +182,8 @@ export component Principal inherits Window {
     in-out property <bool> busca-visivel;
     in property <[ResultadoBusca]> resultados;
     callback buscar(string);
+    // "mercado 85,90 nubank ontem", escrito na busca
+    callback lancar-frase(string);
     // menu do ícone perto do relógio: "abrir", "pagar", "aviso" ou "backup"
     callback bandeja(string);
 
@@ -174,7 +236,7 @@ export component Principal inherits Window {
             }
             HorizontalLayout {
                 vertical-stretch: 1;
-                Lateral {
+                lateral := Lateral {
                     grupos: root.menu;
                     grupo: root.grupo;
                     no-alto: root.menu-no-alto;
@@ -189,6 +251,8 @@ export component Principal inherits Window {
                         mudar-mes(d) => { teclado.focus(); root.navegar-mes(d); }
                         ocultar => { root.ocultar(); teclado.focus(); }
                         buscar => { root.busca-visivel = true; }
+                        lancar: root.tela == "painel";
+                        ir-para(t, v) => { teclado.focus(); root.navegar(t, v); }
                     }
                     // Meu Perfil é um mural: a faixa dele já é o título
                     if root.tela != "painel" && !(root.tela == "config" && root.vis == "eu"): HorizontalLayout {
@@ -256,17 +320,22 @@ export component Principal inherits Window {
         }
     }
 
+    if Ac.fase == "app" && Dt.visivel: JanelaDetalhe { coberta: root.formulario != "" && root.formulario != "extrato"; }
     if Ac.fase == "app": Formularios { }
     if Ac.fase == "app" && Pg.visivel: JanelaPagar { }
     if Ac.fase == "app" && Pv.visivel: JanelaPrevia { }
     if Ac.fase == "app" && Gd.visivel: JanelaProtegida { }
-    property <string> formulario: Gd.visivel ? "senha" : Pg.visivel ? "pagar" : Pv.visivel ? "previa" : Form.aberto;
+    property <string> formulario: Gd.visivel ? "senha" : Pg.visivel ? "pagar" : Pv.visivel ? "previa" : Form.aberto != "" ? Form.aberto : Dt.visivel ? "extrato" : "";
     changed formulario => { if self.formulario == "" { teclado.focus(); } }
 
     if root.busca-visivel: Busca {
         resultados: root.resultados;
         buscar(t) => { root.buscar(t); }
-        escolher(t, v) => { root.busca-visivel = false; teclado.focus(); root.navegar(t, v); }
+        escolher(t, v) => {
+            root.busca-visivel = false;
+            teclado.focus();
+            if t == "lancar" { root.lancar-frase(v); } else { root.navegar(t, v); }
+        }
         fechar => { root.busca-visivel = false; teclado.focus(); }
     }
     if Ac.fase == "cadeado": Cadeado { }
@@ -286,7 +355,9 @@ export component Principal inherits Window {
         y: root.height - self.height - 28px;
     }
     init => {
-        Tema.largura-tela = root.width - Tema.lateral;
+        Tema.largura-tela = root.util;
+        Tema.ajuste = root.ajuste;
+        Tema.recuo = root.recuo;
         teclado.focus();
     }
 }

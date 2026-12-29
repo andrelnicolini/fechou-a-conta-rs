@@ -15,10 +15,11 @@ use fc_core::regras::pagamento::{Diferenca, pagar as pagar_conta};
 use serde_json::Value;
 use slint::{Color, ComponentHandle, SharedString};
 
-use super::comum::{self, cor, cor_hex, modelo};
+use super::comum::{self, cor, cor_hex, modelo, quantas};
+use super::detalhe::chave;
 use super::{pagar, saldos};
 use crate::estado::{AppEstado, Estado};
-use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Ponto, Principal, Rb, Resumo};
+use crate::{AvisoPn, Barra, Coluna, Fatia, Marca, Orc, Pn, Principal, Rb, Resumo};
 
 /// Até quantos dias para a frente vão os "Próximos vencimentos"; o resto vira "+ N — ver todas".
 const CINZA: u32 = 0x94_a3b8;
@@ -27,45 +28,57 @@ fn ligado(d: &Dados, chave: &str) -> bool {
     d.cfg.extras.get(chave).and_then(Value::as_bool) != Some(false)
 }
 
-/// Uma linha de "Avisos e pendências". `acao`: "ir:tela/vis", "fonte:id", "saldos:AAAA-MM" ou vazio (sem botão).
+/// Uma linha de "Para fazer hoje". `valor` fica numa coluna só dele ("" = não tem). `acao`: "ir:tela/vis", "pagar:id",
+/// "vencidas:", "fonte:id", "saldos:AAAA-MM" ou vazio (sem botão).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Aviso {
     pub icone: String,
     pub texto: String,
+    pub valor: String,
     pub botao: &'static str,
     pub acao: String,
 }
 
 fn aviso(icone: &str, texto: String, botao: &'static str, acao: &str) -> Aviso {
-    Aviso { icone: icone.to_owned(), texto, botao, acao: acao.to_owned() }
+    Aviso { icone: icone.to_owned(), texto, valor: String::new(), botao, acao: acao.to_owned() }
 }
 
 /// `alertas()`: pendências na ordem do original; sem nenhuma, "Tudo em dia!".
 #[must_use]
+#[allow(clippy::too_many_lines, reason = "uma lista de avisos, na ordem em que aparecem")]
 pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_pin: bool) -> Vec<Aviso> {
     let alerta = d.cfg.alerta;
     let soma_c = |v: &[&fc_core::entidades::Conta]| v.iter().map(|c| c.valor).sum::<Centavos>();
+    // uma só já abre a janela de pagar; várias, a lista delas
+    let pagar = |v: &[&fc_core::entidades::Conta], lista: &str| match v {
+        [c] => format!("pagar:{}", c.id.as_str()),
+        _ => lista.to_owned(),
+    };
     let mut it = Vec::new();
     if ligado(d, "avVenc") {
         let venc: Vec<_> = d.contas.iter().filter(|c| status_conta(c, hoje, alerta) == StatusConta::Vencida).collect();
         let logo: Vec<_> = d.contas.iter().filter(|c| status_conta(c, hoje, alerta) == StatusConta::Vence).collect();
         if !venc.is_empty() {
-            it.push(aviso(
-                "🔴",
-                format!("{} conta(s) vencida(s) — {}", venc.len(), soma_c(&venc)),
-                "Ver",
-                "ir:contas/con",
-            ));
+            let t = quantas(venc.len(), "conta vencida", "contas vencidas");
+            let mut a = aviso("🔴", t, "Pagar", &pagar(&venc, "vencidas:"));
+            a.valor = soma_c(&venc).to_string();
+            it.push(a);
         }
         if !logo.is_empty() {
-            let t = format!("{} conta(s) vencem em até {alerta} dia(s) — {}", logo.len(), soma_c(&logo));
-            it.push(aviso("🟠", t, "Ver", "ir:contas/con"));
+            let dias = quantas(usize::try_from(alerta).unwrap_or(0), "dia", "dias");
+            let t = format!("{} em até {dias}", quantas(logo.len(), "conta vence", "contas vencem"));
+            let mut a = aviso("🟠", t, "Pagar", &pagar(&logo, "ir:contas/proximas"));
+            a.valor = soma_c(&logo).to_string();
+            it.push(a);
         }
     }
     let atras: Vec<_> = d.receb.iter().filter(|r| status_receb(r, hoje) == StatusReceb::Atrasado).collect();
     if !atras.is_empty() {
         let soma: Centavos = atras.iter().map(|r| r.valor).sum();
-        it.push(aviso("🟡", format!("{} entrada(s) atrasada(s) — {soma}", atras.len()), "Ver", "ir:receb/con"));
+        let t = quantas(atras.len(), "entrada atrasada", "entradas atrasadas");
+        let mut a = aviso("🟡", t, "Ver", "ir:receb/con");
+        a.valor = soma.to_string();
+        it.push(a);
     }
     let dobro = super::transferir::aviso_repetidas(d);
     if !dobro.is_empty() {
@@ -79,13 +92,13 @@ pub fn avisos(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: bool, tem_
     if pend > 0 {
         it.push(aviso(
             "🔗",
-            format!("{pend} lançamento(s) do extrato esperando conciliação"),
+            quantas(pend, "lançamento do extrato para conferir", "lançamentos do extrato para conferir"),
             "Conciliar",
             "ir:extrato/",
         ));
     }
     if !tem_pin && !demo {
-        let t = "Crie um PIN — o app trava e pede o PIN depois de 15 minutos sem uso".to_owned();
+        let t = "Crie um PIN para o app travar sozinho".to_owned();
         it.push(aviso("🔒", t, "Criar PIN", "ir:config/seguranca"));
     }
     for a in d.aplic.iter().filter(|a| a.meta.is_some_and(|m| m.0 > 0 && super::aplic::saldo(a) >= m)) {
@@ -163,10 +176,15 @@ fn avisos_saldos(d: &Dados, hoje: NaiveDate) -> Vec<Aviso> {
     let sem = contas(mh).iter().filter(|i| i.saldo.is_none()).count();
     if let Some(ls) = lembrete_saldos(d, hoje) {
         let mes = MESES_LONGOS[ls.mes.mes as usize - 1];
-        let t = format!("Digite os saldos do fim de {mes} — falta(m) {} conta(s) ou aplicação(ões)", ls.faltam);
+        let t = format!("Digite os saldos do fim de {mes}: {}", quantas(ls.faltam, "ainda falta", "ainda faltam"));
         it.push(aviso("📒", t, "Digitar", &ir(ls.mes)));
     } else if sem > 0 {
-        it.push(aviso("📒", format!("{sem} conta(s) sem o saldo do banco digitado"), "Digitar", &ir(mh)));
+        it.push(aviso(
+            "📒",
+            quantas(sem, "conta sem o saldo do banco digitado", "contas sem o saldo do banco digitado"),
+            "Digitar",
+            &ir(mh),
+        ));
     }
     it
 }
@@ -252,60 +270,102 @@ fn em_aberto(d: &Dados, de: Option<NaiveDate>, ate: NaiveDate) -> EmAberto {
 /// Os cartões de cima: o que tenho − o que falta pagar + o que falta receber = com quanto fecho o mês. Num mês que já
 /// passou, com quanto comecei e terminei; num que ainda não chegou, com quanto devo começar.
 fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
-    let card = |rot: &str, valor: Centavos, det: String, tom: i32| Resumo {
+    let card = |rot: &str, valor: Centavos, det: String, tom: i32, abre: SharedString| Resumo {
         rotulo: rot.into(),
         valor: valor.to_string().into(),
         detalhe: det.into(),
         dinheiro: true,
         tom: if valor.0 < 0 { 2 } else { tom },
+        abre,
     };
     let (d1, d2) = an::faixa_mes(&d.cfg, m);
     let aplic: Centavos = d.aplic.iter().map(super::aplic::saldo).sum();
     let onde = match (d.cfg.saldo_com_aplic, aplic.0) {
-        (_, 0) => format!("em {} conta(s)", an::bancos_ativos(d).count()),
-        (true, _) => format!("com {aplic} em aplicações"),
-        (false, _) => format!("nas contas · mais {aplic} em aplicações"),
+        (_, 0) => format!("em {}", quantas(an::bancos_ativos(d).count(), "conta", "contas")),
+        (true, _) => format!("com {aplic} aplicados"),
+        (false, _) => format!("+ {aplic} aplicados"),
     };
     let antes = saldo_no_dia(d, add_dias(d1, -1), hoje);
     if d2 < hoje {
         let r = an::resumo_mes(d, m);
         let aberto = |v: Centavos, o_que: &str| if v.0 > 0 { format!("{v} {o_que}") } else { String::new() };
         return vec![
-            card("💰 Comecei o mês com", antes, String::new(), 0),
-            card("🧾 Paguei", r.pago, aberto(r.saidas - r.pago, "ainda em aberto"), 0),
-            card("💵 Recebi", r.recebido, aberto(r.entradas - r.recebido, "ainda a receber"), 0),
-            card("🎯 Terminei o mês com", saldo_no_dia(d, d2, hoje), String::new(), 0),
+            card("💰 Comecei o mês com", antes, String::new(), 0, chave("tenho", "", &add_dias(d1, -1).to_string())),
+            card("🧾 Paguei", r.pago, aberto(r.saidas - r.pago, "ainda em aberto"), 0, chave("pago", m, "")),
+            card(
+                "💵 Recebi",
+                r.recebido,
+                aberto(r.entradas - r.recebido, "ainda a receber"),
+                0,
+                chave("recebido", m, ""),
+            ),
+            card(
+                "🎯 Terminei o mês com",
+                saldo_no_dia(d, d2, hoje),
+                String::new(),
+                0,
+                chave("tenho", "", &d2.to_string()),
+            ),
         ];
     }
     let futuro = d1 > hoje;
     let tenho = if futuro { antes } else { saldo_no_dia(d, hoje, hoje) };
+    let janela = format!("{}..{d2}", if futuro { d1.to_string() } else { String::new() });
     let falta = em_aberto(d, futuro.then_some(d1), d2);
     let velho = if futuro { EmAberto::default() } else { em_aberto(d, None, add_dias(d1, -1)) };
-    let det = |n: usize, o_que: &str, velho: Centavos| {
-        let atraso = if velho.0 > 0 { format!(" · com {velho} atrasado") } else { String::new() };
-        format!("{n} {o_que} até {}{atraso}", comum::dia(d2))
+    let det = |n: usize, uma: &str, varias: &str, velho: Centavos| {
+        if n == 0 {
+            return "nada neste mês".to_owned();
+        }
+        let fim = if velho.0 > 0 { format!(" · {velho} em atraso") } else { " neste mês".to_owned() };
+        quantas(n, uma, varias) + &fim
     };
     vec![
         if futuro {
-            card("💰 Devo começar o mês com", tenho, "pelo que falta pagar e receber até lá".into(), 0)
+            card(
+                "💰 Devo começar o mês com",
+                tenho,
+                "pelo que falta pagar e receber até lá".into(),
+                0,
+                SharedString::new(),
+            )
         } else {
-            card("💰 Tenho hoje", tenho, onde, 0)
+            card("💰 Tenho hoje", tenho, onde, 0, chave("tenho", "", &hoje.to_string()))
         },
-        card("⏳ Falta pagar", falta.pagar, det(falta.contas, "conta(s)", velho.pagar), 2),
-        card("⏳ Falta receber", falta.receber, det(falta.entradas, "entrada(s)", velho.receber), 1),
-        card("🎯 Fecho o mês com", tenho + falta.falta(), "tenho − falta pagar + falta receber".into(), 0),
+        card(
+            "⏳ Falta pagar",
+            falta.pagar,
+            det(falta.contas, "conta", "contas", velho.pagar),
+            2,
+            chave("falta-pagar", "", &janela),
+        ),
+        card(
+            "⏳ Falta receber",
+            falta.receber,
+            det(falta.entradas, "entrada", "entradas", velho.receber),
+            1,
+            chave("falta-receber", "", &janela),
+        ),
+        card(
+            "🎯 Fecho o mês com",
+            tenho + falta.falta(),
+            "depois de pagar e receber tudo".into(),
+            0,
+            chave("fecho", "", &janela),
+        ),
     ]
 }
 
-/// O gráfico "Saldo dia a dia": linha (caixa 1000 × 1000), marcas do eixo, pontos dos dias com movimento e o texto.
+/// O gráfico "Saldo dia a dia", numa caixa de 1000 × 1000: a linha até hoje, a prevista e a área embaixo da primeira.
 #[derive(Debug, Default, PartialEq)]
 pub struct Fluxo {
     pub cmd: String,
+    pub previsto: String,
+    pub area: String,
     pub eixo: Vec<(f32, String)>,
     pub dias: Vec<(f32, String)>,
-    pub pontos: Vec<(f32, f32)>,
-    pub zero: f32,
-    pub hoje: f32,
+    /// Onde fica hoje (frações da largura e da altura) e o saldo do dia; `None` noutro mês.
+    pub hoje: Option<(f32, f32, Centavos)>,
     pub fim: Centavos,
     /// O primeiro dia, de hoje em diante, em que o dinheiro acaba, e quanto falta.
     pub acaba: Option<(NaiveDate, Centavos)>,
@@ -317,22 +377,19 @@ pub struct Fluxo {
 pub fn fluxo(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Option<Fluxo> {
     let (d1, d2) = an::faixa_mes(&d.cfg, m);
     let datas: Vec<NaiveDate> = d1.iter_days().take_while(|x| *x <= d2).collect();
-    // (mudança no dia, saldo no fim dele)
-    let mut antes = saldo_no_dia(d, add_dias(d1, -1), hoje);
-    let mut f: Vec<(Centavos, Centavos)> = Vec::with_capacity(datas.len());
-    for x in &datas {
-        let mut saldo = saldo_no_dia(d, *x, hoje);
-        if *x == d2 && d2 == hoje {
-            saldo += em_aberto(d, None, d2).falta();
-        }
-        f.push((saldo - antes, saldo));
-        antes = saldo;
-    }
-    if f.iter().all(|x| x.1.0 == 0) {
+    // o saldo no fim de cada dia
+    let f: Vec<Centavos> = datas
+        .iter()
+        .map(|x| {
+            let aberto = if *x == d2 && d2 == hoje { em_aberto(d, None, d2).falta() } else { Centavos::ZERO };
+            saldo_no_dia(d, *x, hoje) + aberto
+        })
+        .collect();
+    if f.iter().all(|x| x.0 == 0) {
         return None;
     }
-    let maior = f.iter().map(|x| x.1.reais()).fold(0.0, f64::max);
-    let menor = f.iter().map(|x| x.1.reais()).fold(0.0, f64::min);
+    let maior = f.iter().map(|x| x.reais()).fold(0.0, f64::max);
+    let menor = f.iter().map(|x| x.reais()).fold(0.0, f64::min);
     let alto = teto_bonito(maior);
     let baixo = if menor < 0.0 { -teto_bonito(-menor) } else { 0.0 };
     let y = |v: f64| (alto - v) / (alto - baixo);
@@ -344,24 +401,22 @@ pub fn fluxo(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Option<Fluxo> {
             eixo.push((y(v) as f32, curto(v)));
         }
     }
-    let cmd = caminho(f.iter().enumerate().map(|(i, p)| (x(i) * 1000.0, y(p.1.reais()) * 1000.0)));
+    let pts: Vec<(f64, f64)> = f.iter().enumerate().map(|(i, p)| (x(i) * 1000.0, y(p.reais()) * 1000.0)).collect();
+    let i_hoje = datas.iter().position(|x| *x == hoje);
+    let ate = i_hoje.unwrap_or(pts.len() - 1);
+    let base = [(pts[ate].0, y(0.0) * 1000.0), (pts[0].0, y(0.0) * 1000.0)];
     Some(Fluxo {
-        cmd,
+        cmd: caminho(pts[..=ate].iter().copied()),
+        previsto: if ate + 1 < pts.len() { caminho(pts[ate..].iter().copied()) } else { String::new() },
+        area: caminho(pts[..=ate].iter().copied().chain(base)) + " Z",
         eixo,
         dias: (0..f.len())
             .filter(|i| *i == 0 || (i + 1) % 5 == 0)
             .map(|i| (x(i) as f32, datas[i].day().to_string()))
             .collect(),
-        pontos: f
-            .iter()
-            .enumerate()
-            .filter(|p| p.1.0.0 != 0)
-            .map(|(i, p)| (x(i) as f32, y(p.1.reais()) as f32))
-            .collect(),
-        zero: y(0.0) as f32,
-        hoje: datas.iter().position(|x| *x == hoje).map_or(-1.0, |i| x(i) as f32),
-        fim: f.last().map_or(Centavos::ZERO, |p| p.1),
-        acaba: datas.iter().zip(&f).find(|(x, p)| **x >= hoje && p.1.0 < 0).map(|(x, p)| (*x, -p.1)),
+        hoje: i_hoje.map(|i| (x(i) as f32, y(f[i].reais()) as f32, f[i])),
+        fim: f.last().copied().unwrap_or(Centavos::ZERO),
+        acaba: datas.iter().zip(&f).find(|(x, p)| **x >= hoje && p.0 < 0).map(|(x, p)| (*x, -*p)),
     })
 }
 
@@ -419,6 +474,7 @@ fn barras(itens: Vec<(String, Centavos, String, Option<Color>)>) -> Vec<Barra> {
     itens
         .into_iter()
         .map(|(rot, v, det, c)| Barra {
+            chave: chave("fonte", "", &rot),
             rot: rot.into(),
             valor: v.to_string().into(),
             det: det.into(),
@@ -451,6 +507,7 @@ pub fn grafico_meses(
             s: (s.reais() / max) as f32,
             atual: mes == atual,
             tip: format!("Entradas: {e} · Saídas: {s}").into(),
+            chave: chave("mes", mes, ""),
         })
         .collect();
     let eixo = (0..=4u8)
@@ -476,6 +533,7 @@ fn detalhes(d: &Dados, m: AnoMes) -> (Vec<Barra>, Vec<Orc>) {
             #[allow(clippy::cast_possible_truncation, reason = "fração para a tela")]
             frac: (o.pct.min(100.0) / 100.0) as f32,
             tom: if o.pct >= 100.0 { 2 } else { i32::from(o.pct >= 80.0) },
+            chave: chave("orcamento", m, o.cat.id.as_str()),
         })
         .collect();
     (barras(fontes), orcs)
@@ -494,6 +552,15 @@ pub fn mostrar_rosca(pn: &Pn, d: &Dados, m: AnoMes) {
         fatias(d, m)
             .into_iter()
             .map(|(nome, v, x100, cmd, c)| Fatia {
+                chave: chave(
+                    match nome.as_str() {
+                        "Sobra" => "mes",
+                        "Outras" => "outras",
+                        _ => "cat",
+                    },
+                    m,
+                    &nome,
+                ),
                 nome: nome.into(),
                 valor: format!("R$\u{a0}{x100:.0}").into(),
                 total: v.to_string().into(),
@@ -519,6 +586,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .map(|a| AvisoPn {
                 icone: a.icone.into(),
                 texto: a.texto.into(),
+                valor: a.valor.into(),
                 botao: a.botao.into(),
                 acao: a.acao.into(),
             })
@@ -530,11 +598,13 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             pn.set_fluxo_cmd(f.cmd.into());
             pn.set_fluxo_eixo(modelo(f.eixo.into_iter().map(|(pos, t)| Marca { pos, texto: t.into() }).collect()));
             pn.set_fluxo_dias(modelo(f.dias.into_iter().map(|(pos, t)| Marca { pos, texto: t.into() }).collect()));
-            pn.set_fluxo_pontos(modelo(f.pontos.into_iter().map(|(x, y)| Ponto { x, y }).collect()));
-            pn.set_fluxo_zero(f.zero);
-            pn.set_fluxo_hoje(f.hoje);
+            pn.set_fluxo_previsto(f.previsto.into());
+            pn.set_fluxo_area(f.area.into());
+            let (x, y, valor) = f.hoje.map_or((-1.0, 0.0, String::new()), |(x, y, v)| (x, y, v.to_string()));
+            pn.set_fluxo_hoje(x);
+            pn.set_fluxo_hoje_y(y);
+            pn.set_fluxo_hoje_valor(valor.into());
             pn.set_fluxo_fim(f.fim.to_string().into());
-            pn.set_fluxo_fim_neg(f.fim.0 < 0);
             pn.set_fluxo_aviso(f.acaba.map_or_else(SharedString::new, |(dia, falta)| {
                 format!("⚠️ O dinheiro não chega até o fim: em {} faltam {falta}.", comum::dia(dia)).into()
             }));
@@ -558,6 +628,11 @@ fn acao(ui: &Principal, estado: &Estado, acao: &str) {
         "ir" => {
             let (tela, vis) = resto.split_once('/').unwrap_or((resto, ""));
             ui.invoke_ir_para(tela.into(), vis.into());
+        }
+        "pagar" => pagar::ao_pagar(ui, estado, resto.into()),
+        "vencidas" => {
+            ui.invoke_ir_para("contas".into(), "proximas".into());
+            super::contas::so_vencidas(ui);
         }
         "saldos" => {
             if let Ok(m) = resto.parse::<AnoMes>() {
@@ -703,7 +778,23 @@ mod tests {
         let f = fluxo(&d, dez, hoje).unwrap();
         assert_eq!((f.fim, f.acaba), (Centavos(90_000), None));
         assert!(f.cmd.starts_with("M16.1 "));
+        assert_eq!(f.hoje.map(|h| h.2), Some(Centavos(125_000)));
+        // a linha cheia para em hoje, e a prevista sai do mesmo ponto
+        let ponto = f.cmd.rsplit('L').next().unwrap();
+        assert!(f.previsto.starts_with(&format!("M{ponto}")), "{} | {}", f.cmd, f.previsto);
         assert_eq!(fluxo(&d, jan, hoje).unwrap().acaba.map(|x| (x.0.day(), x.1)), Some((10, Centavos(110_000))));
+    }
+
+    #[test]
+    fn para_fazer_hoje_tem_o_valor_e_o_que_o_botao_faz() {
+        let (mut d, hoje) = dezembro();
+        let venc = |d: &Dados| avisos(d, hoje, Utc::now(), true, true).into_iter().find(|a| a.icone == "🔴").unwrap();
+        let a = venc(&d);
+        assert_eq!((a.texto.as_str(), a.valor.as_str()), ("1 conta vencida", "R$\u{a0}50,00"));
+        assert_eq!((a.botao, a.acao.as_str()), ("Pagar", "pagar:2"), "uma só abre a janela de pagar");
+        d.contas[1].venc = hoje.pred_opt().unwrap();
+        let a = venc(&d);
+        assert_eq!((a.texto.as_str(), a.acao.as_str()), ("2 contas vencidas", "vencidas:"));
     }
 
     #[test]
@@ -712,7 +803,7 @@ mod tests {
         let textos = |d: &Dados| avisos_saldos(d, hoje).into_iter().map(|a| a.texto).collect::<Vec<_>>();
         assert_eq!(textos(&d), ["Inter não bate: faltam R$\u{a0}50,00 de saídas"]);
         d.saldos.pop();
-        assert_eq!(textos(&d), ["1 conta(s) sem o saldo do banco digitado"]);
+        assert_eq!(textos(&d), ["1 conta sem o saldo do banco digitado"]);
     }
 
     #[test]

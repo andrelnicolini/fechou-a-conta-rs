@@ -1,5 +1,5 @@
-// Cores e medidas do app: só os modos claro e escuro, com a letra e o tamanho fixos (Jost 11, tudo em maiúsculas).
-// src/tema.rs copia as cores do modo escolhido ao abrir um perfil e a cada clique no sol/lua do topo.
+// Cores, letra e medidas do app (Configurações › Aparência). src/tema.rs copia o que foi escolhido ao abrir um perfil e a
+// cada mudança.
 // uma cor para escolher (bancos e categorias)
 export struct Amostra { hex: string, cor: color }
 
@@ -17,20 +17,31 @@ export global Tema {
     // só a barra lateral tem degradê; o resto é chapado (a tela de abertura e o alto de Meu Perfil, no verde liso)
     out property <color> verde-chapado: #15803d;
     out property <brush> verde: @linear-gradient(160deg, #15803d 0%, #14532d 100%);
-    // a Jost em que cada letra minúscula tem o desenho da maiúscula (tools/gerar-maiusculas.py): o texto guardado não muda
-    out property <string> fonte: "Caixa Alta 09";
-    // nas senhas a letra importa: a Jost de verdade
-    out property <string> fonte-senha: "Jost";
-    in-out property <length> tamanho: 11px;
-    // espaço em cima e embaixo de cada linha das listas
-    out property <length> linha: 1.5px;
+    // com "Tudo em maiúsculas", a cópia da letra em que cada minúscula tem o desenho da maiúscula: o texto não muda
+    in-out property <string> fonte: "Jost";
+    // nas senhas a letra importa: sempre a de verdade
+    in-out property <string> fonte-senha: "Jost";
+    // o tamanho escolhido, ajustado para as letras largas (Montserrat) e as estreitas (Cormorant) parecerem iguais: o
+    // ajuste é medido em main.slint
+    in-out property <length> pedido: 12px;
+    in-out property <float> ajuste: 1;
+    // espaços no lugar do ícone que começa um texto (também medido lá)
+    in-out property <int> recuo: 5;
+    out property <string> espacos: ["\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}", "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}", "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}", "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}", "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}"][self.recuo - 5];
+    out property <length> tamanho: self.pedido * self.ajuste;
+    // espaço em cima e embaixo de cada linha das listas, e entre os quadros
+    in-out property <length> linha: 1.5px;
+    in-out property <length> vao: 14px;
     in-out property <bool> escuro: false;
     in-out property <bool> menos-anim: false;
     // frases cinzas de explicação embaixo dos formulários e das listas
     in-out property <bool> dicas: true;
     out property <length> raio: 6px;
     // largura da barra lateral, e o que sobra da janela para a tela
-    out property <length> lateral: 216px;
+    in-out property <bool> encolhido: false;
+    // janela estreita para o tamanho da letra (as maiúsculas são mais largas)
+    out property <bool> apertado: self.largura-tela < self.tamanho * (self.fonte == self.fonte-senha ? 66 : 84);
+    callback encolher-menu();
     in-out property <length> largura-tela: 744px;
     // valores escondidos (Ctrl+D): as telas mostram "R$ •••"
     in-out property <bool> discreto: false;

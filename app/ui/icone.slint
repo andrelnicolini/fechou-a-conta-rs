@@ -70,7 +70,7 @@ export component TextoIcone inherits Text {
     property <int> linhas: root.wrap == TextWrap.no-wrap || root.width <= 0px ? 1 : max(1, ceil(root.preferred-width / root.width));
     color: Tema.texto;
     font-size: Tema.tamanho;
-    text: root.emoji == "" ? Icones.resto(root.txt, Tema.discreto) : "\u{A0}\u{A0}\u{A0}\u{A0}\u{A0}" + Icones.resto(root.txt, Tema.discreto);
+    text: root.emoji == "" ? Icones.resto(root.txt, Tema.discreto) : Tema.espacos + Icones.resto(root.txt, Tema.discreto);
     if root.emoji != "": Icone {
         emoji: root.emoji;
         lado: root.lado;

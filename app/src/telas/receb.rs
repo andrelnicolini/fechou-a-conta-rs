@@ -11,7 +11,7 @@ use fc_core::id::Id;
 use fc_core::regras::analises::mes_de;
 use fc_core::regras::conciliacao::{soltar, virar_saque};
 use fc_core::regras::lancamentos::{StatusReceb, banco_padrao, status_receb};
-use fc_core::regras::pagamento::{guardar_lugar, lugar};
+use fc_core::regras::pagamento::{self, Lugar, guardar_lugar, lugar};
 use serde_json::Value;
 use slint::{ComponentHandle, SharedString};
 
@@ -286,7 +286,31 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     rb.set_valor(SharedString::new());
     rb.set_data(data_br(data_no_dia(d, e.hoje, e.mes, None)).into());
     rb.set_editando(false);
+    rb.set_ja_recebida(false);
     super::dolar::preencher(ui, None);
+}
+
+/// O que foi escrito na busca ("recebi 500 de freela nubank"), na janela da entrada, para conferir e salvar.
+pub fn abrir_frase(ui: &Principal, e: &AppEstado, f: &super::frase::Frase) {
+    mostrar(ui, e);
+    limpar_form(ui, e);
+    let rb = ui.global::<Rb>();
+    let ult = pelo_ultimo(&e.dados, &f.desc);
+    LISTAS.with(|l| {
+        let l = l.borrow();
+        if let Some(u) = ult.filter(|u| l.fontes.contains(&u.origem)) {
+            rb.set_fonte(indice(&l.fontes, &u.origem));
+        }
+        let banco = f.banco.clone().or_else(|| ult.and_then(|u| u.banco_id.clone()));
+        if banco.is_some() && l.bancos.contains(&banco) {
+            rb.set_banco(indice(&l.bancos, &banco));
+        }
+    });
+    rb.set_desc(f.desc.as_str().into());
+    rb.set_valor(f.valor.numero().into());
+    rb.set_data(data_br(f.quando).into());
+    rb.set_ja_recebida(f.quando <= e.hoje);
+    ui.global::<crate::Form>().set_aberto("receb".into());
 }
 
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
@@ -303,13 +327,23 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
         };
         (f, l.editando.clone())
     });
-    match salvar(&mut e.dados, &f, editando.as_ref(), crate::acesso::novo_id) {
+    let id = crate::acesso::novo_id();
+    let ja_recebida = editando.is_none() && rb.get_ja_recebida();
+    match salvar(&mut e.dados, &f, editando.as_ref(), || id.clone()) {
         Ok((aviso, data)) => {
             servicos::fechar_form(ui);
-            servicos::avisar(ui, &aviso);
+            let caiu = match f.banco {
+                Some(b) if ja_recebida => pagamento::receber(&mut e.dados, &id, data, &Lugar::Banco(b)),
+                _ => false,
+            };
+            servicos::avisar(ui, if caiu { "✅ Entrada lançada e recebida" } else { &aviso });
             e.mes = mes_de(&e.dados.cfg, data);
             limpar_form(ui, e);
             gravar(ui, e);
+            if ja_recebida && !caiu {
+                // sem banco escolhido: a janela de receber pergunta onde caiu
+                pagar::abrir(ui, e, pagar::Alvo::Entrada(id));
+            }
         }
         Err(erro) => servicos::erro_form(ui, &erro),
     }

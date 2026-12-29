@@ -223,7 +223,7 @@ export component TelaAplic inherits Rectangle {
     rolagem := ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             if Ap.cards.length > 0: Cartoes { itens: Ap.cards; }
             if Ap.dobradas != "": Painel {

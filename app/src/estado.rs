@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
-use fc_core::data::{AnoMes, MESES_LONGOS};
+use fc_core::data::AnoMes;
 use fc_core::entidades::Dados;
 use fc_core::regras::analises::mes_de;
 use serde_json::{Map, Value};
@@ -170,10 +170,10 @@ impl AppEstado {
         self.mes = self.mes.somar(delta);
     }
 
-    /// "DEZEMBRO/2026".
+    /// "Dezembro/2026".
     #[must_use]
     pub fn rotulo_mes(&self) -> String {
-        format!("{}/{}", MESES_LONGOS[self.mes.mes as usize - 1], self.mes.ano).to_uppercase()
+        format!("{}/{}", crate::telas::comum::mes_maiusculo(self.mes.mes), self.mes.ano)
     }
 
     #[allow(dead_code, reason = "usado pelas telas a partir do passo 13")]
@@ -240,14 +240,14 @@ mod testes {
         let mut d = Dados::exemplo();
         d.cfg.extras.insert("telaInicial".into(), "contas".into());
         let mut e = AppEstado::novo(d, hoje());
-        assert_eq!((e.tela, e.rotulo_mes().as_str()), ("painel", "DEZEMBRO/2026"), "a opção antiga não vale mais");
+        assert_eq!((e.tela, e.rotulo_mes().as_str()), ("painel", "Dezembro/2026"), "a opção antiga não vale mais");
         assert!(e.ir_para("bancos", "cad"));
         assert!(!e.ir_para("nao-existe", ""));
         assert!(e.ir_para("receb", "cad") && e.tela == "contas", "entradas e saídas numa tela só");
         assert!(e.ir_para("bancos", "cad"));
         assert_eq!((e.tela, e.vis.as_str()), ("bancos", "cad"));
         e.mudar_mes(1);
-        assert_eq!(e.rotulo_mes(), "JANEIRO/2027");
+        assert_eq!(e.rotulo_mes(), "Janeiro/2027");
     }
 
     #[test]

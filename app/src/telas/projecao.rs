@@ -1,6 +1,6 @@
 //! Os próximos 3 meses (`renderProjecao`), no fim de Planejamento › Previsão: mês a mês e as maiores saídas.
 
-use fc_core::data::{AnoMes, MESES_LONGOS};
+use fc_core::data::AnoMes;
 use fc_core::regras::relatorios::projecao;
 use slint::{ComponentHandle, SharedString};
 
@@ -8,13 +8,13 @@ use super::comum::modelo;
 use crate::estado::AppEstado;
 use crate::{LinhaRl, Pj, Principal};
 
-/// `nomeMes`: "janeiro/27".
+/// `nomeMes`: "Janeiro/27".
 fn nome_mes(m: AnoMes) -> String {
-    format!("{}/{:02}", MESES_LONGOS[m.mes as usize - 1], m.ano % 100)
+    format!("{}/{:02}", super::comum::mes_maiusculo(m.mes), m.ano % 100)
 }
 
 fn linha(c: Vec<String>, neg: bool, tom: i32) -> LinhaRl {
-    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg, total: false, tom }
+    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg, total: false, tom, ..LinhaRl::default() }
 }
 
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
@@ -52,6 +52,6 @@ mod tests {
 
     #[test]
     fn nome_do_mes() {
-        assert_eq!(nome_mes(AnoMes { ano: 2027, mes: 1 }), "janeiro/27");
+        assert_eq!(nome_mes(AnoMes { ano: 2027, mes: 1 }), "Janeiro/27");
     }
 }

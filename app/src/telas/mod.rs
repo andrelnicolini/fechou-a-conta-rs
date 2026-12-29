@@ -17,12 +17,14 @@ pub mod comprovante;
 pub mod comum;
 pub mod config;
 pub mod contas;
+pub mod detalhe;
 pub mod dolar;
 pub mod entradas;
 pub mod envio;
 pub mod extrato;
 pub mod extratos;
 pub mod fechamento;
+pub mod frase;
 pub mod gastos;
 pub mod imposto;
 pub mod lojas;
@@ -72,6 +74,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     compras::ligar(ui, estado);
     assinaturas::ligar(ui, estado);
     dolar::ligar(ui, estado);
+    detalhe::ligar(ui, estado);
     sobre::ligar(ui, estado);
     config::ligar(ui, estado);
 }
@@ -112,4 +115,5 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "extrato" => extrato::mostrar(ui, e),
         _ => {}
     }
+    detalhe::mostrar(ui, e);
 }

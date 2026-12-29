@@ -160,7 +160,7 @@ fn banco_escolhido(d: &Dados) -> Option<&Banco> {
 }
 
 /// O texto, a categoria e o tipo ("conta", "receb"…) de uma linha.
-fn textos(d: &Dados, l: &Linha) -> (&'static str, String, String, String) {
+pub(super) fn textos(d: &Dados, l: &Linha) -> (&'static str, String, String, String) {
     match l.de {
         Some(Origem::Conta(c)) => ("conta", c.id.0.clone(), c.desc.clone(), rotulo_cat(d, c.cat_id.as_ref()).0),
         Some(Origem::Receb(r)) => {

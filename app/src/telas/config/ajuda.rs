@@ -32,7 +32,7 @@ const TOUR: [(&str, &str); 7] = [
     ),
     ("Avisos e pendências", "No Dashboard, o que precisa de atenção hoje: contas vencendo, orçamento, saldo baixo."),
     ("Meu Movimento", "Tudo o que entra e sai no mês. Os botões Entrada e Saída lançam; os totais ficam embaixo."),
-    ("Planejamento", "O calendário do mês, o saldo previsto dia a dia, o patrimônio, as dívidas e as metas."),
+    ("Planejamento", "O calendário do mês, o saldo previsto dia a dia e as dívidas."),
     ("Lançar", "Os botões de raio do Dashboard lançam um favorito com 1 clique (crie em Configurações › Lançamentos)."),
     ("Busca", "Ctrl + K procura em tudo. Este tour fica em Configurações › App."),
 ];

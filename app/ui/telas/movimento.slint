@@ -277,7 +277,7 @@ export component TelaMovimento inherits Rectangle {
     property <length> largura-painel: min(380px, root.width * 0.4);
     m-cat := Chip { visible: false; texto: Ct.largo-cat; }
     // uma categoria comprida demais quebra linha em vez de espremer a descrição
-    property <length> largo-cat: min(max(m-cat.preferred-width, Tema.tamanho * 8), Tema.tamanho * 17);
+    property <length> largo-cat: min(max(m-cat.preferred-width, Tema.tamanho * 8), Tema.tamanho * (Tema.apertado ? 10 : 17));
     rolagem := ScrollView {
         width: root.com-painel ? root.width - root.largura-painel : root.width;
         x: 0;
@@ -329,8 +329,8 @@ export component TelaMovimento inherits Rectangle {
                             escolher(i) => { Ct.f-status = i; Ct.filtrar(); }
                         }
                     }
-                    if Ct.vista == 0: Dica { txt: "A busca procura em todos os meses. Clique numa linha para ver tudo dela ou corrigir a data e o banco do que já foi pago ou recebido."; }
-                    if Ct.vista == 2: Dica { txt: "Contas em aberto, agrupadas: parcelas e meses da mesma conta ficam num bloco. Clique no bloco para ver as que faltam pagar."; }
+                    if Ct.vista == 0: Dica { txt: "Clique numa linha para ver tudo dela. A busca procura em todos os meses."; }
+                    if Ct.vista == 2: Dica { txt: "Clique num bloco para ver as parcelas que faltam."; }
                     if Ct.vista != 2: Proximas { largo-cat: root.largo-cat; acoes: !root.com-painel; }
                     VerticalLayout {
                         spacing: 3px;

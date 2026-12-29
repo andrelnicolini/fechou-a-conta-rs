@@ -13,6 +13,18 @@ use crate::Principal;
 
 const NOME: &str = "Fechou a Conta!";
 
+/// "Tudo em maiúsculas" no perfil aberto: os avisos do Windows não usam a letra da janela.
+static MAIUSCULAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn avisos_em_maiusculas(sim: bool) {
+    MAIUSCULAS.store(sim, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(windows)]
+fn caixa(t: &str) -> String {
+    if MAIUSCULAS.load(std::sync::atomic::Ordering::Relaxed) { t.to_uppercase() } else { t.to_owned() }
+}
+
 /// Como o app foi aberto.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Abertura {
@@ -131,7 +143,7 @@ mod win {
     pub fn frente() {
         // SAFETY: busca pelo título e confere que a janela é deste processo antes de mexer nela
         unsafe {
-            let Ok(h) = FindWindowW(None, w!("FECHOU A CONTA!")) else { return };
+            let Ok(h) = FindWindowW(None, w!("Fechou a Conta!")) else { return };
             let mut pid = 0;
             GetWindowThreadProcessId(h, Some(&raw mut pid));
             if pid == GetCurrentProcessId() && h != HWND::default() {
@@ -158,7 +170,8 @@ pub fn bipar(notas: &'static [u32]) {
 pub const AUMID: &str = "com.andre.contassimples.rs";
 
 #[cfg(windows)]
-static ULTIMA: std::sync::Mutex<Option<windows::UI::Notifications::ToastNotification>> = std::sync::Mutex::new(None);
+static ULTIMAS: std::sync::Mutex<Vec<windows::UI::Notifications::ToastNotification>> =
+    std::sync::Mutex::new(Vec::new());
 
 fn xml(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
@@ -183,8 +196,8 @@ pub fn notificar(titulo: &str, texto: &str, fraca: slint::Weak<Principal>) -> Re
         }
         let corpo = format!(
             "<toast><visual><binding template='ToastGeneric'><text>{}</text><text>{}</text></binding></visual></toast>",
-            xml(&titulo.to_uppercase()),
-            xml(&texto.to_uppercase())
+            xml(&caixa(titulo)),
+            xml(&caixa(texto))
         );
         let r: windows::core::Result<()> = (|| {
             let doc = XmlDocument::new()?;
@@ -198,9 +211,12 @@ pub fn notificar(titulo: &str, texto: &str, fraca: slint::Weak<Principal>) -> Re
                 Ok(())
             }))?;
             ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)?;
-            // guarda a última: sem ela o clique não chega até aqui
-            if let Ok(mut u) = ULTIMA.lock() {
-                *u = Some(toast);
+            // guarda as duas últimas (a do dia e a da semana): sem elas o clique não chega até aqui
+            if let Ok(mut u) = ULTIMAS.lock() {
+                u.push(toast);
+                if u.len() > 2 {
+                    u.remove(0);
+                }
             }
             Ok(())
         })();

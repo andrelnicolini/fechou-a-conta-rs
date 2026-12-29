@@ -10,6 +10,7 @@ use fc_core::regras::relatorios::{LinhaComparada, comparar, variacao_pct};
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::modelo;
+use super::detalhe::com_chave;
 use crate::estado::{AppEstado, Estado};
 use crate::{Cp, LinhaRl, Principal, Resumo};
 
@@ -44,12 +45,20 @@ fn dif(a: Centavos, b: Centavos) -> (String, String) {
     (format!("{sinal}{d}"), var)
 }
 
-fn linhas(v: Vec<LinhaComparada>) -> Vec<LinhaRl> {
+/// `tipo`: "cat" ou "loja"; `meses`: os dois, para o extrato que abre no clique.
+fn linhas(v: Vec<LinhaComparada>, tipo: &str, meses: &str) -> Vec<LinhaRl> {
     v.into_iter()
         .map(|(k, a, b)| {
             let (d, var) = dif(a, b);
-            let c = [k, a.to_string(), b.to_string(), d, var];
-            LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg: b > a, total: false, tom: 0 }
+            let c = [k.clone(), a.to_string(), b.to_string(), d, var];
+            let l = LinhaRl {
+                c: modelo(c.into_iter().map(SharedString::from).collect()),
+                neg: b > a,
+                total: false,
+                tom: 0,
+                ..LinhaRl::default()
+            };
+            com_chave(l, tipo, meses, &k)
         })
         .collect()
 }
@@ -65,6 +74,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         ..Resumo::default()
     };
     let (cats, lojas) = comparar(&e.dados, a, b);
+    let meses = if a == b { a.to_string() } else { format!("{a},{b}") };
     let cp = ui.global::<Cp>();
     cp.set_nome_a(nome(a).into());
     cp.set_nome_b(nome(b).into());
@@ -73,8 +83,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         card("Saídas", ra.saidas, rb.saidas, format!("diferença: {}", rb.saidas - ra.saidas)),
         card("Sobra", ra.entradas - ra.saidas, rb.entradas - rb.saidas, String::new()),
     ]));
-    cp.set_cats(modelo(linhas(cats)));
-    cp.set_lojas(modelo(linhas(lojas)));
+    cp.set_cats(modelo(linhas(cats, "cat", &meses)));
+    cp.set_lojas(modelo(linhas(lojas, "loja", &meses)));
 }
 
 fn redesenhar(ui: &Principal, est: &Estado, novo: impl FnOnce(&AppEstado) -> (AnoMes, AnoMes)) {

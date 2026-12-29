@@ -17,7 +17,7 @@ use fc_core::regras::categorizacao::{aprender, sem_acento, sugerir_cat};
 use fc_core::regras::compras::{Cadastrada, etiquetas, guardar_etiquetas};
 use fc_core::regras::conciliacao::soltar;
 use fc_core::regras::lancamentos::{StatusConta, StatusReceb, banco_padrao, economia, status_conta, status_receb};
-use fc_core::regras::pagamento::lugar;
+use fc_core::regras::pagamento::{self, Diferenca, Lugar, lugar};
 use fc_core::regras::relatorios::{MOTIVOS_PADRAO, tem_sufixo_parcela};
 use serde_json::Value;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
@@ -657,7 +657,7 @@ pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Grupo<'a>
                 Some(k) => format!("Semana de {} a {}", br(k), br(add_dias(k, 6))),
             };
             Grupo {
-                titulo: format!("{titulo} · {} conta(s)", contas.len()),
+                titulo: format!("{titulo} · {}", comum::quantas(contas.len(), "conta", "contas")),
                 vencidas: k.is_none(),
                 linhas: contas.into_iter().map(Mov::Sai).collect(),
             }
@@ -670,13 +670,13 @@ pub fn proximas<'a>(d: &'a Dados, f: &Filtros, hoje: NaiveDate) -> Vec<Grupo<'a>
 /// e era de outro. Com busca, de todos os meses. O primeiro número é a posição do grupo do mês.
 #[must_use]
 pub fn do_mes<'a>(d: &'a Dados, f: &Filtros, m: AnoMes, hoje: NaiveDate) -> (usize, Vec<Grupo<'a>>) {
-    let br = |m: AnoMes| format!("{}/{}", fc_core::data::MESES_LONGOS[m.mes as usize - 1], m.ano);
+    let br = |m: AnoMes| format!("{}/{}", comum::mes_maiusculo(m.mes), m.ano);
     let contas = d.contas.iter().filter(|c| passa(d, f, c, hoje) && combina(f, c)).map(Mov::Sai);
     let mut todos: Vec<Mov> = contas.chain(d.receb.iter().filter(|r| passa_entrada(f, r)).map(Mov::Entra)).collect();
     todos.sort_by_cached_key(|x| (x.data(), x.desc().to_lowercase()));
     let filtrar = |quais: &dyn Fn(&Mov) -> bool| todos.iter().copied().filter(|x| quais(x)).collect::<Vec<_>>();
     let grupo = |titulo: String, vencidas, linhas: Vec<Mov<'a>>| Grupo {
-        titulo: format!("{titulo} · {} lançamento(s)", linhas.len()),
+        titulo: format!("{titulo} · {}", comum::quantas(linhas.len(), "lançamento", "lançamentos")),
         vencidas,
         linhas,
     };
@@ -783,6 +783,16 @@ pub(super) fn filtrar(ui: &Principal, busca: &str, cat: Escolha) {
     ct.set_f_cat(1);
     ct.set_f_banco(0);
     ct.set_f_status(0);
+}
+
+/// Próximas contas só com as vencidas (o "Pagar" do Dashboard quando são várias).
+pub(super) fn so_vencidas(ui: &Principal) {
+    let ct = ui.global::<Ct>();
+    ct.set_busca("".into());
+    ct.set_f_cat(0);
+    ct.set_f_banco(0);
+    ct.set_f_status(2);
+    ct.invoke_filtrar();
 }
 
 fn filtros(ui: &Principal) -> Filtros {
@@ -1232,6 +1242,21 @@ fn limpar_form(ui: &Principal, e: &AppEstado) {
     mostrar_resto(ui);
     ct.set_venc(data_br(data_padrao(d, e.hoje, e.mes)).into());
     ct.set_editando(SharedString::new());
+    ct.set_ja_paga(false);
+}
+
+/// O que foi escrito na busca ("mercado 85,90 nubank ontem"), na janela de lançar, para conferir e salvar.
+pub fn abrir_frase(ui: &Principal, e: &AppEstado, f: &super::frase::Frase) {
+    let ult = pelo_ultimo(&e.dados, &f.desc);
+    let cat = ult.and_then(|c| c.cat_id.clone()).or_else(|| sugerir_cat(&e.dados, &f.desc));
+    let banco = f.banco.clone().or_else(|| ult.and_then(|c| c.banco_id.clone()));
+    abrir_nova(
+        ui,
+        e,
+        &Cadastrada { nome: f.desc.clone(), valor: f.valor, cat_id: cat, banco_id: banco, ..Default::default() },
+        f.quando,
+    );
+    ui.global::<Ct>().set_ja_paga(f.quando <= e.hoje);
 }
 
 /// A conta nova já preenchida (o lançamento de uma assinatura), por cima da tela que estiver aberta.
@@ -1364,16 +1389,31 @@ fn mostrar_resto(ui: &Principal) {
 fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
     let f = formulario(ui);
     let editando = LISTAS.with(|l| l.borrow().editando.clone());
-    match salvar(&mut e.dados, &f, editando.as_ref(), crate::acesso::novo_id) {
+    let id = crate::acesso::novo_id();
+    let ja_paga = editando.is_none() && ui.global::<Ct>().get_ja_paga();
+    match salvar(&mut e.dados, &f, editando.as_ref(), || id.clone()) {
         Ok((aviso, venc)) => {
             servicos::fechar_form(ui);
-            servicos::avisar(ui, &aviso);
+            let paga = ja_paga && pagar_no_dia(&mut e.dados, &id);
+            servicos::avisar(ui, if paga { "✅ Conta lançada e paga" } else { &aviso });
             e.mes = mes_de(&e.dados.cfg, venc);
             limpar_form(ui, e);
             gravar(ui, e);
+            if ja_paga && !paga {
+                // sem banco escolhido: a janela de pagar pergunta de onde saiu
+                super::pagar::abrir(ui, e, super::pagar::Alvo::Conta(id));
+            }
         }
         Err(erro) => servicos::erro_form(ui, &erro),
     }
+}
+
+/// "Já paguei nesse dia": paga a conta nova pelo valor e no dia dela. `false` se falta o banco.
+fn pagar_no_dia(d: &mut Dados, id: &Id) -> bool {
+    let Some(c) = d.contas.iter().find(|c| c.id == *id) else { return false };
+    let Some(banco) = c.banco_id.clone() else { return false };
+    let quanto = (c.valor, c.venc);
+    pagamento::pagar(d, id, quanto, &Lugar::Banco(banco), Diferenca::FaltaPagar, crate::acesso::novo_id)
 }
 
 /// Saiu do campo Descrição: preenche pelo último lançamento igual ou sugere a categoria.
@@ -1927,9 +1967,9 @@ mod testes {
         assert_eq!(
             t,
             [
-                ("⚠️ Vencidas · 1 conta(s)", 1),
-                ("Esta semana (até 20/12/2026) · 2 conta(s)", 2),
-                ("Semana de 21/12/2026 a 27/12/2026 · 1 conta(s)", 1)
+                ("⚠️ Vencidas · 1 conta", 1),
+                ("Esta semana (até 20/12/2026) · 2 contas", 2),
+                ("Semana de 21/12/2026 a 27/12/2026 · 1 conta", 1)
             ],
             "o filtro de situação não vale nesta vista"
         );

@@ -97,7 +97,9 @@ def principal():
             textos[padrao[lic]].append(nome)
         elif "0BSD" not in lic:  # a 0BSD não pede aviso
             sys.exit(f"sem texto de licença: {nome} ({lic})")
-    textos[ler(RAIZ / "app/fonts/jost-LICENSE.txt")].append("Jost (a letra do app)")
+    for arq in sorted((RAIZ / "app/fonts").glob("*-LICENSE.txt")):
+        textos[ler(arq)].append(arq.name.removesuffix("-LICENSE.txt").replace("-", " ").title() + " (letra)")
+    letras = sorted(a.name.removesuffix("-LICENSE.txt").replace("-", " ").title() for a in (RAIZ / "app/fonts").glob("*-LICENSE.txt"))
     lucide = "ISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\n" + ISC
     feather = "The MIT License (MIT) (for the icons derived from the Feather project)\n\nCopyright (c) 2013-present Cole Bemis"
     textos[f"{lucide}\n\n{feather}\n\n{MIT}"].append("Lucide (os ícones)")
@@ -106,7 +108,7 @@ def principal():
         "FECHOU A CONTA! — LICENÇAS DOS COMPONENTES DE TERCEIROS",
         "O app é de André Luiz Nicolini (todos os direitos reservados) e usa os componentes abaixo, cada um com a sua\n"
         "própria licença. O código-fonte de cada biblioteca está no endereço ao lado do nome e em https://crates.io.",
-        "\n".join(["Jost — OFL-1.1 — https://github.com/indestructible-type/Jost", "Lucide — ISC — https://lucide.dev", *lista]),
+        "\n".join([f"Letras ({', '.join(letras)}) — OFL-1.1 — https://fonts.google.com", "Lucide — ISC — https://lucide.dev", *lista]),
     ]
     for t, quem in sorted(textos.items(), key=lambda x: (-len(x[1]), x[1])):
         partes.append(f"{barra}\n{', '.join(sorted(set(quem)))}\n{barra}\n\n{t}")

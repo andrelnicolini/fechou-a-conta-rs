@@ -85,6 +85,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         detalhe: det.into(),
         dinheiro: true,
         tom,
+        ..Resumo::default()
     };
     let bateu = t.alvo.0 > 0 && falta.0 == 0;
     let mut cards = vec![

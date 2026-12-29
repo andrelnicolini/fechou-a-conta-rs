@@ -66,7 +66,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (grupo, aba) = registro::lugar(e.tela, &e.vis);
     ui.set_grupo(posicao(grupo));
     ui.set_aba(posicao(aba));
-    ui.set_relatorio(RELATORIOS.iter().position(|r| r.tela == e.tela).map_or(-1, posicao));
+    ui.set_relatorio(registro::relatorio(e.tela, &e.vis).map_or(-1, posicao));
     let desligados = e.atalhos_desligados();
     ui.set_botoes(telas::comum::modelo(
         registro::botoes(e.tela, &e.vis)
@@ -171,7 +171,13 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
         e.mudar_mes(delta);
         mostrar(&ui, &e);
     });
-    let fraca = ui.as_weak();
+    let (fraca, est) = (ui.as_weak(), estado.clone());
+    ui.on_lancar_frase(move |texto| {
+        if let Some(ui) = fraca.upgrade() {
+            telas::frase::abrir(&ui, &est.borrow(), &texto);
+        }
+    });
+    let (fraca, est) = (ui.as_weak(), estado.clone());
     ui.on_buscar(move |texto| {
         let Some(ui) = fraca.upgrade() else { return };
         let r: Vec<ResultadoBusca> = registro::buscar(&texto)
@@ -182,6 +188,7 @@ fn ligar_navegacao(ui: &Principal, estado: &Estado) {
                 icone: i.icone.into(),
                 rotulo: i.rotulo.into(),
             })
+            .chain(telas::frase::resultado(&est.borrow(), &texto))
             .collect();
         ui.set_resultados(ModelRc::new(VecModel::from(r)));
     });

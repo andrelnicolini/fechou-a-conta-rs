@@ -1,6 +1,6 @@
 // O topo de todas as telas: boas-vindas, a data de hoje e a hora, o mês em que se digita (só nas telas que têm mês) e os ícones de
 // buscar, ocultar valores e claro/escuro.
-import { BalaoDica } from "comum.slint";
+import { BalaoDica, Botao } from "comum.slint";
 import { Tema } from "tema.slint";
 import { Icone, TextoIcone } from "icone.slint";
 import { Ac } from "telas/acesso.slint";
@@ -28,6 +28,9 @@ export component Topo inherits Rectangle {
     in property <string> mes-rotulo;
     property <string> hora: Ac.hora();
     Timer { interval: 1s; running: true; triggered => { root.hora = Ac.hora(); } }
+    // no Dashboard, os botões de lançar ficam aqui (se couberem)
+    in property <bool> lancar;
+    callback ir-para(string, string);
     callback mudar-mes(int);
     callback ocultar();
     callback buscar();
@@ -74,6 +77,14 @@ export component Topo inherits Rectangle {
                 BotaoTopo { icone: "▶"; dica: "Próximo mês (Alt + →)"; clicado => { root.mudar-mes(1); } }
             }
         }
+        if root.lancar && !Tema.apertado: VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                Botao { texto: "➕ Entrada"; primario: true; clicked => { root.ir-para("receb", "cad"); } }
+                Botao { texto: "➕ Saída"; primario: true; clicked => { root.ir-para("contas", "cad"); } }
+            }
+        }
         VerticalLayout {
             alignment: center;
             HorizontalLayout {
@@ -88,7 +99,7 @@ export component Topo inherits Rectangle {
                     demo := TextoIcone { txt: "🧪 Sair do exemplo"; color: #92400e; cor-icone: self.color; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
                     TouchArea { mouse-cursor: pointer; clicked => { Ac.sair(); } }
                 }
-                BotaoTopo { icone: "🔎"; dica: "Buscar (Ctrl + K)"; clicado => { root.buscar(); } }
+                BotaoTopo { icone: "🔎"; dica: "Buscar ou lançar escrevendo (Ctrl + K)"; clicado => { root.buscar(); } }
                 BotaoTopo {
                     icone: Tema.discreto ? "🙈" : "👁️";
                     dica: Tema.discreto ? "Mostrar os valores (Ctrl + D)" : "Ocultar os valores (Ctrl + D)";

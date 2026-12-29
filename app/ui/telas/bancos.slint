@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro, Selo } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, Selo, Abre } from "../comum.slint";
 import { Acao, Dica } from "contas.slint";
 
 // uma aplicação, um cartão ou uma chave PIX da conta; tela: para onde o clique leva
@@ -119,8 +119,8 @@ component Cartao inherits Caixa {
         Dinheiro { valor: root.b.saldo; horizontal-alignment: left; font-size: Tema.tamanho * 1.6; font-weight: 700; color: root.b.negativo ? Tema.negativo : Tema.texto; }
         HorizontalLayout {
             spacing: 12px;
-            Numero { rotulo: "Entrou no mês"; valor: root.b.entrou; cor: Tema.positivo; }
-            Numero { rotulo: "Saiu no mês"; valor: root.b.saiu; cor: Tema.negativo; }
+            Abre { chave: "entrou||" + root.b.id; nome: "entrou em " + root.b.nome; Numero { width: 100%; rotulo: "Entrou no mês"; valor: root.b.entrou; cor: Tema.positivo; } }
+            Abre { chave: "saiu||" + root.b.id; nome: "saiu de " + root.b.nome; Numero { width: 100%; rotulo: "Saiu no mês"; valor: root.b.saiu; cor: Tema.negativo; } }
         }
         if root.b.linhas.length > 0: Rectangle { height: 1px; background: Tema.borda; }
         if root.b.linhas.length > 0: VerticalLayout {
@@ -156,7 +156,7 @@ export component TelaBancos inherits Rectangle {
     rolagem := ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             Cartoes { itens: Bc.cards; }
             if Bc.bancos.length == 0: TextoIcone {

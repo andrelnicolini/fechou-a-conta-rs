@@ -34,8 +34,9 @@ use crate::{Cf, Opcao, Principal, QuadroCf, SecaoCf, servicos, tema};
 
 /// Cada aba de Configurações (e Meu Perfil): `(aba, o que tem nela, assuntos à esquerda, assuntos à direita)`. Os
 /// assuntos são as seções de `OPC`; os avisos se dividem nas duas colunas.
-const ABAS: [(&str, &str, &[&str], &[&str]); 9] = [
-    ("app", "Claro ou escuro, versão, novidades, tour e abrir com o Windows.", &["app"], &[]),
+const ABAS: [(&str, &str, &[&str], &[&str]); 10] = [
+    ("app", "Versão, novidades, tour e abrir com o Windows.", &["app"], &[]),
+    ("aparencia", "Letra, tamanho, espaço, maiúsculas e claro ou escuro.", &["aparencia"], &["conforto"]),
     ("avisos", "O que o app avisa, quando e em que horário.", &["avisos"], &["avisos"]),
     ("dados", "Cópias de segurança, sincronização com o tablet e o que está guardado.", &["dados"], &["sync"]),
     (
@@ -115,8 +116,8 @@ struct Opc {
 pub const PERGUNTAR_EXCLUIR: &str = "perguntarExcluir";
 
 /// Opções do app antigo que não valem mais: não fazem nada aqui, valiam só em parte das telas (o mês financeiro) ou
-/// ficaram fixas (data, letra, cores e a tela que abre).
-const SEM_EFEITO: [&str; 16] = [
+/// ficaram fixas (data, cores e a tela que abre).
+const SEM_EFEITO: [&str; 14] = [
     "telaInicial",
     "fmtData",
     "contraste",
@@ -130,27 +131,62 @@ const SEM_EFEITO: [&str; 16] = [
     "esconderPagas",
     "esconderCatsVazias",
     "lembrarFiltro",
-    "avSemana",
-    "semanaDia",
     "diaInicio",
 ];
 
 /// Opções que o app antigo não tinha, no formato de `OPC`.
 static NOVAS: LazyLock<Value> = LazyLock::new(|| {
-    json!([[
-        "app",
-        "tema",
-        "sel",
-        "Claro ou escuro",
-        "No automático, muda sozinho: pelo Windows ou pela hora. O sol e a lua do alto escolhem um dos dois.",
-        "claro",
+    json!([
         [
-            ["hora", "Automático: escuro das 18h às 6h"],
-            ["windows", "Automático: igual ao Windows"],
-            ["claro", "Sempre claro"],
-            ["escuro", "Sempre escuro"]
+            "aparencia",
+            tema::FONTE,
+            "sel",
+            "Letra",
+            "Vale para todas as telas. O PDF usa sempre a Jost.",
+            tema::FONTE_PADRAO,
+            tema::FONTES.map(|f| [f[0], f[0]])
+        ],
+        [
+            "aparencia",
+            tema::TAMANHO,
+            "sel",
+            "Tamanho da letra",
+            "",
+            tema::TAMANHO_PADRAO,
+            tema::TAMANHOS.map(|(n, nome)| json!([n, format!("{nome} ({n})")]))
+        ],
+        [
+            "aparencia",
+            tema::ESPACO,
+            "sel",
+            "Espaço entre as linhas",
+            "Compacto mostra mais linhas de uma vez.",
+            tema::ESPACO_PADRAO,
+            tema::ESPACOS.map(|e| [e.0, e.1])
+        ],
+        [
+            "aparencia",
+            tema::MAIUSCULAS,
+            "sim",
+            "Tudo em maiúsculas",
+            "Nas telas, no PDF e nos avisos do Windows. O que você digitou continua guardado como estava.",
+            false
+        ],
+        [
+            "aparencia",
+            "tema",
+            "sel",
+            "Claro ou escuro",
+            "No automático, muda sozinho: pelo Windows ou pela hora. O sol e a lua do alto escolhem um dos dois.",
+            "claro",
+            [
+                ["hora", "Automático: escuro das 18h às 6h"],
+                ["windows", "Automático: igual ao Windows"],
+                ["claro", "Sempre claro"],
+                ["escuro", "Sempre escuro"]
+            ]
         ]
-    ]])
+    ])
 });
 
 /// As opções deste aparelho (as "só no celular/tablet" ficam de fora).
@@ -159,8 +195,8 @@ fn opcs() -> impl Iterator<Item = Opc> {
     tabela(&NOVAS).chain(tabela(&CONSTANTES["OPC"])).filter_map(|o| {
         let a = o.as_array()?;
         let txt = |i: usize| a.get(i).and_then(Value::as_str);
-        // o que sobrou de "Formatos" e de "Conforto e leitura" cabe em "Listas e telas"
-        let sec = txt(0).map(|s| if matches!(s, "formatos" | "conforto") { "listas" } else { s })?;
+        // o que sobrou de "Formatos" cabe em "Listas e telas"
+        let sec = txt(0).map(|s| if s == "formatos" { "listas" } else { s })?;
         if matches!(txt(7), Some("celular" | "tablet")) || SEM_EFEITO.contains(&txt(1)?) {
             return None;
         }
@@ -182,11 +218,12 @@ fn opcs() -> impl Iterator<Item = Opc> {
             tipo: txt(2)?,
             // o app do notebook só avisa pelo Windows
             rot: txt(3)?.trim_end_matches(" / Android"),
-            // o do original fala de cores e menu, que ficaram fixos
-            dica: if txt(1) == Some("syncCfg") {
-                "Avisos e preferências vão para o outro aparelho. Desligado: só os dados."
-            } else {
-                txt(4).unwrap_or("")
+            dica: match txt(1) {
+                // o do original fala de cores e menu, que ficaram fixos
+                Some("syncCfg") => "Avisos e preferências vão para o outro aparelho. Desligado: só os dados.",
+                // lá era uma janela
+                Some("avSemana") => "Notificação do Windows com o que vence na semana e o que entrou na anterior.",
+                _ => txt(4).unwrap_or(""),
             },
             padrao: a.get(5).unwrap_or(&Value::Null),
             extra: a.get(6).unwrap_or(&Value::Null),
@@ -551,7 +588,7 @@ mod tests {
 
     #[test]
     fn tabela_do_original() {
-        assert_eq!(opcs().count(), 52, "as do original, sem as do tablet e as sem efeito, mais o claro e escuro");
+        assert_eq!(opcs().count(), 58, "as do original, sem as do tablet e as sem efeito, mais as da aparência");
         assert!(opcs().all(|o| !SEM_EFEITO.contains(&o.k)));
         assert!(opcs().all(|o| !o.rot.is_empty() && !o.sec.is_empty()));
         assert!(opcs().all(|o| o.k != "nome"), "\"nome\" é só do celular");

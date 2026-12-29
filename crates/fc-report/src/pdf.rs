@@ -35,9 +35,10 @@ pub enum ErroPdf {
     Io(#[from] std::io::Error),
 }
 
-/// A letra do app: a Jost em que as minúsculas têm o desenho das maiúsculas ("Caixa Alta 09"). O PDF sai todo em
-/// maiúsculas e o texto copiado dele continua como foi digitado.
-const LETRA: &[u8] = include_bytes!("../../../app/fonts/maiusculas/jost.ttf");
+/// A Jost e a cópia dela em que as minúsculas têm o desenho das maiúsculas ("Caixa Alta 09"), para quem liga "Tudo em
+/// maiúsculas": o texto copiado do PDF continua como foi digitado.
+const LETRAS: [&[u8]; 2] =
+    [include_bytes!("../../../app/fonts/jost.ttf"), include_bytes!("../../../app/fonts/maiusculas/jost.ttf")];
 const ICONE: &[u8] = include_bytes!("../modelos/icone.png");
 const MODELO_MES: &str = include_str!("../modelos/mes.typ");
 const MODELO_ANUAL: &str = include_str!("../modelos/anual.typ");
@@ -51,7 +52,7 @@ const FONTES_SISTEMA: [&str; 2] = ["C:/Windows/Fonts/seguiemj.ttf", "C:/Windows/
 fn fontes() -> &'static (LazyHash<FontBook>, Vec<Font>) {
     static F: OnceLock<(LazyHash<FontBook>, Vec<Font>)> = OnceLock::new();
     F.get_or_init(|| {
-        let mut v: Vec<Font> = Font::iter(Bytes::new(LETRA)).collect();
+        let mut v: Vec<Font> = LETRAS.iter().flat_map(|l| Font::iter(Bytes::new(*l))).collect();
         for p in FONTES_SISTEMA {
             if let Ok(b) = std::fs::read(p) {
                 v.extend(Font::iter(Bytes::new(b)));
@@ -107,18 +108,20 @@ fn erro(e: &[SourceDiagnostic]) -> ErroPdf {
 }
 
 /// Compila um modelo com `dados.json`, `icone.png` e os SVG dados.
-fn compilar(modelo: &str, dados: &Value, svgs: Vec<(&str, String)>) -> Result<Vec<u8>, ErroPdf> {
+fn compilar(d: &Dados, modelo: &str, dados: &Value, svgs: Vec<(&str, String)>) -> Result<Vec<u8>, ErroPdf> {
+    let alta = d.cfg.extras.get("letraMaiusculas").and_then(Value::as_bool) == Some(true);
+    let na_letra = |t: &str| if alta { t.replace("\"Jost\"", "\"Caixa Alta 09\"") } else { t.to_owned() };
     let mut arquivos = HashMap::from([
         (id("dados.json"), Bytes::new(dados.to_string().into_bytes())),
         (id("icone.png"), Bytes::new(ICONE)),
     ]);
     for (nome, svg) in svgs {
-        arquivos.insert(id(nome), Bytes::new(svg.into_bytes()));
+        arquivos.insert(id(nome), Bytes::new(na_letra(&svg).into_bytes()));
     }
     let mundo = Mundo {
         lib: LazyHash::new(Library::default()),
         main: Source::new(id("main.typ"), modelo.to_owned()),
-        estilo: Source::new(id("estilo.typ"), ESTILO.to_owned()),
+        estilo: Source::new(id("estilo.typ"), na_letra(ESTILO)),
         arquivos,
     };
     let doc = typst::compile::<typst_layout::PagedDocument>(&mundo).output.map_err(|e| erro(&e))?;
@@ -250,6 +253,7 @@ pub fn relatorio_mes(
     });
     let barras: Vec<_> = cats.iter().map(|g| (g.nome.clone(), g.previsto, cor_cat(d, &g.nome))).collect();
     compilar(
+        d,
         MODELO_MES,
         &dados,
         vec![("colunas.svg", graficos::colunas(&serie, None)), ("barras.svg", graficos::barras(&barras))],
@@ -308,7 +312,7 @@ pub fn anual(d: &Dados, ano: i32, gerado_em: NaiveDate) -> Result<Vec<u8>, ErroP
     let pontos: Vec<_> =
         a.meses.iter().map(|x| (MESES[x.mes.mes as usize - 1].to_owned(), x.entradas, x.saidas)).collect();
     let acc: Vec<_> = a.meses.iter().map(|x| x.acumulado).collect();
-    compilar(MODELO_ANUAL, &dados, vec![("colunas.svg", graficos::colunas(&pontos, Some(&acc)))])
+    compilar(d, MODELO_ANUAL, &dados, vec![("colunas.svg", graficos::colunas(&pontos, Some(&acc)))])
 }
 
 /// Resumo do ano para o imposto de renda: `cards` são os totais (nome, valor) e `secoes`, as tabelas da tela.
@@ -361,7 +365,7 @@ fn tabelas(
         "cards": cards.iter().map(|(t, v)| json!([t, txt(*v), "", false])).collect::<Vec<_>>(),
         "secoes": secoes.iter().map(tabela).collect::<Vec<_>>(),
     });
-    compilar(MODELO_TABELAS, &dados, vec![])
+    compilar(d, MODELO_TABELAS, &dados, vec![])
 }
 
 /// Fechamento do mês: os 6 passos com o que falta em cada um (textos da tela do original).
@@ -416,7 +420,7 @@ pub fn fechamento(d: &Dados, m: AnoMes, gerado_em: NaiveDate) -> Result<Vec<u8>,
         "resumo": format!("{} de 6 passos em dia", f.passos_ok()),
         "passos": passos.iter().map(|(t, ok, det)| json!({ "titulo": t, "ok": ok, "detalhe": det })).collect::<Vec<_>>(),
     });
-    compilar(MODELO_FECHAMENTO, &dados, vec![])
+    compilar(d, MODELO_FECHAMENTO, &dados, vec![])
 }
 
 /// Mês que o relatório automático deve salvar hoje (`relatorioAutomatico`): o mês passado, se `relAuto` está

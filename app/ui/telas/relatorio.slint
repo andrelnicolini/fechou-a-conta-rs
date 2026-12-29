@@ -3,12 +3,12 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Abre } from "../comum.slint";
 import { Painel } from "contas.slint";
 import { Rosca } from "painel.slint";
 
 // uma linha de tabela: c = células; neg pinta o valor de vermelho; total em negrito; tom -1 pinta a situação
-export struct LinhaRl { c: [string], neg: bool, total: bool, tom: int }
+export struct LinhaRl { c: [string], neg: bool, total: bool, tom: int, chave: string }
 
 export global Rl {
     in property <[Resumo]> cards;
@@ -31,13 +31,17 @@ export component Tabela inherits VerticalLayout {
     // coluna do valor (verde ou vermelho) e da situação; -1 = nenhuma
     in property <int> col-valor: -1;
     in property <int> col-sit: -1;
+    // nas tabelas de poucas colunas, "R$ 11.000,00" em negrito cabe inteiro
+    pure function minimo(i: int) -> length {
+        return root.num[i] && root.larg[i] >= 1 && root.cab.length <= 4 ? Tema.tamanho * 6.8 : 0px;
+    }
     HorizontalLayout {
         spacing: 10px;
         padding-bottom: 6px;
         for t[i] in root.cab: TextoIcone {
             horizontal-stretch: root.larg[i];
             preferred-width: 0;
-            min-width: 0;
+            min-width: root.minimo(i);
             txt: t;
             color: Tema.apagado;
             font-weight: 600;
@@ -55,6 +59,9 @@ export component Tabela inherits VerticalLayout {
         vertical-alignment: center;
     }
     for l in root.linhas: VerticalLayout {
+        Abre {
+        chave: l.chave;
+        nome: l.c[0];
         HorizontalLayout {
             padding-top: 7px;
             padding-bottom: 7px;
@@ -62,13 +69,14 @@ export component Tabela inherits VerticalLayout {
             for t[i] in l.c: TextoIcone {
                 horizontal-stretch: root.larg[i];
                 preferred-width: 0;
-                min-width: 0;
+                min-width: root.minimo(i);
                 txt: Tema.discreto && root.num[i] ? "•••" : t;
                 wrap: word-wrap;
                 font-weight: l.total ? 700 : 400;
                 color: i == root.col-valor ? (l.neg ? Tema.negativo : Tema.positivo) : i == root.col-sit && l.tom < 0 ? Tema.negativo : Tema.texto;
                 horizontal-alignment: root.num[i] ? right : left;
             }
+        }
         }
         Rectangle { height: 1px; background: Tema.borda; }
     }
@@ -90,7 +98,7 @@ export component TelaRelatorio inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             HorizontalLayout {
                 spacing: 10px;
@@ -134,7 +142,7 @@ export component TelaRelatorio inherits Rectangle {
                     Rosca { }
                     Tabela {
                         cab: ["Categoria", "Previsto", "Pago", "% das saídas"];
-                        larg: [2, 1.2, 1.2, 1];
+                        larg: [2, 1.2, 1.2, 0.9];
                         num: [false, true, true, true];
                         linhas: Rl.saidas;
                         vazio: "Nenhuma saída neste mês.";

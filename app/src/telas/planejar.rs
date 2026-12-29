@@ -1,4 +1,5 @@
-//! Planejamento (o original não tem): calendário, previsão, patrimônio, dívidas e metas. O formato dos dados não muda:
+//! O que o original não tem: calendário, previsão e dívidas (Planejamento), patrimônio (Meus Bancos) e metas (Minhas
+//! Vendas). O formato dos dados não muda:
 //! o que é novo fica em `extras`, que o tablet e os backups já levam.
 
 use slint::ComponentHandle;

@@ -280,14 +280,69 @@ pub fn resumo_semana(d: &Dados, hoje: NaiveDate) -> ResumoSemana<'_> {
     }
 }
 
+/// O texto da notificação da semana: o que vence, o que já venceu e o que entrou na semana anterior. As comissões ficam de
+/// fora: não entram no banco.
+#[must_use]
+pub fn texto_semana(d: &Dados, hoje: NaiveDate) -> String {
+    let r = resumo_semana(d, hoje);
+    let (velhas, novas) = r.contas.split_at(r.vencidas);
+    let soma = |l: &[&crate::entidades::Conta]| l.iter().map(|c| c.valor).sum::<Centavos>();
+    let ate = data_br(r.fim);
+    let mut p = vec![match novas.len() {
+        0 => format!("Nada vence até {ate}"),
+        1 => format!("Até {ate} vence 1 conta: {}", soma(novas)),
+        n => format!("Até {ate} vencem {n} contas: {}", soma(novas)),
+    }];
+    match velhas.len() {
+        0 => {}
+        1 => p.push(format!("1 conta vencida: {}", soma(velhas))),
+        n => p.push(format!("{n} contas vencidas: {}", soma(velhas))),
+    }
+    let ini = dia_do_resumo(d, hoje);
+    let entrou: Centavos = d
+        .receb
+        .iter()
+        .filter(|r| r.recebido && r.comissao != Some(true))
+        .filter(|r| (add_dias(ini, -7)..ini).contains(&r.recebido_em().unwrap_or(r.data)))
+        .map(|r| r.valor)
+        .sum();
+    p.push(format!("Na semana passada entrou {entrou}"));
+    p.join("\n")
+}
+
 #[cfg(test)]
 mod testes_semana {
-    use super::{dia_do_resumo, mostrar_resumo, resumo_semana};
+    use super::{dia_do_resumo, mostrar_resumo, resumo_semana, texto_semana};
     use crate::entidades::Dados;
     use chrono::NaiveDate;
 
     fn dia(s: &str) -> NaiveDate {
         s.parse().expect("data")
+    }
+
+    #[test]
+    fn texto_da_semana() {
+        let d: Dados = serde_json::from_value(serde_json::json!({
+            "contas": [
+                { "id": "a", "desc": "Água", "valor": 5000, "venc": "2026-12-10" },
+                { "id": "b", "desc": "Luz", "valor": 10000, "venc": "2026-12-15" },
+                { "id": "c", "desc": "Gás", "valor": 2000, "venc": "2026-12-20" },
+                { "id": "d", "desc": "Paga", "valor": 900, "venc": "2026-12-16", "paga": true },
+                { "id": "e", "desc": "Longe", "valor": 700, "venc": "2026-12-21" }
+            ],
+            "receb": [
+                { "id": "1", "valor": 30000, "data": "2026-12-07", "recebido": true },
+                { "id": "2", "valor": 400, "data": "2026-12-01", "recebido": true, "recebidoEm": "2026-12-13" },
+                { "id": "3", "valor": 800, "data": "2026-12-14", "recebido": true },
+                { "id": "4", "valor": 600, "data": "2026-12-08", "recebido": true, "comissao": true },
+                { "id": "5", "valor": 500, "data": "2026-12-09" }
+            ]
+        }))
+        .expect("dados");
+        assert_eq!(
+            texto_semana(&d, dia("2026-12-14")).replace('\u{a0}', " "),
+            "Até 20/12/2026 vencem 2 contas: R$ 120,00\n1 conta vencida: R$ 50,00\nNa semana passada entrou R$ 304,00"
+        );
     }
 
     #[test]

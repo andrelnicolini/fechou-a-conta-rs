@@ -301,13 +301,22 @@ fn com_dobradas(ui: &Principal) {
     crate::telas::aplic::conferir(ui, &est);
 }
 
+fn tamanho(ui: &Principal) {
+    ui.window().set_maximized(false);
+    ui.window().set_size(PhysicalSize::new(numero("FC_FOTOS_LARGURA", 1280), numero("FC_FOTOS_ALTURA", 820)));
+}
+
 #[allow(clippy::too_many_lines, reason = "uma lista de casos")]
 fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String, String, String)>) {
     let Some((tela, vis, secao)) = fila.next() else {
         let _ = slint::quit_event_loop();
         return;
     };
+    // uma cena que abre a janela do relógio a deixa maximizada
+    tamanho(ui);
     crate::telas::extrato::fechar_previa(ui);
+    ui.set_busca_visivel(false);
+    crate::telas::pagar::fechar(ui);
     let inicio = std::time::Instant::now();
     ui.invoke_ir_para(tela.as_str().into(), vis.as_str().into());
     if numero("FC_FOTOS_ANOS", 0) > 0 {
@@ -320,6 +329,27 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
     }
     match secao.as_str() {
         "" | "acessos" => {}
+        "editar-lado" => {
+            let est = crate::acesso::tela::estado();
+            let id = |e: &crate::estado::AppEstado| match tela.as_str() {
+                "receb" => e.dados.receb.first().map(|r| r.id.clone()),
+                _ => e.dados.contas.iter().find(|c| !c.paga).map(|c| c.id.clone()),
+            };
+            let id = id(&est.borrow()).map_or_default(|i| SharedString::from(i.as_str()));
+            if tela == "receb" {
+                ui.global::<crate::Rb>().invoke_editar(id);
+            } else {
+                ui.global::<Ct>().invoke_editar(id);
+            }
+        }
+        // a busca que lança: a linha que aparece e a janela que ela abre
+        "frase" => {
+            ui.set_busca_visivel(true);
+            ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
+            teclar(ui, "mercado 85,90 ontem");
+        }
+        "frase-abrir" => ui.invoke_lancar_frase("mercado 85,90 ontem".into()),
+        "frase-entrada" => ui.invoke_lancar_frase("recebi 500 de freela".into()),
         "lote" => ui.global::<Ct>().set_modo(1),
         "erro" => {
             ui.global::<Ct>().set_modo(0);
@@ -414,6 +444,37 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         "lancar-conta" => ui.global::<crate::Cx>().invoke_lancar_assinatura("2".into()),
         "lancar-cartao" => ui.global::<crate::Cx>().invoke_lancar_assinatura("1".into()),
         "assinatura" => ui.global::<crate::Cx>().invoke_cadastrar_descoberta(0),
+        // o extrato que abre ao clicar num total
+        "ver-hoje" | "ver-dia" | "ver-cat" | "ver-fecho" | "ver-loja" | "ver-entrou" | "ver-divida" | "ver-editar" => {
+            let est = crate::acesso::tela::estado();
+            let (hoje, banco, divida) = {
+                let e = est.borrow();
+                let d = &e.dados;
+                (
+                    e.hoje,
+                    d.bancos[0].id.0.clone(),
+                    crate::telas::planejar::dividas::lista(d).first().map(|x| x.marca.id.clone()),
+                )
+            };
+            let mes = fc_core::data::AnoMes::de(hoje);
+            let chave = match secao.as_str() {
+                "ver-hoje" | "ver-editar" => format!("dia||{}", fc_core::data::data_br(hoje)),
+                "ver-dia" => format!("dia||15/{:02}/{}", mes.mes, mes.ano),
+                "ver-cat" => "cat||Alimentação".into(),
+                "ver-fecho" => format!("fecho||..{}", fc_core::data::dia_no_mes(mes, 31)),
+                "ver-loja" => format!("loja|{}|Atacado Central", mes.ano),
+                "ver-entrou" => format!("entrou||{banco}"),
+                _ => format!("divida|tudo|{}", divida.unwrap_or_default()),
+            };
+            let dt = ui.global::<crate::Dt>();
+            dt.invoke_abrir(chave.into());
+            if secao == "ver-editar" {
+                use slint::Model;
+                if let Some(l) = dt.get_linhas().iter().find(|l| l.ir.starts_with("conta:")) {
+                    dt.invoke_clicar(l.ir);
+                }
+            }
+        }
         "bem" | "divida" => ui.global::<crate::Form>().set_aberto(secao.as_str().into()),
         "dividir" => ui.global::<Ct>().invoke_editar("nv-div".into()),
         "produto" => {
@@ -507,19 +568,36 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
             ui.global::<crate::CfDados>().set_acessos(slint::ModelRc::new(slint::VecModel::from(acessos)));
         }
     }
-    let espera = if ["teclado", "tab", "mouse", "desfazer", "troca", "bloqueado", "clique", "print", "print-falta"]
-        .contains(&secao.as_str())
-    {
-        2500
-    } else {
-        250
-    };
+    let espera =
+        if ["teclado", "tab", "mouse", "desfazer", "troca", "bloqueado", "clique", "print", "print-falta", "frase"]
+            .contains(&secao.as_str())
+        {
+            2500
+        } else {
+            250
+        };
     let fraca = ui.as_weak();
     Timer::single_shot(Duration::from_millis(espera), move || {
         let Some(ui) = fraca.upgrade() else { return };
         let nome = [tela, vis, secao].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
         salvar(&ui, &pasta.join(format!("{nome}.png")));
         proxima(&ui, pasta, fila);
+    });
+}
+
+fn letras(ui: &Principal, pasta: &std::path::Path, n: usize) {
+    let fontes = crate::tema::FONTES;
+    let Some(nome) = fontes.get(n / 2).map(|f| f[0]) else {
+        let _ = slint::quit_event_loop();
+        return;
+    };
+    let cfg = serde_json::json!({ crate::tema::FONTE: nome, crate::tema::MAIUSCULAS: n % 2 == 1, "menosAnim": true });
+    crate::tema::atualizar(ui, cfg.as_object().expect("objeto"));
+    let (fraca, pasta) = (ui.as_weak(), pasta.to_owned());
+    Timer::single_shot(Duration::from_millis(150), move || {
+        let Some(ui) = fraca.upgrade() else { return };
+        salvar(&ui, &pasta.join(format!("letra-{:02}{}.png", n / 2 + 1, if n % 2 == 1 { "-alta" } else { "" })));
+        letras(&ui, &pasta, n + 1);
     });
 }
 
@@ -530,7 +608,7 @@ pub fn ligar(ui: &Principal) -> bool {
     let _ = std::fs::create_dir_all(&pasta);
     let so = std::env::var("FC_FOTOS_SO").unwrap_or_default();
     let quer = move |t: &str| so.is_empty() || so.split(',').any(|s| s == t);
-    ui.window().set_size(PhysicalSize::new(numero("FC_FOTOS_LARGURA", 1280), numero("FC_FOTOS_ALTURA", 820)));
+    tamanho(ui);
     let fraca = ui.as_weak();
     let mut fila: Vec<(String, String, String)> = MENU
         .iter()
@@ -541,6 +619,11 @@ pub fn ligar(ui: &Principal) -> bool {
         .collect();
     for (tela, vis, extra) in [
         ("painel", "", "pagar"),
+        ("painel", "", "frase"),
+        ("painel", "", "frase-abrir"),
+        ("painel", "", "frase-entrada"),
+        ("contas", "con", "editar-lado"),
+        ("receb", "con", "editar-lado"),
         ("painel", "", "bloqueado"),
         ("painel", "", "clique"),
         ("saldos", "", "fins"),
@@ -583,6 +666,14 @@ pub fn ligar(ui: &Principal) -> bool {
         ("planejar", "metas", "novo"),
         ("planejar", "patrimonio", "bem"),
         ("planejar", "dividas", "divida"),
+        ("planejar", "calendario", "ver-hoje"),
+        ("planejar", "calendario", "ver-dia"),
+        ("planejar", "calendario", "ver-editar"),
+        ("planejar", "dividas", "ver-divida"),
+        ("painel", "", "ver-cat"),
+        ("painel", "", "ver-fecho"),
+        ("bancos", "con", "ver-entrou"),
+        ("anual", "", "ver-loja"),
         ("comissoes", "plataformas", "novo"),
         ("comissoes", "con", "dolar"),
         ("imposto", "", "novo"),
@@ -636,6 +727,21 @@ pub fn ligar(ui: &Principal) -> bool {
             let mut e = est.borrow_mut();
             // para o botão de desfazer a importação aparecer
             e.dados.extrato.iter_mut().for_each(|l| drop(l.extras.insert("lote".into(), "x".into())));
+        }
+        {
+            // paradas, as telas saem inteiras na foto; mais opções: {"letraFonte":"SUSE","menuEncolhido":true}
+            let cfg = std::env::var("FC_FOTOS_CFG").unwrap_or_else(|_| "{}".into());
+            let cfg: fc_core::entidades::Extras = serde_json::from_str(&cfg).expect("FC_FOTOS_CFG");
+            let est = crate::acesso::tela::estado();
+            let mut e = est.borrow_mut();
+            e.dados.cfg.extras.insert("menosAnim".into(), true.into());
+            e.dados.cfg.extras.extend(cfg);
+            crate::tema::atualizar(&ui, &e.dados.cfg.extras);
+        }
+        // uma foto por letra, normal e em maiúsculas: nenhuma pode cair na do Windows
+        if std::env::var_os("FC_FOTOS_LETRAS").is_some() {
+            letras(&ui, &pasta, 0);
+            return;
         }
         if std::env::var_os("FC_FOTOS_ESCURO").is_some() {
             ui.global::<crate::Tema>().invoke_trocar_modo();

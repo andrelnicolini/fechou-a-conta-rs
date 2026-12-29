@@ -12,6 +12,7 @@ use fc_core::regras::relatorios::{Situacao, itens_comprados, lancamentos_mes};
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::modelo;
+use super::detalhe::{chave, com_chave};
 use crate::estado::{AppEstado, Estado};
 use crate::{LinhaRl, Pn, Principal, Resumo, Rl, servicos};
 
@@ -19,7 +20,7 @@ use crate::{LinhaRl, Pn, Principal, Resumo, Rl, servicos};
 const MAX_ITENS: usize = 40;
 
 fn linha(c: impl IntoIterator<Item = String>, neg: bool, total: bool, tom: i32) -> LinhaRl {
-    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg, total, tom }
+    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg, total, tom, ..LinhaRl::default() }
 }
 
 /// `(p / sai * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })`
@@ -46,7 +47,8 @@ pub fn cartoes(d: &Dados, m: AnoMes) -> Vec<Resumo> {
     let r = an::resumo_mes(d, m);
     let comdesc =
         an::contas_do_mes(d, m).iter().filter(|c| c.paga && c.valor_original.is_some_and(|o| o > c.valor)).count();
-    let card = |rotulo: &str, valor: Centavos, detalhe: String| Resumo {
+    let card = |rotulo: &str, valor: Centavos, detalhe: String, tipo: &str| Resumo {
+        abre: chave(tipo, m, ""),
         rotulo: rotulo.into(),
         valor: valor.to_string().into(),
         detalhe: detalhe.into(),
@@ -54,11 +56,11 @@ pub fn cartoes(d: &Dados, m: AnoMes) -> Vec<Resumo> {
         ..Resumo::default()
     };
     vec![
-        card("Entradas previstas", r.entradas, format!("Recebido: {}", r.recebido)),
-        card("Saídas previstas", r.saidas, format!("Pago: {}", r.pago)),
-        card("Resultado previsto", r.entradas - r.saidas, "se tudo for pago e recebido".into()),
-        card("Resultado realizado", r.recebido - r.pago, "o que de fato entrou e saiu".into()),
-        card("💰 Economizei com descontos", r.economia, format!("{comdesc} conta(s) com desconto")),
+        card("Entradas previstas", r.entradas, format!("Recebido: {}", r.recebido), "entradas"),
+        card("Saídas previstas", r.saidas, format!("Pago: {}", r.pago), "saidas"),
+        card("Resultado previsto", r.entradas - r.saidas, "se tudo for pago e recebido".into(), "mes"),
+        card("Resultado realizado", r.recebido - r.pago, "o que de fato entrou e saiu".into(), "realizado"),
+        card("💰 Economizei com descontos", r.economia, format!("{comdesc} conta(s) com desconto"), "economia"),
     ]
 }
 
@@ -67,7 +69,10 @@ pub fn tabelas(d: &Dados, m: AnoMes, hoje: chrono::NaiveDate) -> [Vec<LinhaRl>; 
     let r = an::resumo_mes(d, m);
     let mut ent: Vec<LinhaRl> = an::entradas_por_fonte(d, m)
         .into_iter()
-        .map(|g| linha([g.nome, g.previsto.to_string(), g.realizado.to_string()], false, false, 0))
+        .map(|g| {
+            let l = linha([g.nome.clone(), g.previsto.to_string(), g.realizado.to_string()], false, false, 0);
+            com_chave(l, "fonte", m, &g.nome)
+        })
         .collect();
     if !ent.is_empty() {
         ent.push(linha(["Total".into(), r.entradas.to_string(), r.recebido.to_string()], false, true, 0));
@@ -76,7 +81,8 @@ pub fn tabelas(d: &Dados, m: AnoMes, hoje: chrono::NaiveDate) -> [Vec<LinhaRl>; 
         .into_iter()
         .map(|g| {
             let p = pct(g.previsto, r.saidas);
-            linha([g.nome, g.previsto.to_string(), g.realizado.to_string(), p], false, false, 0)
+            let l = linha([g.nome.clone(), g.previsto.to_string(), g.realizado.to_string(), p], false, false, 0);
+            com_chave(l, "cat", m, &g.nome)
         })
         .collect();
     if !sai.is_empty() {
@@ -92,7 +98,9 @@ pub fn tabelas(d: &Dados, m: AnoMes, hoje: chrono::NaiveDate) -> [Vec<LinhaRl>; 
         .collect();
     let lojas = an::gastos_por_loja(d, &m.to_string())
         .into_iter()
-        .map(|(l, v, n)| linha([l, n.to_string(), v.to_string()], false, false, 0))
+        .map(|(loja, v, n)| {
+            com_chave(linha([loja.clone(), n.to_string(), v.to_string()], false, false, 0), "loja", m, &loja)
+        })
         .collect();
     let itens = itens_comprados(d, &m.to_string())
         .into_iter()

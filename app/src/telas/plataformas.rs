@@ -8,6 +8,7 @@ use slint::{ComponentHandle, SharedString};
 
 use super::comissoes::{recebimento, validada_em};
 use super::comum::modelo;
+use super::detalhe::chave;
 use super::painel::{curto, teto_bonito};
 use super::receb::rotulo_fonte;
 use crate::estado::AppEstado;
@@ -95,6 +96,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     rot: format!("{}/{:02}", MESES[m.mes as usize - 1], m.ano % 100).into(),
                     total: if soma_mes(i).0 == 0 { SharedString::new() } else { curto(soma_mes(i).reais()).into() },
                     pedacos: modelo(pedacos),
+                    chave: if soma_mes(i).0 == 0 { SharedString::new() } else { chave("comissoes", m, "") },
                 }
             })
             .collect(),
@@ -108,6 +110,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         detalhe: det.into(),
         dinheiro,
         tom: 0,
+        ..Resumo::default()
     };
     let rapida = l.iter().filter_map(|p| Some((p.dias?, p))).min_by_key(|x| x.0);
     let mut cards = vec![
@@ -121,12 +124,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         cards.push(card("⚡ A que paga mais rápido", rotulo(p).0, format!("{n} dia(s) depois de validar"), false));
     }
     pt.set_cards(modelo(cards));
+    let ano = (0..12).map(|i| e.mes.somar(i - 11).to_string()).collect::<Vec<_>>().join(",");
     pt.set_linhas(modelo(
         l.iter()
             .map(|p| {
                 let (nome, cor) = rotulo(p);
                 let t = p.total();
                 LinhaPt {
+                    chave: chave("comissao", &ano, &p.nome),
                     nome: nome.into(),
                     cor,
                     vendas: p.vendas.to_string().into(),

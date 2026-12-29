@@ -12,9 +12,10 @@ use fc_core::regras::analises::{bancos_ativos, nome_cat, partes};
 use fc_core::regras::categorizacao::sem_acento;
 use fc_core::regras::conciliacao::saldo_real;
 use fc_report::csv::{Cel, Secao};
-use slint::{ComponentHandle, ModelRc, SharedString};
+use slint::{ComponentHandle, Model, ModelRc, SharedString};
 
 use super::comum::modelo;
+use super::detalhe::com_chave;
 use super::planejar::{dividas, patrimonio};
 use crate::estado::{AppEstado, Estado};
 use crate::{Im, LinhaRl, Principal, Resumo, servicos};
@@ -193,6 +194,7 @@ fn linhas(s: &Secao, total: bool) -> ModelRc<LinhaRl> {
         neg: false,
         total: total && i + 1 == n,
         tom: 0,
+        ..LinhaRl::default()
     };
     modelo(s.linhas.iter().enumerate().map(uma).collect())
 }
@@ -205,7 +207,13 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     im.set_antes(data_br(a.antes).into());
     im.set_agora(data_br(a.agora).into());
     let [fontes, saude, educacao, saldos, bens] = &a.secoes;
-    im.set_rendimentos(linhas(fontes, true));
+    // as linhas têm a mesma ordem das fontes; a última é a soma
+    let nomes = rendimentos(&e.dados, ano);
+    let abre = |(i, l): (usize, LinhaRl)| match nomes.get(i) {
+        Some(f) => com_chave(l, "rendimento", ano, &f.0),
+        None => l,
+    };
+    im.set_rendimentos(modelo(linhas(fontes, true).iter().enumerate().map(abre).collect()));
     im.set_saude(linhas(saude, true));
     im.set_educacao(linhas(educacao, true));
     im.set_saldos(linhas(saldos, false));
@@ -216,6 +224,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         detalhe: SharedString::new(),
         dinheiro: true,
         tom: 0,
+        ..Resumo::default()
     };
     im.set_cards(modelo(a.cards.iter().zip(["💵", "🏥", "🎓"]).map(card).collect()));
 }

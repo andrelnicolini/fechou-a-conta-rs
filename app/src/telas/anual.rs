@@ -2,12 +2,13 @@
 
 use std::cell::Cell;
 
-use fc_core::data::{AnoMes, MESES, MESES_LONGOS};
+use fc_core::data::{AnoMes, MESES};
 use fc_core::dinheiro::Centavos;
 use fc_core::regras::relatorios::{Anual, anual};
 use slint::{ComponentHandle, SharedString};
 
 use super::comum::modelo;
+use super::detalhe::{chave, com_chave};
 use crate::estado::{AppEstado, Estado};
 use crate::{An, LinhaRl, Principal, Resumo};
 
@@ -21,11 +22,12 @@ fn ano(e: &AppEstado) -> i32 {
 }
 
 fn linha(c: Vec<String>, neg: bool, total: bool, tom: i32) -> LinhaRl {
-    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg, total, tom }
+    LinhaRl { c: modelo(c.into_iter().map(SharedString::from).collect()), neg, total, tom, ..LinhaRl::default() }
 }
 
-fn cartoes(a: &Anual) -> Vec<Resumo> {
-    let card = |rotulo: &str, v: Centavos, detalhe: String| Resumo {
+fn cartoes(a: &Anual, ano: i32) -> Vec<Resumo> {
+    let card = |rotulo: &str, v: Centavos, detalhe: String, tipo: &str| Resumo {
+        abre: chave(tipo, ano, ""),
         rotulo: rotulo.into(),
         valor: v.to_string().into(),
         detalhe: detalhe.into(),
@@ -33,10 +35,10 @@ fn cartoes(a: &Anual) -> Vec<Resumo> {
         ..Resumo::default()
     };
     vec![
-        card("Entradas no ano", a.entradas, String::new()),
-        card("Saídas no ano", a.saidas, String::new()),
-        card("Resultado do ano", a.entradas - a.saidas, String::new()),
-        card("Média de saídas por mês", a.media_saidas, format!("{} mês(es) com movimento", a.com_movimento)),
+        card("Entradas no ano", a.entradas, String::new(), "entradas"),
+        card("Saídas no ano", a.saidas, String::new(), "saidas"),
+        card("Resultado do ano", a.entradas - a.saidas, String::new(), "mes"),
+        card("Média de saídas por mês", a.media_saidas, format!("{} mês(es) com movimento", a.com_movimento), "saidas"),
     ]
 }
 
@@ -55,9 +57,9 @@ fn meses(a: &Anual) -> Vec<LinhaRl> {
                 ""
             };
             let r = m.entradas - m.saidas;
-            linha(
+            let l = linha(
                 vec![
-                    format!("{}{etq}", MESES_LONGOS[i]),
+                    format!("{}{etq}", super::comum::mes_maiusculo(m.mes.mes)),
                     m.entradas.to_string(),
                     m.saidas.to_string(),
                     r.to_string(),
@@ -66,7 +68,8 @@ fn meses(a: &Anual) -> Vec<LinhaRl> {
                 r.0 < 0,
                 false,
                 if m.acumulado.0 < 0 { -1 } else { 0 },
-            )
+            );
+            com_chave(l, "mes", m.mes, "")
         })
         .collect();
     let r = a.entradas - a.saidas;
@@ -87,7 +90,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         super::painel::grafico_meses(&serie, AnoMes::de(e.hoje), |m| MESES[m.mes as usize - 1].to_owned());
     let an = ui.global::<An>();
     an.set_ano(ano.to_string().into());
-    an.set_cards(modelo(cartoes(&a)));
+    an.set_cards(modelo(cartoes(&a, ano)));
     an.set_colunas(modelo(colunas));
     an.set_eixo(modelo(eixo));
     an.set_meses(modelo(meses(&a)));
@@ -98,21 +101,27 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 let c = std::iter::once(nome.clone())
                     .chain(mes.iter().map(|v| if v.0 == 0 { "—".into() } else { v.numero() }))
                     .chain(std::iter::once(total.numero()));
-                linha(c.collect(), false, false, 0)
+                com_chave(linha(c.collect(), false, false, 0), "cat", ano, nome)
             })
             .collect(),
     ));
     an.set_fontes(modelo(
         a.fontes
             .iter()
-            .map(|g| linha(vec![g.nome.clone(), g.previsto.to_string(), g.realizado.to_string()], false, false, 0))
+            .map(|g| {
+                let l = linha(vec![g.nome.clone(), g.previsto.to_string(), g.realizado.to_string()], false, false, 0);
+                com_chave(l, "fonte", ano, &g.nome)
+            })
             .collect(),
     ));
     an.set_lojas(modelo(
         a.lojas
             .iter()
             .take(12)
-            .map(|(k, v, n)| linha(vec![k.clone(), format!("{n} compra(s)"), v.to_string()], false, false, 0))
+            .map(|(k, v, n)| {
+                let l = linha(vec![k.clone(), format!("{n} compra(s)"), v.to_string()], false, false, 0);
+                com_chave(l, "loja", ano, k)
+            })
             .collect(),
     ));
 }
@@ -156,7 +165,7 @@ mod tests {
         let l = meses(&a);
         assert_eq!(l.len(), 13, "12 meses e o total");
         assert!(l[12].total);
-        assert_eq!(cartoes(&a).len(), 4);
+        assert_eq!(cartoes(&a, 2026).len(), 4);
         if a.melhor.is_some() {
             use slint::Model;
             assert!((0..12).any(|i| l[i].c.row_data(0).is_some_and(|t| t.contains("melhor mês"))));

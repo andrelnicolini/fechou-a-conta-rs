@@ -3,6 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Icone, TextoIcone } from "icone.slint";
+import { BalaoDica } from "comum.slint";
 
 export struct ItemMenu {
     tela: string,
@@ -19,7 +20,8 @@ export struct GrupoMenu {
 }
 
 component BotaoLateral inherits Rectangle {
-    in property <GrupoMenu> grupo;
+    in property <string> icone;
+    in property <string> titulo;
     in property <bool> ativo;
     callback clicado();
     height: 40px;
@@ -27,18 +29,20 @@ component BotaoLateral inherits Rectangle {
     background: root.ativo ? #ffffff33 : toque.has-hover ? #ffffff1a : transparent;
     animate background { duration: Tema.menos-anim ? 0ms : 120ms; }
     accessible-role: button;
-    accessible-label: root.grupo.titulo;
+    accessible-label: root.titulo;
     accessible-action-default => { root.clicado(); }
     toque := TouchArea { mouse-cursor: pointer; clicked => { root.clicado(); } }
     if root.ativo: Rectangle { x: 0; width: 3px; height: parent.height - 14px; border-radius: 2px; background: #ffffff; }
+    // encolhido, o nome aparece ao parar o mouse
+    if Tema.encolhido: Tooltip { BalaoDica { texto: root.titulo; } }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: Tema.encolhido ? 8px : 12px;
         padding-right: 6px;
         spacing: 11px;
-        VerticalLayout { alignment: center; Icone { emoji: root.grupo.icone; lado: 22px; cor: #ffffff; } }
-        Text {
+        VerticalLayout { alignment: center; Icone { emoji: root.icone; lado: 22px; cor: #ffffff; } }
+        if !Tema.encolhido: Text {
             horizontal-stretch: 1;
-            text: root.grupo.titulo;
+            text: root.titulo;
             color: #ffffff;
             font-size: Tema.tamanho * 1.1;
             font-weight: root.ativo ? 700 : 500;
@@ -53,7 +57,10 @@ export component Lateral inherits Rectangle {
     // quantos ficam no alto; os outros ficam embaixo
     in property <int> no-alto;
     callback ir-para(string, string);
-    width: Tema.lateral;
+    // o nome mais comprido cabe em qualquer letra
+    width: Tema.encolhido ? 54px : max(216px, maior.preferred-width + 74px, marca.preferred-width + 72px);
+    maior := Text { visible: false; text: "Encolher o menu"; font-size: Tema.tamanho * 1.1; font-weight: 700; }
+    marca := Text { visible: false; text: "Fechou a Conta!"; font-size: Tema.tamanho * 1.25; font-weight: 800; }
     background: Tema.verde;
     VerticalLayout {
         padding: 8px;
@@ -61,15 +68,16 @@ export component Lateral inherits Rectangle {
         padding-bottom: 10px;
         spacing: 2px;
         HorizontalLayout {
-            padding-left: 8px;
+            padding-left: Tema.encolhido ? 4px : 8px;
             padding-bottom: 10px;
             spacing: 9px;
             Image { source: @image-url("imagens/logo.svg"); width: 30px; height: 30px; image-fit: contain; }
-            Text { text: "Fechou a Conta!"; color: #ffffff; font-size: Tema.tamanho * 1.25; font-weight: 800; vertical-alignment: center; }
+            if !Tema.encolhido: Text { text: "Fechou a Conta!"; color: #ffffff; font-size: Tema.tamanho * 1.25; font-weight: 800; vertical-alignment: center; }
         }
         for g[n] in root.grupos: VerticalLayout {
             if n < root.no-alto: BotaoLateral {
-                grupo: g;
+                icone: g.icone;
+                titulo: g.titulo;
                 ativo: n == root.grupo;
                 clicado => { root.ir-para(g.itens[0].tela, g.itens[0].vis); }
             }
@@ -77,10 +85,16 @@ export component Lateral inherits Rectangle {
         Rectangle { vertical-stretch: 1; }
         for g[n] in root.grupos: VerticalLayout {
             if n >= root.no-alto: BotaoLateral {
-                grupo: g;
+                icone: g.icone;
+                titulo: g.titulo;
                 ativo: n == root.grupo;
                 clicado => { root.ir-para(g.itens[0].tela, g.itens[0].vis); }
             }
+        }
+        BotaoLateral {
+            icone: Tema.encolhido ? "▶" : "◀";
+            titulo: Tema.encolhido ? "Abrir o menu" : "Encolher o menu";
+            clicado => { Tema.encolher-menu(); }
         }
     }
 }

@@ -1,4 +1,4 @@
-//! As abas "Etiquetas" (Meu Movimento; a das assinaturas está em `assinaturas.rs`) e "Garantias" (Minhas Notas Fiscais).
+//! As abas "Etiquetas" (Meu Fechamento › Relatórios; a das assinaturas está em `assinaturas.rs`) e "Garantias" (Notas Fiscais).
 
 use fc_core::data::{data_br, dias};
 use fc_core::dinheiro::Centavos;
@@ -14,7 +14,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::{Cx, LinhaEtq, LinhaGar, Principal, Resumo, servicos};
 
 pub(super) fn card(rot: &str, valor: String, det: String, dinheiro: bool) -> Resumo {
-    Resumo { rotulo: rot.into(), valor: valor.into(), detalhe: det.into(), dinheiro, tom: 0 }
+    Resumo { rotulo: rot.into(), valor: valor.into(), detalhe: det.into(), dinheiro, tom: 0, ..Resumo::default() }
 }
 
 /// "▲ 12%" ou "▼ 8%".
@@ -32,7 +32,7 @@ fn mostrar_etiquetas(cx: &Cx, e: &AppEstado) {
             .zip(mes)
             .map(|(t, m)| LinhaEtq {
                 nome: t.0.into(),
-                n: format!("{} lançamento(s)", t.1).into(),
+                n: super::comum::quantas(t.1, "lançamento", "lançamentos").into(),
                 mes: m.2.to_string().into(),
                 total: t.2.to_string().into(),
             })

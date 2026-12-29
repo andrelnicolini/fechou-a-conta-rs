@@ -40,7 +40,7 @@ pub const TELAS: [Tela; 25] = [
     t("lojas", "Estabelecimentos", "🏪", "13c"),
     t("imposto", "Resumo do ano para o imposto de renda", "🏛️", "—"),
     t("compras", "Assinaturas, etiquetas e garantias", "🛒", "—"),
-    t("planejar", "Planejamento: calendário, previsão, patrimônio, dívidas e metas", "🧭", "—"),
+    t("planejar", "Planejamento", "🧭", "—"),
     t("sobre", "Sobre, ajuda e desenvolvedor", "ℹ️", "13f"),
     t("config", "Configurações", "⚙️", "13f"),
 ];
@@ -82,7 +82,6 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
             i("contas", "con", "🧾", "Entradas e saídas"),
             i("contas", "proximas", "📅", "Próximas contas"),
             i("compras", "assinaturas", "🔄", "Assinaturas"),
-            i("compras", "etiquetas", "🏷️", "Etiquetas"),
         ],
     ),
     (
@@ -92,16 +91,20 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
             i("bancos", "con", "🏦", "Contas"),
             i("aplic", "con", "📈", "Aplicações"),
             i("cartoes", "con", "💳", "Cartões"),
-            i("extratos", "", "📑", "Extratos"),
+            i("planejar", "patrimonio", "💎", "Patrimônio"),
         ],
     ),
     (
         "Minhas Vendas",
         "🤝",
-        &[i("comissoes", "con", "🤝", "Comissões"), i("comissoes", "plataformas", "📊", "Plataformas")],
+        &[
+            i("comissoes", "con", "🤝", "Comissões"),
+            i("comissoes", "plataformas", "📊", "Plataformas"),
+            i("planejar", "metas", "🎯", "Metas"),
+        ],
     ),
     (
-        "Minhas Notas Fiscais",
+        "Notas Fiscais",
         "🗂️",
         &[
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
@@ -115,6 +118,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
         "🗓️",
         &[
             i("saldos", "", "📒", "Saldos do mês"),
+            i("extratos", "", "🏦", "Extratos"),
             i("extrato", "", "🔗", "Conciliação"),
             i("fechamento", "", "✅", "Fechamento"),
             i("relatorio", "", "📑", "Relatórios"),
@@ -126,9 +130,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
         &[
             i("planejar", "calendario", "📅", "Calendário"),
             i("planejar", "previsao", "📉", "Previsão"),
-            i("planejar", "patrimonio", "💎", "Patrimônio"),
             i("planejar", "dividas", "🧾", "Dívidas"),
-            i("planejar", "metas", "🎯", "Metas"),
         ],
     ),
     (PERFIL, "👤", &[i("config", "eu", "👤", PERFIL)]),
@@ -155,6 +157,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
         &[
             i("config", "seguranca", "🔒", "Senha e perfis"),
             i("config", "dados", "💾", "Backup"),
+            i("config", "aparencia", "🎨", "Aparência"),
             i("config", "avisos", "🔔", "Avisos"),
             i("config", "bancos", "🏦", "Bancos"),
             i("config", "lancar", "✍️", "Lançamentos"),
@@ -167,10 +170,11 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
 ];
 
 /// O que fica dentro da aba Relatórios de Meu Fechamento.
-pub const RELATORIOS: [Item; 4] = [
+pub const RELATORIOS: [Item; 5] = [
     i("relatorio", "", "📑", "Relatório do mês"),
     i("anual", "", "📆", "Relatório anual"),
     i("comparar", "", "⚖️", "Comparar meses"),
+    i("compras", "etiquetas", "🏷️", "Etiquetas"),
     i("imposto", "", "🏛️", "Imposto de renda"),
 ];
 
@@ -183,9 +187,10 @@ const LANCAR: [Item; 5] = [
     i("aplic", "transferir-cad", "🔁", "Transferir"),
 ];
 
+/// Qual dos relatórios a tela é.
 #[must_use]
-pub fn em_relatorios(tela: &str) -> bool {
-    RELATORIOS.iter().any(|r| r.tela == tela)
+pub fn relatorio(tela: &str, vis: &str) -> Option<usize> {
+    RELATORIOS.iter().position(|r| r.tela == tela && (r.vis.is_empty() || r.vis == vis))
 }
 
 /// Se a tela muda com o mês do topo; nas outras o mês nem aparece.
@@ -200,7 +205,7 @@ pub fn tem_mes(tela: &str, vis: &str) -> bool {
 #[must_use]
 pub fn lugar(tela: &str, vis: &str) -> (usize, usize) {
     let tela = match tela {
-        t if em_relatorios(t) => "relatorio",
+        t if relatorio(t, vis).is_some() => "relatorio",
         "receb" => "contas",
         t => t,
     };
@@ -347,7 +352,7 @@ mod testes {
         // toda tela tem um lugar no menu
         for t in TELAS {
             let (g, a) = lugar(t.id, "");
-            assert!(MENU[g].2[a].tela == t.id || em_relatorios(t.id), "{} fora do menu", t.id);
+            assert!(MENU[g].2[a].tela == t.id || relatorio(t.id, "").is_some(), "{} fora do menu", t.id);
         }
         assert_eq!(
             MENU.map(|g| g.0),
@@ -356,7 +361,7 @@ mod testes {
                 "Meu Movimento",
                 "Meus Bancos",
                 "Minhas Vendas",
-                "Minhas Notas Fiscais",
+                "Notas Fiscais",
                 "Meu Fechamento",
                 "Planejamento",
                 "Meu Perfil",
@@ -379,14 +384,20 @@ mod testes {
         assert_eq!(nome("contas", "cad"), ("Meu Movimento", "Entradas e saídas"), "lançar não fica em Cadastros");
         assert_eq!(nome("receb", "cad"), ("Meu Movimento", "Entradas e saídas"));
         assert_eq!(nome("anual", ""), ("Meu Fechamento", "Relatórios"));
+        assert_eq!(nome("extratos", ""), ("Meu Fechamento", "Extratos"));
         assert_eq!(nome("aplic", "transferir-cad"), ("Meus Bancos", "Aplicações"));
         assert_eq!(nome("cartoes", "compra-cad"), ("Meus Bancos", "Cartões"));
         assert_eq!(nome("bancos", "cad"), (CADASTROS, "Contas"));
-        assert_eq!(nome("notas", "cad"), ("Minhas Notas Fiscais", "Enviar documentos"));
+        assert_eq!(nome("notas", "cad"), ("Notas Fiscais", "Enviar documentos"));
         assert_eq!(nome("config", "eu").0, PERFIL);
         assert_eq!(nome("config", "seguranca").0, "Configurações");
         assert_eq!(nome("config", "dados").0, "Configurações");
-        assert_eq!(nome("planejar", "metas"), ("Planejamento", "Metas"));
+        assert_eq!(nome("planejar", "dividas"), ("Planejamento", "Dívidas"));
+        assert_eq!(nome("planejar", "metas"), ("Minhas Vendas", "Metas"));
+        assert_eq!(nome("planejar", "patrimonio"), ("Meus Bancos", "Patrimônio"));
+        assert_eq!(nome("compras", "etiquetas"), ("Meu Fechamento", "Relatórios"));
+        assert_eq!(nome("compras", "assinaturas"), ("Meu Movimento", "Assinaturas"));
+        assert!(tem_mes("compras", "etiquetas"));
         assert!(tem_mes("planejar", "calendario") && !tem_mes("planejar", "dividas"));
         assert!(tem_mes("bancos", "con") && !tem_mes("bancos", "cad"));
         assert!(tem_mes("contas", "con") && !tem_mes("contas", "proximas"));

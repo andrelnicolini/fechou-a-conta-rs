@@ -151,6 +151,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         detalhe: det.into(),
         dinheiro: true,
         tom: if v.0 < 0 { 2 } else { tom },
+        ..Resumo::default()
     };
     pl.set_cards(modelo(vec![
         card("💎 Patrimônio", p.total(), "o que tenho menos o que devo", 1),
@@ -170,6 +171,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     pl.set_linha(caminho(l.iter().enumerate().map(|(i, p)| (x(i) * 1000.0, y(p.1.reais()) * 1000.0))).into());
     pl.set_linha2(SharedString::new());
     pl.set_piso(-1.0);
+    pl.set_zero(-1.0);
+    pl.set_area(SharedString::new());
+    pl.set_menor(Marca::default());
     pl.set_eixo(super::agenda::eixo(alto, baixo));
     let rotulo = |t: NaiveDate| {
         let m = AnoMes::de(t);

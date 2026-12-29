@@ -1,4 +1,5 @@
 // Gerado a partir de src/registro.rs: importa as telas e mostra a tela atual.
+import { Tema } from "tema.slint";
 import { TelaPainel } from "telas/painel.slint";
 import { TelaMovimento } from "telas/movimento.slint";
 import { TelaComissoes } from "telas/comissoes.slint";
@@ -26,11 +27,22 @@ export component Conteudo inherits Rectangle {
     callback ir-para(string, string);
     in property <string> tela;
     in property <string> vis;
+    // a tela nova aparece aos poucos (Configurações › Aparência › Menos animações desliga)
+    property <string> onde: root.tela + "/" + root.vis;
+    property <bool> pronta: true;
+    changed onde => { root.pronta = Tema.menos-anim; }
+    Timer { interval: 10ms; running: !root.pronta; triggered => { root.pronta = true; } }
+    states [
+        trocando when !root.pronta: {
+            root.opacity: 0.2;
+            out { animate root.opacity { duration: 160ms; easing: ease-out; } }
+        }
+    ]
     if root.tela == "painel": TelaPainel { vis: root.vis; }
     if root.tela == "contas": TelaMovimento { vis: root.vis; }
     if root.tela == "comissoes" && root.vis == "plataformas": TelaPlataformas { }
     if root.tela == "imposto": TelaImposto { }
-    if root.tela == "compras" && !Cd.ativo: TelaCompras { vis: root.vis; ver-contas => { root.ir-para("contas", "con"); } }
+    if root.tela == "compras" && !Cd.ativo: TelaCompras { vis: root.vis; }
     if root.tela == "comissoes" && root.vis != "plataformas": TelaComissoes { vis: root.vis; }
     if root.tela == "cartoes" && !Cd.ativo: TelaCartoes { vis: root.vis; }
     if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; ir(t) => { root.ir-para(t, "con"); } }

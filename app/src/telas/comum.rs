@@ -14,11 +14,22 @@ use crate::{Principal, Selos, servicos};
 
 pub use fc_core::data::data_br as dia;
 
-/// "DOMINGO, 27/12/2026".
+/// O nome do mês no começo de uma frase ou de uma linha: "Dezembro".
+pub fn mes_maiusculo(mes: u32) -> String {
+    let nome = fc_core::data::MESES_LONGOS[mes as usize - 1];
+    format!("{}{}", nome[..1].to_uppercase(), &nome[1..])
+}
+
+/// "1 conta vencida", "3 contas vencidas".
+pub fn quantas(n: usize, uma: &str, varias: &str) -> String {
+    format!("{n} {}", if n == 1 { uma } else { varias })
+}
+
+/// "Domingo, 27/12/2026".
 pub fn dia_da_semana(d: NaiveDate) -> String {
     const SEMANA: [&str; 7] =
-        ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"];
-    format!("{}, {}", SEMANA[d.weekday().num_days_from_monday() as usize], dia(d)).to_uppercase()
+        ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
+    format!("{}, {}", SEMANA[d.weekday().num_days_from_monday() as usize], dia(d))
 }
 
 pub fn dia_e_hora(d: &chrono::DateTime<chrono::Local>) -> String {
@@ -308,7 +319,7 @@ pub fn gravar(ui: &Principal, e: &mut AppEstado) {
         ui,
         &format!(
             "🔒 {} de {} já está fechado, e esta mudança alterou os lançamentos desse mês. O relatório que você guardou não vai mais bater.",
-            fc_core::data::MESES_LONGOS[m.mes as usize - 1],
+            mes_maiusculo(m.mes),
             m.ano
         ),
         ("Manter a mudança", || {}),
@@ -432,8 +443,8 @@ mod tests {
 
     #[test]
     fn a_data_do_topo() {
-        assert_eq!(dia_da_semana(NaiveDate::from_ymd_opt(2026, 12, 27).unwrap()), "DOMINGO, 27/12/2026");
-        assert_eq!(dia_da_semana(NaiveDate::from_ymd_opt(2027, 1, 2).unwrap()), "SÁBADO, 02/01/2027");
+        assert_eq!(dia_da_semana(NaiveDate::from_ymd_opt(2026, 12, 27).unwrap()), "Domingo, 27/12/2026");
+        assert_eq!(dia_da_semana(NaiveDate::from_ymd_opt(2027, 1, 2).unwrap()), "Sábado, 02/01/2027");
     }
 
     #[test]

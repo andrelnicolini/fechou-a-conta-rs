@@ -64,7 +64,8 @@ pub fn receb_do_mes(d: &Dados, m: AnoMes) -> Vec<&Recebimento> {
 }
 
 /// `mesParcela`: a parcela conta no mês da fatura (padrão) ou no mês da compra (`cfg.cartaoMes = "compra"`).
-fn mes_parcela(cfg: &Config, compra: NaiveDate, p: &Parcela) -> AnoMes {
+#[must_use]
+pub fn mes_parcela(cfg: &Config, compra: NaiveDate, p: &Parcela) -> AnoMes {
     if cfg.cartao_mes == "compra" { AnoMes::de(compra).somar(i32::try_from(p.n).unwrap_or(1) - 1) } else { p.ym }
 }
 

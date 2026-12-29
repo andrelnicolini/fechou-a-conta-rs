@@ -115,7 +115,14 @@ fn lancamentos(c: Cad, d: &Dados, id: &Id, nome: &str) -> Vec<Lanc> {
 }
 
 fn numero(rotulo: String, v: Centavos, detalhe: String, tom: i32) -> Resumo {
-    Resumo { rotulo: rotulo.into(), valor: v.to_string().into(), detalhe: detalhe.into(), dinheiro: true, tom }
+    Resumo {
+        rotulo: rotulo.into(),
+        valor: v.to_string().into(),
+        detalhe: detalhe.into(),
+        dinheiro: true,
+        tom,
+        ..Resumo::default()
+    }
 }
 
 #[allow(clippy::cast_precision_loss, reason = "centavos de uma pessoa cabem num f64")]

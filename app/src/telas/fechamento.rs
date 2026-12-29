@@ -154,7 +154,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
                 marcar(&mut e, m, fechar);
                 gravar(&ui, &mut e);
                 if fechar {
-                    servicos::avisar(&ui, &format!("✅ {} fechado", MESES_LONGOS[m.mes as usize - 1]));
+                    servicos::avisar(&ui, &format!("✅ {} fechado", super::comum::mes_maiusculo(m.mes)));
                 }
             }
             outra => {

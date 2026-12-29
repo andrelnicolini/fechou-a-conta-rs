@@ -87,7 +87,7 @@ export component TelaExtratos inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             if Et.bancos.length == 0: TextoIcone { txt: Et.vazio; color: Tema.apagado; wrap: word-wrap; }
             if Et.bancos.length > 0: Painel {

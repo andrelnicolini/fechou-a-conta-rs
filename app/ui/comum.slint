@@ -117,7 +117,42 @@ export component Marcar inherits Rectangle {
 
 // Cartão de resumo do topo das telas (`cards` do original): rótulo, valor grande e detalhe.
 // tom: 0 normal, 1 verde (recebido, pago), 2 vermelho (a pagar, vencido)
-export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro: bool, tom: int }
+// abre: a chave do extrato que aparece no clique ("" = não abre)
+export struct Resumo { rotulo: string, valor: string, detalhe: string, dinheiro: bool, tom: int, abre: string }
+
+// O extrato ao lado: as linhas que somam um total. Feito em src/telas/detalhe.rs.
+// tom: 0 normal, 1 entrou, 2 negativo
+export struct NumeroDt { rot: string, valor: string, tom: int }
+// ir: o que abre no clique; baixar: "Pagar", "Receber" ou nada
+export struct LinhaDt { ir: string, dia: string, desc: string, onde: string, valor: string, entra: bool, quando: string, atraso: bool, baixar: string }
+export global Dt {
+    in-out property <bool> visivel;
+    in property <string> titulo;
+    in property <string> sub;
+    in property <[NumeroDt]> numeros;
+    in-out property <[LinhaDt]> linhas;
+    in property <string> resto;
+    callback abrir(string);
+    callback fechar();
+    callback clicar(string);
+    callback baixar(string);
+}
+
+// Em volta de um total: o clique abre o extrato dele. Sem chave, é só o conteúdo.
+export component Abre inherits Rectangle {
+    in property <string> chave;
+    in property <string> nome;
+    border-radius: 6px;
+    if root.chave != "": Rectangle {
+        border-radius: root.border-radius;
+        background: toque.has-hover ? Tema.destaque.with-alpha(0.08) : transparent;
+        accessible-role: button;
+        accessible-label: "Ver o extrato: " + root.nome;
+        accessible-action-default => { Dt.abrir(root.chave); }
+        toque := TouchArea { mouse-cursor: pointer; clicked => { Dt.abrir(root.chave); } }
+    }
+    @children
+}
 
 // Situação de um lançamento: 0 em aberto, 1 paga ou recebida, 2 vencida ou atrasada, 3 vence hoje.
 export global Sit {
@@ -339,12 +374,13 @@ export component Cartoes inherits FlexboxLayout {
         border-radius: Tema.raio;
         border-width: 1px;
         border-color: Tema.borda;
+        Abre { chave: c.abre; nome: c.rotulo; border-radius: Tema.raio; width: 100%; height: 100%; }
         VerticalLayout {
             padding: 12px;
             spacing: 3px;
             alignment: start;
             TextoIcone { txt: c.rotulo; color: Tema.apagado; wrap: word-wrap; }
-            valor := TextoIcone { txt: c.dinheiro && Tema.discreto ? "R$ •••" : c.valor; color: c.tom == 0 ? Tema.texto : c.tom == 1 ? Tema.positivo : Tema.negativo; font-size: Tema.tamanho * 1.75; font-weight: 800; }
+            valor := TextoIcone { txt: c.dinheiro && Tema.discreto ? "R$ •••" : c.valor; color: c.tom == 0 ? Tema.texto : c.tom == 1 ? Tema.positivo : Tema.negativo; font-size: Tema.tamanho * 1.95; font-weight: 800; }
             det := TextoIcone {
                 txt: Tema.discreto && c.dinheiro ? "" : c.detalhe;
                 color: Tema.apagado;
@@ -772,7 +808,19 @@ component Preso inherits FocusScope {
 export component Janela inherits Cortina {
     in property <string> titulo;
     in property <length> largura: 820px;
+    // encostada à direita, com a tela à vista: para mudar o que já existe
+    in property <bool> lado;
+    in property <length> lateral: 440px;
+    background: root.lado ? #0003 : #0007;
     callback cancelar();
+    property <bool> pronta: Tema.menos-anim;
+    Timer { interval: 10ms; running: !root.pronta; triggered => { root.pronta = true; } }
+    states [
+        abrindo when !root.pronta: {
+            caixa.opacity: 0;
+            out { animate caixa.opacity { duration: 160ms; easing: ease-out; } }
+        }
+    ]
     Preso {
         key-pressed(e) => {
             if e.text == Key.Escape {
@@ -781,10 +829,11 @@ export component Janela inherits Cortina {
             }
             reject
         }
-        Rectangle {
-            width: min(root.largura, parent.width - 48px);
-            height: min(cabeca.preferred-height + dentro.preferred-height, parent.height - 48px);
-            border-radius: Tema.raio;
+        caixa := Rectangle {
+            x: root.lado ? parent.width - self.width : (parent.width - self.width) / 2;
+            width: min(root.lado ? root.lateral : root.largura, parent.width - 48px);
+            height: root.lado ? parent.height : min(cabeca.preferred-height + dentro.preferred-height, parent.height - 48px);
+            border-radius: root.lado ? 0 : Tema.raio;
             background: Tema.superficie;
             border-width: 1px;
             border-color: Tema.borda;
@@ -866,7 +915,7 @@ export component Busca inherits Cortina {
             padding: 16px;
             spacing: 8px;
             campo := LineEdit {
-                placeholder-text: "Buscar em todo o app (telas, cadastros…)";
+                placeholder-text: "Buscar uma tela ou lançar escrevendo";
                 edited(t) => { root.buscar(t); }
                 // é o único campo: o Tab não sai para a tela de trás
                 key-pressed(e) => { e.text == Key.Tab || e.text == Key.Backtab ? accept : reject }
@@ -874,6 +923,7 @@ export component Busca inherits Cortina {
                     if root.resultados.length > 0 { root.escolher(root.resultados[0].tela, root.resultados[0].vis); }
                 }
             }
+            if campo.text == "": Text { text: "Para lançar, escreva o que foi e o valor. Se quiser, também o banco e o dia:\nmercado 85,90 nubank ontem"; color: Tema.apagado; wrap: word-wrap; }
             if root.resultados.length == 0 && campo.text != "": Text { text: "Nada encontrado."; color: Tema.apagado; }
             ScrollView {
                 height: min(root.resultados.length * 38px, 380px);
@@ -886,8 +936,8 @@ export component Busca inherits Cortina {
                         HorizontalLayout {
                             padding-left: 10px;
                             spacing: 10px;
-                            TextoIcone { txt: r.icone; vertical-alignment: center; }
-                            TextoIcone { txt: r.rotulo; color: Tema.texto; vertical-alignment: center; overflow: elide; }
+                            TextoIcone { horizontal-stretch: 0; txt: r.icone; vertical-alignment: center; }
+                            TextoIcone { horizontal-stretch: 1; horizontal-alignment: left; txt: r.rotulo; color: Tema.texto; vertical-alignment: center; overflow: elide; }
                         }
                     }
                 }

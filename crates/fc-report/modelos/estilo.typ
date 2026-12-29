@@ -7,7 +7,7 @@
   set document(author: "Fechou a Conta!")
   set page(paper: "a4", margin: (x: 14mm, top: 14mm, bottom: 16mm),
     footer: context align(right, text(8pt, fill: cinza)[Fechou a Conta! · página #counter(page).display()]))
-  set text(font: ("Caixa Alta 09", "Segoe UI Emoji", "Segoe UI Symbol"), size: 10.5pt, lang: "pt", fill: rgb("#111111"))
+  set text(font: ("Jost", "Segoe UI Emoji", "Segoe UI Symbol"), size: 10.5pt, lang: "pt", fill: rgb("#111111"))
   set par(leading: 0.55em)
   show heading.where(level: 2): it => block(above: 7mm, below: 3mm, width: 100%, stroke: (bottom: 2pt + azul),
     inset: (bottom: 2mm), sticky: true, text(13pt, fill: azul, weight: "bold", it.body))

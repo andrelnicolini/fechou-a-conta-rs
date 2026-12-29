@@ -377,6 +377,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         detalhe: detalhe.into(),
         dinheiro,
         tom,
+        ..Resumo::default()
     };
     let mut cards = Vec::new();
     if !bancos.is_empty() {

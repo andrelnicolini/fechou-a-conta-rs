@@ -22,7 +22,7 @@ component Info inherits TextoIcone {
 export component Perfis inherits Bloco {
     titulo: "👥 Perfis";
     Info { txt: CfPerfil.info; }
-    Dica { txt: "Cada perfil tem a sua própria senha e os seus dados (por exemplo: Casa e Empresa). O visual claro ou escuro, o PIN e os backups também são de cada perfil."; }
+    Dica { txt: "Cada perfil tem a própria senha, os próprios dados e a própria aparência. Ex.: Casa e Empresa."; }
     if CfPerfil.com-sessao: FlexboxLayout {
         spacing: 10px;
         Botao { texto: "🔁 Trocar de perfil"; clicked => { Ac.sair(); } }

@@ -10,8 +10,9 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{self, gravar, modelo};
+use crate::telas::detalhe::chave;
 use crate::telas::painel::{caminho, curto, saldo_no_dia, teto_bonito};
-use crate::{DiaCal, ItemDia, LinhaRl, Marca, Pl, Principal, Resumo, servicos};
+use crate::{DiaCal, LinhaRl, Marca, Pl, Principal, Resumo, servicos};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Item {
@@ -107,10 +108,6 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let l = dias(d, d1, d2, hoje);
     let ini = usize::try_from(d.cfg.extras.get("semanaInicio").and_then(Value::as_i64).unwrap_or(1)).unwrap_or(1) % 7;
     pl.set_semana(modelo((0..7).map(|i| SEMANA[(i + ini) % 7].into()).collect()));
-    // o dia escolhido; fora deste mês, hoje ou o primeiro
-    let marcado = |t: &str| crate::telas::contas::ler_data(t).filter(|x| *x >= d1 && *x <= d2);
-    let sel = marcado(&pl.get_dia()).or((hoje >= d1 && hoje <= d2).then_some(hoje)).unwrap_or(d1);
-    pl.set_dia(data_br(sel).into());
     let vazios = (d1.weekday().num_days_from_sunday() as usize + 7 - ini) % 7;
     let mut cels = vec![DiaCal::default(); vazios];
     cels.extend(l.iter().map(|x| DiaCal {
@@ -119,31 +116,12 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         entra: sinal(x.mexe(1), "+"),
         comissao: sinal(x.mexe(2), "+"),
         sai: sinal(x.mexe(0), "−"),
-        saldo: x.certo.numero().into(),
         neg: x.certo.0 < 0,
         hoje: x.data == hoje,
         passou: x.data < hoje,
-        sel: x.data == sel,
     }));
     cels.resize(cels.len().div_ceil(7) * 7, DiaCal::default());
     pl.set_linhas_cal(modelo(cels.chunks(7).map(|c| modelo(c.to_vec())).collect()));
-    let do_dia = l.iter().find(|x| x.data == sel);
-    pl.set_titulo_dia(comum::dia_da_semana(sel).into());
-    pl.set_itens(modelo(do_dia.map_or_else(Vec::new, |x| {
-        let item = |i: &Item| ItemDia {
-            texto: i.texto.as_str().into(),
-            valor: i.valor.to_string().into(),
-            tipo: i.tipo,
-            sit: i.sit.into(),
-        };
-        let atrasado = x.atraso.iter().zip(0..).filter(|a| a.0.0 != 0).map(|(v, tipo)| ItemDia {
-            texto: if tipo == 2 { "Em atraso, fora do saldo" } else { "Em atraso, conta no saldo de hoje" }.into(),
-            valor: v.to_string().into(),
-            tipo,
-            sit: "atrasada".into(),
-        });
-        x.itens.iter().map(item).chain(atrasado).collect()
-    })));
     let soma = |t| l.iter().map(|x| x.soma(t)).sum::<Centavos>();
     let card = |rot: &str, v: Centavos, tom| Resumo {
         rotulo: rot.into(),
@@ -151,6 +129,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         detalhe: SharedString::new(),
         dinheiro: true,
         tom: if v.0 < 0 { 2 } else { tom },
+        ..Resumo::default()
     };
     let fim = l.last().map_or(Centavos::ZERO, |x| x.certo);
     pl.set_do_mes(modelo(vec![
@@ -184,6 +163,9 @@ pub fn mostrar_previsao(ui: &Principal, e: &AppEstado) {
     let tem_comissao = l.iter().any(|x| x.com_comissoes != x.certo);
     pl.set_linha(linha(|x| x.certo).into());
     pl.set_linha2(if tem_comissao { linha(|x| x.com_comissoes).into() } else { SharedString::new() });
+    pl.set_zero(if baixo < 0.0 { y(0.0) as f32 } else { -1.0 });
+    let (x0, xn, base) = (x(0) * 1000.0, x(l.len() - 1) * 1000.0, y(0.0) * 1000.0);
+    pl.set_area(format!("{} L {xn:.1} {base:.1} L {x0:.1} {base:.1} Z", linha(|x| x.certo)).into());
     pl.set_piso(if piso.0 > 0 { y(piso.reais()) as f32 } else { -1.0 });
     pl.set_eixo(eixo(alto, baixo));
     let salto = l.len().div_ceil(12).max(1);
@@ -194,13 +176,18 @@ pub fn mostrar_previsao(ui: &Principal, e: &AppEstado) {
             .map(|(i, p)| Marca { pos: x(i) as f32, texto: data_br(p.data)[..5].into() })
             .collect(),
     ));
-    let menor = l.iter().min_by_key(|x| x.certo.0);
+    let menor = l.iter().enumerate().min_by_key(|(_, x)| x.certo.0).map(|(i, m)| {
+        pl.set_menor(Marca { pos: x(i) as f32, texto: format!("{} em {}", m.certo, comum::dia(m.data)).into() });
+        pl.set_menor_y(y(m.certo.reais()) as f32);
+        m
+    });
     let card = |rot: &str, v: Centavos, det: String| Resumo {
         rotulo: rot.into(),
         valor: v.to_string().into(),
         detalhe: det.into(),
         dinheiro: true,
         tom: if v.0 < 0 { 2 } else { 0 },
+        ..Resumo::default()
     };
     let fim = l.last();
     let mut cards = vec![card("💰 Tenho hoje", saldo_no_dia(d, hoje, hoje), String::new())];
@@ -213,10 +200,19 @@ pub fn mostrar_previsao(ui: &Principal, e: &AppEstado) {
     }
     pl.set_cards(modelo(cards));
     let aperto = l.iter().find(|x| x.certo < piso);
+    pl.set_aperto_dia(aperto.map_or_else(SharedString::new, |x| data_br(x.data).into()));
     pl.set_aperto(aperto.map_or_else(SharedString::new, |x| {
         let n = entre(hoje, x.data);
-        let quando = if n == 0 { "hoje".into() } else { format!("em {}, daqui a {n} dia(s)", comum::dia(x.data)) };
-        format!("⚠️ O dinheiro aperta {quando}: o saldo previsto fica em {}.", x.certo).into()
+        let quando = if n == 0 {
+            "hoje".into()
+        } else {
+            format!(
+                "em {}, daqui a {}",
+                comum::dia(x.data),
+                comum::quantas(usize::try_from(n).unwrap_or(0), "dia", "dias")
+            )
+        };
+        format!("O dinheiro aperta {quando}: o saldo previsto fica em {}", x.certo).into()
     }));
     pl.set_movimentos(modelo(
         l.iter()
@@ -227,6 +223,7 @@ pub fn mostrar_previsao(ui: &Principal, e: &AppEstado) {
                 let v = |t: usize| if x.mexe(t).0 == 0 { "—".to_owned() } else { x.mexe(t).to_string() };
                 let c = [data_br(x.data), nomes.join(" · "), v(1), v(0), v(2), x.certo.to_string()];
                 LinhaRl {
+                    chave: chave("dia", "", &data_br(x.data)),
                     c: modelo(c.into_iter().map(SharedString::from).collect()),
                     neg: x.certo.0 < 0,
                     total: false,

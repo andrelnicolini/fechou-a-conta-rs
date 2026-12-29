@@ -2,15 +2,15 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro } from "../comum.slint";
+import { Cartoes, Resumo, Dinheiro, Abre } from "../comum.slint";
 import { Dica, Chip } from "contas.slint";
 import { Secao } from "relatorio.slint";
 import { Marca } from "painel.slint";
 
 // y e h: frações da altura do gráfico
 export struct PedacoPt { y: float, h: float, cor: color }
-export struct ColunaPt { rot: string, total: string, pedacos: [PedacoPt] }
-export struct LinhaPt { nome: string, cor: color, vendas: string, total: string, media: string, recebido: string, falta: string, dias: string }
+export struct ColunaPt { rot: string, total: string, pedacos: [PedacoPt], chave: string }
+export struct LinhaPt { nome: string, cor: color, vendas: string, total: string, media: string, recebido: string, falta: string, dias: string, chave: string }
 
 export global Pt {
     in property <[Resumo]> cards;
@@ -33,7 +33,7 @@ export component TelaPlataformas inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             Cartoes { itens: Pt.cards; }
             Secao {
@@ -56,10 +56,10 @@ export component TelaPlataformas inherits Rectangle {
                         horizontal-stretch: 1;
                         for m in Pt.eixo: Rectangle { y: m.pos * 220px + 18px; height: 1px; background: m.pos >= 1 ? Tema.apagado : Tema.borda; }
                         HorizontalLayout {
-                            for c in Pt.colunas: Rectangle {
+                            for c in Pt.colunas: Abre {
+                                chave: c.chave;
+                                nome: c.rot + ", " + c.total;
                                 horizontal-stretch: 1;
-                                accessible-role: text;
-                                accessible-label: c.rot + ": " + c.total;
                                 property <length> w: min(46px, self.width * 0.6);
                                 property <float> topo: c.pedacos.length > 0 ? c.pedacos[c.pedacos.length - 1].y : 1;
                                 for p in c.pedacos: Rectangle {
@@ -89,7 +89,7 @@ export component TelaPlataformas inherits Rectangle {
                     }
                     for l in Pt.linhas: VerticalLayout {
                         Rectangle { height: 1px; background: Tema.borda; }
-                        HorizontalLayout {
+                        Abre { chave: l.chave; nome: l.nome; HorizontalLayout {
                             spacing: 10px;
                             padding-top: 6px;
                             padding-bottom: 6px;
@@ -104,7 +104,7 @@ export component TelaPlataformas inherits Rectangle {
                             Cel { txt: l.vendas; }
                             for v in [l.total, l.media, l.recebido, l.falta]: Cel { txt: Tema.discreto ? "•••" : v; }
                             Cel { txt: l.dias; }
-                        }
+                        } }
                     }
                 }
             }

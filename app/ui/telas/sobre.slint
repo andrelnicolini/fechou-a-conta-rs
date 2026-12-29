@@ -71,12 +71,12 @@ component Ajuda inherits Painel {
             Paragrafo { txt: "A barra verde ao lado abre cada parte do app; as telas de cada parte são as abas no alto."; }
             Paragrafo { txt: "• Meu Perfil — o mural com a sua foto, os dados, endereços e contatos. O lápis edita tudo."; }
             Paragrafo { txt: "• Dashboard — quanto você tem, o que falta pagar e receber, com quanto fecha o mês e os gráficos."; }
-            Paragrafo { txt: "• Meu Movimento — as entradas e as saídas do mês numa lista só: vermelho está em aberto ou atrasado, laranja vence logo, verde já foi pago ou recebido. Tem também as próximas contas, as assinaturas e as etiquetas."; }
-            Paragrafo { txt: "• Meus Bancos — contas, aplicações, cartões, e extratos (digitados ou importados em CSV, OFX ou print da tela)."; }
-            Paragrafo { txt: "• Minhas Vendas — as comissões e a comparação entre as plataformas."; }
-            Paragrafo { txt: "• Minhas Notas Fiscais — enviar documentos, ver as notas, os gastos por produto, onde cada um é mais barato, e as garantias."; }
-            Paragrafo { txt: "• Meu Fechamento — saldos do mês, conciliação, fechamento e os relatórios."; }
-            Paragrafo { txt: "• Planejamento — o calendário do mês, o saldo previsto e os próximos 3 meses, o patrimônio, as dívidas e as metas."; }
+            Paragrafo { txt: "• Meu Movimento — as entradas e as saídas do mês numa lista só: vermelho está em aberto ou atrasado, laranja vence logo, verde já foi pago ou recebido. Tem também as próximas contas e as assinaturas."; }
+            Paragrafo { txt: "• Meus Bancos — contas, aplicações e cartões, com o saldo de cada um, e o patrimônio: tudo o que você tem menos o que deve."; }
+            Paragrafo { txt: "• Minhas Vendas — as comissões, a comparação entre as plataformas e as metas."; }
+            Paragrafo { txt: "• Notas Fiscais — enviar documentos, ver as notas, os gastos por produto, onde cada um é mais barato, e as garantias."; }
+            Paragrafo { txt: "• Meu Fechamento — saldos do mês, extratos (digitados ou importados em CSV, OFX ou print da tela), conciliação, fechamento e os relatórios, com o total de cada etiqueta."; }
+            Paragrafo { txt: "• Planejamento — o calendário do mês, o saldo previsto e os próximos 3 meses e as dívidas."; }
             Paragrafo { txt: "• Cadastros — aplicações, assinaturas, cartões, categorias, chaves PIX, contas, estabelecimentos, fontes de entrada, fornecedores e motivos de desconto."; }
             Paragrafo { txt: "• Configurações — avisos, backup, cálculos, listas, relatórios e sincronização."; }
         }
@@ -90,7 +90,7 @@ component Ajuda inherits Painel {
         Topico {
             titulo: "Notas fiscais e cupons";
             Paragrafo {
-                txt: "Em Minhas Notas Fiscais › Enviar documentos, escolha um ou vários arquivos (XML, PDF ou foto): NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos. O app descobre o tipo, lê os dados (fotos e PDFs escaneados pelo OCR do próprio Windows, sem internet) e mostra tudo para você conferir e editar antes de salvar; em Minhas Notas Fiscais › Gastos por produto você vê quanto gastou com cada item.";
+                txt: "Em Notas Fiscais › Enviar documentos, escolha um ou vários arquivos (XML, PDF ou foto): NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos. O app descobre o tipo, lê os dados (fotos e PDFs escaneados pelo OCR do próprio Windows, sem internet) e mostra tudo para você conferir e editar antes de salvar; em Notas Fiscais › Gastos por produto você vê quanto gastou com cada item.";
             }
         }
         Topico {
@@ -125,7 +125,7 @@ export component TelaSobre inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             if root.width > 1040px: HorizontalLayout {
                 spacing: 16px;

@@ -15,7 +15,7 @@ use crate::acesso::novo_id;
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{com, com_id, confirmar_exclusao, gravar, modelo, opcoes, pegar};
 use crate::telas::contas::{cats_em_ordem, previa_lote};
-use crate::{LinhaDivida, Pl, Principal, Resumo, servicos};
+use crate::{LadoDivida, LinhaDivida, Pl, Principal, servicos};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Marca {
@@ -178,49 +178,59 @@ pub fn excluir(d: &mut Dados, id: &str) {
 
 fn detalhe(x: &Divida, hoje: NaiveDate) -> String {
     let feitas = x.parcelas.iter().filter(|p| p.2).count();
-    let t = format!("{feitas} de {} parcela(s) {}", x.parcelas.len(), if x.devo { "pagas" } else { "recebidas" });
+    let t = format!("{feitas} de {} {}", x.parcelas.len(), if x.devo { "pagas" } else { "recebidas" });
     let abertas: Vec<_> = x.parcelas.iter().filter(|p| !p.2).collect();
     let (Some(a), Some(z)) = (abertas.first(), abertas.last()) else { return t };
     let atraso = if a.0 < hoje { " (atrasada)" } else { "" };
-    format!("{t} · próxima em {}{atraso}: {} · termina em {}", data_br(a.0), a.1, data_br(z.0))
+    format!("{t} · próxima em {}{atraso} · termina em {}", data_br(a.0), data_br(z.0))
+}
+
+/// A próxima parcela em aberto: o lançamento e o valor.
+fn proxima(d: &Dados, id: &str) -> Option<(Id, Centavos)> {
+    let contas = d.contas.iter().filter(|c| !c.paga && e_dela(&c.extras, id)).map(|c| (c.venc, &c.id, c.valor));
+    let receb = d.receb.iter().filter(|r| !r.recebido && e_dela(&r.extras, id)).map(|r| (r.data, &r.id, r.valor));
+    contas.chain(receb).min_by_key(|p| p.0).map(|p| (p.1.clone(), p.2))
 }
 
 #[allow(clippy::cast_possible_truncation, reason = "fração para a tela")]
 pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let l = lista(&e.dados);
     let pl = ui.global::<Pl>();
-    let soma = |devo: bool| l.iter().filter(|x| x.devo == devo).map(Divida::falta).sum::<Centavos>();
     let fim = l.iter().filter(|x| x.devo).flat_map(|x| x.parcelas.iter().filter(|p| !p.2)).map(|p| p.0).max();
-    let card = |rot: &str, valor: String, det: String, dinheiro| Resumo {
-        rotulo: rot.into(),
-        valor: valor.into(),
-        detalhe: det.into(),
-        dinheiro,
-        tom: 0,
+    let uma = |x: &Divida| {
+        let (falta, pago) = (x.falta(), x.soma(true));
+        let prox = proxima(&e.dados, &x.marca.id);
+        LinhaDivida {
+            id: x.marca.id.as_str().into(),
+            nome: x.marca.nome.as_str().into(),
+            falta: falta.to_string().into(),
+            det: detalhe(x, e.hoje).into(),
+            frac: (pago.reais() / (falta + pago).reais().max(0.01)) as f32,
+            parcelas: modelo(
+                x.parcelas
+                    .iter()
+                    .map(|p| {
+                        if p.2 {
+                            1
+                        } else if p.0 < e.hoje {
+                            2
+                        } else {
+                            0
+                        }
+                    })
+                    .collect(),
+            ),
+            prox_valor: prox.as_ref().map_or_default(|p| p.1.to_string().into()),
+            prox: prox.map_or_default(|p| p.0.0.into()),
+        }
     };
-    pl.set_cards(modelo(vec![
-        card("🧾 Falta pagar", soma(true).to_string(), String::new(), true),
-        card("🤝 Falta receber", soma(false).to_string(), String::new(), true),
-        card("🎉 Livre das dívidas em", fim.map_or_else(|| "—".into(), data_br), String::new(), false),
-    ]));
-    pl.set_dividas(modelo(
-        l.iter()
-            .map(|x| {
-                let (falta, pago) = (x.falta(), x.soma(true));
-                LinhaDivida {
-                    id: x.marca.id.as_str().into(),
-                    nome: x.marca.nome.as_str().into(),
-                    devo: x.devo,
-                    falta: falta.to_string().into(),
-                    pago: pago.to_string().into(),
-                    total: (falta + pago).to_string().into(),
-                    det: detalhe(x, e.hoje).into(),
-                    frac: (pago.reais() / (falta + pago).reais().max(0.01)) as f32,
-                    quitada: falta.0 == 0,
-                }
-            })
-            .collect(),
-    ));
+    let lado = |devo: bool, fim: Option<NaiveDate>| LadoDivida {
+        total: l.iter().filter(|x| x.devo == devo).map(Divida::falta).sum::<Centavos>().to_string().into(),
+        fim: fim.map_or_default(|x| format!("Livre das dívidas em {}", data_br(x)).into()),
+        linhas: modelo(l.iter().filter(|x| x.devo == devo).map(uma).collect()),
+    };
+    pl.set_eu_devo(lado(true, fim));
+    pl.set_me_devem(lado(false, None));
     let nenhuma = std::iter::once(SharedString::from("— Sem categoria —"));
     pl.set_div_cats(opcoes(nenhuma.chain(cats_em_ordem(&e.dados).into_iter().map(|c| c.1.into())).collect()));
 }

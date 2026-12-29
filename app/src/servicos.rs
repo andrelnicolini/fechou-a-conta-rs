@@ -172,6 +172,7 @@ pub fn esvaziar_forms(ui: &Principal) {
     l.set_valor("".into());
     ui.global::<crate::CfCats>().set_chave("".into());
     crate::telas::planejar::limpar(ui);
+    crate::telas::detalhe::fechar(ui);
     crate::telas::assinaturas::limpar(&ui.global::<crate::Cx>());
     crate::telas::envio::esvaziar(ui);
 }

@@ -162,7 +162,7 @@ export component TelaSaldos inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             if Sd.cards.length > 0: Cartoes { itens: Sd.cards; }
             if Sd.contas.length == 0 && Sd.aplics.length == 0: TextoIcone {

@@ -31,36 +31,44 @@ component Rodape inherits HorizontalLayout {
     Botao { texto: root.salvar; primario: true; atalho: "Enter"; clicked => { root.ok(); } }
 }
 
+component ContaDesc inherits Campo {
+    rotulo: "Descrição";
+    erro-se: "Escreva a descrição";
+    CampoTexto {
+        primeiro: true;
+        text <=> Ct.desc;
+        placeholder-text: "Ex.: Aluguel";
+        changed has-focus => { if !self.has-focus { Ct.desc-pronta(); } }
+    }
+}
+component ContaCat inherits Campo {
+    rotulo: "Categoria";
+    erro-se: "Escolha a categoria";
+    ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
+}
+component ContaValor inherits Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; mudou => { Ct.partes-mudaram(); } } }
+component ContaVenc inherits Campo { rotulo: "Vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } }
+component ContaBanco inherits Campo { rotulo: "Pagar pela conta"; erro-se: "Escolha o banco"; EscolhaBanco { model: Ct.bancos-form; current-index <=> Ct.banco; } }
+
 component UmaConta inherits VerticalLayout {
+    // editando, na janela estreita ao lado: um ou dois campos por linha
+    property <bool> estreita: Ct.editando != "";
     spacing: 12px;
-    Linha {
-        Campo {
-            horizontal-stretch: 2;
-            rotulo: "Descrição";
-            erro-se: "Escreva a descrição";
-            CampoTexto {
-                primeiro: true;
-                text <=> Ct.desc;
-                placeholder-text: "Ex.: Aluguel";
-                changed has-focus => { if !self.has-focus { Ct.desc-pronta(); } }
-            }
-        }
-        Campo {
-            rotulo: "Categoria";
-            erro-se: "Escolha a categoria";
-            ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
-        }
+    if !root.estreita: Linha { ContaDesc { horizontal-stretch: 2; } ContaCat { } }
+    if !root.estreita: Linha { ContaValor { } ContaVenc { } ContaBanco { } }
+    if !root.estreita: Campo {
+        rotulo: "Situação";
+        Segmento { opcoes: ["⏳ A pagar", "✅ Já paguei nesse dia"]; atual: Ct.ja-paga ? 1 : 0; escolher(i) => { Ct.ja-paga = i == 1; } }
     }
-    Linha {
-        Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; mudou => { Ct.partes-mudaram(); } } }
-        Campo { rotulo: "Vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } }
-        Campo { rotulo: "Pagar pela conta"; erro-se: "Escolha o banco"; EscolhaBanco { model: Ct.bancos-form; current-index <=> Ct.banco; } }
-    }
+    if root.estreita: ContaDesc { }
+    if root.estreita: ContaCat { }
+    if root.estreita: Linha { ContaValor { } ContaVenc { } }
+    if root.estreita: ContaBanco { }
     Campo {
         rotulo: "Linha digitável do boleto (opcional)";
         CampoTexto {
             text <=> Ct.boleto;
-            placeholder-text: "Cole aqui a linha do boleto: o valor e o vencimento são preenchidos sozinhos";
+            placeholder-text: "Cole a linha: valor e vencimento saem dela";
             edited => { Ct.boleto-mudou(); }
         }
     }
@@ -167,6 +175,7 @@ component Lote inherits VerticalLayout {
 
 component FormConta inherits Janela {
     titulo: Ct.editando != "" ? Ct.editando : "🧾 Lançar conta a pagar";
+    lado: Ct.editando != "";
     cancelar => { Form.aberto = ""; Ct.cancelar(); }
     if Ct.editando == "": Segmento {
         opcoes: ["➕ Uma conta", "📚 Cadastro em lote (parcelas)"];
@@ -177,27 +186,34 @@ component FormConta inherits Janela {
     if Ct.modo == 0 || Ct.editando != "": UmaConta { }
 }
 
+component EntradaFonte inherits Campo { rotulo: "Fonte"; ComboBox { model: Rb.fontes; current-index <=> Rb.fonte; } }
+component EntradaDesc inherits Campo {
+    rotulo: "Descrição";
+    CampoTexto {
+        primeiro: true;
+        text <=> Rb.desc;
+        placeholder-text: "Ex.: Salário de novembro";
+        changed has-focus => { if !self.has-focus { Rb.desc-pronta(); } }
+    }
+}
+component EntradaValor inherits Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Rb.valor; } }
+component EntradaData inherits Campo { rotulo: "Dia do recebimento"; erro-se: "Escreva a previsão"; CampoData { text <=> Rb.data; accepted => { Rb.salvar(); } } }
+component EntradaBanco inherits Campo { rotulo: "Recebe na conta"; erro-se: "Escolha em que conta"; EscolhaBanco { model: Rb.bancos; current-index <=> Rb.banco; } }
+
 component FormReceb inherits Janela {
     titulo: Rb.editando ? "✏️ Editar entrada" : "📥 Nova entrada a receber";
+    lado: Rb.editando;
     cancelar => { Form.aberto = ""; Rb.cancelar(); }
-    Linha {
-        Campo { rotulo: "Fonte"; ComboBox { model: Rb.fontes; current-index <=> Rb.fonte; } }
-        Campo {
-            horizontal-stretch: 2;
-            rotulo: "Descrição";
-            CampoTexto {
-                primeiro: true;
-                text <=> Rb.desc;
-                placeholder-text: "Ex.: Salário de novembro";
-                changed has-focus => { if !self.has-focus { Rb.desc-pronta(); } }
-            }
-        }
+    if !Rb.editando: Linha { EntradaFonte { } EntradaDesc { horizontal-stretch: 2; } }
+    if !Rb.editando: Linha { EntradaValor { } EntradaData { } EntradaBanco { } }
+    if !Rb.editando: Campo {
+        rotulo: "Situação";
+        Segmento { opcoes: ["⏳ A receber", "✅ Já recebi nesse dia"]; atual: Rb.ja-recebida ? 1 : 0; escolher(i) => { Rb.ja-recebida = i == 1; } }
     }
-    Linha {
-        Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Rb.valor; } }
-        Campo { rotulo: "Previsão de recebimento"; erro-se: "Escreva a previsão"; CampoData { text <=> Rb.data; accepted => { Rb.salvar(); } } }
-        Campo { rotulo: "Recebe na conta"; erro-se: "Escolha em que conta"; EscolhaBanco { model: Rb.bancos; current-index <=> Rb.banco; } }
-    }
+    if Rb.editando: EntradaFonte { }
+    if Rb.editando: EntradaDesc { }
+    if Rb.editando: Linha { EntradaValor { } EntradaData { } }
+    if Rb.editando: EntradaBanco { }
     EmDolar { }
     Rodape {
         salvar: Rb.editando ? "Salvar alteração" : "Adicionar";
@@ -236,7 +252,7 @@ component FormComissao inherits Janela {
         }
     }
     EmDolar { }
-    Dica { txt: "Digite o valor da venda e o percentual: a comissão é calculada sozinha (ou digite a comissão e o percentual é calculado). A validação pode ficar vazia até a plataforma validar. A comissão conta no mês do recebimento e nos relatórios, mas não mexe no banco: quando o dinheiro cair na conta, ele aparece no extrato como saque de comissões."; }
+    Dica { txt: "Com a venda e o percentual, a comissão é calculada sozinha (ou o contrário). Ela conta no mês do recebimento, mas só mexe no banco quando o saque aparece no extrato."; }
     Rodape {
         salvar: Cm.editando ? "Salvar alteração" : "Adicionar";
         ok => { Cm.salvar(); }
@@ -295,7 +311,7 @@ component FormBanco inherits Janela {
         Campo { rotulo: "Saldo inicial (R$)"; erro-se: "Escreva o saldo"; CampoValor { text <=> Bc.inicial; } }
         Campo { rotulo: "Saldo do dia (início do controle)"; erro-se: "Escreva o dia"; CampoData { text <=> Bc.dia; accepted => { Bc.adicionar(); } } }
     }
-    Dica { txt: "O app parte do último saldo digitado (este ou o de Saldos do mês) e soma o que entrou e saiu depois dele, pelo dia em que o dinheiro se moveu. Aportes em aplicações e cofrinhos também saem daqui."; }
+    Dica { txt: "O app parte do último saldo digitado e soma o que entrou e saiu depois dele."; }
     Rodape { ok => { Bc.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
@@ -343,7 +359,7 @@ component FormAplic inherits Janela {
         Campo { rotulo: "Meta (R$, opcional)"; erro-se: "Escreva a meta"; CampoValor { text <=> Ap.meta; } }
         Campo { rotulo: "Alcançar a meta até (opcional)"; erro-se: "Escreva o prazo"; TextoData { mes: true; text <=> Ap.prazo; accepted => { Ap.adicionar(); } } }
     }
-    Dica { txt: "O valor da abertura sai da conta de origem nesse dia (se for antes do dia do saldo inicial da conta, já está descontado nele). Depois, o saldo se corrige em Cadastros › Aplicações."; }
+    Dica { txt: "O valor da abertura sai da conta de origem nesse dia."; }
     Rodape { ok => { Ap.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
@@ -372,7 +388,7 @@ component FormLoja inherits Janela {
         Campo { rotulo: "CNPJ (opcional)"; erro-se: "O CNPJ"; CampoTexto { text <=> Lj.cnpj; placeholder-text: "00.000.000/0000-00"; accepted => { Lj.adicionar(); } } }
         Campo { rotulo: "Categoria das compras"; ComboBox { model: Lj.cats; current-index <=> Lj.cat; } }
     }
-    Dica { txt: "Ao importar uma nota fiscal, o app reconhece o estabelecimento pelo CNPJ, usa o nome daqui e já põe a categoria. Lojas novas das notas entram aqui sozinhas."; }
+    Dica { txt: "Ao importar uma nota fiscal, o app usa o nome e a categoria daqui. Lojas novas entram sozinhas."; }
     Rodape { ok => { Lj.adicionar(); } cancelar => { root.cancelar(); } }
 }
 
@@ -471,7 +487,7 @@ component FormTransferir inherits Janela {
         Campo { rotulo: "Valor (R$)"; erro-se: "Informe um valor"; CampoValor { text <=> Tf.valor; accepted => { Tf.ok(); } init => { self.focus(); } } }
         Campo { rotulo: "Data"; erro-se: "A data"; CampoData { text <=> Tf.dia; } }
     }
-    Dica { txt: "O valor sai de um lado e entra no outro na mesma hora, e aparece no extrato. O rendimento é calculado sozinho quando você digita o saldo da aplicação no dia 1º."; }
+    Dica { txt: "O valor sai de um lado e entra no outro na mesma hora."; }
     Rodape { salvar: "Transferir"; ok => { Tf.ok(); } cancelar => { root.cancelar(); } }
 }
 

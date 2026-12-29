@@ -27,14 +27,16 @@ As telas ficam na barra ao lado, na ordem do dia a dia:
 - **Meu Perfil:** o mural com foto, dados, endereços e contatos; o lápis edita tudo.
 - **Dashboard:** quanto você tem hoje, o que falta pagar e receber, com quanto fecha o mês e os gráficos.
 - **Meu Movimento:** as entradas e as saídas do mês numa lista só, por data, com o que entrou, o que saiu e o que falta sempre à vista. Tem parcelas, cadastro em lote, desconto com motivo, etiquetas e divisão entre categorias. Cadastre as assinaturas e, no dia, o app avisa para lançar com 1 clique; ele também acha sozinho as que faltam cadastrar e avisa quando mudam de preço.
-- **Meus Bancos:** contas, aplicações, cartões e extratos. Em **Transferir**, o dinheiro sai de um lugar e entra no outro, e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu.
-- **Minhas Vendas:** as comissões, com data de validação e de recebimento. Elas não mexem no saldo do banco. A aba **Plataformas** compara quanto cada uma rende e demora para pagar, e o valor pode ser digitado em dólar.
-- **Minhas Notas Fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar. Mostra onde cada produto é mais barato e avisa antes de a garantia acabar.
-- **Meu Fechamento:** saldos do mês, conciliação com o arquivo do banco (CSV ou OFX) ou com o print da tela, fechamento e os relatórios (mês, ano, comparação e o resumo para o imposto de renda), com PDF e planilha CSV.
-- **Planejamento:** calendário do mês, saldo previsto dia a dia e nos próximos 3 meses, patrimônio, dívidas e metas de comissões.
+- **Meus Bancos:** contas, aplicações, cartões e o patrimônio (o que você tem menos o que deve). Em **Transferir**, o dinheiro sai de um lugar e entra no outro, e os dois saldos mudam juntos. No dia 1º, digite o saldo final de cada aplicação e o app calcula quanto ela rendeu.
+- **Minhas Vendas:** as comissões, com data de validação e de recebimento. Elas não mexem no saldo do banco. A aba **Plataformas** compara quanto cada uma rende e demora para pagar, e o valor pode ser digitado em dólar. Em **Metas**, a meta de comissões do mês, no total e por plataforma.
+- **Notas Fiscais:** lê NF-e, NFC-e, NFS-e, CT-e, DARF e outras guias, boletos, faturas e recibos em XML, PDF ou foto. Tudo pode ser conferido e editado antes de salvar. Mostra onde cada produto é mais barato e avisa antes de a garantia acabar.
+- **Meu Fechamento:** saldos do mês, extratos do banco importados de arquivo (CSV ou OFX) ou do print da tela, conciliação, fechamento e os relatórios (mês, ano, comparação, etiquetas e o resumo para o imposto de renda), com PDF e planilha CSV.
+- **Planejamento:** calendário do mês em tela cheia (clique num dia para ver o extrato dele), saldo previsto dia a dia e nos próximos 3 meses e as dívidas, parcela por parcela.
 - **Cadastros e Configurações:** categorias, bancos, cartões, chaves Pix, assinaturas e lojas, com os números e os últimos lançamentos de cada um; avisos, metas, orçamentos e backup.
 
-O visual é um só, claro ou escuro, com tudo em maiúsculas.
+Clique num total para ver, ao lado, os lançamentos que somam aquele valor.
+
+O tema é claro ou escuro, e em **Configurações › Aparência** dá para escolher a letra (25 opções), o tamanho, o espaço entre as linhas e tudo em maiúsculas.
 
 O app só **registra**: ele não se conecta ao banco e não faz pagamentos nem transferências de verdade.
 

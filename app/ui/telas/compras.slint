@@ -1,8 +1,8 @@
-// Abas "Assinaturas" e "Etiquetas" (Meu Movimento) e "Garantias" (Minhas Notas Fiscais).
+// Abas "Assinaturas" (Meu Movimento), "Etiquetas" (Meu Fechamento › Relatórios) e "Garantias" (Notas Fiscais).
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit } from "../comum.slint";
+import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit, Dt } from "../comum.slint";
 import { Ct, Acao, Dica, Chip } from "contas.slint";
 import { Secao } from "relatorio.slint";
 
@@ -122,11 +122,10 @@ component Assinaturas inherits VerticalLayout {
             }
         }
     }
-    Dica { txt: "Nada entra sozinho: o botão Lançar abre a conta ou a compra já preenchida, e o valor pode mudar só daquela vez. O app sabe que já foi lançada pelo nome; se mudar o nome no lançamento, corrija aqui a próxima cobrança."; }
+    Dica { txt: "Nada entra sozinho: o botão Lançar abre a conta já preenchida. Se mudar o nome no lançamento, corrija aqui a próxima cobrança."; }
 }
 
 component Etiquetas inherits VerticalLayout {
-    callback ver(string);
     spacing: 16px;
     alignment: start;
     Secao {
@@ -139,7 +138,7 @@ component Etiquetas inherits VerticalLayout {
             border-radius: Tema.raio;
             accessible-role: button;
             accessible-label: "Ver " + l.nome;
-            toque := TouchArea { mouse-cursor: pointer; clicked => { root.ver(l.nome); } }
+            toque := TouchArea { mouse-cursor: pointer; clicked => { Dt.abrir("etiqueta|tudo|" + l.nome); } }
             Moldura { sobre: toque.has-hover; }
             Fila {
                 padding-top: 6px;
@@ -151,7 +150,7 @@ component Etiquetas inherits VerticalLayout {
             }
         }
     }
-    Dica { txt: "Clique numa etiqueta para ver as contas dela em todos os meses. As compras no cartão com etiqueta entram na soma."; }
+    Dica { txt: "Clique numa etiqueta para ver o extrato dela em todos os meses."; }
 }
 
 component Garantias inherits VerticalLayout {
@@ -180,15 +179,14 @@ component Garantias inherits VerticalLayout {
 
 export component TelaCompras inherits Rectangle {
     in property <string> vis;
-    callback ver-contas();
     m-cat := Chip { visible: false; texto: Cx.largo-cat; }
     ScrollView {
         VerticalLayout {
             padding: 28px;
-            spacing: 16px;
+            spacing: Tema.vao;
             alignment: start;
             if root.vis == "assinaturas": Assinaturas { largo-cat: min(max(m-cat.preferred-width, Tema.tamanho * 8), Tema.tamanho * 17); }
-            if root.vis == "etiquetas": Etiquetas { ver(t) => { Ct.busca = "#" + t; root.ver-contas(); } }
+            if root.vis == "etiquetas": Etiquetas { }
             if root.vis == "garantias": Garantias { }
         }
     }
