@@ -134,6 +134,7 @@ fn com_comissoes(ui: &Principal) {
 }
 
 /// Dados inventados para as funções novas: 12 meses de comissões, bens, dívidas, metas, etiquetas, garantia, preços…
+#[allow(clippy::too_many_lines, reason = "a lista dos exemplos")]
 fn com_novidades(ui: &Principal) {
     use fc_core::data::dia_no_mes;
     let est = crate::acesso::tela::estado();
@@ -175,6 +176,41 @@ fn com_novidades(ui: &Principal) {
         { "desc": "Arroz branco tipo 1 5 kg", "valor": 3_190 }, { "desc": "Café torrado 500 g", "valor": 1_990 }, { "desc": "Leite integral 1 L", "qtd": 2, "valor": 1_120 }]))));
     d.contas.push(conta("nv-m2".into(), "Atacado Central", 7_000, dia(0, 9), nota("Atacado Central", serde_json::json!([
         { "desc": "Arroz branco tipo 1 5 kg", "valor": 2_690 }, { "desc": "Café torrado 500 g", "valor": 2_290 }, { "desc": "Leite integral 1 L", "qtd": 4, "valor": 1_996 }]))));
+    let em = |n: i64| fc_core::data::add_dias(hoje, n).to_string();
+    for (id, desc, valor, quando, pedido) in [
+        (
+            "nv-p1",
+            "Shopee · Fone sem fio",
+            12_990,
+            -6,
+            serde_json::json!({ "loja": "Shopee", "produto": "Fone sem fio", "chega": em(4), "rastreio": "BR123456789XX" }),
+        ),
+        (
+            "nv-p2",
+            "Mercado Livre · Cafeteira",
+            34_900,
+            -14,
+            serde_json::json!({ "loja": "Mercado Livre", "produto": "Cafeteira", "chega": em(-3), "numero": "2000001234" }),
+        ),
+        (
+            "nv-p3",
+            "Shein · Blusa de frio",
+            8_950,
+            -20,
+            serde_json::json!({ "loja": "Shein", "produto": "Blusa de frio", "recebido": em(-12), "devolvido": em(-5) }),
+        ),
+        ("nv-p4", "AMAZON BR", 5_980, -10, serde_json::Value::Null),
+        (
+            "nv-p5",
+            "Temu · Organizador",
+            4_500,
+            -18,
+            serde_json::json!({ "loja": "Temu", "produto": "Organizador", "recebido": em(-8) }),
+        ),
+    ] {
+        let mais = if pedido.is_null() { serde_json::json!({}) } else { serde_json::json!({ "pedido": pedido }) };
+        d.contas.push(conta(id.into(), desc, valor, em(quando), mais));
+    }
     d.contas.push(conta(
         "nv-d".into(),
         "Consulta com o dentista",
@@ -457,6 +493,32 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
                 ui.global::<crate::Im>().invoke_csv();
             }
         }
+        "pedido-editar" => {
+            com_novidades(ui);
+            ui.global::<crate::Pd>().invoke_editar("nv-p2".into());
+        }
+        // a compra nova até o fim, no cartão, e o reembolso que voltou
+        "pedido-salvo" => {
+            com_novidades(ui);
+            let pd = ui.global::<crate::Pd>();
+            crate::telas::pedidos::limpar(&pd);
+            pd.set_p_data(fc_core::data::data_br(crate::acesso::tela::estado().borrow().hoje).into());
+            pd.invoke_voltou("nv-p3".into());
+            pd.set_p_produto("Luminária de mesa".into());
+            pd.set_p_valor("89,90".into());
+            pd.set_p_chega("05/01/2027".into());
+            pd.set_p_parcelas("2".into());
+            pd.set_p_onde(i32::try_from(slint::Model::row_count(&pd.get_ondes())).unwrap_or(1) - 1);
+            pd.invoke_salvar();
+        }
+        "pedido-novo" => {
+            com_novidades(ui);
+            ui.global::<crate::Form>().set_aberto("pedido".into());
+        }
+        "pedido-total" => {
+            com_novidades(ui);
+            ui.global::<crate::Dt>().invoke_abrir("marketplace|2026|".into());
+        }
         "lancar-conta" => ui.global::<crate::Cx>().invoke_lancar_assinatura("2".into()),
         "lancar-cartao" => ui.global::<crate::Cx>().invoke_lancar_assinatura("1".into()),
         "assinatura" => ui.global::<crate::Cx>().invoke_cadastrar_descoberta(0),
@@ -496,6 +558,10 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         "produto" => {
             com_novidades(ui);
             ui.global::<crate::Gs>().invoke_abrir("leite integral 1 l".into());
+        }
+        "nota" => {
+            com_novidades(ui);
+            ui.global::<crate::Nt>().invoke_abrir("nv-tv".into());
         }
         "dolar" => {
             ui.global::<crate::Form>().set_aberto("comissoes".into());
@@ -701,8 +767,14 @@ pub fn ligar(ui: &Principal) -> bool {
         ("compras", "assinaturas", "lancar-cartao"),
         ("compras", "etiquetas", "novo"),
         ("compras", "garantias", "novo"),
+        ("compras", "marketplace", "novo"),
+        ("compras", "marketplace", "pedido-novo"),
+        ("compras", "marketplace", "pedido-editar"),
+        ("compras", "marketplace", "pedido-salvo"),
+        ("compras", "marketplace", "pedido-total"),
         ("compras", "etiquetas", "dividir"),
         ("gastos", "", "produto"),
+        ("notas", "con", "nota"),
         ("extrato", "", "print"),
         ("extrato", "", "print-falta"),
         ("config", "eu", "pin-errado"),

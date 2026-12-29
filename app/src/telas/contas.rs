@@ -1509,7 +1509,7 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
 }
 
 /// "Já paguei nesse dia": paga a conta nova pelo valor e no dia dela. `false` se falta o banco.
-fn pagar_no_dia(d: &mut Dados, id: &Id) -> bool {
+pub(super) fn pagar_no_dia(d: &mut Dados, id: &Id) -> bool {
     let Some(c) = d.contas.iter().find(|c| c.id == *id) else { return false };
     let Some(banco) = c.banco_id.clone() else { return false };
     let quanto = (c.valor, c.venc);

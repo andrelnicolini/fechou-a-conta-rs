@@ -41,7 +41,7 @@ export global Cx {
     callback tirar-garantia(string);
 }
 
-component Cel inherits TextoIcone {
+export component Cel inherits TextoIcone {
     in property <float> parte: 1;
     in property <bool> num;
     horizontal-stretch: root.parte;
@@ -104,7 +104,7 @@ component Assinaturas inherits VerticalLayout {
         if Cx.descobertas.length > 0: VerticalLayout {
             Fila {
                 padding-bottom: 6px;
-                for t[i] in ["Cobrança", "Quando", "Última", "Mudou de preço", "Valor", "Por ano"]: Cel { parte: i == 0 || i == 3 ? 2 : 1; num: i > 3; txt: t; color: Tema.apagado; font-weight: 600; }
+                for t[i] in ["Cobrança", "Quando", "Última", "Mudou de preço", "Valor", "Por ano"]: Cel { parte: i == 0 || i == 3 ? 2 : 1; min-width: Tema.tamanho * (i == 0 ? 9 : i == 3 ? 7 : 6.5); num: i > 3; txt: t; color: Tema.apagado; font-weight: 600; }
                 Rectangle { width: root.botoes; }
             }
             for l[n] in Cx.descobertas: Rectangle {
@@ -112,7 +112,7 @@ component Assinaturas inherits VerticalLayout {
                 Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
-                    for t[i] in [l.nome, l.cada, l.ultima, l.mudou, l.valor, l.por-ano]: Cel { parte: i == 0 || i == 3 ? 2 : 1; num: i > 3; txt: Tema.discreto && i > 2 ? "•••" : t; color: i == 0 || i > 3 ? Tema.texto : Tema.apagado; }
+                    for t[i] in [l.nome, l.cada, l.ultima, l.mudou, l.valor, l.por-ano]: Cel { parte: i == 0 || i == 3 ? 2 : 1; min-width: Tema.tamanho * (i == 0 ? 9 : i == 3 ? 7 : 6.5); num: i > 3; txt: Tema.discreto && i > 2 ? "•••" : t; color: i == 0 || i > 3 ? Tema.texto : Tema.apagado; }
                     HorizontalLayout {
                         width: root.botoes;
                         alignment: end;

@@ -102,7 +102,7 @@ component Quadro inherits Painel {
                         alignment: center;
                         if s.livre && !Tema.discreto: ValorLinha {
                             salvo: s.inicio;
-                            dica: s.inicio-app;
+                            dica: "R$ " + s.inicio-app;
                             descricao: "Saldo no começo do mês de " + s.nome;
                             pronto(t) => { Sd.mudar(s.id, "inicio", t); }
                         }

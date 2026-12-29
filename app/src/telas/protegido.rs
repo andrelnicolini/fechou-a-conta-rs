@@ -114,7 +114,7 @@ fn recusado(ui: &Principal, aviso: &str) {
     g.set_digitado(SharedString::new());
 }
 
-fn copiar(ui: &Principal, texto: &str) {
+pub(super) fn copiar(ui: &Principal, texto: &str) {
     ui.invoke_copiar(texto.into());
     servicos::avisar(ui, "📋 Copiado");
 }

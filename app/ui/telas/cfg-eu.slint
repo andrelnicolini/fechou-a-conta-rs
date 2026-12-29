@@ -4,7 +4,7 @@ import { Gd } from "protegido.slint";
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { Icone, TextoIcone, Icones } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, TextoData, BalaoDica } from "../comum.slint";
+import { Botao, TextoData, BalaoDica, CampoValor } from "../comum.slint";
 import { Acao } from "contas.slint";
 import { Bloco, Dica, GradeIcones } from "../aparencia.slint";
 
@@ -408,7 +408,7 @@ component Edicao inherits VerticalLayout {
         HorizontalLayout {
             spacing: 12px;
             CampoEu { rotulo: CfEu.pj ? "Ramo de atividade" : "Profissão / onde trabalha"; valor <=> CfEu.profissao; }
-            CampoEu { rotulo: CfEu.pj ? "Faturamento mensal (R$)" : "Renda mensal (R$)"; dica: "0,00"; valor <=> CfEu.renda; }
+            Coluna { rotulo: CfEu.pj ? "Faturamento mensal" : "Renda mensal"; CampoValor { min-width: 0; text <=> CfEu.renda; descricao: "Renda por mês"; accepted => { CfEu.salvar(); } } }
             if !CfEu.pj: Coluna {
                 rotulo: "Estado civil";
                 ComboBox { model: CfEu.estados; current-index <=> CfEu.estado; }

@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData, Editavel, EscolhaBanco } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData, Editavel, EscolhaBanco, CampoValor } from "../comum.slint";
 import { Painel, Acao, Linha } from "contas.slint";
 
 export struct ItemNp { desc: string, qtd: string, un: string, unit: string, total: string }
@@ -133,13 +133,15 @@ component ItensLer inherits VerticalLayout {
             }
             HorizontalLayout {
                 spacing: 8px;
-                Campo { horizontal-stretch: 1; rotulo: "Qtd"; Editavel { min-width: 0; preferred-width: 0; text <=> it.qtd; pronto(t) => { Ev.item(i, "qtd", t); } } }
-                Campo { horizontal-stretch: 1; rotulo: "Un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.un; pronto(t) => { Ev.item(i, "un", t); } } }
-                Campo { horizontal-stretch: 1.4; rotulo: "Valor un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.unit; pronto(t) => { Ev.item(i, "unit", t); } } }
+                Campo { horizontal-stretch: 1; preferred-width: 0; min-width: 0; rotulo: "Qtd"; Editavel { min-width: 0; preferred-width: 0; text <=> it.qtd; pronto(t) => { Ev.item(i, "qtd", t); } } }
+                Campo { horizontal-stretch: 1; preferred-width: 0; min-width: 0; rotulo: "Un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.un; pronto(t) => { Ev.item(i, "un", t); } } }
+                Campo { horizontal-stretch: 2; preferred-width: 0; min-width: 0; rotulo: "Valor un."; CampoValor { min-width: 0; preferred-width: 0; text <=> it.unit; pronto(t) => { Ev.item(i, "unit", t); } } }
                 Campo {
-                    horizontal-stretch: 1.4;
+                    horizontal-stretch: 2;
+                    preferred-width: 0;
+                    min-width: 0;
                     rotulo: "Total";
-                    Dinheiro { valor: it.total; font-weight: 700; vertical-alignment: center; min-height: 32px; }
+                    Dinheiro { valor: it.total; font-weight: 700; horizontal-alignment: left; vertical-alignment: center; min-height: 32px; }
                 }
             }
         }
@@ -244,11 +246,11 @@ export component ConferirDoc inherits Cortina {
                             Campo { rotulo: Ev.rot("Emissão", Ev.d-data); TextoData { text <=> Ev.data; min-width: 0; } }
                             Campo { rotulo: Ev.rot("Vencimento", Ev.d-venc); TextoData { text <=> Ev.venc; min-width: 0; } }
                             Campo {
-                                rotulo: Ev.rot("Valor (R$)", Ev.d-total);
-                                LineEdit {
+                                rotulo: Ev.rot("Valor", Ev.d-total);
+                                CampoValor {
                                     text <=> Ev.total;
                                     min-width: 0;
-                                    edited => { Ev.recalcular(); }
+                                    mudou => { Ev.recalcular(); }
                                 }
                             }
                         }

@@ -39,7 +39,7 @@ pub const TELAS: [Tela; 25] = [
     t("gastos", "Gastos por produto", "🛒", "13c"),
     t("lojas", "Estabelecimentos", "🏪", "13c"),
     t("imposto", "Resumo do ano para o imposto de renda", "🏛️", "—"),
-    t("compras", "Assinaturas, etiquetas e garantias", "🛒", "—"),
+    t("compras", "Assinaturas, marketplace, etiquetas e garantias", "🛒", "—"),
     t("planejar", "Planejamento", "🧭", "—"),
     t("sobre", "Sobre, ajuda e desenvolvedor", "ℹ️", "13f"),
     t("config", "Configurações", "⚙️", "13f"),
@@ -109,6 +109,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
         &[
             i("notas", "con", "🗂️", "Notas, cupons e faturas"),
             i("notas", "cad", "📤", "Enviar documentos"),
+            i("compras", "marketplace", "🛍️", "Marketplace"),
             i("gastos", "", "🛒", "Gastos por produto"),
             i("compras", "garantias", "🛡️", "Garantias"),
         ],
@@ -242,6 +243,7 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
         "entradas" => ("➕ Nova fonte", "", "nome"),
         "motivos" => ("➕ Novo motivo", "", "nome"),
         "compras" if vis.starts_with("assinaturas") => ("➕ Nova assinatura", "", "assinatura"),
+        "compras" if vis == "marketplace" => ("➕ Nova compra", "", "pedido"),
         "planejar" if vis == "patrimonio" => ("➕ Novo bem", "", "bem"),
         "planejar" if vis == "dividas" => ("➕ Nova dívida", "", "divida"),
         _ => return None,
@@ -397,7 +399,8 @@ mod testes {
         assert_eq!(nome("planejar", "patrimonio"), ("Meus Bancos", "Patrimônio"));
         assert_eq!(nome("compras", "etiquetas"), ("Meu Fechamento", "Relatórios"));
         assert_eq!(nome("compras", "assinaturas"), ("Meu Movimento", "Assinaturas"));
-        assert!(tem_mes("compras", "etiquetas"));
+        assert_eq!(nome("compras", "marketplace"), ("Notas Fiscais", "Marketplace"));
+        assert!(tem_mes("compras", "etiquetas") && tem_mes("compras", "marketplace"));
         assert!(tem_mes("planejar", "calendario") && !tem_mes("planejar", "dividas"));
         assert!(tem_mes("bancos", "con") && !tem_mes("bancos", "cad"));
         assert!(tem_mes("contas", "con") && !tem_mes("contas", "proximas"));

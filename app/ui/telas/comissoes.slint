@@ -85,14 +85,14 @@ component Titulos inherits Fila {
     in property <LargCom> w;
     spacing: Largo.entre;
     padding-bottom: 6px;
-    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; txt: "Validação"; }
+    Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 5.8; txt: "Validação"; }
     Cabecalho { horizontal-stretch: 1; min-width: Tema.tamanho * 7; txt: "Recebimento"; }
     Cabecalho { horizontal-stretch: 1.3; min-width: root.w.fonte; txt: "Plataforma"; horizontal-alignment: center; }
     Cabecalho { horizontal-stretch: 2; min-width: root.w.produto; txt: "Produto"; }
     Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Venda"; horizontal-alignment: right; }
-    Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; txt: "%"; horizontal-alignment: right; }
+    Cabecalho { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3; txt: "%"; horizontal-alignment: right; }
     Cabecalho { horizontal-stretch: 1; min-width: root.w.valor; txt: "Comissão"; horizontal-alignment: right; }
-    Cabecalho { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; txt: "Situação"; }
+    Cabecalho { horizontal-stretch: 1.2; min-width: Tema.tamanho * 6.6; txt: "Situação"; }
     Rectangle { horizontal-stretch: 0; min-width: 112px; }
 }
 
@@ -104,7 +104,7 @@ component LinhaUma inherits Rectangle {
         spacing: Largo.entre;
         padding-top: Tema.linha;
         padding-bottom: Tema.linha;
-        TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; txt: root.l.validacao; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 5.8; preferred-width: 0; txt: root.l.validacao; color: Tema.apagado; vertical-alignment: center; }
         TextoIcone { horizontal-stretch: 1; min-width: Tema.tamanho * 7; preferred-width: 0; txt: root.l.data; color: Tema.apagado; vertical-alignment: center; }
         VerticalLayout {
             horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0;
@@ -117,14 +117,14 @@ component LinhaUma inherits Rectangle {
             alignment: center;
             Dinheiro { valor: root.l.venda; color: Tema.apagado; }
         }
-        TextoIcone { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; txt: root.l.pct; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; }
+        TextoIcone { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3; preferred-width: 0; txt: root.l.pct; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; }
         VerticalLayout {
             horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0;
             alignment: center;
             Dinheiro { valor: root.l.valor; font-weight: 700; }
         }
         TextoIcone {
-            horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0;
+            horizontal-stretch: 1.2; min-width: Tema.tamanho * 6.6; preferred-width: 0;
             txt: root.l.sit-texto;
             color: root.l.sit == 1 ? Tema.positivo : root.l.sit == 2 ? Tema.negativo : Tema.texto;
             font-weight: root.l.sit == 0 ? 400 : 600;
@@ -198,14 +198,14 @@ export component TelaComissoes inherits Rectangle {
                     if Cm.vazio == "": Fila {
                         spacing: Largo.entre;
                         padding-top: 8px;
-                        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 5.5; preferred-width: 0; text: "Total"; color: Tema.texto; font-weight: 700; }
+                        Text { horizontal-stretch: 1; min-width: Tema.tamanho * 5.8; preferred-width: 0; text: "Total"; color: Tema.texto; font-weight: 700; }
                         Rectangle { horizontal-stretch: 1; min-width: Tema.tamanho * 7; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 1.3; min-width: root.w.fonte; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; }
                         Dinheiro { horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-venda; font-weight: 700; }
-                        Rectangle { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3.5; preferred-width: 0; }
+                        Rectangle { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3; preferred-width: 0; }
                         Dinheiro { horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-valor; font-weight: 700; }
-                        Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7; preferred-width: 0; }
+                        Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 6.6; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 0; min-width: 112px; }
                     }
                 }

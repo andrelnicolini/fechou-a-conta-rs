@@ -96,8 +96,7 @@ component Quadradinho inherits Rectangle {
     accessible-label: root.d.data;
     accessible-action-default => { toque.clicked(); }
     if root.tem: HorizontalLayout {
-        padding: 6px;
-        spacing: 4px;
+        padding: 5px;
         VerticalLayout {
             alignment: start;
             Rectangle {
@@ -116,9 +115,9 @@ component Quadradinho inherits Rectangle {
             horizontal-stretch: 1;
             alignment: center;
             spacing: 1px;
-            if root.d.entra != "": Mini { txt: Tema.discreto ? "+ •••" : root.d.entra; color: Tema.positivo; font-weight: 600; }
-            if root.d.comissao != "": Mini { txt: Tema.discreto ? "+ •••" : root.d.comissao; color: Tema.apagado; }
-            if root.d.sai != "": Mini { txt: Tema.discreto ? "− •••" : root.d.sai; color: Tema.texto; font-weight: 600; }
+            if root.d.entra != "": Mini { txt: Tema.discreto ? "+R$ •••" : root.d.entra; color: Tema.positivo; font-weight: 600; }
+            if root.d.comissao != "": Mini { txt: Tema.discreto ? "+R$ •••" : root.d.comissao; color: Tema.apagado; }
+            if root.d.sai != "": Mini { txt: Tema.discreto ? "-R$ •••" : root.d.sai; color: Tema.texto; font-weight: 600; }
         }
     }
     toque := TouchArea {
@@ -171,7 +170,7 @@ component Grafico inherits VerticalLayout {
     HorizontalLayout {
         spacing: 6px;
         Rectangle {
-            width: 58px;
+            width: 70px;
             for m in Pl.eixo: TextoIcone {
                 y: m.pos * parent.height - self.preferred-height / 2;
                 width: parent.width;
@@ -250,7 +249,7 @@ component Grafico inherits VerticalLayout {
         }
     }
     HorizontalLayout {
-        padding-left: 64px;
+        padding-left: 76px;
         base := Rectangle {
             height: 18px;
             for m in Pl.marcas: Text {
@@ -294,10 +293,10 @@ component Previsao inherits VerticalLayout {
                 Segmento { opcoes: ["30 dias", "60 dias", "90 dias"]; atual: Pl.alcance; escolher(i) => { Pl.alcance = i; Pl.redesenhar(); } }
             }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: "Avisar se ficar abaixo de R$"; color: Tema.texto; vertical-alignment: center; }
+            Text { text: "Avisar se ficar abaixo de"; color: Tema.texto; vertical-alignment: center; }
             VerticalLayout {
                 alignment: center;
-                ValorLinha { width: 130px; salvo: Pl.minimo; dica: "0,00"; descricao: "Saldo mínimo"; pronto(t) => { Pl.mudar-minimo(t); } }
+                ValorLinha { width: 130px; salvo: Pl.minimo; dica: "R$ 0,00"; descricao: "Saldo mínimo"; pronto(t) => { Pl.mudar-minimo(t); } }
             }
         }
         Grafico { }
@@ -448,7 +447,7 @@ component Metas inherits VerticalLayout {
                 spacing: 12px;
                 Abre { horizontal-stretch: 1; preferred-width: 0; min-width: 60px; chave: (x.fonte == "" ? "comissoes||" : "comissao||") + x.fonte; nome: x.fonte; TextoIcone { width: 100%; height: 100%; txt: x.fonte == "" ? "🎯 Total do mês" : x.fonte; color: Tema.texto; font-weight: 700; wrap: word-wrap; vertical-alignment: center; } }
                 Dinheiro { valor: x.feito; font-weight: 700; color: Tema.positivo; vertical-alignment: center; }
-                Text { text: "de R$"; color: Tema.apagado; vertical-alignment: center; }
+                Text { text: "de"; color: Tema.apagado; vertical-alignment: center; }
                 VerticalLayout { alignment: center; ValorLinha { width: 130px; salvo: x.meta; dica: "sem meta"; descricao: "Meta de " + (x.fonte == "" ? "todas" : x.fonte); pronto(t) => { Pl.mudar-meta(x.fonte, t); } } }
                 Text { width: 56px; text: x.pct; color: Tema.texto; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
             }

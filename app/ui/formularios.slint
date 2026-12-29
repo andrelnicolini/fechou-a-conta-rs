@@ -19,6 +19,7 @@ import { Sd } from "telas/saldos.slint";
 import { EmDolar } from "telas/dolar.slint";
 import { Pl } from "telas/planejar.slint";
 import { Cx } from "telas/compras.slint";
+import { Pd } from "telas/pedidos.slint";
 
 component Rodape inherits HorizontalLayout {
     in property <string> salvar: "Adicionar";
@@ -46,7 +47,7 @@ component ContaCat inherits Campo {
     erro-se: "Escolha a categoria";
     ComboBox { model: Ct.cats-form; current-index <=> Ct.cat; selected => { Ct.cat-mudou(); } }
 }
-component ContaValor inherits Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; mudou => { Ct.partes-mudaram(); } } }
+component ContaValor inherits Campo { rotulo: "Valor"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; mudou => { Ct.partes-mudaram(); } } }
 component ContaVenc inherits Campo { rotulo: "Vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } }
 component ContaBanco inherits Campo { rotulo: "Pagar pela conta"; erro-se: "Escolha o banco"; EscolhaBanco { model: Ct.bancos-form; current-index <=> Ct.banco; } }
 
@@ -76,7 +77,7 @@ component UmaConta inherits VerticalLayout {
         spacing: 8px;
         for p[i] in Ct.partes: Linha {
             Campo { horizontal-stretch: 2; rotulo: "Categoria da parte " + (i + 1); ComboBox { model: Ct.cats-form; current-index <=> p.cat; } }
-            Campo { rotulo: "Quanto (R$)"; CampoValor { text <=> p.valor; mudou => { Ct.partes-mudaram(); } } }
+            Campo { rotulo: "Quanto"; CampoValor { text <=> p.valor; mudou => { Ct.partes-mudaram(); } } }
             VerticalLayout { alignment: end; Acao { width: 40px; texto: "🗑️"; descricao: "Tirar a parte " + (i + 1); clicked => { Ct.tirar-parte(i); } } }
         }
         Dica { txt: Ct.resto == "" ? "Escreva quanto vai em cada parte. A soma não pode passar do total da conta." : "O resto, " + (Tema.discreto ? "•••" : Ct.resto) + ", fica na categoria escolhida em cima."; }
@@ -111,7 +112,7 @@ component Lote inherits VerticalLayout {
         Campo { rotulo: "Categoria"; ComboBox { model: Ct.cats-form; current-index <=> Ct.l-cat; } }
     }
     Linha {
-        Campo { rotulo: "Valor de cada parcela (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.l-valor; } }
+        Campo { rotulo: "Valor de cada parcela"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.l-valor; } }
         Campo { rotulo: "Vencimento da parcela inicial"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.l-venc; } }
         Campo { rotulo: "Repetição"; ComboBox { model: ["Mensal", "Quinzenal", "Semanal"]; current-index <=> Ct.l-rep; } }
     }
@@ -133,7 +134,7 @@ component Lote inherits VerticalLayout {
             Text { width: 32px; text: "#"; color: Tema.apagado; font-weight: 600; }
             Text { horizontal-stretch: 3; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
             Text { horizontal-stretch: 1.3; text: "Vencimento"; color: Tema.apagado; font-weight: 600; }
-            Text { horizontal-stretch: 1.3; text: "Valor (R$)"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+            Text { horizontal-stretch: 1.3; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
             Rectangle { width: 40px; }
         }
         for p[i] in Ct.previa: Linha {
@@ -150,12 +151,12 @@ component Lote inherits VerticalLayout {
                 accessible-label: "Vencimento da parcela " + (i + 1);
                 mudou => { Ct.previa-mudou(i, "venc", self.text); }
             }
-            LineEdit {
+            CampoValor {
                 horizontal-stretch: 1.3;
                 text: p.valor;
                 horizontal-alignment: right;
-                accessible-label: "Valor da parcela " + (i + 1);
-                edited(t) => { Ct.previa-mudou(i, "valor", t); }
+                descricao: "Valor da parcela " + (i + 1);
+                mudou => { Ct.previa-mudou(i, "valor", self.text); }
             }
             Acao { width: 40px; texto: "×"; letra: Tema.tamanho * 1.5; descricao: "Tirar parcela " + (i + 1); clicked => { Ct.tirar-previa(i); } }
         }
@@ -194,7 +195,7 @@ component FormLote inherits Janela {
     Dica { txt: Ct.lote-info; }
     ContaDesc { }
     ContaCat { }
-    Linha { Campo { rotulo: "Valor de cada (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; } } Campo { rotulo: "Próximo vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } } }
+    Linha { Campo { rotulo: "Valor de cada"; erro-se: "Escreva um valor"; CampoValor { text <=> Ct.valor; } } Campo { rotulo: "Próximo vencimento"; erro-se: "Escreva o vencimento"; CampoData { text <=> Ct.venc; } } }
     ContaBanco { }
     Campo { rotulo: "Etiquetas (opcional)"; CampoTexto { text <=> Ct.tags; placeholder-text: "Ex.: viagem, reforma"; accepted => { Ct.salvar-lote(); } } }
     Dica { txt: "Só muda o que você alterar aqui. O nome e a categoria valem para todas as parcelas; o resto, só para as que faltam pagar. Com outro vencimento, as seguintes acompanham."; }
@@ -211,7 +212,7 @@ component EntradaDesc inherits Campo {
         changed has-focus => { if !self.has-focus { Rb.desc-pronta(); } }
     }
 }
-component EntradaValor inherits Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Rb.valor; } }
+component EntradaValor inherits Campo { rotulo: "Valor"; erro-se: "Escreva um valor"; CampoValor { text <=> Rb.valor; } }
 component EntradaData inherits Campo { rotulo: "Dia do recebimento"; erro-se: "Escreva a previsão"; CampoData { text <=> Rb.data; accepted => { Rb.salvar(); } } }
 component EntradaBanco inherits Campo { rotulo: "Recebe na conta"; erro-se: "Escolha em que conta"; EscolhaBanco { model: Rb.bancos; current-index <=> Rb.banco; } }
 
@@ -250,9 +251,9 @@ component FormComissao inherits Janela {
         }
     }
     Linha {
-        Campo { rotulo: "Valor da venda (R$)"; CampoValor { text <=> Cm.venda; mudou => { Cm.calcular("venda"); } } }
+        Campo { rotulo: "Valor da venda"; CampoValor { text <=> Cm.venda; mudou => { Cm.calcular("venda"); } } }
         Campo { rotulo: "% de comissão"; erro-se: "Escreva o percentual"; CampoTexto { text <=> Cm.pct; placeholder-text: "Ex.: 30"; edited => { Cm.calcular("pct"); } } }
-        Campo { rotulo: "Comissão (R$)"; erro-se: "Informe a comissão"; CampoValor { text <=> Cm.valor; mudou => { Cm.calcular("valor"); } } }
+        Campo { rotulo: "Comissão"; erro-se: "Informe a comissão"; CampoValor { text <=> Cm.valor; mudou => { Cm.calcular("valor"); } } }
     }
     Linha {
         Campo { rotulo: "Data de validação"; erro-se: "Escreva a validação"; CampoData { text <=> Cm.validacao; } }
@@ -284,7 +285,7 @@ component FormCompra inherits Janela {
         Campo { horizontal-stretch: 1; rotulo: "Categoria"; ComboBox { model: Cc.cats-form; current-index <=> Cc.cat; } }
     }
     Linha {
-        Campo { rotulo: "Valor total (R$)"; erro-se: "Informe o valor"; CampoValor { text <=> Cc.valor; } }
+        Campo { rotulo: "Valor total"; erro-se: "Informe o valor"; CampoValor { text <=> Cc.valor; } }
         Campo { rotulo: Cc.estorno ? "Data do estorno" : "Data da compra"; erro-se: "Escreva a data"; CampoData { text <=> Cc.data; } }
         if !Cc.estorno: Campo { rotulo: "Parcelas"; erro-se: "Escreva as parcelas"; CampoTexto { text <=> Cc.parcelas; input-type: number; accepted => { Cc.salvar-compra(); } } }
     }
@@ -298,7 +299,7 @@ component FormCartao inherits Janela {
     cancelar => { Form.cancelar(); }
     Linha {
         Campo { horizontal-stretch: 2; rotulo: "Nome do cartão"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Cc.nome; placeholder-text: "Ex.: Nubank Roxinho"; } }
-        Campo { horizontal-stretch: 1; rotulo: "Limite (R$, opcional)"; erro-se: "Escreva o limite"; CampoValor { text <=> Cc.limite; } }
+        Campo { horizontal-stretch: 1; rotulo: "Limite (opcional)"; erro-se: "Escreva o limite"; CampoValor { text <=> Cc.limite; } }
     }
     Linha {
         Campo { rotulo: "Dia do fechamento"; erro-se: "Dias de fechamento"; CampoTexto { text <=> Cc.fecha; input-type: number; } }
@@ -323,7 +324,7 @@ component FormBanco inherits Janela {
     Linha {
         Campo { rotulo: "Agência"; CampoTexto { text <=> Bc.agencia; } }
         Campo { rotulo: "Conta"; CampoTexto { text <=> Bc.conta; } }
-        Campo { rotulo: "Saldo inicial (R$)"; erro-se: "Escreva o saldo"; CampoValor { text <=> Bc.inicial; } }
+        Campo { rotulo: "Saldo inicial"; erro-se: "Escreva o saldo"; CampoValor { text <=> Bc.inicial; } }
         Campo { rotulo: "Saldo do dia (início do controle)"; erro-se: "Escreva o dia"; CampoData { text <=> Bc.dia; accepted => { Bc.adicionar(); } } }
     }
     Dica { txt: "O app parte do último saldo digitado e soma o que entrou e saiu depois dele."; }
@@ -368,10 +369,10 @@ component FormAplic inherits Janela {
     }
     Linha {
         Campo { rotulo: "Data de abertura"; erro-se: "A abertura"; CampoData { text <=> Ap.abertura; } }
-        Campo { rotulo: "Valor na abertura (R$)"; erro-se: "Escreva o valor inicial"; CampoValor { text <=> Ap.inicial; } }
+        Campo { rotulo: "Valor na abertura"; erro-se: "Escreva o valor inicial"; CampoValor { text <=> Ap.inicial; } }
     }
     Linha {
-        Campo { rotulo: "Meta (R$, opcional)"; erro-se: "Escreva a meta"; CampoValor { text <=> Ap.meta; } }
+        Campo { rotulo: "Meta (opcional)"; erro-se: "Escreva a meta"; CampoValor { text <=> Ap.meta; } }
         Campo { rotulo: "Alcançar a meta até (opcional)"; erro-se: "Escreva o prazo"; TextoData { mes: true; text <=> Ap.prazo; accepted => { Ap.adicionar(); } } }
     }
     Dica { txt: "O valor da abertura sai da conta de origem nesse dia."; }
@@ -479,7 +480,8 @@ component FormSaldos inherits Janela {
         CampoValor {
             width: 170px;
             text <=> s.texto;
-            accessible-label: "Saldo de " + s.nome + " em " + Sd.fins-dia;
+            horizontal-alignment: right;
+            descricao: "Saldo de " + s.nome + " em " + Sd.fins-dia;
             init => { if i == 0 { self.focus(); } }
         }
     }
@@ -499,7 +501,7 @@ component FormTransferir inherits Janela {
         Campo { rotulo: "Vai para"; erro-se: "Escolha para onde"; EscolhaBanco { model: Tf.lugares; current-index <=> Tf.para; } }
     }
     Linha {
-        Campo { rotulo: "Valor (R$)"; erro-se: "Informe um valor"; CampoValor { text <=> Tf.valor; accepted => { Tf.ok(); } init => { self.focus(); } } }
+        Campo { rotulo: "Valor"; erro-se: "Informe um valor"; CampoValor { text <=> Tf.valor; accepted => { Tf.ok(); } init => { self.focus(); } } }
         Campo { rotulo: "Data"; erro-se: "A data"; CampoData { text <=> Tf.dia; } }
     }
     Dica { txt: "O valor sai de um lado e entra no outro na mesma hora."; }
@@ -514,8 +516,8 @@ component FormBem inherits Janela {
         Campo { rotulo: "Tipo"; ComboBox { model: Pl.bem-tipos; current-index <=> Pl.bem-tipo; } }
     }
     Linha {
-        Campo { rotulo: "Vale hoje (R$)"; erro-se: "Informe quanto"; CampoValor { text <=> Pl.bem-valor; } }
-        Campo { rotulo: "Paguei (R$, opcional)"; erro-se: "O valor de compra"; CampoValor { text <=> Pl.bem-custo; } }
+        Campo { rotulo: "Vale hoje"; erro-se: "Informe quanto"; CampoValor { text <=> Pl.bem-valor; } }
+        Campo { rotulo: "Paguei (opcional)"; erro-se: "O valor de compra"; CampoValor { text <=> Pl.bem-custo; } }
         Campo { rotulo: "Comprado em (opcional)"; erro-se: "A data da compra"; CampoData { text <=> Pl.bem-desde; accepted => { Pl.salvar-bem(); } } }
     }
     Dica { txt: "O que você pagou é o valor que vai na declaração do imposto; o de hoje entra no patrimônio."; }
@@ -530,7 +532,7 @@ component FormAssinatura inherits Janela {
         Campo { rotulo: "Categoria"; ComboBox { model: Cx.cats; current-index <=> Cx.a-cat; } }
     }
     Linha {
-        Campo { rotulo: "Valor (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Cx.a-valor; } }
+        Campo { rotulo: "Valor"; erro-se: "Escreva um valor"; CampoValor { text <=> Cx.a-valor; } }
         Campo { rotulo: "De quanto em quanto tempo"; ComboBox { model: Cx.cadas; current-index <=> Cx.a-cada; } }
     }
     Linha {
@@ -539,6 +541,45 @@ component FormAssinatura inherits Janela {
     }
     Dica { txt: "Quando chega o dia, o app avisa no Dashboard. Nada é lançado sozinho."; }
     Rodape { salvar: Cx.a-id != "" ? "Salvar alteração" : "Adicionar"; ok => { Cx.salvar-assinatura(); } cancelar => { root.cancelar(); } }
+}
+
+component FormPedido inherits Janela {
+    property <bool> nova: Pd.p-id == "";
+    titulo: root.nova ? "🛍️ Nova compra em marketplace" : "✏️ Editar a compra";
+    lado: !root.nova;
+    cancelar => { Form.cancelar(); }
+    if root.nova: Linha {
+        Campo { rotulo: "Marketplace"; ComboBox { model: Pd.marketplaces; current-index <=> Pd.p-loja; } }
+        Campo { horizontal-stretch: 2; rotulo: "Produto"; erro-se: "Escreva o produto"; CampoTexto { primeiro: true; text <=> Pd.p-produto; placeholder-text: "Ex.: Fone sem fio"; } }
+        Campo { rotulo: "Categoria"; erro-se: "Escolha a categoria"; ComboBox { model: Pd.cats; current-index <=> Pd.p-cat; } }
+    }
+    if root.nova: Linha {
+        Campo { rotulo: "Valor total"; erro-se: "Informe o valor"; CampoValor { text <=> Pd.p-valor; } }
+        Campo { rotulo: "Data da compra"; erro-se: "Escreva a data"; CampoData { text <=> Pd.p-data; } }
+        Campo { rotulo: "Pago com (conta ou cartão)"; erro-se: "Escolha com que"; EscolhaBanco { model: Pd.ondes; current-index <=> Pd.p-onde; } }
+        Campo { rotulo: "Parcelas (no cartão)"; erro-se: "Escreva as parcelas"; CampoTexto { text <=> Pd.p-parcelas; input-type: number; } }
+    }
+    if !root.nova: Campo { rotulo: "Marketplace"; ComboBox { model: Pd.marketplaces; current-index <=> Pd.p-loja; } }
+    if !root.nova: Campo { rotulo: "Produto"; erro-se: "Escreva o produto"; CampoTexto { primeiro: true; text <=> Pd.p-produto; } }
+    if !root.nova: Dinheiro { valor: Pd.p-valor; horizontal-alignment: left; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+    if !root.nova: Dica { txt: Pd.p-resumo; }
+    if !root.nova: HorizontalLayout { alignment: start; Botao { texto: "Mudar valor, data ou pagamento"; clicked => { Pd.abrir-gasto(Pd.p-id); } } }
+    if !root.nova: Linha {
+        Campo { rotulo: "Chega até"; erro-se: "Chega até"; CampoData { text <=> Pd.p-chega; } }
+        Campo { rotulo: "Recebi em"; erro-se: "Recebi em"; CampoData { text <=> Pd.p-recebido; } }
+    }
+    if !root.nova: Linha {
+        Campo { rotulo: "Devolvi em"; erro-se: "Devolvi em"; CampoData { text <=> Pd.p-devolvido; } }
+        Campo { rotulo: "Dinheiro voltou em"; erro-se: "Dinheiro voltou em"; CampoData { text <=> Pd.p-reembolso; } }
+    }
+    Linha {
+        if root.nova: Campo { rotulo: "Chega até (opcional)"; erro-se: "Chega até"; CampoData { text <=> Pd.p-chega; } }
+        Campo { rotulo: "Número do pedido"; CampoTexto { text <=> Pd.p-numero; } }
+        Campo { rotulo: "Código de rastreio"; CampoTexto { text <=> Pd.p-rastreio; accepted => { Pd.salvar(); } } }
+    }
+    Dica { txt: root.nova ? "Entra na fatura do cartão ou sai da conta, já paga, no dia da compra. Passou do dia de chegar, o app avisa no Dashboard." : "Marcar o reembolso não lança o dinheiro: ele entra pelo extrato ou pelo estorno no cartão."; }
+    if !root.nova: HorizontalLayout { alignment: start; Botao { texto: "Não é de marketplace: tirar daqui"; clicked => { Pd.tirar(Pd.p-id); } } }
+    Rodape { salvar: root.nova ? "Adicionar" : "Salvar alteração"; ok => { Pd.salvar(); } cancelar => { root.cancelar(); } }
 }
 
 component FormDivida inherits Janela {
@@ -550,7 +591,7 @@ component FormDivida inherits Janela {
         if Pl.div-id == "" && Pl.div-tipo == 0: Campo { rotulo: "Categoria"; ComboBox { model: Pl.div-cats; current-index <=> Pl.div-cat; } }
     }
     Linha {
-        Campo { rotulo: Pl.div-id != "" ? "Valor das parcelas que faltam (R$)" : "Valor de cada parcela (R$)"; erro-se: "Escreva um valor"; CampoValor { text <=> Pl.div-valor; } }
+        Campo { rotulo: Pl.div-id != "" ? "Valor das parcelas que faltam" : "Valor de cada parcela"; erro-se: "Escreva um valor"; CampoValor { text <=> Pl.div-valor; } }
         if Pl.div-id == "": Campo { rotulo: "Quantas parcelas faltam"; erro-se: "Escreva o total"; CampoTexto { text <=> Pl.div-parcelas; placeholder-text: "Ex.: 24"; } }
         if Pl.div-id == "": Campo { rotulo: "Vencimento da primeira"; erro-se: "Escreva o vencimento"; CampoData { text <=> Pl.div-primeira; accepted => { Pl.salvar-divida(); } } }
     }
@@ -577,4 +618,5 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "bem": FormBem { }
     if Form.aberto == "divida": FormDivida { }
     if Form.aberto == "assinatura": FormAssinatura { }
+    if Form.aberto == "pedido": FormPedido { }
 }

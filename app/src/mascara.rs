@@ -46,10 +46,23 @@ fn colou(antes: &str, novo: &str) -> bool {
     n - inicio - fim.min(n - inicio).min(a - inicio) > 1
 }
 
+/// O texto do campo sem o "R$" (ou "US$") que aparece na frente.
+fn limpo(t: &str) -> String {
+    t.chars().filter(|c| !matches!(c, 'R' | 'U' | 'S' | '$' | ' ' | '\u{a0}')).collect()
+}
+
+/// Como o campo mostra: "1.500,00" → "R$ 1.500,00"; vazio continua vazio.
+fn com(moeda: &str, t: &str) -> String {
+    let t = limpo(t);
+    if t.is_empty() { t } else { format!("{moeda} {t}") }
+}
+
 /// "1500" → "1.500"; "1500,5" → "1.500,5". Ponto digitado (teclado numérico) vira vírgula; texto colado
-/// ("1500.50", "R$ 80") é lido como o app lê os valores. Devolve também a posição do cursor.
-fn valor(antes: &str, novo: &str) -> (String, usize) {
-    if colou(antes, novo)
+/// ("1500.50", "R$ 80") é lido como o app lê os valores. Devolve também a posição do cursor. `casas`: depois da vírgula (a cotação tem 4).
+fn valor(antes: &str, novo: &str, casas: usize) -> (String, usize) {
+    let (antes, novo) = (&*limpo(antes), &*limpo(novo));
+    if casas == 2
+        && colou(antes, novo)
         && let Some(c) = Centavos::ler(novo)
     {
         let t = if c.0 < 0 { format!("-{}", c.abs().numero()) } else { c.numero() };
@@ -81,7 +94,7 @@ fn valor(antes: &str, novo: &str) -> (String, usize) {
     }
     if let Some(d) = dec {
         r.push(',');
-        r.extend(d.chars().take(2));
+        r.extend(d.chars().take(casas));
     }
     let pos = cursor(&r, direita);
     (r, pos)
@@ -89,10 +102,11 @@ fn valor(antes: &str, novo: &str) -> (String, usize) {
 
 /// Ao sair do campo: "150" → "150,00". O que não é valor fica como está (o erro aparece ao salvar).
 fn completar(t: &str) -> String {
-    match Centavos::ler(t) {
+    let t = limpo(t);
+    match Centavos::ler(&t) {
         Some(c) if c.0 < 0 => format!("-{}", c.abs().numero()),
         Some(c) => c.numero(),
-        None => t.to_owned(),
+        None => t,
     }
 }
 
@@ -150,7 +164,9 @@ fn num(n: impl TryInto<i32>) -> i32 {
 pub fn ligar(ui: &Principal) {
     let digitado = |(texto, pos): (String, usize)| Digitado { texto: texto.into(), pos: num(pos) };
     let m = ui.global::<Mascara>();
-    m.on_valor(move |antes, novo| digitado(valor(&antes, &novo)));
+    m.on_valor(move |antes, novo, casas| digitado(valor(&antes, &novo, usize::try_from(casas).unwrap_or(2))));
+    m.on_com(|moeda, t| com(&moeda, &t).into());
+    m.on_limpo(|t| limpo(&t).into());
     m.on_data(move |antes, novo, mes| digitado(data(&antes, &novo, mes)));
     m.on_completar(|t| completar(&t).into());
     m.on_inicio(|a, m| dia_um(a, m).map_or(0, |d| num(d.weekday().num_days_from_sunday())));
@@ -194,23 +210,30 @@ mod testes {
 
     #[test]
     fn valor_enquanto_digita() {
-        assert_eq!(digitar(valor, "150"), "150");
-        assert_eq!(digitar(valor, "1500"), "1.500");
-        assert_eq!(digitar(valor, "1111111"), "1.111.111");
-        assert_eq!(digitar(valor, "1500,505"), "1.500,50");
-        assert_eq!(digitar(valor, "1500.5"), "1.500,5", "ponto do teclado numérico");
-        assert_eq!(digitar(valor, "0,5"), "0,5");
-        assert_eq!(digitar(valor, "-20a"), "-20");
-        assert_eq!(valor("", "1500.50").0, "1.500,50", "colado");
-        assert_eq!(valor("", "R$ 80").0, "80,00", "colado");
-        assert_eq!(valor("1.234,00", "1500.50").0, "1.500,50", "colado por cima de outro valor");
-        assert_eq!(valor("1.500", "1.50"), ("150".into(), 3), "apagar no fim");
-        assert_eq!(valor("1.500", "1500"), ("1.500".into(), 1), "apagar o ponto anda o cursor");
-        assert_eq!(valor("1.500", "12.500"), ("12.500".into(), 2), "no meio");
-        assert_eq!(valor("5", ""), (String::new(), 0));
-        assert_eq!(valor("150,00", "2"), ("2".into(), 1), "por cima do valor selecionado");
-        assert_eq!(valor("150,00", "0"), ("0".into(), 1), "por cima do valor selecionado");
-        assert_eq!(valor("1.500", "1.70"), ("170".into(), 2), "por cima de um pedaço");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "150"), "150");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "1500"), "1.500");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "1111111"), "1.111.111");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "1500,505"), "1.500,50");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "1500.5"), "1.500,5", "ponto do teclado numérico");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "0,5"), "0,5");
+        assert_eq!(digitar(|a, n| valor(a, n, 2), "-20a"), "-20");
+        assert_eq!(valor("", "1500.50", 2).0, "1.500,50", "colado");
+        assert_eq!(valor("", "R$ 80", 2).0, "80,00", "colado");
+        assert_eq!(valor("1.234,00", "1500.50", 2).0, "1.500,50", "colado por cima de outro valor");
+        assert_eq!(valor("1.500", "1.50", 2), ("150".into(), 3), "apagar no fim");
+        assert_eq!(valor("1.500", "1500", 2), ("1.500".into(), 1), "apagar o ponto anda o cursor");
+        assert_eq!(valor("1.500", "12.500", 2), ("12.500".into(), 2), "no meio");
+        // com o R$ na frente
+        assert_eq!(valor("5", "R$ 52", 2), ("52".into(), 2));
+        assert_eq!(valor("5", "R$ ", 2), (String::new(), 0), "apagar tudo apaga o R$");
+        assert_eq!(valor("1.500", "R$1.500", 2).0, "1.500", "apagar o espaço não muda o valor");
+        assert_eq!(valor("5,67", "R$ 5,677", 4).0, "5,677", "a cotação tem 4 casas");
+        assert_eq!((com("R$", "1.500,00"), com("US$", "")), ("R$ 1.500,00".into(), String::new()));
+        assert_eq!(completar("R$ 150"), "150,00");
+        assert_eq!(valor("5", "", 2), (String::new(), 0));
+        assert_eq!(valor("150,00", "2", 2), ("2".into(), 1), "por cima do valor selecionado");
+        assert_eq!(valor("150,00", "0", 2), ("0".into(), 1), "por cima do valor selecionado");
+        assert_eq!(valor("1.500", "1.70", 2), ("170".into(), 2), "por cima de um pedaço");
         assert_eq!(
             (completar("150"), completar("-2,5"), completar("x")),
             ("150,00".into(), "-2,50".into(), "x".into())

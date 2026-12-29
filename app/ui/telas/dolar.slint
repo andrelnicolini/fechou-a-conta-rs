@@ -20,8 +20,8 @@ export component EmDolar inherits VerticalLayout {
             rotulo: "Moeda";
             Segmento { opcoes: ["R$", "US$"]; atual: Us.ligado ? 1 : 0; escolher(i) => { Us.ligado = i == 1; if i == 1 && Us.cotacao == "" { Us.buscar(); } } }
         }
-        if Us.ligado: Campo { rotulo: "Valor em US$"; CampoValor { text <=> Us.valor; mudou => { Us.calcular(); } } }
-        if Us.ligado: Campo { rotulo: "Cada dólar vale (R$)"; CampoTexto { text <=> Us.cotacao; placeholder-text: "Ex.: 5,68"; edited => { Us.calcular(); } } }
+        if Us.ligado: Campo { rotulo: "Valor em US$"; CampoValor { moeda: "US$"; text <=> Us.valor; mudou => { Us.calcular(); } } }
+        if Us.ligado: Campo { rotulo: "Cada dólar vale"; CampoValor { casas: 4; text <=> Us.cotacao; placeholder-text: "Ex.: R$ 5,68"; mudou => { Us.calcular(); } } }
         if Us.ligado: VerticalLayout { alignment: end; Botao { texto: "🔄 Banco Central"; clicked => { Us.buscar(); } } }
         if !Us.ligado: Rectangle { horizontal-stretch: 1; }
     }

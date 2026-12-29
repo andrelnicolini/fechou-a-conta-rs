@@ -5,7 +5,7 @@ use fc_core::data::{AnoMes, MESES, MESES_LONGOS, data_br};
 use fc_core::dinheiro::Centavos;
 use fc_core::entidades::{Cartao, Compra, Dados, Extras};
 use fc_core::id::Id;
-use fc_core::regras::analises::bancos_ativos;
+use fc_core::regras::analises::{bancos_ativos, mes_de};
 use fc_core::regras::cartao::{
     fatura_inicial, fatura_paga, limite_usado, parcelas, sincronizar_faturas, totais, venc_fatura,
 };
@@ -385,10 +385,19 @@ fn ao_salvar_compra(ui: &Principal, estado: &Estado) {
         tags: cc.get_tags().into(),
     };
     let antes = d.compras.iter().find(|cp| cp.id.as_str() == cc.get_editando().as_str());
-    let mut cp = match ler_compra(d, &f, antes, crate::acesso::novo_id()) {
+    let cp = match ler_compra(d, &f, antes, crate::acesso::novo_id()) {
         Ok(cp) => cp,
         Err(erro) => return servicos::erro_form(ui, &erro),
     };
+    let antes = antes.cloned();
+    drop(e);
+    lancar(ui, estado, cp, antes.as_ref());
+}
+
+/// Guarda a compra; se cair numa fatura já paga, pergunta antes em qual ela fica.
+pub fn lancar(ui: &Principal, estado: &Estado, mut cp: Compra, antes: Option<&Compra>) {
+    let e = estado.borrow();
+    let d = &e.dados;
     let paga = cai_em_paga(d, &cp, antes);
     let prox = paga.map(|m| proxima_aberta(d, &cp.cartao_id, m));
     drop(e);
@@ -421,11 +430,13 @@ fn terminar_compra(ui: &Principal, estado: &Estado, cp: Compra) {
         (true, true) => "↩️ Estorno lançado",
         (true, false) => "💳 Compra lançada",
     };
+    let data = cp.data;
     let mut e = estado.borrow_mut();
     let fatura = guardar_compra(&mut e.dados, cp, crate::acesso::novo_id);
     // continua no mesmo cartão e na mesma data; mostra o mês da fatura em que a compra caiu
     limpar_compra(&cc);
-    e.mes = fatura;
+    // na aba Marketplace o mês é o da compra
+    e.mes = if e.vis == "marketplace" { mes_de(&e.dados.cfg, data) } else { fatura };
     servicos::fechar_form(ui);
     servicos::avisar(ui, &format!("{feito} na fatura de {}", nome_mes(fatura)));
     gravar(ui, &mut e);

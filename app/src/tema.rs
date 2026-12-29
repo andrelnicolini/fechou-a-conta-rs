@@ -82,9 +82,9 @@ struct Visual {
     dicas: bool,
 }
 
-/// "Tudo em maiúsculas" está ligado? Também vale para o PDF e os avisos do Windows, que não usam a letra da janela.
+/// "Tudo em maiúsculas" está ligado? Sim, até alguém desligar. Também vale para o PDF e os avisos do Windows, que não usam a letra da janela.
 pub fn em_maiusculas(x: &Extras) -> bool {
-    ligado(x, MAIUSCULAS)
+    x.get(MAIUSCULAS).and_then(Value::as_bool).unwrap_or(true)
 }
 
 fn ligado(x: &Extras, chave: &str) -> bool {
@@ -295,7 +295,8 @@ mod testes {
     fn letra_tamanho_espaco_e_maiusculas() {
         let v = |x: serde_json::Value| visual("app", x.as_object().unwrap());
         let p = v(json!({}));
-        assert_eq!((p.fonte, p.fonte_senha, p.tamanho.to_bits()), ("Jost", "Jost", 12f32.to_bits()));
+        assert_eq!((p.fonte, p.fonte_senha, p.tamanho.to_bits()), ("Caixa Alta 09", "Jost", 12f32.to_bits()));
+        assert_eq!(v(json!({ MAIUSCULAS: false })).fonte, "Jost", "dá para desligar");
         let e = v(json!({ FONTE: "SUSE", TAMANHO: 14, ESPACO: "folgado", MAIUSCULAS: true }));
         assert_eq!((e.fonte, e.fonte_senha), ("Caixa Alta 25", "SUSE"), "a senha aparece como foi digitada");
         assert!(e.tamanho > p.tamanho && e.linha > p.linha && e.vao > p.vao);

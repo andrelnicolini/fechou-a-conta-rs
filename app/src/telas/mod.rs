@@ -33,6 +33,7 @@ pub mod notas;
 pub mod pagar;
 pub mod pagas;
 pub mod painel;
+pub mod pedidos;
 pub mod pix;
 pub mod planejar;
 pub mod plataformas;
@@ -73,6 +74,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     imposto::ligar(ui, estado);
     compras::ligar(ui, estado);
     assinaturas::ligar(ui, estado);
+    pedidos::ligar(ui, estado);
     dolar::ligar(ui, estado);
     detalhe::ligar(ui, estado);
     sobre::ligar(ui, estado);
@@ -104,6 +106,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
         "relatorio" => relatorio::mostrar(ui, e),
         "config" => config::mostrar(ui, e),
         "imposto" => imposto::mostrar(ui, e),
+        "compras" if e.vis == "marketplace" => pedidos::mostrar(ui, e),
         "compras" => compras::mostrar(ui, e),
         "planejar" => planejar::mostrar(ui, e),
         "sobre" => sobre::mostrar(ui, e),

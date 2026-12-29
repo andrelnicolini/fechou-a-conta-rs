@@ -88,23 +88,27 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let serie: Vec<_> = a.meses.iter().map(|m| (m.mes, m.entradas, m.saidas)).collect();
     let (colunas, eixo) =
         super::painel::grafico_meses(&serie, AnoMes::de(e.hoje), |m| MESES[m.mes as usize - 1].to_owned());
+    // um valor que não couber desce inteiro para baixo do R$
+    let rs = |v: Centavos| v.to_string().replace('\u{a0}', " ");
     let an = ui.global::<An>();
     an.set_ano(ano.to_string().into());
     an.set_cards(modelo(cartoes(&a, ano)));
     an.set_colunas(modelo(colunas));
     an.set_eixo(modelo(eixo));
     an.set_meses(modelo(meses(&a)));
-    an.set_cats(modelo(
-        a.categorias
-            .iter()
-            .map(|(nome, mes, total)| {
-                let c = std::iter::once(nome.clone())
-                    .chain(mes.iter().map(|v| if v.0 == 0 { "—".into() } else { v.numero() }))
-                    .chain(std::iter::once(total.numero()));
-                com_chave(linha(c.collect(), false, false, 0), "cat", ano, nome)
-            })
-            .collect(),
-    ));
+    // o ano inteiro numa tabela só ou, na janela estreita, um semestre em cada
+    let cats = |de: usize, ate: usize| {
+        let l = a.categorias.iter().map(|(nome, mes, total)| {
+            let c = std::iter::once(nome.clone())
+                .chain(mes.iter().take(ate).skip(de).map(|v| if v.0 == 0 { "—".into() } else { rs(*v) }))
+                .chain((ate == 12).then(|| rs(*total)));
+            com_chave(linha(c.collect(), false, false, 0), "cat", ano, nome)
+        });
+        modelo(l.collect())
+    };
+    an.set_cats(cats(0, 12));
+    an.set_cats1(cats(0, 6));
+    an.set_cats2(cats(6, 12));
     an.set_fontes(modelo(
         a.fontes
             .iter()

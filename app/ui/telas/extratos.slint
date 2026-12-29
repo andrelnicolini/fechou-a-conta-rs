@@ -138,7 +138,7 @@ export component TelaExtratos inherits Rectangle {
                         spacing: 6px;
                         Campo { horizontal-stretch: 0; rotulo: "Data"; CampoData { text <=> Et.dia; } }
                         Campo { horizontal-stretch: 3; rotulo: "Descrição"; CampoTexto { text <=> Et.desc; placeholder-text: Et.tipo == 0 ? "Ex.: Padaria" : "Ex.: Venda por PIX"; } }
-                        Campo { horizontal-stretch: 1; rotulo: "Valor (R$)"; CampoValor { text <=> Et.valor; accepted => { Et.lancar(); } } }
+                        Campo { horizontal-stretch: 1; rotulo: "Valor"; CampoValor { text <=> Et.valor; accepted => { Et.lancar(); } } }
                         if Et.tipo == 0: Campo { horizontal-stretch: 2; rotulo: "Categoria"; ComboBox { model: Et.cats; current-index <=> Et.cat; } }
                         if Et.tipo == 1: Campo { horizontal-stretch: 2; rotulo: "De onde veio"; ComboBox { model: Et.fontes; current-index <=> Et.fonte; } }
                         VerticalLayout {
@@ -185,7 +185,7 @@ export component TelaExtratos inherits Rectangle {
                                         TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
                                         if l.no-banco != "": TextoIcone { txt: "no banco: " + l.no-banco; color: Tema.apagado; font-size: Tema.tamanho * 0.88; wrap: word-wrap; }
                                     }
-                                    TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: l.sit == 0 ? "⏳ para confirmar" : l.onde; color: l.sit == 0 ? #d97706 : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
+                                    TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: l.sit == 0 ? "⏳ a confirmar" : l.onde; color: l.sit == 0 ? #d97706 : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
                                     Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : Tema.positivo; }
                                     Dinheiro { width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
                                     TextoIcone { width: Tema.tamanho * 2; txt: l.sit == 2 ? "✅" : ""; vertical-alignment: center; horizontal-alignment: center; accessible-label: l.sit == 2 ? "conferido com o banco" : ""; }

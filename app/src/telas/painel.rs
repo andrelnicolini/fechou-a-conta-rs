@@ -204,14 +204,15 @@ pub fn teto_bonito(v: f64) -> f64 {
         .unwrap_or(bruto)
 }
 
-/// `curto`: "1,5 mil", "800".
+/// `curto`: "R$ 1,5 mil", "R$ 800".
 #[must_use]
 pub fn curto(v: f64) -> String {
-    if v.abs() >= 1000.0 {
+    let (sinal, v) = (if v <= -0.5 { "-" } else { "" }, v.abs());
+    if v >= 1000.0 {
         let t = format!("{:.1}", v / 1000.0).replace('.', ",");
-        format!("{} mil", t.strip_suffix(",0").unwrap_or(&t))
+        format!("{sinal}R$\u{a0}{} mil", t.strip_suffix(",0").unwrap_or(&t))
     } else {
-        format!("{v:.0}")
+        format!("{sinal}R$\u{a0}{v:.0}")
     }
 }
 
@@ -729,10 +730,10 @@ mod tests {
         assert!((teto_bonito(0.0) - 100.0).abs() < 1e-9);
         assert!((teto_bonito(9_200.0) - 10_000.0).abs() < 1e-6);
         assert!((teto_bonito(1_850.0) - 2_000.0).abs() < 1e-6);
-        assert_eq!(curto(1_500.0), "1,5 mil");
-        assert_eq!(curto(10_000.0), "10 mil");
-        assert_eq!(curto(-2_500.0), "-2,5 mil");
-        assert_eq!(curto(800.0), "800");
+        assert_eq!(curto(1_500.0), "R$\u{a0}1,5 mil");
+        assert_eq!(curto(10_000.0), "R$\u{a0}10 mil");
+        assert_eq!(curto(-2_500.0), "-R$\u{a0}2,5 mil");
+        assert_eq!(curto(800.0), "R$\u{a0}800");
     }
 
     /// Uma conta que começou dezembro com 1.000, recebeu 500, pagou 200 e o banco mostra 1.250 no dia 24.

@@ -17,6 +17,7 @@ import { TelaCadastros, Cd } from "telas/cadastros.slint";
 import { TelaNotas } from "telas/notas.slint";
 import { TelaGastos } from "telas/gastos.slint";
 import { TelaCompras } from "telas/compras.slint";
+import { TelaPedidos } from "telas/pedidos.slint";
 import { TelaPlataformas } from "telas/plataformas.slint";
 import { TelaImposto } from "telas/imposto.slint";
 import { TelaPlanejar } from "telas/planejar.slint";
@@ -42,7 +43,8 @@ export component Conteudo inherits Rectangle {
     if root.tela == "contas": TelaMovimento { vis: root.vis; }
     if root.tela == "comissoes" && root.vis == "plataformas": TelaPlataformas { }
     if root.tela == "imposto": TelaImposto { }
-    if root.tela == "compras" && !Cd.ativo: TelaCompras { vis: root.vis; }
+    if root.tela == "compras" && root.vis != "marketplace" && !Cd.ativo: TelaCompras { vis: root.vis; }
+    if root.tela == "compras" && root.vis == "marketplace": TelaPedidos { }
     if root.tela == "comissoes" && root.vis != "plataformas": TelaComissoes { vis: root.vis; }
     if root.tela == "cartoes" && !Cd.ativo: TelaCartoes { vis: root.vis; }
     if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; ir(t) => { root.ir-para(t, "con"); } }

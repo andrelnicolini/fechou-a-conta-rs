@@ -3,7 +3,7 @@
 import { ComboBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Dinheiro, Campo, Moldura, Fila, Janela, EscolhaBanco, TextoData } from "../comum.slint";
+import { Botao, Marcar, Dinheiro, Campo, Moldura, Fila, Janela, EscolhaBanco, TextoData, CampoValor } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // tem = o banco já tem saldo de extrato; bate = diferença zero
@@ -138,12 +138,12 @@ export component JanelaPrevia inherits Janela {
                         width: Tema.tamanho * 6;
                         Acao { texto: l.neg ? "🔁 Saiu" : "🔁 Entrou"; descricao: "Trocar entre entrou e saiu"; clicked => { Pv.corrigir(i, "sinal", ""); } }
                     }
-                    if Pv.editar: LineEdit {
-                        width: Tema.tamanho * 7.5;
+                    if Pv.editar: CampoValor {
+                        width: Tema.tamanho * 9;
                         text: l.valor;
                         horizontal-alignment: right;
-                        accessible-label: "Valor da linha " + (i + 1);
-                        edited(t) => { Pv.corrigir(i, "valor", t); }
+                        descricao: "Valor da linha " + (i + 1);
+                        mudou => { Pv.corrigir(i, "valor", self.text); }
                     }
                     if !Pv.editar: Text { width: Tema.tamanho * 7; text: l.data; color: Tema.apagado; vertical-alignment: center; }
                     if !Pv.editar: TextoIcone { horizontal-stretch: 1; preferred-width: 0; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }

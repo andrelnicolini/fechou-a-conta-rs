@@ -9,6 +9,7 @@ use crate::regras::analises::{bancos_ativos, contas_do_mes, orcamentos, previsao
 use crate::regras::cartao::limite_usado;
 use crate::regras::compras::{assinaturas, garantias, proximas};
 use crate::regras::lancamentos::{StatusConta, StatusReceb, status_conta, status_receb};
+use crate::regras::pedidos::atrasadas;
 
 fn ligado(d: &Dados, chave: &str) -> bool {
     d.cfg.extras.get(chave) != Some(&serde_json::Value::Bool(false))
@@ -120,6 +121,11 @@ pub fn avisos_extras(d: &Dados, hoje: NaiveDate, agora: DateTime<Utc>, demo: boo
                 icone: "🏷️", texto: "Contas do mês sem banco ou categoria".into(), ir: "contas"
             });
         }
+    }
+    for (c, n) in atrasadas(d, hoje) {
+        let dias = if n == 1 { "dia" } else { "dias" };
+        let texto = format!("{}: {} está com {n} {dias} de atraso", c.pedido.loja, c.produto);
+        avisos.push(AvisoExtra { icone: "🚚", texto, ir: "compras/marketplace" });
     }
     for g in garantias(d).iter().filter(|g| (0..=30).contains(&dias(hoje, g.ate))) {
         let texto = format!("A garantia de {} acaba em {}", g.produto, data_br(g.ate));

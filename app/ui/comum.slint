@@ -435,7 +435,11 @@ export struct Digitado { texto: string, pos: int }
 
 // Feito em src/mascara.rs.
 export global Mascara {
-    callback valor(string, string) -> Digitado;
+    // o último argumento: quantas casas depois da vírgula
+    callback valor(string, string, int) -> Digitado;
+    // com o "R$" na frente, e sem ele
+    pure callback com(string, string) -> string;
+    pure callback limpo(string) -> string;
     // o último argumento: só mês e ano (mm/aaaa)
     callback data(string, string, bool) -> Digitado;
     pure callback completar(string) -> string;
@@ -475,22 +479,54 @@ export component CampoTexto inherits LineEdit {
     init => { if root.primeiro { self.focus(); } }
 }
 
-// Valor em reais, com os pontos de milhar enquanto se digita. Use `mudou` no lugar de `edited`.
-export component CampoValor inherits LineEdit {
-    property <string> antes;
+// Valor em dinheiro: o "R$" aparece dentro do campo e os pontos de milhar entram enquanto se digita. `text` é só o número.
+export component CampoValor inherits Rectangle {
+    in-out property <string> text;
+    in property <string> moeda: "R$";
+    in property <int> casas: 2;
+    in property <string> placeholder-text: root.moeda + " 0,00";
+    in property <string> descricao: "Valor";
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
     callback mudou();
-    placeholder-text: "0,00";
+    // saiu do campo ou teclou Enter, com outro valor
+    callback pronto(string);
+    callback accepted();
     accepted => { Mascara.proximo(); }
-    edited(t) => {
-        let d = Mascara.valor(root.antes, t);
-        root.antes = d.texto;
-        self.text = d.texto;
-        self.set-selection-offsets(d.pos, d.pos);
-        root.mudou();
+    property <string> antes;
+    function soltar() {
+        if root.casas == 2 { root.text = Mascara.completar(root.text); }
+        root.mostrar();
+        if root.text != root.antes {
+            root.antes = root.text;
+            root.pronto(root.text);
+        }
     }
-    changed has-focus => {
-        if !self.has-focus { self.text = Mascara.completar(self.text); }
-        root.antes = self.text;
+    function mostrar() {
+        if campo.text != Mascara.com(root.moeda, root.text) { campo.text = Mascara.com(root.moeda, root.text); }
+    }
+    changed text => { root.mostrar(); }
+    horizontal-stretch: 1;
+    min-width: 160px;
+    min-height: campo.min-height;
+    forward-focus: campo;
+    HorizontalLayout {
+        campo := LineEdit {
+            min-width: 0;
+            text: Mascara.com(root.moeda, root.text);
+            placeholder-text: root.placeholder-text;
+            horizontal-alignment: root.horizontal-alignment;
+            accessible-label: root.descricao;
+            accepted => { root.soltar(); root.accepted(); }
+            edited(t) => {
+                let d = Mascara.valor(root.text, t, root.casas);
+                root.text = d.texto;
+                self.text = Mascara.com(root.moeda, d.texto);
+                let pos = d.texto == "" ? 0 : d.pos + root.moeda.character-count + 1;
+                self.set-selection-offsets(pos, pos);
+                root.mudou();
+            }
+            changed has-focus => { if self.has-focus { root.antes = root.text; } else { root.soltar(); } }
+        }
     }
 }
 
@@ -588,11 +624,11 @@ export component ValorLinha inherits Rectangle {
     in property <string> descricao;
     callback pronto(string);
     property <string> antes;
-    changed salvo => { campo.text = root.salvo; }
+    changed salvo => { campo.text = Mascara.com("R$", root.salvo); }
     function gravar() {
         let t = Mascara.completar(campo.text);
         if t != root.salvo { root.pronto(t); }
-        campo.text = root.salvo;
+        campo.text = Mascara.com("R$", root.salvo);
     }
     height: Tema.tamanho * 2;
     border-radius: 5px;
@@ -613,7 +649,7 @@ export component ValorLinha inherits Rectangle {
         x: 6px;
         width: parent.width - 12px;
         height: 100%;
-        text: root.salvo;
+        text: Mascara.com("R$", root.salvo);
         color: Tema.texto;
         selection-background-color: Tema.destaque;
         selection-foreground-color: Tema.sobre-destaque;
@@ -621,21 +657,23 @@ export component ValorLinha inherits Rectangle {
         vertical-alignment: center;
         accessible-label: root.descricao;
         edited => {
-            let d = Mascara.valor(root.antes, self.text);
+            let d = Mascara.valor(root.antes, self.text, 2);
             root.antes = d.texto;
-            self.text = d.texto;
-            self.set-selection-offsets(d.pos, d.pos);
+            self.text = Mascara.com("R$", d.texto);
+            // depois do "R$ "
+            let pos = d.texto == "" ? 0 : d.pos + 3;
+            self.set-selection-offsets(pos, pos);
         }
         accepted => { Mascara.proximo(); }
         key-pressed(e) => {
             if e.text == Key.Escape {
-                self.text = root.salvo;
+                self.text = Mascara.com("R$", root.salvo);
                 return accept;
             }
             reject
         }
         changed has-focus => {
-            root.antes = self.text;
+            root.antes = Mascara.limpo(self.text);
             if self.has-focus { self.select-all(); } else { root.gravar(); }
         }
     }

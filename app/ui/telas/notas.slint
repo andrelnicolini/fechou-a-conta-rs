@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, Fila, CampoData, TextoData, Editavel, EscolhaBanco } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, Fila, CampoData, TextoData, Editavel, EscolhaBanco, CampoValor } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo, Ct } from "contas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
 
@@ -103,6 +103,17 @@ component CampoNp inherits Campo {
     }
 }
 
+component ValorNp inherits Campo {
+    in property <string> campo;
+    in-out property <string> valor;
+    CampoValor {
+        text <=> root.valor;
+        min-width: 0;
+        descricao: root.rotulo;
+        pronto(t) => { Nt.mudar(root.campo, t); }
+    }
+}
+
 component DataNp inherits Campo {
     in property <string> campo;
     in-out property <string> valor;
@@ -162,7 +173,7 @@ component PainelNota inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 10px;
-                CampoNp { rotulo: "Valor da nota (R$)"; campo: "valor"; valor <=> Nt.p-valor; dica: "0,00"; }
+                ValorNp { rotulo: "Valor da nota"; campo: "valor"; valor <=> Nt.p-valor; }
                 Campo {
                     rotulo: "Situação";
                     Marcar { text: "Paga"; checked <=> Nt.p-paga; toggled => { Ct.pagar(Nt.aberto); } }
@@ -171,7 +182,7 @@ component PainelNota inherits Rectangle {
             if Nt.p-paga: HorizontalLayout {
                 spacing: 10px;
                 DataNp { rotulo: "Pago em"; campo: "pagaEm"; valor <=> Nt.p-paga-em; }
-                CampoNp { rotulo: "Desconto (R$)"; campo: "desconto"; valor <=> Nt.p-desconto; dica: "0,00"; }
+                ValorNp { rotulo: "Desconto"; campo: "desconto"; valor <=> Nt.p-desconto; }
             }
             if Nt.p-paga: CampoNp {
                 rotulo: "Motivo do desconto";
@@ -223,13 +234,15 @@ component PainelNota inherits Rectangle {
                     }
                     HorizontalLayout {
                         spacing: 8px;
-                        Campo { horizontal-stretch: 1; rotulo: "Qtd"; Editavel { min-width: 0; preferred-width: 0; text <=> it.qtd; pronto(t) => { Nt.item(i, "qtd", t); } } }
-                        Campo { horizontal-stretch: 1; rotulo: "Un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.un; pronto(t) => { Nt.item(i, "un", t); } } }
-                        Campo { horizontal-stretch: 1.4; rotulo: "Valor un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.unit; pronto(t) => { Nt.item(i, "unit", t); } } }
+                        Campo { horizontal-stretch: 1; preferred-width: 0; min-width: 0; rotulo: "Qtd"; Editavel { min-width: 0; preferred-width: 0; text <=> it.qtd; pronto(t) => { Nt.item(i, "qtd", t); } } }
+                        Campo { horizontal-stretch: 1; preferred-width: 0; min-width: 0; rotulo: "Un."; Editavel { min-width: 0; preferred-width: 0; text <=> it.un; pronto(t) => { Nt.item(i, "un", t); } } }
+                        Campo { horizontal-stretch: 2; preferred-width: 0; min-width: 0; rotulo: "Valor un."; CampoValor { min-width: 0; preferred-width: 0; text <=> it.unit; pronto(t) => { Nt.item(i, "unit", t); } } }
                         Campo {
-                            horizontal-stretch: 1.4;
+                            horizontal-stretch: 2;
+                            preferred-width: 0;
+                            min-width: 0;
                             rotulo: "Total";
-                            Dinheiro { valor: it.total; font-weight: 700; vertical-alignment: center; min-height: 32px; }
+                            Dinheiro { valor: it.total; font-weight: 700; horizontal-alignment: left; vertical-alignment: center; min-height: 32px; }
                         }
                     }
                 }

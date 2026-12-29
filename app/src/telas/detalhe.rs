@@ -17,6 +17,7 @@ use fc_core::regras::categorizacao::sem_acento;
 use fc_core::regras::compras::etiquetas;
 use fc_core::regras::conciliacao::{Origem, movimentos, saldo_real};
 use fc_core::regras::lancamentos::economia;
+use fc_core::regras::pedidos::compradas;
 use slint::{ComponentHandle, SharedString};
 
 use super::comissoes::recebimento;
@@ -365,6 +366,17 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
             let compras = d.compras.iter().filter(|c| c.desc == nome && no(c.data)).map(|c| da_compra(d, c));
             contas(&na_loja).into_iter().chain(compras).collect()
         }
+        "marketplace" => compradas(d)
+            .into_iter()
+            .filter(|c| (nome.is_empty() || c.pedido.loja == nome) && no(c.data) && c.pedido.reembolso.is_none())
+            .filter_map(|c| {
+                let l = match c.cartao_id {
+                    Some(_) => da_compra(d, d.compras.iter().find(|x| x.id == c.id)?),
+                    None => da_conta(d, d.contas.iter().find(|x| x.id == c.id)?, hoje),
+                };
+                Some(Linha { dia: Some(c.data), valor: -c.valor, ..l })
+            })
+            .collect(),
         "etiqueta" => {
             let tem = |x: &_| etiquetas(x).iter().any(|t| sem_acento(t) == sem_acento(nome));
             let compras = d.compras.iter().filter(|c| tem(&c.extras) && no(c.data)).map(|c| da_compra(d, c));
@@ -424,6 +436,7 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
         "economia" => "Economizei com descontos".into(),
         "outras" => "Outras categorias".into(),
         "comissoes" => "Comissões".into(),
+        "marketplace" if nome.is_empty() => "Compras em marketplace".into(),
         "etiqueta" => format!("🏷️ {nome}"),
         "fonte" | "comissao" if nome.is_empty() => "Sem fonte".into(),
         _ => titulo,
@@ -489,7 +502,7 @@ pub fn fechar(ui: &Principal) {
     }
 }
 
-fn ao_clicar(ui: &Principal, estado: &Estado, ir: &str) {
+pub(super) fn ao_clicar(ui: &Principal, estado: &Estado, ir: &str) {
     let Some((tipo, id)) = ir.split_once(':') else { return };
     let com_id = Id(id.to_owned());
     match tipo {

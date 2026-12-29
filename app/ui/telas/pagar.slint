@@ -37,7 +37,7 @@ export component JanelaPagar inherits Janela {
     TextoIcone { txt: Pg.detalhe; color: Tema.apagado; wrap: word-wrap; }
     Linha {
         if Pg.tem-valor: Campo {
-            rotulo: "Valor pago (R$)";
+            rotulo: "Valor pago";
             erro-se: "Escreva o valor";
             CampoValor {
                 text <=> Pg.valor;

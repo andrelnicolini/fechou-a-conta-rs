@@ -35,7 +35,7 @@ pub(super) fn cada(meses: u32) -> SharedString {
 }
 
 /// Onde é cobrada: (conta, cartão); a primeira opção é nenhum dos dois.
-type Onde = (Option<Id>, Option<Id>);
+pub(super) type Onde = (Option<Id>, Option<Id>);
 
 /// O nome de onde a assinatura é cobrada.
 pub(super) fn onde(d: &Dados, a: &Cadastrada) -> String {
@@ -43,13 +43,13 @@ pub(super) fn onde(d: &Dados, a: &Cadastrada) -> String {
     cartao.map_or_else(|| nome_banco(d, a.banco_id.as_ref()), |c| format!("💳{}", c.nome))
 }
 
-fn ondes(d: &Dados) -> Vec<(Onde, String)> {
+pub(super) fn ondes(d: &Dados) -> Vec<(Onde, String)> {
     let contas = bancos_para(d, None).into_iter().map(|(id, nome)| ((Some(id), None), nome));
     let cartoes = d.cartoes.iter().map(|c| ((None, Some(c.id.clone())), format!("💳{}", c.nome)));
     std::iter::once(((None, None), "— escolher ao lançar —".to_owned())).chain(contas).chain(cartoes).collect()
 }
 
-fn cats(d: &Dados) -> Vec<(Option<Id>, String)> {
+pub(super) fn cats(d: &Dados) -> Vec<(Option<Id>, String)> {
     let l = cats_em_ordem(d).into_iter().map(|(id, nome)| (Some(id), nome));
     std::iter::once((None, "— sem categoria —".to_owned())).chain(l).collect()
 }

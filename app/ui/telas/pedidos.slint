@@ -1,0 +1,145 @@
+// Aba "Marketplace" (Notas Fiscais): as compras na Shopee, no Mercado Livre… Feito em src/telas/pedidos.rs.
+import { ScrollView } from "std-widgets.slint";
+import { TextoIcone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit, Etiqueta, Dt } from "../comum.slint";
+import { Acao, Dica, Prazo } from "contas.slint";
+import { Secao } from "relatorio.slint";
+import { Cel } from "compras.slint";
+
+// sit: como em Sit, -1 = sem entrega para acompanhar; botao: 1 = Recebi, 2 = Voltou (o dinheiro)
+export struct LinhaPed { id: string, loja: string, produto: string, data: string, onde: string, vezes: string, sit: int, sit-texto: string, prazo: string, valor: string, codigo: string, rastreio: bool, botao: int }
+export struct LojaPed { loja: string, n: string, mes: string, ano: string, chave: string }
+
+export global Pd {
+    in property <[Resumo]> cards;
+    in property <[LinhaPed]> acompanhar;
+    in property <[LinhaPed]> compras;
+    in property <[LojaPed]> lojas;
+    in property <string> mes;
+    in property <string> ano;
+    // o formulário; p-id vazio = compra nova
+    in-out property <string> p-id;
+    in-out property <int> p-loja;
+    in-out property <string> p-produto;
+    in-out property <int> p-cat;
+    in-out property <string> p-valor;
+    in-out property <string> p-data;
+    in-out property <int> p-onde;
+    in-out property <string> p-parcelas;
+    in-out property <string> p-chega;
+    in-out property <string> p-numero;
+    in-out property <string> p-rastreio;
+    in-out property <string> p-recebido;
+    in-out property <string> p-devolvido;
+    in-out property <string> p-reembolso;
+    // editando: o dia, onde pagou e em quantas vezes
+    in-out property <string> p-resumo;
+    in property <[string]> marketplaces;
+    in property <[string]> cats;
+    in property <[string]> ondes;
+    callback salvar();
+    callback editar(string);
+    callback recebi(string);
+    callback voltou(string);
+    callback tirar(string);
+    callback abrir-gasto(string);
+    callback copiar(string);
+}
+
+component Lista inherits VerticalLayout {
+    in property <[LinhaPed]> linhas;
+    property <length> botoes: Tema.tamanho * 11;
+    Fila {
+        padding-bottom: 6px;
+        Cel { parte: 1.2; min-width: Tema.tamanho * 7; txt: "Marketplace"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 3; min-width: Tema.tamanho * 9; txt: "Produto"; color: Tema.apagado; font-weight: 600; }
+        Cel { min-width: Tema.tamanho * 6; txt: "Data"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.2; min-width: Tema.tamanho * 8.2; txt: "Pago com"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.2; min-width: Tema.tamanho * 9; txt: "Situação"; color: Tema.apagado; font-weight: 600; }
+        Cel { min-width: Tema.tamanho * 6.5; num: true; txt: "Valor"; color: Tema.apagado; font-weight: 600; }
+        Rectangle { width: root.botoes; }
+    }
+    for l in root.linhas: Rectangle {
+        Moldura { sobre: toque.has-hover; faixa: l.sit < 0 ? Tema.borda : Sit.cor(l.sit); }
+        toque := TouchArea { mouse-cursor: pointer; clicked => { Pd.editar(l.id); }
+        Fila {
+            padding-top: Tema.linha;
+            padding-bottom: Tema.linha;
+            Cel { parte: 1.2; min-width: Tema.tamanho * 7; txt: l.loja; color: Tema.texto; font-weight: 700; }
+            Cel { parte: 3; min-width: Tema.tamanho * 9; txt: l.produto; color: Tema.texto; }
+            Cel { min-width: Tema.tamanho * 6; txt: l.data; color: Tema.apagado; }
+            VerticalLayout {
+                horizontal-stretch: 1.2; min-width: Tema.tamanho * 8.2; preferred-width: 0;
+                alignment: center;
+                NomeBanco { txt: l.onde; color: Tema.apagado; }
+                if l.vezes != "": Text { text: l.vezes; color: Tema.apagado; font-size: Tema.tamanho * 0.9; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1.2; min-width: Tema.tamanho * 9; preferred-width: 0;
+                alignment: center;
+                if l.sit >= 0: HorizontalLayout { alignment: start; Etiqueta { texto: l.sit-texto; cor: Sit.cor(l.sit); } }
+                if l.prazo != "": Prazo { txt: l.prazo; urgente: l.sit == 2; font-size: Tema.tamanho * 0.9; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1; min-width: Tema.tamanho * 6.5; preferred-width: 0;
+                alignment: center;
+                Dinheiro { valor: l.valor; font-weight: 700; }
+            }
+            HorizontalLayout {
+                width: root.botoes;
+                alignment: end;
+                if l.botao == 1: Acao { texto: "✅ Recebi"; descricao: "Marcar que chegou hoje: " + l.produto; clicked => { Pd.recebi(l.id); } }
+                if l.botao == 2: Acao { texto: "✅ Voltou"; descricao: "Marcar que o dinheiro voltou hoje: " + l.produto; clicked => { Pd.voltou(l.id); } }
+                if l.codigo != "": Acao { texto: "📋"; descricao: (l.rastreio ? "Copiar o rastreio " : "Copiar o número do pedido ") + l.codigo; clicked => { Pd.copiar(l.codigo); } }
+                Acao { texto: "✏️"; descricao: "Editar " + l.produto; clicked => { Pd.editar(l.id); } }
+            }
+        }
+        }
+    }
+}
+
+export component TelaPedidos inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: Tema.vao;
+            alignment: start;
+            Cartoes { itens: Pd.cards; }
+            if Pd.acompanhar.length > 0: Secao {
+                titulo: "Para acompanhar";
+                Lista { linhas: Pd.acompanhar; }
+            }
+            Secao {
+                titulo: (Pd.acompanhar.length > 0 ? "Outras compras de " : "Compras de ") + Pd.mes;
+                if Pd.compras.length == 0: TextoIcone { txt: "Nenhuma aqui. Use “Nova compra”, ou lance como sempre: o app reconhece o nome do marketplace no cartão, no extrato e na nota."; color: Tema.apagado; wrap: word-wrap; }
+                if Pd.compras.length > 0: Lista { linhas: Pd.compras; }
+            }
+            if Pd.lojas.length > 0: Secao {
+                titulo: "Por marketplace";
+                VerticalLayout {
+                    Fila {
+                        padding-bottom: 6px;
+                        for t[i] in ["Marketplace", "Compras em " + Pd.ano, "No mês", "Em " + Pd.ano]: Cel { parte: i == 0 ? 2 : 1; num: i > 0; txt: t; color: Tema.apagado; font-weight: 600; }
+                    }
+                    for l in Pd.lojas: Rectangle {
+                        accessible-role: button;
+                        accessible-label: "Ver " + l.loja;
+                        accessible-action-default => { Dt.abrir(l.chave); }
+                        Moldura { sobre: loja-toque.has-hover; }
+                        loja-toque := TouchArea { mouse-cursor: pointer; clicked => { Dt.abrir(l.chave); } }
+                        Fila {
+                            padding-top: Tema.linha;
+                            padding-bottom: Tema.linha;
+                            Cel { parte: 2; txt: l.loja; color: Tema.texto; font-weight: 700; }
+                            Cel { num: true; txt: l.n; color: Tema.apagado; }
+                            Dinheiro { horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
+                            Dinheiro { horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.ano; font-weight: 700; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+            Dica { txt: "O gasto é o mesmo de Meu Movimento ou do cartão: não conta duas vezes. O que já teve reembolso sai da soma daqui."; }
+        }
+    }
+}

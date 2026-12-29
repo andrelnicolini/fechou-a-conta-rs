@@ -171,7 +171,7 @@ component Lista inherits Painel {
             padding-left: 6px;
             spacing: 6px;
             alignment: start;
-            Text { text: Cd.titulo; color: Tema.texto; font-weight: 800; font-size: Tema.tamanho * 1.2; vertical-alignment: center; }
+            Text { min-width: 0; wrap: word-wrap; text: Cd.titulo; color: Tema.texto; font-weight: 800; font-size: Tema.tamanho * 1.2; vertical-alignment: center; }
             if Tema.dicas: Ajuda { }
         }
         if Cd.tem-busca: LineEdit {

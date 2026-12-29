@@ -96,7 +96,7 @@ pub fn aperto(d: &Dados, hoje: NaiveDate) -> Option<(NaiveDate, Centavos)> {
 }
 
 fn sinal(v: Centavos, s: &str) -> SharedString {
-    if v.0 == 0 { SharedString::new() } else { format!("{s} {}", v.numero()).into() }
+    if v.0 == 0 { SharedString::new() } else { format!("{s}{v}").into() }
 }
 
 const SEMANA: [&str; 7] = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -115,7 +115,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         n: x.data.day().to_string().into(),
         entra: sinal(x.mexe(1), "+"),
         comissao: sinal(x.mexe(2), "+"),
-        sai: sinal(x.mexe(0), "−"),
+        sai: sinal(x.mexe(0), "-"),
         neg: x.certo.0 < 0,
         hoje: x.data == hoje,
         passou: x.data < hoje,

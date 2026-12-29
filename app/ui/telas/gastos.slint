@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Fila, CampoData } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Fila, CampoData, CampoValor } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaProd {
@@ -118,15 +118,15 @@ component PainelProd inherits Rectangle {
                         spacing: 8px;
                         Campo { horizontal-stretch: 1; rotulo: "Qtd."; LineEdit { min-width: 0; text <=> c.qtd; } }
                         Campo { horizontal-stretch: 1; rotulo: "Un."; LineEdit { min-width: 0; text <=> c.un; } }
-                        Campo { horizontal-stretch: 1.4; rotulo: "Valor"; LineEdit { min-width: 0; text <=> c.valor; } }
+                        Campo { horizontal-stretch: 1.4; rotulo: "Valor"; CampoValor { min-width: 0; text <=> c.valor; } }
                     }
-                    HorizontalLayout {
+                    TextoIcone { txt: c.garantia == "" ? "🛡️ Garantia:" : "🛡️ Garantia até " + c.garantia; color: Tema.texto; }
+                    if c.garantia == "": HorizontalLayout {
                         spacing: 6px;
                         alignment: start;
-                        TextoIcone { txt: c.garantia == "" ? "🛡️ Garantia:" : "🛡️ Garantia até " + c.garantia; color: Tema.texto; vertical-alignment: center; }
-                        if c.garantia == "": Botao { texto: "3 meses"; clicked => { Gs.garantia(c.id, 3); } }
-                        if c.garantia == "": Botao { texto: "12 meses"; clicked => { Gs.garantia(c.id, 12); } }
-                        if c.garantia == "": Botao { texto: "24 meses"; clicked => { Gs.garantia(c.id, 24); } }
+                        Botao { texto: "3 meses"; clicked => { Gs.garantia(c.id, 3); } }
+                        Botao { texto: "12 meses"; clicked => { Gs.garantia(c.id, 12); } }
+                        Botao { texto: "24 meses"; clicked => { Gs.garantia(c.id, 24); } }
                     }
                 }
             }

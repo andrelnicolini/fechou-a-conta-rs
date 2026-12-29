@@ -132,7 +132,7 @@ component GraficoFluxo inherits Quadro {
         HorizontalLayout {
             spacing: 6px;
             Rectangle {
-                width: Tema.tamanho * 4.2;
+                width: Tema.tamanho * 5.5;
                 for m in Pn.fluxo-eixo: TextoIcone {
                     y: m.pos * parent.height - self.preferred-height / 2;
                     width: parent.width;
@@ -206,7 +206,7 @@ component GraficoFluxo inherits Quadro {
             }
         }
         HorizontalLayout {
-            padding-left: Tema.tamanho * 4.2 + 6px;
+            padding-left: Tema.tamanho * 5.5 + 6px;
             dias := Rectangle {
                 height: Tema.tamanho * 1.4;
                 for m in Pn.fluxo-dias: TextoIcone {
@@ -293,7 +293,7 @@ export component GraficoMeses inherits Quadro {
     HorizontalLayout {
         spacing: 6px;
         Rectangle {
-            width: 52px;
+            width: 66px;
             for m in root.eixo: TextoIcone {
                 y: m.pos * (parent.height - 22px) - self.preferred-height / 2;
                 width: parent.width;

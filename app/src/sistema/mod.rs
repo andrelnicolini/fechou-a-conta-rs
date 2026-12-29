@@ -14,7 +14,7 @@ use crate::Principal;
 const NOME: &str = "Fechou a Conta!";
 
 /// "Tudo em maiúsculas" no perfil aberto: os avisos do Windows não usam a letra da janela.
-static MAIUSCULAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static MAIUSCULAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 pub fn avisos_em_maiusculas(sim: bool) {
     MAIUSCULAS.store(sim, std::sync::atomic::Ordering::Relaxed);

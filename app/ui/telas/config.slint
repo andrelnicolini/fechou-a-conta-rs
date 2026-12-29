@@ -4,7 +4,7 @@
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 import { Tema } from "../tema.slint";
 import { TextoIcone, Icone } from "../icone.slint";
-import { Botao, Marcar, BalaoDica, EscolhaBanco } from "../comum.slint";
+import { Botao, Marcar, BalaoDica, EscolhaBanco, CampoValor } from "../comum.slint";
 import { Bloco } from "../aparencia.slint";
 import { Painel } from "contas.slint";
 import { CfSeg, UsuarioSenha, Pin, Recuperar } from "cfg-seguranca.slint";
@@ -99,7 +99,8 @@ component LinhaOpcao inherits Rectangle {
                     current-index: o.atual;
                     selected => { Cf.escolher(o.k, self.current-index); }
                 }
-                if o.tipo == "num" || o.tipo == "dinheiro" || o.tipo == "hora" || o.tipo == "texto": HorizontalLayout {
+                if o.tipo == "dinheiro": CampoValor { min-width: 60px; text: o.texto; descricao: o.rot; pronto(t) => { Cf.mudar(o.k, t); } }
+                if o.tipo == "num" || o.tipo == "hora" || o.tipo == "texto": HorizontalLayout {
                     spacing: 8px;
                     LineEdit {
                         horizontal-stretch: 1;
@@ -107,7 +108,7 @@ component LinhaOpcao inherits Rectangle {
                         preferred-width: 60px;
                         text: o.texto;
                         accessible-label: o.rot;
-                        placeholder-text: o.tipo == "dinheiro" ? "0,00" : o.tipo == "hora" ? "HH:MM" : "";
+                        placeholder-text: o.tipo == "hora" ? "HH:MM" : "";
                         input-type: o.tipo == "num" ? number : text;
                         accepted => { Cf.mudar(o.k, self.text); }
                         changed has-focus => {

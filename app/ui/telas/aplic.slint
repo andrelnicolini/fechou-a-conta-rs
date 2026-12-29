@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData, Editavel, ValorLinha } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData, Editavel, ValorLinha, CampoValor } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // i: a posição em `movs`
@@ -134,11 +134,10 @@ component Cofre inherits Rectangle {
                 Campo { rotulo: "Data do movimento"; data := CampoData { text: Ap.hoje; } }
                 HorizontalLayout {
                     spacing: 6px;
-                    valor := LineEdit {
+                    valor := CampoValor {
                         horizontal-stretch: 1;
                         min-width: Tema.tamanho * 6;
-                        placeholder-text: "Valor (R$)";
-                        accessible-label: "Valor do movimento";
+                        descricao: "Valor do movimento";
                     }
                     Acao { texto: "➕ Aportar"; descricao: "Aportar em " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, data.text, 1); } }
                     Acao { texto: "➖ Resgatar"; descricao: "Resgatar de " + root.a.nome; clicked => { Ap.mover(root.a.id, valor.text, data.text, -1); } }

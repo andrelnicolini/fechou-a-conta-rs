@@ -109,7 +109,7 @@ fn erro(e: &[SourceDiagnostic]) -> ErroPdf {
 
 /// Compila um modelo com `dados.json`, `icone.png` e os SVG dados.
 fn compilar(d: &Dados, modelo: &str, dados: &Value, svgs: Vec<(&str, String)>) -> Result<Vec<u8>, ErroPdf> {
-    let alta = d.cfg.extras.get("letraMaiusculas").and_then(Value::as_bool) == Some(true);
+    let alta = d.cfg.extras.get("letraMaiusculas").and_then(Value::as_bool) != Some(false);
     let na_letra = |t: &str| if alta { t.replace("\"Jost\"", "\"Caixa Alta 09\"") } else { t.to_owned() };
     let mut arquivos = HashMap::from([
         (id("dados.json"), Bytes::new(dados.to_string().into_bytes())),

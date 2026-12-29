@@ -170,7 +170,7 @@ static NOVAS: LazyLock<Value> = LazyLock::new(|| {
             "sim",
             "Tudo em maiúsculas",
             "Nas telas, no PDF e nos avisos do Windows. O que você digitou continua guardado como estava.",
-            false
+            true
         ],
         [
             "aparencia",
