@@ -155,7 +155,7 @@ component Lote inherits VerticalLayout {
             CampoValor {
                 horizontal-stretch: 1.3;
                 text: p.valor;
-                horizontal-alignment: right;
+                coluna: true;
                 descricao: "Valor da parcela " + (i + 1);
                 mudou => { Ct.previa-mudou(i, "valor", self.text); }
             }
@@ -481,7 +481,7 @@ component FormSaldos inherits Janela {
         CampoValor {
             width: 170px;
             text <=> s.texto;
-            horizontal-alignment: right;
+            coluna: true;
             descricao: "Saldo de " + s.nome + " em " + Sd.fins-dia;
             init => { if i == 0 { self.focus(); } }
         }

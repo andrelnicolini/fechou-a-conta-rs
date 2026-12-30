@@ -2,7 +2,7 @@
 // A lógica fica em src/telas/config/bancos.rs.
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Selo } from "../comum.slint";
+import { Botao, Marcar, Selo, Fila, Tira } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
 export struct LinhaBancoCfg { id: string, nome: string, selo-fundo: color, selo-letra: color, selo: string }
@@ -12,18 +12,14 @@ export global CfBancos {
     callback mover(int, int);
 }
 
-component Linha inherits Rectangle {
-    height: 1px;
-    background: Tema.borda;
-}
-
 export component OrdemBancos inherits Bloco {
     titulo: "🏦 Bancos";
     Dica { txt: "Use as setas para a ordem em que as contas aparecem. A cor, o símbolo e “Encerrada” mudam em Cadastros › Contas."; }
     if CfBancos.bancos.length == 0: Text { text: "Nenhum banco cadastrado."; color: Tema.apagado; }
     VerticalLayout {
-        for b[i] in CfBancos.bancos: VerticalLayout {
-            HorizontalLayout {
+        for b[i] in CfBancos.bancos: Tira {
+            faixa: b.selo-fundo;
+            Fila {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 spacing: 12px;
@@ -39,7 +35,6 @@ export component OrdemBancos inherits Bloco {
                 }
                 TextoIcone { txt: b.nome; color: Tema.texto; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
             }
-            Linha { }
         }
     }
 }

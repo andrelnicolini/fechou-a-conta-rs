@@ -1,6 +1,6 @@
 // Contas a pagar: os campos (`Ct`, preenchido por src/telas/contas.rs) e as peças que as outras telas também usam. A tela
 // é a de Meu Movimento (movimento.slint).
-import { TextoIcone } from "../icone.slint";
+import { IconeTexto, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Resumo, Dinheiro, BalaoDica } from "../comum.slint";
 
@@ -206,7 +206,7 @@ export component Acao inherits Rectangle {
     if root.descricao != "": Tooltip { BalaoDica { texto: root.descricao; } }
 }
 
-// Etiqueta de categoria: ocupa a largura que a coluna der, com o texto no meio; assim ficam todas iguais.
+// Etiqueta de categoria: ocupa a largura que a coluna der, com o ícone no começo e o texto no meio; assim ficam todas iguais.
 export component Chip inherits Rectangle {
     in property <string> texto;
     in property <color> cor;
@@ -219,7 +219,7 @@ export component Chip inherits Rectangle {
         padding-right: 7px;
         padding-top: 1px;
         padding-bottom: 1px;
-        TextoIcone { txt: root.texto; color: Tema.texto; font-size: Tema.tamanho * 0.9; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
+        IconeTexto { txt: root.texto; font-size: Tema.tamanho * 0.9; }
     }
 }
 

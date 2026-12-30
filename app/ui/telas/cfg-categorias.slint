@@ -3,7 +3,7 @@
 import { ComboBox, LineEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo } from "../comum.slint";
+import { Botao, Campo, Fila, Tira } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
 export struct LinhaRegra { chave: string, cat: int, i: int }
@@ -17,11 +17,6 @@ export global CfCats {
     callback regra-cat(int, int);
     callback regra-tirar(int);
     callback regra-nova();
-}
-
-component Linha inherits Rectangle {
-    height: 1px;
-    background: Tema.borda;
 }
 
 component Celula inherits TextoIcone {
@@ -52,8 +47,8 @@ export component Regras inherits Bloco {
     }
     if CfCats.regras.length == 0: Text { text: "O app ainda não aprendeu nenhuma regra."; color: Tema.apagado; }
     VerticalLayout {
-        for r in CfCats.regras: VerticalLayout {
-            HorizontalLayout {
+        for r in CfCats.regras: Tira {
+            Fila {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 spacing: 12px;
@@ -68,7 +63,6 @@ export component Regras inherits Bloco {
                 }
                 Botao { horizontal-stretch: 0; texto: "🗑️ Apagar"; clicked => { CfCats.regra-tirar(r.i); } }
             }
-            Linha { }
         }
     }
 }

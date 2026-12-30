@@ -1,9 +1,9 @@
 // Tela "Notas, cupons e faturas" (renderNotas): documentos presos às contas, com filtros, e o painel lateral
 // (notaPainel) em que tudo é editável e salva sozinho a cada campo. "Enviar documentos" é a vista "cad".
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
-import { TextoIcone } from "../icone.slint";
+import { IconeTexto, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, Fila, CampoData, TextoData, Editavel, EscolhaBanco, CampoValor } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Marcar, Moldura, Fila, CampoData, TextoData, Editavel, EscolhaBanco, CampoValor, Sit, Tira } from "../comum.slint";
 import { Painel, Acao, Linha, Prazo, Ct } from "contas.slint";
 import { ItemNp, Ev, EnviarDocs, ConferirDoc } from "envio.slint";
 
@@ -211,10 +211,7 @@ component PainelNota inherits Rectangle {
 
             Secao { txt: "ITENS" + (Nt.p-itens.length > 0 ? " (" + Nt.p-itens.length + ")" : ""); }
             if Nt.p-itens.length == 0: Text { text: "Nenhum item. Use “Adicionar item”."; color: Tema.apagado; }
-            for it[i] in Nt.p-itens: Rectangle {
-                border-radius: Tema.raio;
-                border-width: 1px;
-                border-color: Tema.borda;
+            for it[i] in Nt.p-itens: Tira {
                 VerticalLayout {
                     padding: 10px;
                     spacing: 8px;
@@ -267,13 +264,15 @@ component PainelNota inherits Rectangle {
 
             Secao { txt: "ARQUIVOS"; }
             if Nt.p-arqs.length == 0: Text { text: "Nenhum arquivo."; color: Tema.apagado; }
-            for a in Nt.p-arqs: HorizontalLayout {
+            for a in Nt.p-arqs: Tira { Fila {
+                padding-top: 4px;
+                padding-bottom: 4px;
                 spacing: 8px;
                 TextoIcone { txt: a.icone; vertical-alignment: center; }
                 Editavel { horizontal-stretch: 1; min-width: 0; text <=> a.nome; pronto(t) => { Nt.arq-nome(a.id, t); } }
                 Acao { width: 36px; texto: "👁️"; descricao: "Abrir " + a.nome; clicked => { Nt.arq-abrir(a.id); } }
                 Acao { width: 36px; texto: "🗑️"; descricao: "Excluir " + a.nome; clicked => { Nt.arq-tirar(a.id, a.nome); } }
-            }
+            } }
 
             HorizontalLayout {
                 spacing: 10px;
@@ -295,16 +294,16 @@ component Lista inherits VerticalLayout {
         padding-bottom: 6px;
         Cab { width: root.w-data; txt: "Data"; }
         Cab { horizontal-stretch: 2; min-width: root.w-nome; txt: "Estabelecimento / conta"; }
-        Cab { horizontal-stretch: 1.3; min-width: 0; txt: "Tipo"; }
+        Cab { horizontal-stretch: 0.8; min-width: Tema.tamanho * 9; txt: "Tipo"; horizontal-alignment: center; }
         Cab { width: root.w-valor; txt: "Total"; horizontal-alignment: right; }
-        Cab { horizontal-stretch: 1; min-width: 0; txt: "Situação"; }
+        Cab { horizontal-stretch: 1; min-width: 0; txt: "Situação"; horizontal-alignment: center; }
     }
     for n in Nt.linhas: Rectangle {
         border-radius: Tema.raio;
         accessible-role: button;
         accessible-label: "Abrir " + n.titulo;
         toque := TouchArea { mouse-cursor: pointer; clicked => { Nt.abrir(n.id); } }
-        Moldura { sobre: toque.has-hover; escolhida: Nt.aberto == n.id; }
+        Moldura { sobre: toque.has-hover; escolhida: Nt.aberto == n.id; faixa: n.paga ? Sit.cor(1) : n.urgente ? Sit.cor(2) : Sit.cor(0); }
         Fila {
             padding-top: Tema.linha;
             padding-bottom: Tema.linha;
@@ -317,9 +316,14 @@ component Lista inherits VerticalLayout {
                 TextoIcone { preferred-width: 0; txt: n.titulo; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
                 if n.itens != "": TextoIcone { txt: n.itens; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
             }
-            TextoIcone { horizontal-stretch: 1.3; min-width: 0; preferred-width: 0; txt: n.tipo; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-            Dinheiro { width: root.w-valor; valor: n.total; font-weight: 700; vertical-alignment: center; }
-            Prazo { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: n.sit; urgente: n.urgente; paga: n.paga; }
+            IconeTexto { horizontal-stretch: 0.8; min-width: Tema.tamanho * 9; preferred-width: 0; txt: n.tipo; }
+            Dinheiro { coluna: true; width: root.w-valor; valor: n.total; font-weight: 700; vertical-alignment: center; }
+            IconeTexto {
+                horizontal-stretch: 1; min-width: 0; preferred-width: 0;
+                txt: n.sit;
+                color: n.paga ? Tema.positivo : n.urgente ? Tema.negativo : Tema.apagado;
+                font-weight: n.paga || n.urgente ? 600 : 400;
+            }
         }
     }
 }

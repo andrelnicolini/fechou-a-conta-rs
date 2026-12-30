@@ -2,7 +2,7 @@
 // do original). A lógica fica em src/telas/config/dados.rs; os dados de exemplo usam o mesmo Ac.demo() da entrada.
 import { Tema } from "../tema.slint";
 import { TextoIcone } from "../icone.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Fila, Tira } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 import { Ac } from "acesso.slint";
 
@@ -83,15 +83,14 @@ export component Backup inherits Bloco {
 export component Guardado inherits Bloco {
     titulo: "📊 O que está guardado";
     VerticalLayout {
-        for l in CfDados.resumo: VerticalLayout {
-            HorizontalLayout {
+        for l in CfDados.resumo: Tira {
+            Fila {
                 padding-top: 9px;
                 padding-bottom: 9px;
                 spacing: 16px;
                 TextoIcone { txt: l.a; color: Tema.apagado; horizontal-stretch: 1; wrap: word-wrap; }
                 TextoIcone { txt: l.b; color: Tema.texto; font-weight: 700; horizontal-alignment: right; }
             }
-            Rectangle { height: 1px; background: Tema.borda; }
         }
     }
 }
@@ -122,15 +121,14 @@ export component Acessos inherits Bloco {
     titulo: "🕘 Histórico de acessos";
     if CfDados.acessos.length == 0: Info { txt: "Nada ainda: começa a contar na próxima vez que você entrar."; }
     VerticalLayout {
-        for l in CfDados.acessos: VerticalLayout {
-            HorizontalLayout {
+        for l in CfDados.acessos: Tira {
+            Fila {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 spacing: 16px;
                 TextoIcone { txt: l.a; color: Tema.apagado; }
                 TextoIcone { horizontal-stretch: 1; txt: l.b; color: Tema.texto; font-weight: 600; wrap: word-wrap; }
             }
-            Rectangle { height: 1px; background: Tema.borda; }
         }
     }
 }

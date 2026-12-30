@@ -321,9 +321,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             .map(|r| {
                 let (fonte, fonte_cor) = rotulo_fonte(d, r.origem.as_deref());
                 let (sit, texto) = match status_receb(r, e.hoje) {
-                    StatusReceb::Recebido => (1, "✅ Recebido"),
-                    StatusReceb::Atrasado => (2, "⚠️ A receber (atrasada)"),
-                    StatusReceb::Previsto => (0, "⏳ A receber"),
+                    StatusReceb::Recebido => (1, "Recebida"),
+                    StatusReceb::Atrasado => (2, "Em atraso"),
+                    StatusReceb::Previsto => (0, "A receber"),
                 };
                 LinhaCom {
                     id: r.id.as_str().into(),

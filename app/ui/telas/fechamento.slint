@@ -2,7 +2,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Moldura, Sit } from "../comum.slint";
 import { Painel } from "contas.slint";
 
 export struct BotaoFech { rot: string, acao: string, primario: bool }
@@ -57,6 +57,7 @@ export component TelaFechamento inherits Rectangle {
             }
             for p[i] in Fc.passos: Painel {
                 border-color: p.feito ? Tema.positivo : Tema.borda;
+                Moldura { faixa: p.feito ? Sit.cor(1) : Sit.cor(0); }
                 HorizontalLayout {
                     padding: 16px;
                     spacing: 14px;

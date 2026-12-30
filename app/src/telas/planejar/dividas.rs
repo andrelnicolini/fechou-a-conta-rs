@@ -220,6 +220,13 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                     })
                     .collect(),
             ),
+            sit: if x.parcelas.iter().all(|p| p.2) {
+                1
+            } else if x.parcelas.iter().any(|p| !p.2 && p.0 < e.hoje) {
+                2
+            } else {
+                0
+            },
             prox_valor: prox.as_ref().map_or_default(|p| p.1.to_string().into()),
             prox: prox.map_or_default(|p| p.0.0.into()),
         }

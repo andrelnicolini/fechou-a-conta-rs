@@ -4,7 +4,7 @@ import { Gd } from "protegido.slint";
 import { LineEdit, ScrollView } from "std-widgets.slint";
 import { Icone, TextoIcone } from "../icone.slint";
 import { Tema, Amostra } from "../tema.slint";
-import { Botao, BalaoDica, Dinheiro, NomeBanco, Selo, Resumo } from "../comum.slint";
+import { Botao, BalaoDica, Dinheiro, NomeBanco, Selo, Resumo, Fila, Tira } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
 
 // desenho: o ícone ou a inicial; cor transparente = as cores do tema
@@ -80,15 +80,14 @@ component Desenho inherits Selo {
     texto: root.i.desenho;
 }
 
-component Item inherits Rectangle {
+component Item inherits Tira {
     in property <ItemCad> i;
-    property <bool> este: Cd.aberto.id == root.i.id;
-    border-radius: 6px;
-    background: root.este ? Tema.destaque.with-alpha(0.14) : toque.has-hover ? Tema.destaque.with-alpha(0.06) : transparent;
+    escolhida: Cd.aberto.id == root.i.id;
+    sobre: toque.has-hover;
+    faixa: root.i.cor == transparent ? Tema.destaque : root.i.cor;
     accessible-role: button;
     accessible-label: root.i.nome;
     accessible-action-default => { toque.clicked(); }
-    if root.este: Rectangle { x: 0; width: 3px; border-radius: 2px; background: Tema.destaque; }
     toque := TouchArea {
         mouse-cursor: pointer;
         clicked => { Cd.escolher(root.i.id); }
@@ -106,7 +105,7 @@ component Item inherits Rectangle {
                 TextoIcone { txt: root.i.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
                 if root.i.info != "": TextoIcone { txt: root.i.info; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
             }
-            if root.i.valor != "": Dinheiro { valor: root.i.valor; font-weight: 700; vertical-alignment: center; }
+            if root.i.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: root.i.valor; font-weight: 700; vertical-alignment: center; }
         }
     }
 }
@@ -198,14 +197,13 @@ component Lista inherits Painel {
             for i in g.itens: Item { i: i; }
         }
         if Cd.total != "": VerticalLayout {
-            Rectangle { height: 1px; background: Tema.borda; }
             HorizontalLayout {
                 padding: 8px;
                 padding-left: 12px;
                 padding-right: 10px;
                 padding-bottom: 2px;
                 Text { horizontal-stretch: 1; min-width: 0; text: Cd.total-rot; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-                Dinheiro { valor: Cd.total; font-weight: 700; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: Cd.total; font-weight: 700; }
             }
         }
         if Cd.padrao: HorizontalLayout {
@@ -285,14 +283,13 @@ component Detalhe inherits Painel {
                 if Cd.ver-tudo-pode: Botao { texto: "Ver tudo"; descricao: "Ver tudo de " + Cd.aberto.nome; clicked => { Cd.ver-tudo(); } }
             }
             if Cd.ultimos.length == 0: Text { text: "Nenhum lançamento até hoje."; color: Tema.apagado; }
-            for u in Cd.ultimos: HorizontalLayout {
-                padding-top: 3px;
-                padding-bottom: 3px;
-                spacing: 12px;
+            VerticalLayout { for u in Cd.ultimos: Tira { faixa: u.neg ? Tema.negativo : Tema.positivo; Fila {
+                padding-top: Tema.linha;
+                padding-bottom: Tema.linha;
                 Text { width: Tema.tamanho * 6; text: u.data; color: Tema.apagado; vertical-alignment: center; }
                 NomeBanco { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: u.texto; }
-                Dinheiro { valor: u.valor; font-weight: 700; color: u.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
-            }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: u.valor; font-weight: 700; color: u.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
+            } } }
         }
     }
 }

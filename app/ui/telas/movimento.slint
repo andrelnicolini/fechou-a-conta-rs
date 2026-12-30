@@ -105,7 +105,7 @@ component Bloco inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 1.3; min-width: Tema.tamanho * 8; preferred-width: 0;
                     alignment: center;
-                    valor-b := Dinheiro { valor: root.b.valor; font-weight: 700; color: Tema.negativo; }
+                    valor-b := Dinheiro { coluna: true; valor: root.b.valor; font-weight: 700; color: Tema.negativo; }
                     if root.b.detalhe != "": TextoIcone { txt: root.b.detalhe; color: Tema.apagado; horizontal-alignment: right; wrap: word-wrap; }
                 }
             }
@@ -137,7 +137,7 @@ component Bloco inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1.5; min-width: Tema.tamanho * 8; preferred-width: 0;
                         alignment: center;
-                        valor-p := Dinheiro { valor: p.valor; font-weight: 700; color: Tema.negativo; }
+                        valor-p := Dinheiro { coluna: true; valor: p.valor; font-weight: 700; color: Tema.negativo; }
                     }
                 }
                 }
@@ -166,10 +166,10 @@ component Proximas inherits VerticalLayout {
         Text { horizontal-stretch: 4; min-width: 0; preferred-width: 0; text: "Descrição"; color: Tema.apagado; font-weight: 600; }
         Text { width: root.largo-cat; text: "Categoria"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
         // o ícone e o nome de banco mais comprido (SANTANDER) cabem sem partir a palavra
-        Text { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; }
+        Text { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; text: "Banco"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
         Text { horizontal-stretch: 0.1; min-width: Tema.tamanho * 6; preferred-width: 0; text: "Data"; color: Tema.apagado; font-weight: 600; }
         Text { horizontal-stretch: 0.2; min-width: Tema.tamanho * (root.ao-lado ? 17 : 10); preferred-width: 0; text: "Situação"; color: Tema.apagado; font-weight: 600; }
-        Text { horizontal-stretch: 0.1; min-width: Tema.tamanho * 7.5; preferred-width: 0; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
+        Text { width: Tema.tamanho * 8.5; text: "Valor"; color: Tema.apagado; font-weight: 600; horizontal-alignment: right; }
     }
     for l in Ct.proximas: Rectangle {
         if l.titulo == "": Moldura { sobre: linha-toque.has-hover; escolhida: (l.entrada ? Rb.painel-id : Ct.painel-id) == l.id; faixa: Sit.cor(l.sit); }
@@ -185,7 +185,7 @@ component Proximas inherits VerticalLayout {
                 padding-right: 10px;
                 padding-bottom: 4px;
                 TextoIcone { horizontal-stretch: 1; txt: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
-                if l.valor != "": Dinheiro { valor: l.valor; font-weight: 700; }
+                if l.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: l.valor; font-weight: 700; }
             }
             if l.titulo == "": Fila {
                 padding-top: Tema.linha;
@@ -207,7 +207,7 @@ component Proximas inherits VerticalLayout {
                     TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
                 }
                 VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: l.cat; cor: l.cat-cor; } }
-                NomeBanco { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; }
+                NomeBanco { horizontal-stretch: 0.2; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; color: Tema.apagado; centro: true; }
                 TextoIcone { horizontal-stretch: 0.1; min-width: Tema.tamanho * 6; preferred-width: 0; txt: l.venc; color: Tema.apagado; vertical-alignment: center; }
                 Situacao { ao-lado: root.ao-lado; horizontal-stretch: 0.2; min-width: Tema.tamanho * (root.ao-lado ? 17 : 10); preferred-width: 0; sit: l.sit; texto: l.sit-texto; prazo: l.prazo; urgente: l.urgente;
                     botoes: root.acoes && linha-toque.has-hover;
@@ -221,9 +221,9 @@ component Proximas inherits VerticalLayout {
                     Acao { texto: "🗑️"; descricao: "Excluir " + l.desc; clicked => { if l.entrada { Rb.excluir(l.id); } else { Ct.excluir(l.id); } } }
                 }
                 VerticalLayout {
-                    horizontal-stretch: 0.1; min-width: Tema.tamanho * 7.5; preferred-width: 0;
+                    width: Tema.tamanho * 8.5;
                     alignment: center;
-                    valor-l := Dinheiro { valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : l.sit == 1 ? Tema.texto : Tema.negativo; }
+                    valor-l := Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : l.sit == 1 ? Tema.texto : Tema.negativo; }
                 }
             }
         }
@@ -233,7 +233,7 @@ component Proximas inherits VerticalLayout {
         padding-top: 10px;
         padding-right: 10px;
         TextoIcone { horizontal-stretch: 1; txt: Ct.total-proximas; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-        Dinheiro { valor: Ct.total-proximas-valor; font-weight: 700; }
+        Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: Ct.total-proximas-valor; font-weight: 700; }
     }
 }
 

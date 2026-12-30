@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro, ValorLinha, NomeBanco } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, ValorLinha, NomeBanco, Fila, Sit, Tira } from "../comum.slint";
 import { Painel, Linha, Dica } from "contas.slint";
 
 // livre: o começo do mês pode ser digitado (inicio vazio = vale inicio-app); fechado: o mês não começou
@@ -64,14 +64,15 @@ component Quadro inherits Painel {
     in property <[LinhaSaldo]> linhas;
     m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
     m-nome := TextoIcone { visible: false; txt: Sd.largo; font-weight: 700; }
-    property <length> w-valor: m-valor.preferred-width;
+    // folga entre colunas de valores vizinhas
+    property <length> w-valor: m-valor.preferred-width + (Tema.largura-tela >= 1260px ? 16px : 0px);
     VerticalLayout {
         padding: 16px;
         spacing: 6px;
         TextoIcone { txt: root.titulo; color: Tema.texto; font-size: Tema.tamanho * 1.15; font-weight: 700; }
         Dica { txt: root.dica; }
         VerticalLayout {
-            Linha {
+            Fila {
                 spacing: 8px;
                 padding-top: 6px;
                 padding-bottom: 4px;
@@ -83,9 +84,9 @@ component Quadro inherits Painel {
                 Cab { width: root.w-valor; txt: root.aplic ? "Saldo" : Sd.titulo-saldo; horizontal-alignment: right; }
                 Cab { horizontal-stretch: root.aplic ? 1 : 2; min-width: Tema.tamanho * (root.aplic ? 8 : 13); txt: root.aplic ? "Rendeu" : "Situação"; horizontal-alignment: root.aplic ? right : left; }
             }
-            for s in root.linhas: VerticalLayout {
-                Rectangle { height: 1px; background: Tema.borda; }
-                Linha {
+            for s in root.linhas: Tira {
+                faixa: s.tom > 0 ? Sit.cor(1) : s.tom < 0 ? Sit.cor(2) : Sit.cor(0);
+                Fila {
                     spacing: 8px;
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
@@ -102,15 +103,15 @@ component Quadro inherits Painel {
                         alignment: center;
                         if s.livre && !Tema.discreto: ValorLinha {
                             salvo: s.inicio;
-                            dica: "R$ " + s.inicio-app;
+                            dica: s.inicio-app;
                             descricao: "Saldo no começo do mês de " + s.nome;
                             pronto(t) => { Sd.mudar(s.id, "inicio", t); }
                         }
-                        if !s.livre || Tema.discreto: Dinheiro { valor: "R$ " + s.inicio-app; }
+                        if !s.livre || Tema.discreto: Dinheiro { coluna: true; valor: "R$ " + s.inicio-app; }
                     }
-                    Dinheiro { width: root.w-valor; valor: s.entrou; vertical-alignment: center; }
-                    Dinheiro { width: root.w-valor; valor: s.saiu; vertical-alignment: center; }
-                    if !root.aplic: Dinheiro { width: root.w-valor; valor: s.deveria; font-weight: 700; vertical-alignment: center; }
+                    Dinheiro { coluna: true; width: root.w-valor; valor: s.entrou; vertical-alignment: center; }
+                    Dinheiro { coluna: true; width: root.w-valor; valor: s.saiu; vertical-alignment: center; }
+                    if !root.aplic: Dinheiro { coluna: true; width: root.w-valor; valor: s.deveria; font-weight: 700; vertical-alignment: center; }
                     VerticalLayout {
                         width: root.w-valor;
                         alignment: center;
@@ -120,10 +121,11 @@ component Quadro inherits Painel {
                             descricao: "Saldo de " + s.nome;
                             pronto(t) => { Sd.mudar(s.id, "saldo", t); }
                         }
-                        if s.fechado || Tema.discreto: Dinheiro { valor: s.saldo == "" ? "—" : "R$ " + s.saldo; }
+                        if s.fechado || Tema.discreto: Dinheiro { coluna: true; valor: s.saldo == "" ? "—" : "R$ " + s.saldo; }
                         if s.saldo != "" && s.em != Sd.hoje: Text { text: "em " + s.em; color: Tema.apagado; font-size: Tema.tamanho * 0.85; horizontal-alignment: right; }
                     }
                     if root.aplic: Dinheiro {
+                        coluna: true;
                         horizontal-stretch: 1;
                         min-width: Tema.tamanho * 8;
                         valor: s.sit;

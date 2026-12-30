@@ -2,7 +2,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro, Abre } from "../comum.slint";
+import { Cartoes, Resumo, Dinheiro, Abre, Fila, Tira } from "../comum.slint";
 import { Dica, Chip } from "contas.slint";
 import { Secao } from "relatorio.slint";
 import { Marca } from "painel.slint";
@@ -82,27 +82,20 @@ export component TelaPlataformas inherits Rectangle {
                 titulo: "Cada plataforma, em 12 meses";
                 if Pt.linhas.length == 0: TextoIcone { txt: "Nenhuma comissão nos 12 meses até o mês do topo."; color: Tema.apagado; wrap: word-wrap; }
                 if Pt.linhas.length > 0: VerticalLayout {
-                    HorizontalLayout {
+                    Fila {
                         spacing: 10px;
                         padding-bottom: 6px;
                         for t[i] in ["Plataforma", "Vendas", "Total", "Média por mês", "Recebido", "A receber", "Demora para pagar"]: Cel { txt: t; color: Tema.apagado; font-weight: 600; horizontal-stretch: i == 0 ? 1.8 : 1; horizontal-alignment: i == 0 ? left : right; }
                     }
-                    for l in Pt.linhas: VerticalLayout {
-                        Rectangle { height: 1px; background: Tema.borda; }
-                        Abre { chave: l.chave; nome: l.nome; HorizontalLayout {
+                    for l in Pt.linhas: Tira {
+                        faixa: l.cor;
+                        Abre { chave: l.chave; nome: l.nome; Fila {
                             spacing: 10px;
                             padding-top: 6px;
                             padding-bottom: 6px;
-                            HorizontalLayout {
-                                horizontal-stretch: 1.8;
-                                preferred-width: 0;
-                                min-width: 0;
-                                spacing: 8px;
-                                VerticalLayout { alignment: center; Rectangle { width: 12px; height: 12px; border-radius: 3px; background: l.cor; } }
-                                Cel { txt: l.nome; font-weight: 700; horizontal-alignment: left; }
-                            }
+                            Cel { horizontal-stretch: 1.8; txt: l.nome; font-weight: 700; horizontal-alignment: left; }
                             Cel { txt: l.vendas; }
-                            for v in [l.total, l.media, l.recebido, l.falta]: Cel { txt: Tema.discreto ? "•••" : v; }
+                            for v in [l.total, l.media, l.recebido, l.falta]: Cel { txt: Tema.discreto ? "•••" : v; coluna: true; }
                             Cel { txt: l.dias; }
                         } }
                     }

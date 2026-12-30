@@ -411,11 +411,11 @@ fn meus_dados(ui: &Principal, est: &Estado) {
     crate::telas::relatorio::salvar_pdf(ui, &format!("meus-dados-{}.pdf", dia.format("%Y-%m-%d")), res);
 }
 
-/// Limpa o Meu Perfil (dados, foto, apelido, endereços e contatos). Contas, vendas e notas ficam; os bens e as
-/// assinaturas também, que só estão guardados no mesmo lugar.
+/// Limpa o Meu Perfil (dados, foto, apelido, endereços e contatos). Contas, vendas e notas ficam; os bens, as
+/// assinaturas e os produtos à venda também, que só estão guardados no mesmo lugar.
 fn tirar_pessoais(d: &mut Dados) {
     if let Some(mut eu) = std::mem::take(&mut d.eu).into_iter().next() {
-        eu.extras.retain(|k, _| matches!(k.as_str(), "bens" | "assinaturas"));
+        eu.extras.retain(|k, _| matches!(k.as_str(), "bens" | "assinaturas" | "produtos"));
         if !eu.extras.is_empty() {
             d.eu.push(Eu { extras: eu.extras, ..Eu::default() });
         }
@@ -580,10 +580,12 @@ mod tests {
         tirar_pessoais(&mut d);
         assert!(d.eu.is_empty() && !d.cfg.extras.contains_key("nome") && !d.cfg.extras.contains_key("avatar"));
         assert_eq!((&d.contas, &d.receb, &d.bancos, &d.pix), (&antes.contas, &antes.receb, &antes.bancos, &antes.pix));
-        d.eu =
-            vec![serde_json::from_value(json!({ "doc": "1", "renda": 5, "bens": [1], "assinaturas": [2] })).unwrap()];
+        d.eu = vec![
+            serde_json::from_value(json!({ "doc": "1", "renda": 5, "bens": [1], "assinaturas": [2], "produtos": [3] }))
+                .unwrap(),
+        ];
         tirar_pessoais(&mut d);
-        assert_eq!(serde_json::to_value(&d.eu).unwrap(), json!([{ "bens": [1], "assinaturas": [2] }]));
+        assert_eq!(serde_json::to_value(&d.eu).unwrap(), json!([{ "bens": [1], "assinaturas": [2], "produtos": [3] }]));
     }
 
     #[test]

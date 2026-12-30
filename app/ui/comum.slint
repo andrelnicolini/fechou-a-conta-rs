@@ -201,7 +201,8 @@ export component Fila inherits HorizontalLayout {
 export component Moldura inherits Rectangle {
     in property <bool> sobre;
     in property <bool> escolhida;
-    in property <color> faixa: transparent;
+    // a tarja: a cor da situação ou do item; sem uma cor própria, a do app
+    in property <color> faixa: Tema.destaque;
     Rectangle {
         y: 0.5px;
         width: parent.width;
@@ -219,6 +220,15 @@ export component Moldura inherits Rectangle {
             background: root.faixa;
         }
     }
+}
+
+// Uma linha de lista com a moldura e a tarja: o conteúdo (quase sempre uma `Fila`) vai dentro.
+export component Tira inherits Rectangle {
+    in property <bool> sobre;
+    in property <bool> escolhida;
+    in property <color> faixa: Tema.destaque;
+    Moldura { sobre: root.sobre; escolhida: root.escolhida; faixa: root.faixa; }
+    @children
 }
 
 // ícone do banco (`bolinhaBanco`), chapado, na cor da marca ou na escolhida: `texto` é um símbolo ou, sem ele, a inicial
@@ -258,6 +268,8 @@ export component NomeBanco inherits HorizontalLayout {
     in property <color> color: Tema.texto;
     in property <int> font-weight: 400;
     in property <length> lado: Tema.tamanho * 1.55;
+    // numa coluna só de bancos: o ícone no começo e o nome no meio
+    in property <bool> centro;
     property <string> simbolo: Selos.simbolo(root.txt, Selos.versao);
     spacing: 6px;
     if root.simbolo != "": VerticalLayout {
@@ -265,8 +277,8 @@ export component NomeBanco inherits HorizontalLayout {
         Selo { width: root.lado; fundo: Selos.fundo(root.txt, Selos.versao); letra: Selos.letra(root.txt, Selos.versao); texto: root.simbolo; }
     }
     // o ícone da conta fica no lugar do emoji do começo ("💳 Fatura Nubank")
-    if root.simbolo != "": Text { horizontal-stretch: 1; min-width: 0; text: Icones.resto(root.txt, Tema.discreto); color: root.color; font-weight: root.font-weight; wrap: word-wrap; vertical-alignment: center; }
-    if root.simbolo == "": TextoIcone { horizontal-stretch: 1; min-width: 0; txt: root.txt; color: root.color; font-weight: root.font-weight; wrap: word-wrap; vertical-alignment: center; }
+    if root.simbolo != "": Text { horizontal-stretch: 1; min-width: 0; text: Icones.resto(root.txt, Tema.discreto); color: root.color; font-weight: root.font-weight; wrap: word-wrap; horizontal-alignment: root.centro ? center : left; vertical-alignment: center; }
+    if root.simbolo == "": TextoIcone { horizontal-stretch: 1; min-width: 0; txt: root.txt; color: root.color; font-weight: root.font-weight; wrap: word-wrap; horizontal-alignment: root.centro ? center : left; vertical-alignment: center; }
 }
 
 // Lista de escolha de contas e cartões: como a ComboBox, com o ícone de cada um.
@@ -494,9 +506,10 @@ export component CampoValor inherits Rectangle {
     in-out property <string> text;
     in property <string> moeda: "R$";
     in property <int> casas: 2;
-    in property <string> placeholder-text: root.moeda + " 0,00";
+    in property <string> placeholder-text: root.coluna ? "0,00" : root.moeda + " 0,00";
     in property <string> descricao: "Valor";
-    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    // numa coluna de valores: o símbolo à esquerda e o número à direita
+    in property <bool> coluna;
     callback mudou();
     // saiu do campo ou teclou Enter, com outro valor
     callback pronto(string);
@@ -512,8 +525,9 @@ export component CampoValor inherits Rectangle {
         }
     }
     function mostrar() {
-        if campo.text != Mascara.com(root.moeda, root.text) { campo.text = Mascara.com(root.moeda, root.text); }
+        if campo.text != root.com-moeda(root.text) { campo.text = root.com-moeda(root.text); }
     }
+    pure function com-moeda(t: string) -> string { return root.coluna ? t : Mascara.com(root.moeda, t); }
     changed text => { root.mostrar(); }
     horizontal-stretch: 1;
     min-width: 160px;
@@ -522,16 +536,16 @@ export component CampoValor inherits Rectangle {
     HorizontalLayout {
         campo := LineEdit {
             min-width: 0;
-            text: Mascara.com(root.moeda, root.text);
+            text: root.com-moeda(root.text);
             placeholder-text: root.placeholder-text;
-            horizontal-alignment: root.horizontal-alignment;
+            horizontal-alignment: root.coluna ? right : left;
             accessible-label: root.descricao;
             accepted => { root.soltar(); root.accepted(); }
             edited(t) => {
                 let d = Mascara.valor(root.text, t, root.casas);
                 root.text = d.texto;
-                self.text = Mascara.com(root.moeda, d.texto);
-                let pos = d.texto == "" ? 0 : d.pos + root.moeda.character-count + 1;
+                self.text = root.com-moeda(d.texto);
+                let pos = root.coluna ? d.pos : d.texto == "" ? 0 : d.pos + root.moeda.character-count + 1;
                 self.set-selection-offsets(pos, pos);
                 root.mudou();
             }
@@ -634,11 +648,11 @@ export component ValorLinha inherits Rectangle {
     in property <string> descricao;
     callback pronto(string);
     property <string> antes;
-    changed salvo => { campo.text = Mascara.com("R$", root.salvo); }
+    changed salvo => { campo.text = root.salvo; }
     function gravar() {
         let t = Mascara.completar(campo.text);
         if t != root.salvo { root.pronto(t); }
-        campo.text = Mascara.com("R$", root.salvo);
+        campo.text = root.salvo;
     }
     height: Tema.tamanho * 2;
     border-radius: 5px;
@@ -646,6 +660,8 @@ export component ValorLinha inherits Rectangle {
     border-color: campo.has-focus ? Tema.destaque : toque.has-hover ? Tema.apagado : Tema.borda;
     background: Tema.fundo;
     clip: true;
+    // o símbolo à esquerda e o número à direita, como nas colunas de valores
+    Text { x: 6px; height: 100%; text: "R$"; color: campo.text == "" ? Tema.apagado : Tema.texto; vertical-alignment: center; }
     if campo.text == "" && !campo.has-focus: Text {
         x: 6px;
         width: parent.width - 12px;
@@ -659,7 +675,7 @@ export component ValorLinha inherits Rectangle {
         x: 6px;
         width: parent.width - 12px;
         height: 100%;
-        text: Mascara.com("R$", root.salvo);
+        text: root.salvo;
         color: Tema.texto;
         selection-background-color: Tema.destaque;
         selection-foreground-color: Tema.sobre-destaque;
@@ -669,10 +685,8 @@ export component ValorLinha inherits Rectangle {
         edited => {
             let d = Mascara.valor(root.antes, self.text, 2);
             root.antes = d.texto;
-            self.text = Mascara.com("R$", d.texto);
-            // depois do "R$ "
-            let pos = d.texto == "" ? 0 : d.pos + 3;
-            self.set-selection-offsets(pos, pos);
+            self.text = d.texto;
+            self.set-selection-offsets(d.pos, d.pos);
         }
         accepted => { Mascara.proximo(); }
         key-pressed(e) => {

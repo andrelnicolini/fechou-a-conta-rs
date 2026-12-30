@@ -2,7 +2,7 @@
 import { LineEdit, ComboBox, ScrollView, TextEdit } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData, Editavel, EscolhaBanco, CampoValor } from "../comum.slint";
+import { Botao, Campo, Dinheiro, Marcar, Cortina, TextoData, Editavel, EscolhaBanco, CampoValor, Tira } from "../comum.slint";
 import { Painel, Acao, Linha } from "contas.slint";
 
 export struct ItemNp { desc: string, qtd: string, un: string, unit: string, total: string }
@@ -111,10 +111,7 @@ component ItensLer inherits VerticalLayout {
     spacing: 8px;
     Secao { txt: "ITENS" + (Ev.itens.length > 0 ? " (" + Ev.itens.length + ")" : ""); }
     if Ev.itens.length == 0: Text { text: "Nenhum item. Use “Adicionar item”."; color: Tema.apagado; }
-    for it[i] in Ev.itens: Rectangle {
-        border-radius: Tema.raio;
-        border-width: 1px;
-        border-color: Tema.borda;
+    for it[i] in Ev.itens: Tira {
         VerticalLayout {
             padding: 10px;
             spacing: 8px;

@@ -161,7 +161,7 @@ component Lista inherits VerticalLayout {
                 VerticalLayout {
                     horizontal-stretch: 1; min-width: Tema.tamanho * 6.5; preferred-width: 0;
                     alignment: center;
-                    Dinheiro { valor: p.preco; font-weight: 700; }
+                    Dinheiro { coluna: true; valor: p.preco; font-weight: 700; }
                 }
                 Botoes { width: root.botoes; p: p; }
             }
@@ -231,9 +231,9 @@ component Vendas inherits VerticalLayout {
                     HorizontalLayout { alignment: start; Etiqueta { texto: v.sit-texto; cor: Sit.cor(v.sit); } }
                     if v.prazo != "": Prazo { txt: v.prazo; urgente: v.sit == 2; font-size: Tema.tamanho * 0.9; }
                 }
-                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; alignment: center; Dinheiro { valor: v.valor; } }
-                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6.7; preferred-width: 0; alignment: center; Dinheiro { valor: v.descontos; color: Tema.apagado; } }
-                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; alignment: center; Dinheiro { valor: v.sobrou; color: v.negativo ? Tema.negativo : Tema.positivo; font-weight: 700; } }
+                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; alignment: center; Dinheiro { coluna: true; valor: v.valor; } }
+                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6.7; preferred-width: 0; alignment: center; Dinheiro { coluna: true; valor: v.descontos; color: Tema.apagado; } }
+                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; alignment: center; Dinheiro { coluna: true; valor: v.sobrou; color: v.negativo ? Tema.negativo : Tema.positivo; font-weight: 700; } }
                 HorizontalLayout {
                     width: root.botoes;
                     alignment: end;
@@ -252,9 +252,9 @@ component Vendas inherits VerticalLayout {
         Rectangle { horizontal-stretch: 2.6; min-width: Tema.tamanho * 8; preferred-width: 0; }
         Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 6.2; preferred-width: 0; }
         Rectangle { horizontal-stretch: 1.3; min-width: Tema.tamanho * 8.9; preferred-width: 0; }
-        Dinheiro { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; valor: Pr.total-valor; font-weight: 700; }
+        Dinheiro { coluna: true; horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; valor: Pr.total-valor; font-weight: 700; }
         Rectangle { horizontal-stretch: 1; min-width: Tema.tamanho * 6.7; preferred-width: 0; }
-        Dinheiro { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; valor: Pr.total-sobrou; font-weight: 700; }
+        Dinheiro { coluna: true; horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; valor: Pr.total-sobrou; font-weight: 700; }
         Rectangle { width: root.botoes; }
     }
 }

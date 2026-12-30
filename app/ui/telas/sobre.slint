@@ -4,7 +4,7 @@ import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { InfoPar } from "cfg-dados.slint";
 import { Painel } from "contas.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Fila, Tira } from "../comum.slint";
 
 export global Sb {
     in property <[InfoPar]> app;
@@ -27,15 +27,14 @@ component Paragrafo inherits TextoIcone {
 // rótulo à esquerda e valor à direita; o valor quebra linha (caminhos de pasta longos)
 component Pares inherits VerticalLayout {
     in property <[InfoPar]> linhas;
-    for l in root.linhas: VerticalLayout {
-        HorizontalLayout {
+    for l in root.linhas: Tira {
+        Fila {
             padding-top: 8px;
             padding-bottom: 8px;
             spacing: 16px;
             TextoIcone { txt: l.a; color: Tema.apagado; font-weight: 700; min-width: 180px; preferred-width: 0; horizontal-stretch: 0; wrap: word-wrap; }
             TextoIcone { txt: l.b; color: Tema.texto; min-width: 0; preferred-width: 0; horizontal-stretch: 1; wrap: word-wrap; }
         }
-        Rectangle { height: 1px; background: Tema.borda; }
     }
 }
 

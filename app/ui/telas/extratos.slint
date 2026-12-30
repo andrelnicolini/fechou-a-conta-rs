@@ -1,7 +1,7 @@
 // Tela "Extratos das contas": tudo o que mexeu na conta no mês, a linha para digitar um gasto ou uma entrada, o botão de
 // importar o arquivo do banco e, nas linhas que o app não reconheceu, a pergunta do que são.
 import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
-import { TextoIcone } from "../icone.slint";
+import { IconeTexto, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Botao, Dinheiro, Campo, CampoTexto, CampoValor, CampoData, Segmento, Moldura, Fila, EscolhaBanco } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
@@ -82,7 +82,8 @@ export component TelaExtratos inherits Rectangle {
     m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-desc := TextoIcone { visible: false; txt: Et.largo; }
-    property <length> w-valor: m-valor.preferred-width;
+    // folga entre colunas de valores vizinhas
+    property <length> w-valor: m-valor.preferred-width + (Tema.largura-tela >= 1260px ? 16px : 0px);
     property <length> w-acoes: Tema.tamanho * 6;
     ScrollView {
         VerticalLayout {
@@ -164,7 +165,7 @@ export component TelaExtratos inherits Rectangle {
                         padding-bottom: 4px;
                         Cab { width: m-data.preferred-width; txt: "Data"; }
                         Cab { horizontal-stretch: 3; preferred-width: 0; min-width: m-desc.preferred-width; txt: "Descrição"; }
-                        Cab { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: "O que é"; }
+                        Cab { horizontal-stretch: 0.8; preferred-width: 0; min-width: Tema.tamanho * 8; txt: "O que é"; horizontal-alignment: center; }
                         Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
                         Cab { width: root.w-valor; txt: "Saldo"; horizontal-alignment: right; }
                         Rectangle { width: Tema.tamanho * 2; }
@@ -185,9 +186,9 @@ export component TelaExtratos inherits Rectangle {
                                         TextoIcone { txt: l.desc; color: Tema.texto; wrap: word-wrap; }
                                         if l.no-banco != "": TextoIcone { txt: "no banco: " + l.no-banco; color: Tema.apagado; font-size: Tema.tamanho * 0.88; wrap: word-wrap; }
                                     }
-                                    TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: l.sit == 0 ? "⏳ a confirmar" : l.onde; color: l.sit == 0 ? #d97706 : Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
-                                    Dinheiro { width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : Tema.positivo; }
-                                    Dinheiro { width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
+                                    IconeTexto { horizontal-stretch: 0.8; preferred-width: 0; min-width: Tema.tamanho * 8; txt: l.sit == 0 ? "⏳ a confirmar" : l.onde; color: l.sit == 0 ? #d97706 : Tema.apagado; }
+                                    Dinheiro { coluna: true; width: root.w-valor; valor: l.valor; font-weight: 700; vertical-alignment: center; color: l.neg ? Tema.negativo : Tema.positivo; }
+                                    Dinheiro { coluna: true; width: root.w-valor; valor: l.saldo; vertical-alignment: center; }
                                     TextoIcone { width: Tema.tamanho * 2; txt: l.sit == 2 ? "✅" : ""; vertical-alignment: center; horizontal-alignment: center; accessible-label: l.sit == 2 ? "conferido com o banco" : ""; }
                                     HorizontalLayout {
                                         width: root.w-acoes;

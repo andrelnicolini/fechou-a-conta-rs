@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Icone, Icones, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro, Abre, Dt, LinhaDt, NomeBanco, Tons } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, Abre, Dt, LinhaDt, NomeBanco, Tons, Fila, Selos, Tira } from "../comum.slint";
 import { Painel, Acao } from "contas.slint";
 
 // valor: "" quando o aviso não é de dinheiro; acao: "ir:tela/vis", "pagar:id", "fonte:id", "saldos:AAAA-MM" ou vazia (sem botão)
@@ -96,10 +96,12 @@ component LinhaAviso inherits HorizontalLayout {
     // 🔴 já passou da conta, 🟠 e 🟡 está chegando
     property <bool> urgente: a.icone == "🔴";
     property <bool> perto: a.icone == "🟠" || a.icone == "🟡";
-    property <color> cor: root.urgente ? Tema.negativo : root.perto ? #d97706 : Tema.destaque;
+    out property <color> cor: root.urgente ? Tema.negativo : root.perto ? #d97706 : Tema.destaque;
     spacing: 12px;
-    padding-top: 5px;
-    padding-bottom: 5px;
+    padding-left: 12px;
+    padding-right: 6px;
+    padding-top: 3px;
+    padding-bottom: 3px;
     VerticalLayout {
         alignment: center;
         Rectangle {
@@ -111,7 +113,7 @@ component LinhaAviso inherits HorizontalLayout {
         }
     }
     TextoIcone { horizontal-stretch: 1; min-width: 90px; txt: a.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-    if a.valor != "": Dinheiro { valor: a.valor; color: root.urgente ? Tema.negativo : Tema.texto; font-size: Tema.tamanho * 1.1; font-weight: 700; vertical-alignment: center; }
+    if a.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 9; valor: a.valor; color: root.urgente ? Tema.negativo : Tema.texto; font-size: Tema.tamanho * 1.1; font-weight: 700; vertical-alignment: center; }
     if a.botao != "": VerticalLayout {
         alignment: center;
         Botao { min-width: Tema.tamanho * 8; min-height: 28px; texto: a.botao; descricao: a.botao + ": " + a.texto; clicked => { Pn.acao(a.acao); } }
@@ -134,9 +136,9 @@ component BlocoAvisos inherits Painel {
             }
         }
         for a[i] in Pn.avisos: VerticalLayout {
-            if i < 4 || Pn.avisos-abertos: VerticalLayout {
-                Rectangle { height: 1px; background: Tema.borda; }
-                LinhaAviso { a: a; }
+            if i < 4 || Pn.avisos-abertos: Tira {
+                faixa: aviso.cor;
+                aviso := LinhaAviso { a: a; }
             }
         }
     }
@@ -321,8 +323,12 @@ component BlocoGastos inherits Bloco {
     titulo: "Onde foi o dinheiro";
     tela: "gastos";
     if Pn.gastos.length == 0: Vazio { txt: "Nenhuma conta neste mês."; }
-    for g in Pn.gastos: Abre { chave: g.chave; nome: g.nome; HorizontalLayout {
+    VerticalLayout { for g in Pn.gastos: Tira { faixa: g.cor; Abre { chave: g.chave; nome: g.nome; HorizontalLayout {
         spacing: 8px;
+        padding-left: 10px;
+        padding-right: 8px;
+        padding-top: 3px;
+        padding-bottom: 3px;
         VerticalLayout {
             alignment: center;
             Rectangle {
@@ -341,7 +347,7 @@ component BlocoGastos inherits Bloco {
             HorizontalLayout {
                 spacing: 6px;
                 Text { horizontal-stretch: 1; min-width: 0; text: g.nome; color: Tema.texto; overflow: elide; vertical-alignment: center; }
-                Dinheiro { valor: g.valor; font-weight: 700; vertical-alignment: center; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: g.valor; font-weight: 700; vertical-alignment: center; }
                 Diferenca { min-width: Tema.tamanho * 3.4; text: g.dif; tom: g.tom; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
             }
             Rectangle {
@@ -351,7 +357,7 @@ component BlocoGastos inherits Bloco {
                 Rectangle { x: 0; width: parent.width * g.frac; border-radius: 3px; background: g.cor; }
             }
         }
-    } }
+    } } } }
 }
 
 // linha que abre alguma coisa no clique
@@ -372,15 +378,19 @@ component BlocoContas inherits Bloco {
     tela: "bancos";
     vis: "con";
     if Pn.contas.length == 0: Vazio { txt: "Cadastre suas contas em Cadastros."; }
-    for c in Pn.contas: Toque {
+    VerticalLayout { for c in Pn.contas: Tira { faixa: Selos.fundo(c.nome, Selos.versao); Toque {
         nome: c.nome;
         clicked => { if c.cartao { Pn.ir("cartoes", "con"); } else { Dt.clicar(c.abre); } }
         VerticalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            padding-top: 3px;
+            padding-bottom: 3px;
             spacing: 3px;
             HorizontalLayout {
                 spacing: 6px;
                 NomeBanco { horizontal-stretch: 1; min-width: 0; txt: c.nome; }
-                Dinheiro { valor: c.valor; font-weight: 700; color: c.neg ? Tema.negativo : Tema.texto; vertical-alignment: center; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: c.valor; font-weight: 700; color: c.neg ? Tema.negativo : Tema.texto; vertical-alignment: center; }
             }
             if c.pct >= 0: HorizontalLayout {
                 spacing: 8px;
@@ -397,7 +407,7 @@ component BlocoContas inherits Bloco {
                 Text { text: Math.round(c.pct * 100) + "% do limite"; color: c.pct >= 0.8 ? Tema.negativo : Tema.apagado; font-size: Tema.tamanho * 0.85; font-weight: 600; }
             }
         }
-    }
+    } } }
     if Pn.contas-resto != "": Text { text: Pn.contas-resto; color: Tema.apagado; font-size: Tema.tamanho * 0.9; }
 }
 
@@ -408,7 +418,7 @@ component LinhaTotal inherits HorizontalLayout {
     spacing: 6px;
     VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: root.cor; } }
     Text { horizontal-stretch: 1; min-width: 0; text: root.rot; color: Tema.texto; vertical-alignment: center; }
-    Dinheiro { valor: root.valor; font-weight: 700; vertical-alignment: center; }
+    Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.valor; font-weight: 700; vertical-alignment: center; }
 }
 
 component BlocoComissoes inherits Bloco {
@@ -443,18 +453,20 @@ component BlocoUltimos inherits Bloco {
     tela: "contas";
     vis: "con";
     if Pn.ultimos.length == 0: Vazio { txt: "Nada pago nem recebido ainda."; }
-    for l in Pn.ultimos: Toque {
+    VerticalLayout { for l in Pn.ultimos: Tira { faixa: l.entra ? Tema.positivo : Tema.negativo; Toque {
         nome: l.desc;
         clicked => { Dt.clicar(l.ir); }
         HorizontalLayout {
             spacing: 8px;
-            padding-top: 2.5px;
-            padding-bottom: 2.5px;
+            padding-left: 10px;
+            padding-right: 8px;
+            padding-top: 5px;
+            padding-bottom: 5px;
             Text { min-width: Tema.tamanho * 3; text: l.dia; color: Tema.apagado; vertical-alignment: center; }
             Text { horizontal-stretch: 1; min-width: 0; text: Icones.resto(l.desc, Tema.discreto); color: Tema.texto; overflow: elide; vertical-alignment: center; }
-            Dinheiro { valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; vertical-alignment: center; }
+            Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; vertical-alignment: center; }
         }
-    }
+    } } }
 }
 
 component Anel inherits Rectangle {
@@ -478,14 +490,14 @@ component Anel inherits Rectangle {
 
 component Legenda inherits VerticalLayout {
     alignment: center;
-    spacing: 6px;
-    for f in Pn.fatias: Abre { chave: f.chave; nome: f.nome; HorizontalLayout {
+    for f in Pn.fatias: Tira { faixa: f.sobra ? Tema.destaque : f.cor; Abre { chave: f.chave; nome: f.nome; Fila {
         spacing: 8px;
-        Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: f.sobra ? Tema.destaque : f.cor; }
+        padding-top: 3px;
+        padding-bottom: 3px;
         TextoIcone { horizontal-stretch: 1; min-width: 60px; txt: f.nome; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-        Dinheiro { valor: f.total; color: Tema.apagado; vertical-alignment: center; }
-        TextoIcone { min-width: Tema.tamanho * 3; txt: f.valor; font-weight: 700; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
-    } }
+        Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: f.total; color: Tema.apagado; vertical-alignment: center; }
+        TextoIcone { width: Tema.tamanho * 4.2; coluna: true; txt: f.valor; font-weight: 700; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
+    } } }
 }
 
 // anel e legenda da rosca, no Relatório do mês
@@ -573,13 +585,15 @@ export component GraficoMeses inherits Quadro {
 
 export component Barras inherits VerticalLayout {
     in property <[Barra]> itens;
-    spacing: 10px;
-    for b in root.itens: Abre { chave: b.chave; nome: b.rot; VerticalLayout {
+    spacing: 4px;
+    for b in root.itens: Tira { faixa: b.tem-cor ? b.cor : Tema.destaque; Abre { chave: b.chave; nome: b.rot; VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
         spacing: 4px;
         HorizontalLayout {
             spacing: 10px;
             TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: b.rot; color: Tema.texto; wrap: word-wrap; }
-            Dinheiro { valor: b.valor; font-weight: 700; }
+            Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: b.valor; font-weight: 700; }
         }
         Rectangle {
             height: 10px;
@@ -593,12 +607,14 @@ export component Barras inherits VerticalLayout {
             }
         }
         if b.det != "": TextoIcone { txt: Tema.discreto ? "" : b.det; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
-    } }
+    } } }
 }
 
 export component BlocoOrcamento inherits Quadro {
     titulo: "Orçamento do mês por categoria";
-    for o in Pn.orcs: Abre { chave: o.chave; nome: o.nome; VerticalLayout {
+    for o in Pn.orcs: Tira { faixa: o.tom == 2 ? Tema.negativo : o.tom == 1 ? #f59e0b : Tema.destaque; Abre { chave: o.chave; nome: o.nome; VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
         spacing: 4px;
         HorizontalLayout {
             spacing: 10px;
@@ -616,7 +632,7 @@ export component BlocoOrcamento inherits Quadro {
                 background: o.tom == 2 ? Tema.negativo : o.tom == 1 ? #f59e0b : Tema.destaque;
             }
         }
-    } }
+    } } }
 }
 
 export component TelaPainel inherits Rectangle {

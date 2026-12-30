@@ -329,7 +329,14 @@ fn com_perfil(ui: &Principal) {
         "emergencia": [{"id": "4", "nome": "João Exemplo", "parentesco": "Irmão", "tel": "(51) 91234-5678"}],
         "redes": [{"id": "5", "tipo": "Site", "valor": "https://exemplo.com.br"}],
     });
-    e.dados.eu = vec![serde_json::from_value(eu).expect("perfil de exemplo")];
+    let mut eu: fc_core::entidades::Eu = serde_json::from_value(eu).expect("perfil de exemplo");
+    // os bens, as assinaturas e os produtos moram no mesmo registro
+    if let Some(antes) = e.dados.eu.first() {
+        eu.extras.extend(
+            antes.extras.clone().into_iter().filter(|(k, _)| ["bens", "assinaturas", "produtos"].contains(&k.as_str())),
+        );
+    }
+    e.dados.eu = vec![eu];
     crate::mostrar(ui, &e);
 }
 

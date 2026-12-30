@@ -1,8 +1,8 @@
 // Abas "Assinaturas" (Meu Movimento), "Etiquetas" (Meu Fechamento › Relatórios) e "Garantias" (Notas Fiscais).
 import { ScrollView } from "std-widgets.slint";
-import { TextoIcone } from "../icone.slint";
+import { IconeTexto, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit, Dt } from "../comum.slint";
+import { Cartoes, Resumo, Dinheiro, Moldura, Fila, NomeBanco, Sit, Dt, Tira } from "../comum.slint";
 import { Ct, Acao, Dica, Chip } from "contas.slint";
 import { Secao } from "relatorio.slint";
 
@@ -50,6 +50,7 @@ export component Cel inherits TextoIcone {
     wrap: word-wrap;
     vertical-alignment: center;
     horizontal-alignment: root.num ? right : left;
+    coluna: root.num;
 }
 
 component Assinaturas inherits VerticalLayout {
@@ -68,23 +69,23 @@ component Assinaturas inherits VerticalLayout {
                 padding-bottom: 6px;
                 Cel { parte: 4; min-width: Tema.tamanho * 10; txt: "Assinatura"; color: Tema.apagado; font-weight: 600; }
                 Text { width: root.largo-cat; text: "Categoria"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
-                Cel { parte: 1.4; min-width: Tema.tamanho * 8.2; txt: "Cobrada em"; color: Tema.apagado; font-weight: 600; }
+                Cel { parte: 1.4; min-width: Tema.tamanho * 8.2; txt: "Cobrada em"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
                 Cel { min-width: Tema.tamanho * 6; txt: "Quando"; color: Tema.apagado; font-weight: 600; }
-                Cel { min-width: Tema.tamanho * 6; txt: "Próxima"; color: Tema.apagado; font-weight: 600; }
+                Cel { min-width: Tema.tamanho * 6.8; txt: "Próxima"; color: Tema.apagado; font-weight: 600; }
                 Cel { min-width: Tema.tamanho * 6; num: true; txt: "Valor"; color: Tema.apagado; font-weight: 600; }
                 if root.larga: Cel { min-width: Tema.tamanho * 7; num: true; txt: "Por ano"; color: Tema.apagado; font-weight: 600; }
                 Rectangle { width: root.botoes; }
             }
             for a in Cx.assinaturas: Rectangle {
-                Moldura { faixa: a.sit == 0 ? Tema.borda : Sit.cor(a.sit); }
+                Moldura { faixa: a.sit == 0 ? Tema.destaque : Sit.cor(a.sit); }
                 Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
                     Cel { parte: 4; min-width: Tema.tamanho * 10; txt: a.nome; font-weight: 700; }
                     VerticalLayout { width: root.largo-cat; alignment: center; Chip { texto: a.cat; cor: a.cat-cor; } }
-                    NomeBanco { horizontal-stretch: 1.4; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: a.onde; color: Tema.apagado; }
+                    NomeBanco { horizontal-stretch: 1.4; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: a.onde; color: Tema.apagado; centro: true; }
                     Cel { min-width: Tema.tamanho * 6; txt: a.cada; color: Tema.apagado; }
-                    Cel { min-width: Tema.tamanho * 6; txt: a.quando; color: a.sit == 2 ? Tema.negativo : Tema.texto; font-weight: a.sit == 0 ? 400 : 700; }
+                    Cel { min-width: Tema.tamanho * 6.8; txt: a.quando; color: a.sit == 2 ? Tema.negativo : Tema.texto; font-weight: a.sit == 0 ? 400 : 700; }
                     Cel { min-width: Tema.tamanho * 6; num: true; txt: Tema.discreto ? "•••" : a.valor; font-weight: 700; }
                     if root.larga: Cel { min-width: Tema.tamanho * 7; num: true; txt: Tema.discreto ? "•••" : a.por-ano; color: Tema.apagado; }
                     HorizontalLayout {
@@ -104,7 +105,7 @@ component Assinaturas inherits VerticalLayout {
         if Cx.descobertas.length > 0: VerticalLayout {
             Fila {
                 padding-bottom: 6px;
-                for t[i] in ["Cobrança", "Quando", "Última", "Mudou de preço", "Valor", "Por ano"]: Cel { parte: i == 0 || i == 3 ? 2 : 1; min-width: Tema.tamanho * (i == 0 ? 9 : i == 3 ? 7 : 6.5); num: i > 3; txt: t; color: Tema.apagado; font-weight: 600; }
+                for t[i] in ["Cobrança", "Quando", "Última", "Mudou de preço", "Valor", "Por ano"]: Cel { parte: i == 0 || i == 3 ? 2 : 1; min-width: Tema.tamanho * (i == 0 || i == 3 ? 9 : 6.5); num: i > 3; txt: t; color: Tema.apagado; font-weight: 600; horizontal-alignment: i == 3 ? center : i > 3 ? right : left; }
                 Rectangle { width: root.botoes; }
             }
             for l[n] in Cx.descobertas: Rectangle {
@@ -112,7 +113,9 @@ component Assinaturas inherits VerticalLayout {
                 Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
-                    for t[i] in [l.nome, l.cada, l.ultima, l.mudou, l.valor, l.por-ano]: Cel { parte: i == 0 || i == 3 ? 2 : 1; min-width: Tema.tamanho * (i == 0 ? 9 : i == 3 ? 7 : 6.5); num: i > 3; txt: Tema.discreto && i > 2 ? "•••" : t; color: i == 0 || i > 3 ? Tema.texto : Tema.apagado; }
+                    for t[i] in [l.nome, l.cada, l.ultima]: Cel { parte: i == 0 ? 2 : 1; min-width: Tema.tamanho * (i == 0 ? 9 : 6.5); txt: t; color: i == 0 ? Tema.texto : Tema.apagado; }
+                    IconeTexto { horizontal-stretch: 2; min-width: Tema.tamanho * 9; preferred-width: 0; txt: Tema.discreto ? "•••" : l.mudou; color: Tema.apagado; }
+                    for t in [l.valor, l.por-ano]: Cel { min-width: Tema.tamanho * 6.5; num: true; txt: Tema.discreto ? "•••" : t; }
                     HorizontalLayout {
                         width: root.botoes;
                         alignment: end;
@@ -134,7 +137,7 @@ component Etiquetas inherits VerticalLayout {
         if Cx.etiquetas.length > 0: Fila {
             for t[i] in ["Etiqueta", "Lançamentos", "Neste mês", "No total"]: Text { text: t; color: Tema.apagado; font-weight: 600; horizontal-stretch: i == 0 ? 2 : 1; preferred-width: 0; min-width: 0; horizontal-alignment: i == 0 ? left : right; }
         }
-        for l in Cx.etiquetas: Rectangle {
+        VerticalLayout { for l in Cx.etiquetas: Rectangle {
             border-radius: Tema.raio;
             accessible-role: button;
             accessible-label: "Ver " + l.nome;
@@ -145,10 +148,10 @@ component Etiquetas inherits VerticalLayout {
                 padding-bottom: 6px;
                 TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: "🏷️ " + l.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; vertical-alignment: center; }
                 Text { horizontal-stretch: 1; preferred-width: 0; min-width: 0; text: l.n; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
-                Dinheiro { horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
-                Dinheiro { horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.total; font-weight: 700; vertical-alignment: center; }
+                Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
+                Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.total; font-weight: 700; vertical-alignment: center; }
             }
-        }
+        } }
     }
     Dica { txt: "Clique numa etiqueta para ver o extrato dela em todos os meses."; }
 }
@@ -159,20 +162,19 @@ component Garantias inherits VerticalLayout {
     Secao {
         titulo: "Produtos com garantia";
         if Cx.garantias.length == 0: TextoIcone { txt: "Nenhum produto com garantia. Em Gastos por produto, clique no produto e escolha o prazo na compra."; color: Tema.apagado; wrap: word-wrap; }
-        if Cx.garantias.length > 0: HorizontalLayout {
-            spacing: 12px;
+        if Cx.garantias.length > 0: Fila {
             for t[i] in ["Produto", "Estabelecimento", "Comprado em", "Garantia até", "Situação"]: Text { text: t; color: Tema.apagado; font-weight: 600; horizontal-stretch: i < 2 ? 1.8 : 1; preferred-width: 0; min-width: 0; }
             Rectangle { width: 36px; }
         }
-        for g in Cx.garantias: VerticalLayout {
-            Rectangle { height: 1px; background: Tema.borda; }
-            HorizontalLayout {
-                spacing: 12px;
-                padding-top: 5px;
+        VerticalLayout { for g in Cx.garantias: Tira {
+            faixa: g.urgente ? Sit.cor(2) : Sit.cor(1);
+            Fila {
+                padding-top: Tema.linha;
+                padding-bottom: Tema.linha;
                 for t[i] in [g.produto, g.loja, g.comprado, g.ate, g.sit]: TextoIcone { horizontal-stretch: i < 2 ? 1.8 : 1; preferred-width: 0; min-width: 0; txt: t; color: i == 4 && g.urgente ? Tema.negativo : i == 1 ? Tema.apagado : Tema.texto; font-weight: i == 0 ? 700 : 400; wrap: word-wrap; vertical-alignment: center; }
                 Acao { width: 36px; texto: "🗑️"; descricao: "Tirar a garantia"; clicked => { Cx.tirar-garantia(g.id); } }
             }
-        }
+        } }
     }
     Dica { txt: "O app avisa 30 dias antes de a garantia acabar."; }
 }

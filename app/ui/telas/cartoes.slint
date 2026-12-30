@@ -4,7 +4,7 @@ import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
 import { Dinheiro, Moldura, Fila, NomeBanco, Selo } from "../comum.slint";
-import { Painel, Acao, Linha, Dica } from "contas.slint";
+import { Painel, Acao, Linha, Dica, Chip as ChipCat } from "contas.slint";
 
 // pct < 0: sem limite cadastrado
 export struct CartaoDes {
@@ -176,12 +176,12 @@ export component TelaCartoes inherits Rectangle {
     in property <string> vis;
     m-cartao := TextoIcone { visible: false; txt: Cc.largo-cartao; }
     m-desc := TextoIcone { visible: false; txt: Cc.largo-desc; }
-    m-cat := TextoIcone { visible: false; txt: Cc.largo-cat; }
+    m-cat := ChipCat { visible: false; texto: Cc.largo-cat; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
     property <length> w-cartao: m-cartao.preferred-width + 24px;
     property <length> w-desc: m-desc.preferred-width;
-    property <length> w-cat: m-cat.preferred-width + 16px;
+    property <length> w-cat: m-cat.preferred-width;
     property <length> w-data: m-data.preferred-width;
     property <length> w-valor: m-valor.preferred-width;
     ScrollView {
@@ -203,34 +203,30 @@ export component TelaCartoes inherits Rectangle {
                     if Cc.compras.length > 0: Fila {
                         padding-bottom: 6px;
                         Cab { width: root.w-data; txt: "Data"; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-cartao; txt: "Cartão"; }
+                        Cab { horizontal-stretch: 0.2; min-width: root.w-cartao; txt: "Cartão"; horizontal-alignment: center; }
                         Cab { horizontal-stretch: 2; min-width: root.w-desc; txt: "Descrição"; }
-                        Cab { horizontal-stretch: 1; min-width: root.w-cat; txt: "Categoria"; }
+                        Cab { horizontal-stretch: 0.2; min-width: root.w-cat; txt: "Categoria"; horizontal-alignment: center; }
                         Cab { width: Tema.tamanho * 5.5; txt: "Parcela"; }
                         Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
                         Rectangle { width: 132px; }
                     }
                     for p in Cc.compras: Rectangle {
-                        Moldura { }
+                        Moldura { faixa: p.cat-cor; }
                         Fila {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
                             TextoIcone { width: root.w-data; txt: p.data; color: Tema.apagado; vertical-alignment: center; }
-                            NomeBanco { horizontal-stretch: 1; min-width: root.w-cartao; preferred-width: 0; txt: p.cartao; }
+                            NomeBanco { horizontal-stretch: 0.2; min-width: root.w-cartao; preferred-width: 0; txt: p.cartao; centro: true; }
                             TextoIcone { horizontal-stretch: 2; min-width: root.w-desc; preferred-width: 0; txt: p.desc; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
-                            HorizontalLayout {
-                                horizontal-stretch: 1;
+                            VerticalLayout {
+                                horizontal-stretch: 0.2;
                                 min-width: root.w-cat;
                                 preferred-width: 0;
-                                spacing: 6px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle { width: 10px; height: 10px; border-radius: 5px; background: p.cat-cor; }
-                                }
-                                TextoIcone { horizontal-stretch: 1; txt: p.cat; color: Tema.texto; vertical-alignment: center; wrap: word-wrap; }
+                                alignment: center;
+                                ChipCat { texto: p.cat; cor: p.cat-cor; }
                             }
                             TextoIcone { width: Tema.tamanho * 5.5; txt: p.parcela; color: Tema.apagado; vertical-alignment: center; }
-                            Dinheiro { width: root.w-valor; valor: p.valor; vertical-alignment: center; }
+                            Dinheiro { coluna: true; width: root.w-valor; valor: p.valor; vertical-alignment: center; }
                             HorizontalLayout {
                                 width: 132px;
                                 Acao { width: 44px; texto: "✏️"; descricao: "Editar compra " + p.desc; clicked => { Cc.editar-compra(p.id); } }
@@ -242,7 +238,7 @@ export component TelaCartoes inherits Rectangle {
                     if Cc.compras.length > 0: Fila {
                         padding-top: Tema.linha;
                         Text { horizontal-stretch: 1; text: "Total"; color: Tema.texto; font-weight: 700; }
-                        Dinheiro { width: root.w-valor; valor: Cc.total; font-weight: 700; }
+                        Dinheiro { coluna: true; width: root.w-valor; valor: Cc.total; font-weight: 700; }
                         Rectangle { width: 132px; }
                     }
                 }

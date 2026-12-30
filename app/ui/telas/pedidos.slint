@@ -52,28 +52,28 @@ component Lista inherits VerticalLayout {
     property <length> botoes: Tema.tamanho * 11;
     Fila {
         padding-bottom: 6px;
-        Cel { parte: 1.2; min-width: Tema.tamanho * 7; txt: "Marketplace"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.2; min-width: Tema.tamanho * 8; txt: "Marketplace"; color: Tema.apagado; font-weight: 600; }
         Cel { parte: 3; min-width: Tema.tamanho * 9; txt: "Produto"; color: Tema.apagado; font-weight: 600; }
         Cel { min-width: Tema.tamanho * 6; txt: "Data"; color: Tema.apagado; font-weight: 600; }
-        Cel { parte: 1.2; min-width: Tema.tamanho * 8.2; txt: "Pago com"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.2; min-width: Tema.tamanho * 8.2; txt: "Pago com"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
         Cel { parte: 1.2; min-width: Tema.tamanho * 9; txt: "Situação"; color: Tema.apagado; font-weight: 600; }
         Cel { min-width: Tema.tamanho * 6.5; num: true; txt: "Valor"; color: Tema.apagado; font-weight: 600; }
         Rectangle { width: root.botoes; }
     }
     for l in root.linhas: Rectangle {
-        Moldura { sobre: toque.has-hover; faixa: l.sit < 0 ? Tema.borda : Sit.cor(l.sit); }
+        Moldura { sobre: toque.has-hover; faixa: l.sit < 0 ? Tema.destaque : Sit.cor(l.sit); }
         toque := TouchArea { mouse-cursor: pointer; clicked => { Pd.editar(l.id); }
         Fila {
             padding-top: Tema.linha;
             padding-bottom: Tema.linha;
-            Cel { parte: 1.2; min-width: Tema.tamanho * 7; txt: l.loja; color: Tema.texto; font-weight: 700; }
+            Cel { parte: 1.2; min-width: Tema.tamanho * 8; txt: l.loja; color: Tema.texto; font-weight: 700; }
             Cel { parte: 3; min-width: Tema.tamanho * 9; txt: l.produto; color: Tema.texto; }
             Cel { min-width: Tema.tamanho * 6; txt: l.data; color: Tema.apagado; }
             VerticalLayout {
                 horizontal-stretch: 1.2; min-width: Tema.tamanho * 8.2; preferred-width: 0;
                 alignment: center;
-                NomeBanco { txt: l.onde; color: Tema.apagado; }
-                if l.vezes != "": Text { text: l.vezes; color: Tema.apagado; font-size: Tema.tamanho * 0.9; }
+                NomeBanco { txt: l.onde; color: Tema.apagado; centro: true; }
+                if l.vezes != "": Text { text: l.vezes; color: Tema.apagado; font-size: Tema.tamanho * 0.9; horizontal-alignment: center; }
             }
             VerticalLayout {
                 horizontal-stretch: 1.2; min-width: Tema.tamanho * 9; preferred-width: 0;
@@ -84,7 +84,7 @@ component Lista inherits VerticalLayout {
             VerticalLayout {
                 horizontal-stretch: 1; min-width: Tema.tamanho * 6.5; preferred-width: 0;
                 alignment: center;
-                Dinheiro { valor: l.valor; font-weight: 700; }
+                Dinheiro { coluna: true; valor: l.valor; font-weight: 700; }
             }
             HorizontalLayout {
                 width: root.botoes;
@@ -133,8 +133,8 @@ export component TelaPedidos inherits Rectangle {
                             padding-bottom: Tema.linha;
                             Cel { parte: 2; txt: l.loja; color: Tema.texto; font-weight: 700; }
                             Cel { num: true; txt: l.n; color: Tema.apagado; }
-                            Dinheiro { horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
-                            Dinheiro { horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.ano; font-weight: 700; vertical-alignment: center; }
+                            Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
+                            Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.ano; font-weight: 700; vertical-alignment: center; }
                         }
                     }
                 }

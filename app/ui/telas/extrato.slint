@@ -1,9 +1,9 @@
 // Tela "Conciliação bancária" (renderExtrato): com o extrato importado em Meu Fechamento › Extratos, compara o saldo do banco com o do app
 // e liga cada lançamento do extrato a uma conta paga ou entrada recebida.
 import { ComboBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
-import { TextoIcone } from "../icone.slint";
+import { IconeTexto, TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Marcar, Dinheiro, Campo, Moldura, Fila, Janela, EscolhaBanco, TextoData, CampoValor } from "../comum.slint";
+import { Botao, Marcar, Dinheiro, Campo, Moldura, Fila, Janela, EscolhaBanco, TextoData, ValorLinha, NomeBanco, Sit, Tira } from "../comum.slint";
 import { Painel, Linha, Dica, Acao } from "contas.slint";
 
 // tem = o banco já tem saldo de extrato; bate = diferença zero
@@ -112,7 +112,8 @@ export component JanelaPrevia inherits Janela {
         border-radius: 8px;
         clip: true;
         ListView {
-            for l[i] in Pv.linhas: Rectangle {
+            for l[i] in Pv.linhas: Tira {
+                faixa: l.neg ? Tema.negativo : Tema.positivo;
                 height: caixa.preferred-height;
                 width: parent.visible-width;
                 caixa := HorizontalLayout {
@@ -138,16 +139,14 @@ export component JanelaPrevia inherits Janela {
                         width: Tema.tamanho * 6;
                         Acao { texto: l.neg ? "🔁 Saiu" : "🔁 Entrou"; descricao: "Trocar entre entrou e saiu"; clicked => { Pv.corrigir(i, "sinal", ""); } }
                     }
-                    if Pv.editar: CampoValor {
+                    if Pv.editar: VerticalLayout {
                         width: Tema.tamanho * 9;
-                        text: l.valor;
-                        horizontal-alignment: right;
-                        descricao: "Valor da linha " + (i + 1);
-                        mudou => { Pv.corrigir(i, "valor", self.text); }
+                        alignment: center;
+                        ValorLinha { salvo: l.valor; descricao: "Valor da linha " + (i + 1); pronto(t) => { Pv.corrigir(i, "valor", t); } }
                     }
                     if !Pv.editar: Text { width: Tema.tamanho * 7; text: l.data; color: Tema.apagado; vertical-alignment: center; }
                     if !Pv.editar: TextoIcone { horizontal-stretch: 1; preferred-width: 0; txt: l.desc; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-                    if !Pv.editar: Dinheiro { width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
+                    if !Pv.editar: Dinheiro { coluna: true; width: Tema.tamanho * 9; valor: l.valor; font-weight: 700; horizontal-alignment: right; color: l.neg ? Tema.negativo : Tema.positivo; vertical-alignment: center; }
                     TextoIcone { width: Tema.tamanho * (Pv.editar ? 13 : 17); txt: l.destino; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
                     if Pv.editar: Acao { width: 32px; texto: "×"; letra: Tema.tamanho * 1.5; descricao: "Tirar a linha " + (i + 1); clicked => { Pv.tirar(i); } }
                 }
@@ -196,7 +195,8 @@ export component TelaExtrato inherits Rectangle {
     m-valor := Text { visible: false; text: "-R$ 000.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
     m-desc := TextoIcone { visible: false; txt: Ex.largo; }
-    property <length> w-valor: m-valor.preferred-width;
+    // folga entre colunas de valores vizinhas
+    property <length> w-valor: m-valor.preferred-width + (Tema.largura-tela >= 1260px ? 16px : 0px);
     ScrollView {
         VerticalLayout {
             padding: 28px;
@@ -238,12 +238,12 @@ export component TelaExtrato inherits Rectangle {
                             Rectangle { width: Tema.tamanho * 6; }
                         }
                         for s in Ex.saldos: Rectangle {
-                            Moldura { }
+                            Moldura { faixa: !s.tem ? Sit.cor(0) : s.bate ? Sit.cor(1) : Sit.cor(2); }
                             VerticalLayout {
                                 if !s.tem: Fila {
                                     padding-top: Tema.linha;
                                     padding-bottom: Tema.linha;
-                                    Celula { horizontal-stretch: 0; min-width: Tema.tamanho * 8; txt: s.nome; font-weight: 700; }
+                                    NomeBanco { horizontal-stretch: 0; min-width: Tema.tamanho * 8; txt: s.nome; font-weight: 700; }
                                     Celula {
                                         horizontal-stretch: 1;
                                         txt: "Importe um extrato com saldo (OFX, ou CSV com coluna/linha de saldo) para comparar.";
@@ -253,16 +253,17 @@ export component TelaExtrato inherits Rectangle {
                                 if s.tem: Fila {
                                     padding-top: Tema.linha;
                                     padding-bottom: Tema.linha;
-                                    Celula { horizontal-stretch: 1; min-width: Tema.tamanho * 8; txt: s.nome; font-weight: 700; }
+                                    NomeBanco { horizontal-stretch: 1; min-width: Tema.tamanho * 8; preferred-width: 0; txt: s.nome; font-weight: 700; }
                                     VerticalLayout {
                                         width: root.w-valor + m-data.preferred-width;
                                         alignment: center;
-                                        Dinheiro { valor: s.extrato; }
+                                        Dinheiro { coluna: true; valor: s.extrato; }
                                         TextoIcone { txt: s.em; color: Tema.apagado; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
                                     }
-                                    Dinheiro { width: root.w-valor; valor: s.app; vertical-alignment: center; }
-                                    Dinheiro { width: root.w-valor; valor: s.pend; vertical-alignment: center; }
+                                    Dinheiro { coluna: true; width: root.w-valor; valor: s.app; vertical-alignment: center; }
+                                    Dinheiro { coluna: true; width: root.w-valor; valor: s.pend; vertical-alignment: center; }
                                     Dinheiro {
+                                        coluna: true;
                                         width: root.w-valor;
                                         valor: s.dif;
                                         font-weight: 700;
@@ -303,29 +304,30 @@ export component TelaExtrato inherits Rectangle {
                         Fila {
                             padding-bottom: 6px;
                             Cab { width: m-data.preferred-width; txt: "Data"; }
-                            Cab { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: "Banco"; }
+                            Cab { horizontal-stretch: 0.3; min-width: Tema.tamanho * 8.2; txt: "Banco"; horizontal-alignment: center; }
                             Cab { horizontal-stretch: 3; min-width: m-desc.preferred-width; txt: "Descrição"; }
                             Cab { width: root.w-valor; txt: "Valor"; horizontal-alignment: right; }
-                            Cab { horizontal-stretch: 2; min-width: Tema.tamanho * 10; txt: "Situação"; }
+                            Cab { horizontal-stretch: 2; min-width: Tema.tamanho * 10; txt: "Situação"; horizontal-alignment: center; }
                         }
                         for l in Ex.linhas: Rectangle {
-                            Moldura { }
+                            Moldura { faixa: l.conc ? Sit.cor(1) : Sit.cor(0); }
                             VerticalLayout {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
                                 spacing: 6px;
                                 Fila {
                                     Celula { width: m-data.preferred-width; txt: l.data; color: Tema.apagado; }
-                                    Celula { horizontal-stretch: 1; min-width: Tema.tamanho * 6; txt: l.banco; }
+                                    NomeBanco { horizontal-stretch: 0.3; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: l.banco; centro: true; }
                                     Celula { horizontal-stretch: 3; min-width: m-desc.preferred-width; txt: l.desc; }
                                     Dinheiro {
+                                        coluna: true;
                                         width: root.w-valor;
                                         valor: l.valor;
                                         font-weight: 700;
                                         vertical-alignment: center;
                                         color: l.neg ? Tema.negativo : Tema.positivo;
                                     }
-                                    Celula { horizontal-stretch: 2; min-width: Tema.tamanho * 10; txt: l.sit; color: l.conc ? Tema.texto : Tema.apagado; }
+                                    IconeTexto { horizontal-stretch: 2; min-width: Tema.tamanho * 10; preferred-width: 0; txt: l.sit; color: l.conc ? Tema.texto : Tema.apagado; }
                                 }
                                 HorizontalLayout {
                                     alignment: end;

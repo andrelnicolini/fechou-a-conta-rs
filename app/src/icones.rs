@@ -122,6 +122,16 @@ fn ocultar(t: &str) -> String {
     s + resto
 }
 
+/// O símbolo e o número de um valor sozinho ("-R$ 15,00" → "R$" e "-15,00"; o "+" também passa para o número); outro texto não se parte.
+fn partir_valor(t: &str) -> Option<(&'static str, String)> {
+    let t = t.trim();
+    let (sinal, resto) = t.split_at(usize::from(t.starts_with(['-', '+'])));
+    let moeda = ["R$", "US$"].into_iter().find(|m| resto.starts_with(m))?;
+    let numero = resto[moeda.len()..].trim();
+    let valor = !numero.is_empty() && numero.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '•'));
+    valor.then(|| (moeda, format!("{sinal}{numero}")))
+}
+
 pub fn ligar(ui: &Principal) {
     let ic = ui.global::<Icones>();
     ic.on_nome(|e| nome(&e).into());
@@ -129,6 +139,8 @@ pub fn ligar(ui: &Principal) {
     ic.on_fundo(|n| caminho(&n, true).into());
     ic.on_ponto(|e| ponto(&e).unwrap_or_default());
     ic.on_inicio(|t| SharedString::from(separar(&t).0));
+    ic.on_moeda(|t| partir_valor(&t).map_or("", |v| v.0).into());
+    ic.on_quantia(|t| partir_valor(&t).map_or_else(|| t.clone(), |v| v.1.into()));
     ic.on_resto(|t, oculto| {
         let resto = separar(&t).1;
         if oculto { ocultar(&resto).into() } else { SharedString::from(resto) }
@@ -147,6 +159,19 @@ mod testes {
         );
         assert_eq!(ocultar("Valor (R$)"), "Valor (R$)");
         assert_eq!(ocultar("3 conta(s)"), "3 conta(s)");
+    }
+
+    #[test]
+    fn valor_se_parte_em_simbolo_e_numero() {
+        let v = |t| partir_valor(t).map(|(m, n)| format!("{m}|{n}"));
+        assert_eq!(v("R$\u{a0}1.234,56").as_deref(), Some("R$|1.234,56"));
+        assert_eq!(v("-R$ 15,00").as_deref(), Some("R$|-15,00"));
+        assert_eq!(v("+R$ 9,00").as_deref(), Some("R$|+9,00"));
+        assert_eq!(v("US$ 7,10").as_deref(), Some("US$|7,10"));
+        assert_eq!(v("R$ •••").as_deref(), Some("R$|•••"));
+        for t in ["", "—", "R$", "12%", "R$ 5 de R$ 8"] {
+            assert_eq!(v(t), None, "{t}");
+        }
     }
 
     #[test]

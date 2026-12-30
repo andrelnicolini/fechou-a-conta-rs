@@ -2,7 +2,7 @@
 // A lógica fica em src/telas/config/sync.rs.
 import { Tema } from "../tema.slint";
 import { TextoIcone } from "../icone.slint";
-import { Botao } from "../comum.slint";
+import { Botao, Fila, Tira } from "../comum.slint";
 import { Bloco, Dica } from "../aparencia.slint";
 
 export struct LinhaSync { quando: string, oque: string, itens: string }
@@ -42,8 +42,8 @@ export component Historico inherits Bloco {
     titulo: "🕘 Histórico de sincronizações";
     if CfSync.historico.length == 0: Info { txt: "Nenhuma sincronização ainda."; color: Tema.apagado; }
     VerticalLayout {
-        for h in CfSync.historico: VerticalLayout {
-            HorizontalLayout {
+        for h in CfSync.historico: Tira {
+            Fila {
                 padding-top: 9px;
                 padding-bottom: 9px;
                 spacing: 16px;
@@ -51,7 +51,6 @@ export component Historico inherits Bloco {
                 TextoIcone { txt: h.oque; color: Tema.texto; horizontal-stretch: 1; wrap: word-wrap; }
                 TextoIcone { txt: h.itens; color: Tema.texto; horizontal-alignment: right; }
             }
-            Rectangle { height: 1px; background: Tema.borda; }
         }
     }
 }

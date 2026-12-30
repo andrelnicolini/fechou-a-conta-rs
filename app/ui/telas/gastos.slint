@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Fila, CampoData, CampoValor } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Moldura, Fila, CampoData, CampoValor, Tira } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 export struct LinhaProd {
@@ -87,24 +87,22 @@ component PainelProd inherits Rectangle {
                 Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Gs.aberto = ""; } }
             }
             if Gs.p-precos.length > 0: VerticalLayout {
-                spacing: 4px;
-                Text { text: "Onde é mais barato"; color: Tema.texto; font-weight: 700; }
-                for p[i] in Gs.p-precos: HorizontalLayout {
+                Text { text: "Onde é mais barato"; color: Tema.texto; font-weight: 700; height: Tema.tamanho * 2; }
+                for p[i] in Gs.p-precos: Tira { faixa: i == 0 ? Tema.positivo : Tema.apagado; Fila {
+                    padding-top: Tema.linha;
+                    padding-bottom: Tema.linha;
                     spacing: 8px;
                     TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: p.loja; color: Tema.texto; font-weight: i == 0 ? 700 : 400; wrap: word-wrap; vertical-alignment: center; }
                     Text { text: p.em; color: Tema.apagado; vertical-alignment: center; }
-                    Dinheiro { valor: p.valor; font-weight: 700; color: i == 0 ? Tema.positivo : Tema.texto; vertical-alignment: center; }
-                }
+                    Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: p.valor; font-weight: 700; color: i == 0 ? Tema.positivo : Tema.texto; vertical-alignment: center; }
+                } }
             }
             if Gs.p-mudou != "" && !Tema.discreto: TextoIcone { txt: Gs.p-mudou; color: Tema.apagado; wrap: word-wrap; }
             Campo { rotulo: "Nome do produto"; LineEdit { text <=> Gs.p-nome; } }
             Campo { rotulo: "Juntar com outro produto"; ComboBox { model: Gs.p-juntar; current-index <=> Gs.p-junto; } }
             Dica { txt: "Ao juntar, as compras passam a usar o nome do produto escolhido e viram uma linha só."; }
             TextoIcone { txt: "Compras (" + Gs.p-compras.length + ")"; color: Tema.texto; font-weight: 700; }
-            for c in Gs.p-compras: Rectangle {
-                border-radius: Tema.raio;
-                border-width: 1px;
-                border-color: Tema.borda;
+            for c in Gs.p-compras: Tira {
                 VerticalLayout {
                     padding: 10px;
                     spacing: 8px;
@@ -140,7 +138,8 @@ export component TelaGastos inherits Rectangle {
     property <length> largura-painel: min(400px, root.width * 0.42);
     m-valor := Text { visible: false; text: "R$ 00.000,00"; font-weight: 700; }
     m-data := Text { visible: false; text: "00/00/0000"; }
-    property <length> w-valor: m-valor.preferred-width;
+    // folga entre colunas de valores vizinhas
+    property <length> w-valor: m-valor.preferred-width + (Tema.largura-tela >= 1260px ? 16px : 0px);
     m-nome := TextoIcone { visible: false; txt: Gs.largo-nome; font-weight: 600; }
     m-onde := TextoIcone { visible: false; txt: Gs.largo-onde; }
     property <length> w-nome: m-nome.preferred-width;
@@ -224,9 +223,9 @@ export component TelaGastos inherits Rectangle {
                                 TextoIcone { horizontal-stretch: 2; min-width: root.w-nome; preferred-width: 0; txt: p.nome + "  ✏️"; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
                                 TextoIcone { width: Tema.tamanho * 5; txt: p.compras; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
                                 TextoIcone { width: Tema.tamanho * 6; txt: p.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
-                                Dinheiro { width: root.w-valor; valor: p.total; font-weight: 700; vertical-alignment: center; }
-                                Dinheiro { width: root.w-valor; valor: p.medio; vertical-alignment: center; }
-                                Dinheiro { width: root.w-valor; valor: p.ultimo; vertical-alignment: center; }
+                                Dinheiro { coluna: true; width: root.w-valor; valor: p.total; font-weight: 700; vertical-alignment: center; }
+                                Dinheiro { coluna: true; width: root.w-valor; valor: p.medio; vertical-alignment: center; }
+                                Dinheiro { coluna: true; width: root.w-valor; valor: p.ultimo; vertical-alignment: center; }
                                 TextoIcone { width: m-data.preferred-width; txt: p.ultima; color: Tema.apagado; vertical-alignment: center; }
                                 TextoIcone { horizontal-stretch: 1.5; min-width: root.w-onde; preferred-width: 0; txt: p.onde; color: Tema.apagado; vertical-alignment: center; wrap: word-wrap; }
                             }

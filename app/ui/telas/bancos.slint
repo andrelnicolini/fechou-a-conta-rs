@@ -3,7 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Dinheiro, Selo, Abre } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Dinheiro, Selo, Abre, Fila, Tira } from "../comum.slint";
 import { Acao, Dica } from "contas.slint";
 
 // uma aplicação, um cartão ou uma chave PIX da conta; tela: para onde o clique leva
@@ -58,19 +58,19 @@ export global TiposConta {
     out property <[string]> lista: ["Corrente", "Pagamento", "Poupança", "Salário", "Vale-refeição"];
 }
 
-component Secundaria inherits Rectangle {
+component Secundaria inherits Tira {
     in property <LinhaDaConta> l;
     callback ir();
-    border-radius: 6px;
-    background: toque.has-hover ? Tema.destaque.with-alpha(0.08) : transparent;
+    sobre: toque.has-hover;
     toque := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.ir(); }
         accessible-role: button;
         accessible-label: root.l.texto;
         accessible-action-default => { root.ir(); }
-        HorizontalLayout {
-            padding: 4px;
+        Fila {
+            padding-top: 4px;
+            padding-bottom: 4px;
             spacing: 8px;
             VerticalLayout {
                 horizontal-stretch: 1;
@@ -78,7 +78,7 @@ component Secundaria inherits Rectangle {
                 TextoIcone { txt: root.l.texto; color: Tema.texto; wrap: word-wrap; }
                 if root.l.detalhe != "": TextoIcone { txt: root.l.detalhe; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
             }
-            if root.l.valor != "": Dinheiro { valor: root.l.valor; vertical-alignment: center; font-weight: 600; }
+            if root.l.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.l.valor; vertical-alignment: center; font-weight: 600; }
         }
     }
 }
@@ -126,11 +126,10 @@ component Cartao inherits Caixa {
         if root.b.linhas.length > 0: VerticalLayout {
             for l in root.b.linhas: Secundaria { l: l; ir => { root.ir(l.tela); } }
         }
-        if root.b.total != "": HorizontalLayout {
-            padding-left: 4px;
-            padding-right: 4px;
+        if root.b.total != "": Fila {
+            spacing: 8px;
             TextoIcone { horizontal-stretch: 1; txt: "Conta + aplicações"; color: Tema.texto; font-weight: 700; }
-            Dinheiro { valor: root.b.total; font-weight: 700; }
+            Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.b.total; font-weight: 700; }
         }
         if root.b.rendimento != "": HorizontalLayout {
             spacing: 6px;

@@ -3,7 +3,7 @@
 import { LineEdit, ComboBox, ScrollView } from "std-widgets.slint";
 import { TextoIcone } from "../icone.slint";
 import { Tema } from "../tema.slint";
-import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData, Editavel, ValorLinha, CampoValor } from "../comum.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, CampoData, TextoData, Editavel, ValorLinha, CampoValor, Fila, Tira } from "../comum.slint";
 import { Painel, Acao, Linha, Dica } from "contas.slint";
 
 // i: a posição em `movs`
@@ -203,12 +203,15 @@ component Cofre inherits Rectangle {
                 }
             }
             TextoIcone { txt: "Movimentos (" + root.a.movs.length + ")"; color: Tema.apagado; font-weight: 600; }
-            for m in root.a.movs: HorizontalLayout {
+            VerticalLayout { for m in root.a.movs: Tira { faixa: m.neg ? Tema.negativo : Tema.positivo; Fila {
                 spacing: 6px;
+                padding-top: 2px;
+                padding-bottom: 2px;
+                padding-right: 4px;
                 TextoIcone { horizontal-stretch: 1; min-width: 0; preferred-width: 0; txt: m.texto; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
-                Dinheiro { valor: m.valor; vertical-alignment: center; color: m.neg ? Tema.negativo : Tema.destaque; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 7.5; valor: m.valor; vertical-alignment: center; color: m.neg ? Tema.negativo : Tema.destaque; }
                 Acao { width: 34px; texto: "🗑️"; descricao: "Excluir o movimento de " + m.texto; clicked => { Ap.excluir-mov(root.a.id, m.i); } }
-            }
+            } } }
         }
     }
 }

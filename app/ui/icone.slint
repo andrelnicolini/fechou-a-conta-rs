@@ -11,6 +11,9 @@ export global Icones {
     pure callback inicio(string) -> string;
     // com os valores ocultos (Ctrl+D), "R$ 12,34" no meio de um texto vira "R$ •••"
     pure callback resto(string, bool) -> string;
+    // "R$" e "1.234,56" de um valor, para a coluna com o símbolo à esquerda; moeda "" = não é só um valor
+    pure callback moeda(string) -> string;
+    pure callback quantia(string) -> string;
 }
 
 export component Icone inherits Rectangle {
@@ -63,6 +66,11 @@ export component TextoIcone inherits Text {
     in property <string> txt;
     // cor do ícone: verde, menos ao lado de um texto vermelho (vencido, negativo) ou branco (sobre fundo de cor)
     in property <brush> cor-icone: root.color == Tema.negativo || root.color == #ffffff || root.color == Tema.sobre-destaque ? root.color : Tema.destaque;
+    // numa coluna de valores: o símbolo da moeda encosta à esquerda e o número à direita
+    in property <bool> coluna;
+    property <string> moeda: root.coluna ? Icones.moeda(root.txt) : "";
+    // numa coluna muito larga, o símbolo não fica longe do número nem encosta no valor da coluna ao lado
+    property <length> comeco: max(0px, root.width - root.font-size * 8.2);
     property <string> emoji: Icones.inicio(root.txt);
     property <length> lado: root.font-size * 1.25;
     property <length> linha: root.font-size * 1.445;
@@ -70,14 +78,38 @@ export component TextoIcone inherits Text {
     property <int> linhas: root.wrap == TextWrap.no-wrap || root.width <= 0px ? 1 : max(1, ceil(root.preferred-width / root.width));
     color: Tema.texto;
     font-size: Tema.tamanho;
-    text: root.emoji == "" ? Icones.resto(root.txt, Tema.discreto) : Tema.espacos + Icones.resto(root.txt, Tema.discreto);
+    text: root.moeda != "" ? Icones.quantia(root.txt) : root.emoji == "" ? Icones.resto(root.txt, Tema.discreto) : Tema.espacos + Icones.resto(root.txt, Tema.discreto);
+    if root.moeda != "": Text {
+        x: root.comeco;
+        height: 100%;
+        text: root.moeda;
+        color: root.color;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        vertical-alignment: root.vertical-alignment;
+    }
     if root.emoji != "": Icone {
         emoji: root.emoji;
         lado: root.lado;
         cor: root.cor-icone;
-        x: root.horizontal-alignment == TextHorizontalAlignment.center ? max(0px, (root.width - root.preferred-width) / 2)
+        x: root.coluna ? root.comeco : root.horizontal-alignment == TextHorizontalAlignment.center ? max(0px, (root.width - root.preferred-width) / 2)
             : root.horizontal-alignment == TextHorizontalAlignment.right ? max(0px, root.width - root.preferred-width) : 0px;
         // no meio do texto, ou da primeira linha quando ele começa em cima (sem preferred-height: daria laço)
         y: (root.vertical-alignment == TextVerticalAlignment.center ? max(root.linha, root.height - (root.linhas - 1) * root.linha) : root.linha) / 2 - self.height / 2;
     }
+}
+
+// O ícone no começo da coluna e o texto centralizado no que sobra dela.
+export component IconeTexto inherits HorizontalLayout {
+    in property <string> txt;
+    in property <color> color: Tema.texto;
+    in property <length> font-size: Tema.tamanho;
+    in property <int> font-weight: 400;
+    property <string> emoji: Icones.inicio(root.txt);
+    spacing: 5px;
+    if root.emoji != "": VerticalLayout {
+        alignment: center;
+        Icone { emoji: root.emoji; lado: root.font-size * 1.25; }
+    }
+    Text { horizontal-stretch: 1; text: Icones.resto(root.txt, Tema.discreto); color: root.color; font-size: root.font-size; font-weight: root.font-weight; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; }
 }

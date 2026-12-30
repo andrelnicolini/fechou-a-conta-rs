@@ -1,7 +1,7 @@
 // O extrato de um total, ao lado: o que `Dt` recebe de src/telas/detalhe.rs. Clicar numa linha abre a edição por cima.
 import { TextoIcone } from "icone.slint";
 import { Tema } from "tema.slint";
-import { Botao, Dinheiro, Dt, Form, Janela } from "comum.slint";
+import { Botao, Dinheiro, Dt, Fila, Form, Janela, Sit, Tira } from "comum.slint";
 
 export component JanelaDetalhe inherits Janela {
     // outra janela por cima; quando ela fecha, a tecla Esc volta a ser desta
@@ -26,28 +26,25 @@ export component JanelaDetalhe inherits Janela {
             for n in Dt.numeros: HorizontalLayout {
                 spacing: 12px;
                 TextoIcone { horizontal-stretch: 1; min-width: 0; txt: n.rot; color: Tema.apagado; wrap: word-wrap; vertical-alignment: center; }
-                Dinheiro { valor: n.valor; font-weight: 700; color: n.tom == 1 ? Tema.positivo : n.tom == 2 ? Tema.negativo : Tema.texto; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: n.valor; font-weight: 700; color: n.tom == 1 ? Tema.positivo : n.tom == 2 ? Tema.negativo : Tema.texto; }
             }
         }
     }
     VerticalLayout {
         if Dt.linhas.length == 0: TextoIcone { txt: "Nenhum lançamento."; color: Tema.apagado; }
-        for l[i] in Dt.linhas: Rectangle {
-            border-radius: 6px;
-            background: toque.has-hover ? Tema.destaque.with-alpha(0.08) : transparent;
+        for l in Dt.linhas: Tira {
+            sobre: toque.has-hover;
+            faixa: l.atraso ? Sit.cor(2) : l.baixar != "" ? Sit.cor(0) : Sit.cor(1);
             accessible-role: button;
             accessible-label: l.desc + ", " + l.valor;
-            if i > 0: Rectangle { y: 0; height: 1px; background: Tema.borda; }
             toque := TouchArea {
                 enabled: l.ir != "";
                 mouse-cursor: self.enabled ? pointer : default;
                 clicked => { Dt.clicar(l.ir); }
             }
-            HorizontalLayout {
-                padding: 6px;
-                padding-top: 8px;
-                padding-bottom: 8px;
-                spacing: 12px;
+            Fila {
+                padding-top: 6px;
+                padding-bottom: 6px;
                 if l.dia != "": TextoIcone { txt: l.dia; color: Tema.apagado; vertical-alignment: center; }
                 VerticalLayout {
                     horizontal-stretch: 1;
@@ -57,8 +54,10 @@ export component JanelaDetalhe inherits Janela {
                     if l.onde != "": TextoIcone { txt: l.onde; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
                 }
                 VerticalLayout {
+                    // "ERA PARA 15/12/2026" cabe inteiro
+                    width: Tema.tamanho * 11.5;
                     alignment: center;
-                    Dinheiro { valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; }
+                    Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; }
                     if l.quando != "": TextoIcone { txt: l.quando; color: l.atraso ? Tema.negativo : Tema.apagado; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
                 }
                 if l.baixar != "": VerticalLayout {
