@@ -86,8 +86,8 @@ component Assinaturas inherits VerticalLayout {
                     NomeBanco { horizontal-stretch: 1.4; min-width: Tema.tamanho * 8.2; preferred-width: 0; txt: a.onde; color: Tema.apagado; centro: true; }
                     Cel { min-width: Tema.tamanho * 6; txt: a.cada; color: Tema.apagado; }
                     Cel { min-width: Tema.tamanho * 6.8; txt: a.quando; color: a.sit == 2 ? Tema.negativo : Tema.texto; font-weight: a.sit == 0 ? 400 : 700; }
-                    Cel { min-width: Tema.tamanho * 6; num: true; txt: Tema.discreto ? "•••" : a.valor; font-weight: 700; }
-                    if root.larga: Cel { min-width: Tema.tamanho * 7; num: true; txt: Tema.discreto ? "•••" : a.por-ano; color: Tema.apagado; }
+                    Cel { min-width: Tema.tamanho * 6; num: true; txt: Tema.discreto ? "•••" : a.valor; font-weight: 700; color: Tema.negativo; }
+                    if root.larga: Cel { min-width: Tema.tamanho * 7; num: true; txt: Tema.discreto ? "•••" : a.por-ano; color: Tema.negativo; }
                     HorizontalLayout {
                         width: root.botoes;
                         alignment: end;
@@ -109,13 +109,13 @@ component Assinaturas inherits VerticalLayout {
                 Rectangle { width: root.botoes; }
             }
             for l[n] in Cx.descobertas: Rectangle {
-                Moldura { }
+                Moldura { faixa: Tema.negativo; }
                 Fila {
                     padding-top: Tema.linha;
                     padding-bottom: Tema.linha;
                     for t[i] in [l.nome, l.cada, l.ultima]: Cel { parte: i == 0 ? 2 : 1; min-width: Tema.tamanho * (i == 0 ? 9 : 6.5); txt: t; color: i == 0 ? Tema.texto : Tema.apagado; }
                     IconeTexto { horizontal-stretch: 2; min-width: Tema.tamanho * 9; preferred-width: 0; txt: Tema.discreto ? "•••" : l.mudou; color: Tema.apagado; }
-                    for t in [l.valor, l.por-ano]: Cel { min-width: Tema.tamanho * 6.5; num: true; txt: Tema.discreto ? "•••" : t; }
+                    for t in [l.valor, l.por-ano]: Cel { min-width: Tema.tamanho * 6.5; num: true; txt: Tema.discreto ? "•••" : t; color: Tema.negativo; }
                     HorizontalLayout {
                         width: root.botoes;
                         alignment: end;
@@ -142,14 +142,14 @@ component Etiquetas inherits VerticalLayout {
             accessible-role: button;
             accessible-label: "Ver " + l.nome;
             toque := TouchArea { mouse-cursor: pointer; clicked => { Dt.abrir("etiqueta|tudo|" + l.nome); } }
-            Moldura { sobre: toque.has-hover; }
+            Moldura { sobre: toque.has-hover; faixa: Tema.negativo; }
             Fila {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 TextoIcone { horizontal-stretch: 2; preferred-width: 0; min-width: 0; txt: "🏷️ " + l.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; vertical-alignment: center; }
                 Text { horizontal-stretch: 1; preferred-width: 0; min-width: 0; text: l.n; color: Tema.apagado; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
-                Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
-                Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.total; font-weight: 700; vertical-alignment: center; }
+                Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; color: Tema.negativo; }
+                Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.total; font-weight: 700; vertical-alignment: center; color: Tema.negativo; }
             }
         } }
     }

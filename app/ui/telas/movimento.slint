@@ -185,7 +185,7 @@ component Proximas inherits VerticalLayout {
                 padding-right: 10px;
                 padding-bottom: 4px;
                 TextoIcone { horizontal-stretch: 1; txt: l.titulo; color: l.vencidas ? Tema.negativo : Tema.texto; font-weight: 700; wrap: word-wrap; }
-                if l.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: l.valor; font-weight: 700; }
+                if l.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: l.valor; font-weight: 700; color: Tema.negativo; }
             }
             if l.titulo == "": Fila {
                 padding-top: Tema.linha;
@@ -223,7 +223,7 @@ component Proximas inherits VerticalLayout {
                 VerticalLayout {
                     width: Tema.tamanho * 8.5;
                     alignment: center;
-                    valor-l := Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : l.sit == 1 ? Tema.texto : Tema.negativo; }
+                    valor-l := Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: l.entrada ? Tema.positivo : Tema.negativo; }
                 }
             }
         }
@@ -233,7 +233,7 @@ component Proximas inherits VerticalLayout {
         padding-top: 10px;
         padding-right: 10px;
         TextoIcone { horizontal-stretch: 1; txt: Ct.total-proximas; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-        Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: Ct.total-proximas-valor; font-weight: 700; }
+        Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: Ct.total-proximas-valor; font-weight: 700; color: Tema.negativo; }
     }
 }
 

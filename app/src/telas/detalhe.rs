@@ -214,11 +214,11 @@ fn do_dia(d: &Dados, x: NaiveDate, hoje: NaiveDate) -> Extrato {
     numeros.extend(
         [
             ("Entradas", feito(&entra), 1),
-            ("Saídas", feito(&sai), 0),
+            ("Saídas", feito(&sai), 2),
             ("Transferências, saques e aplicações", mexe, 0),
             ("Comissões, fora do saldo", soma(&comissoes), 1),
             ("Não foi pago neste dia", parado(&sai), 2),
-            ("Não foi recebido neste dia", parado(&entra), 2),
+            ("Não foi recebido neste dia", parado(&entra), 1),
         ]
         .into_iter()
         .filter(|n| n.1.0 != 0),
@@ -264,11 +264,11 @@ fn em_aberto(d: &Dados, tipo: &str, nome: &str, hoje: NaiveDate) -> Option<Extra
         vec![
             (if de.is_none() { "Tenho hoje" } else { "Devo começar com" }, tenho, 0),
             ("Falta receber", entra, 1),
-            ("Falta pagar", sai, 0),
+            ("Falta pagar", sai, 2),
             ("Fecho o mês com", tenho + entra + sai, 0),
         ]
     } else {
-        vec![("Total", soma(&linhas).abs(), 0)]
+        vec![("Total", soma(&linhas).abs(), comum::entra_ou_sai(soma(&linhas)))]
     };
     Some(Extrato {
         titulo: titulo.into(),
@@ -475,12 +475,12 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
     let numeros = if matches!(tipo, "mes" | "realizado") {
         let (entra, sai): (Vec<&Linha>, Vec<&Linha>) = linhas.iter().partition(|l| !l.ir.starts_with("conta:"));
         let (entra, sai) = (soma(entra), soma(sai));
-        vec![("Entradas", entra, 1), ("Saídas", sai, 0), ("Resultado", entra + sai, 0)]
+        vec![("Entradas", entra, 1), ("Saídas", sai, 2), ("Resultado", entra + sai, 0)]
     } else if tipo == "vendas-sobrou" {
         // aqui o sinal conta: uma venda pode dar prejuízo
-        vec![("Total", soma(&linhas), 0)]
+        vec![("Total", soma(&linhas), comum::entra_ou_sai(soma(&linhas)))]
     } else {
-        vec![("Total", soma(&linhas).abs(), 0)]
+        vec![("Total", soma(&linhas).abs(), comum::entra_ou_sai(soma(&linhas)))]
     };
     Some(Extrato { titulo, sub: periodo_txt(periodo), numeros, linhas })
 }

@@ -307,7 +307,7 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
         let aberto = |v: Centavos, o_que: &str| if v.0 > 0 { format!("{v} {o_que}") } else { String::new() };
         return vec![
             card("💰 Comecei o mês com", antes, String::new(), 0, chave("tenho", "", &add_dias(d1, -1).to_string())),
-            card("🧾 Paguei", r.pago, aberto(r.saidas - r.pago, "ainda em aberto"), 0, chave("pago", m, "")),
+            card("🧾 Paguei", r.pago, aberto(r.saidas - r.pago, "ainda em aberto"), 2, chave("pago", m, "")),
             card(
                 "💵 Recebi",
                 recebi,
@@ -315,7 +315,7 @@ fn cards(d: &Dados, m: AnoMes, hoje: NaiveDate) -> Vec<Resumo> {
                     Centavos(0) if comissoes.0 > 0 => format!("mais {comissoes} em comissões"),
                     falta => aberto(falta, "ainda a receber"),
                 },
-                0,
+                1,
                 chave("recebi", m, ""),
             ),
             card(

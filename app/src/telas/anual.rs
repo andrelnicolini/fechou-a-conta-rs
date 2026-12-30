@@ -35,10 +35,18 @@ fn cartoes(a: &Anual, ano: i32) -> Vec<Resumo> {
         ..Resumo::default()
     };
     vec![
-        card("Entradas no ano", a.entradas, String::new(), "entradas"),
-        card("Saídas no ano", a.saidas, String::new(), "saidas"),
+        Resumo { tom: 1, ..card("Entradas no ano", a.entradas, String::new(), "entradas") },
+        Resumo { tom: 2, ..card("Saídas no ano", a.saidas, String::new(), "saidas") },
         card("Resultado do ano", a.entradas - a.saidas, String::new(), "mes"),
-        card("Média de saídas por mês", a.media_saidas, format!("{} mês(es) com movimento", a.com_movimento), "saidas"),
+        Resumo {
+            tom: 2,
+            ..card(
+                "Média de saídas por mês",
+                a.media_saidas,
+                format!("{} mês(es) com movimento", a.com_movimento),
+                "saidas",
+            )
+        },
     ]
 }
 

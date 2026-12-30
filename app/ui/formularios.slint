@@ -163,7 +163,7 @@ component Lote inherits VerticalLayout {
         }
         Linha {
             Text { text: "Total"; color: Tema.texto; font-weight: 700; }
-            Dinheiro { valor: Ct.previa-total; font-weight: 700; }
+            Dinheiro { valor: Ct.previa-total; font-weight: 700; color: Tema.negativo; }
             Rectangle { width: 40px; }
         }
         HorizontalLayout {
@@ -562,7 +562,7 @@ component FormPedido inherits Janela {
     }
     if !root.nova: Campo { rotulo: "Marketplace"; ComboBox { model: Pd.marketplaces; current-index <=> Pd.p-loja; } }
     if !root.nova: Campo { rotulo: "Produto"; erro-se: "Escreva o produto"; CampoTexto { primeiro: true; text <=> Pd.p-produto; } }
-    if !root.nova: Dinheiro { valor: Pd.p-valor; horizontal-alignment: left; font-size: Tema.tamanho * 1.25; font-weight: 700; }
+    if !root.nova: Dinheiro { color: Tema.negativo; valor: Pd.p-valor; horizontal-alignment: left; font-size: Tema.tamanho * 1.25; font-weight: 700; }
     if !root.nova: Dica { txt: Pd.p-resumo; }
     if !root.nova: HorizontalLayout { alignment: start; Botao { texto: "Mudar valor, data ou pagamento"; clicked => { Pd.abrir-gasto(Pd.p-id); } } }
     if !root.nova: Linha {
@@ -653,7 +653,7 @@ component FormVenda inherits Janela {
     HorizontalLayout {
         spacing: 24px;
         alignment: start;
-        HorizontalLayout { spacing: 8px; Text { text: "Chega para mim"; color: Tema.apagado; vertical-alignment: center; } Dinheiro { valor: Pr.v-chega; font-weight: 700; vertical-alignment: center; } }
+        HorizontalLayout { spacing: 8px; Text { text: "Chega para mim"; color: Tema.apagado; vertical-alignment: center; } Dinheiro { color: Tema.positivo; valor: Pr.v-chega; font-weight: 700; vertical-alignment: center; } }
         HorizontalLayout { spacing: 8px; Text { text: "Sobra"; color: Tema.apagado; vertical-alignment: center; } Dinheiro { valor: Pr.v-sobra; color: Pr.v-negativo ? Tema.negativo : Tema.positivo; font-size: Tema.tamanho * 1.25; font-weight: 700; vertical-alignment: center; } }
     }
     Campo {

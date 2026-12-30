@@ -815,14 +815,14 @@ pub fn totais(d: &Dados, f: &Filtros, m: AnoMes, hoje: NaiveDate) -> Vec<(&'stat
     };
     let mut v = vec![
         ("Entrou", soma(true, true), 1),
-        ("Falta receber", soma(true, false), 0),
-        ("Saiu", soma(false, true), 0),
+        ("Falta receber", soma(true, false), 1),
+        ("Saiu", soma(false, true), 2),
         ("Falta pagar", soma(false, false), 2),
     ];
     let comissoes: Centavos =
         receb_do_mes(d, m).into_iter().filter(|r| r.comissao == Some(true)).map(|r| r.valor).sum();
     if comissoes.0 != 0 && f.busca.trim().is_empty() {
-        v.push(("Comissões (em Minhas Vendas)", comissoes, 0));
+        v.push(("Comissões (em Minhas Vendas)", comissoes, 1));
     }
     v
 }

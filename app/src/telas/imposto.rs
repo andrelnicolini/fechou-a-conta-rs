@@ -218,15 +218,15 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     im.set_educacao(linhas(educacao, true));
     im.set_saldos(linhas(saldos, false));
     im.set_bens(linhas(bens, false));
-    let card = |((rot, v), icone): (&(&str, Centavos), &str)| Resumo {
+    let card = |((rot, v), (icone, tom)): (&(&str, Centavos), (&str, i32))| Resumo {
         rotulo: format!("{icone} {rot}").into(),
         valor: v.to_string().into(),
         detalhe: SharedString::new(),
         dinheiro: true,
-        tom: 0,
+        tom,
         ..Resumo::default()
     };
-    im.set_cards(modelo(a.cards.iter().zip(["💵", "🏥", "🎓"]).map(card).collect()));
+    im.set_cards(modelo(a.cards.iter().zip([("💵", 1), ("🏥", 2), ("🎓", 2)]).map(card).collect()));
 }
 
 fn pdf(ui: &Principal, est: &Estado) {

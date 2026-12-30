@@ -241,6 +241,7 @@ export component PainelLado inherits Rectangle {
     in property <string> tipo;
     in property <string> titulo;
     in property <string> valor;
+    in property <bool> entrada;
     in property <string> sit;
     in property <color> sit-cor: Tema.texto;
     in property <string> prazo;
@@ -278,7 +279,7 @@ export component PainelLado inherits Rectangle {
             }
             Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { root.fechar(); } }
         }
-        Dinheiro { valor: root.valor; horizontal-alignment: left; font-size: Tema.tamanho * 2; font-weight: 700; }
+        Dinheiro { valor: root.valor; horizontal-alignment: left; font-size: Tema.tamanho * 2; font-weight: 700; color: root.entrada ? Tema.positivo : Tema.negativo; }
         HorizontalLayout {
             spacing: 10px;
             alignment: start;

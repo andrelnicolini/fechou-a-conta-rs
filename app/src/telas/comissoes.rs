@@ -307,11 +307,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cm.set_cards(modelo(
         cards(d, &l)
             .into_iter()
-            .map(|(rotulo, valor, detalhe, dinheiro)| Resumo {
+            .map(|(rotulo, valor, detalhe, dinheiro)| (rotulo == "Total vendido", rotulo, valor, detalhe, dinheiro))
+            .map(|(de_loja, rotulo, valor, detalhe, dinheiro)| Resumo {
                 rotulo: rotulo.into(),
                 valor: valor.into(),
                 detalhe: detalhe.into(),
                 dinheiro,
+                // o que se vendeu é da loja; o que entra para mim é a comissão
+                tom: i32::from(dinheiro && !de_loja),
                 ..Resumo::default()
             })
             .collect(),

@@ -216,7 +216,9 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let soma = |l: &[(&Produto, &Venda)], f: fn(&Venda) -> Centavos| l.iter().map(|x| f(x.1)).sum::<Centavos>();
     pr.set_vendas_titulo(titulo.into());
     pr.set_total_valor(soma(&vendas, |v| v.valor).to_string().into());
-    pr.set_total_sobrou(soma(&vendas, Venda::sobrou).to_string().into());
+    let sobrou = soma(&vendas, Venda::sobrou);
+    pr.set_total_sobrou(sobrou.to_string().into());
+    pr.set_total_negativo(sobrou.0 < 0);
     pr.set_vendas(modelo(vendas.into_iter().map(|(p, v)| linha_venda(d, p, v, e.hoje)).collect()));
 
     let falta: Vec<_> = todas().filter(|x| falta_cair(d, x.1)).collect();
@@ -225,16 +227,19 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let abre = |c: Resumo, tipo: &str, periodo: String| Resumo { abre: detalhe::chave(tipo, periodo, ""), ..c };
     let vendi = quantas(do_mes.len(), "venda", "vendas");
     let sobrou = soma(&do_mes, Venda::sobrou);
-    let tom = if sobrou.0 < 0 { 2 } else { 0 };
+    let tom = if sobrou.0 < 0 { 2 } else { 1 };
     pr.set_cards(modelo(vec![
         card("📦 Para vender", anunciado.to_string(), quantas(a_venda.count(), "produto", "produtos"), true),
         abre(
-            card(
-                &format!("🤝 Vendi em {}", mes_maiusculo(e.mes.mes)),
-                soma(&do_mes, |v| v.valor).to_string(),
-                vendi,
-                true,
-            ),
+            Resumo {
+                tom: 1,
+                ..card(
+                    &format!("🤝 Vendi em {}", mes_maiusculo(e.mes.mes)),
+                    soma(&do_mes, |v| v.valor).to_string(),
+                    vendi,
+                    true,
+                )
+            },
             "vendas",
             e.mes.to_string(),
         ),
@@ -244,12 +249,15 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             e.mes.to_string(),
         ),
         abre(
-            card(
-                "⏳ Falta cair no banco",
-                soma(&falta, Venda::liquido).to_string(),
-                quantas(falta.len(), "venda", "vendas"),
-                true,
-            ),
+            Resumo {
+                tom: 1,
+                ..card(
+                    "⏳ Falta cair no banco",
+                    soma(&falta, Venda::liquido).to_string(),
+                    quantas(falta.len(), "venda", "vendas"),
+                    true,
+                )
+            },
             "vendas-falta",
             "tudo".into(),
         ),

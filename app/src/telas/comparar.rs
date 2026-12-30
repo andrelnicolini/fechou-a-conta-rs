@@ -79,8 +79,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     cp.set_nome_a(nome(a).into());
     cp.set_nome_b(nome(b).into());
     cp.set_cards(modelo(vec![
-        card("Entradas", ra.entradas, rb.entradas, format!("{} → {}", nome(a), nome(b))),
-        card("Saídas", ra.saidas, rb.saidas, format!("diferença: {}", rb.saidas - ra.saidas)),
+        Resumo { tom: 1, ..card("Entradas", ra.entradas, rb.entradas, format!("{} → {}", nome(a), nome(b))) },
+        Resumo { tom: 2, ..card("Saídas", ra.saidas, rb.saidas, format!("diferença: {}", rb.saidas - ra.saidas)) },
         card("Sobra", ra.entradas - ra.saidas, rb.entradas - rb.saidas, String::new()),
     ]));
     cp.set_cats(modelo(linhas(cats, "cat", &meses)));

@@ -84,7 +84,7 @@ component Lista inherits VerticalLayout {
             VerticalLayout {
                 horizontal-stretch: 1; min-width: Tema.tamanho * 6.5; preferred-width: 0;
                 alignment: center;
-                Dinheiro { coluna: true; valor: l.valor; font-weight: 700; }
+                Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: Tema.negativo; }
             }
             HorizontalLayout {
                 width: root.botoes;
@@ -126,15 +126,15 @@ export component TelaPedidos inherits Rectangle {
                         accessible-role: button;
                         accessible-label: "Ver " + l.loja;
                         accessible-action-default => { Dt.abrir(l.chave); }
-                        Moldura { sobre: loja-toque.has-hover; }
+                        Moldura { sobre: loja-toque.has-hover; faixa: Tema.negativo; }
                         loja-toque := TouchArea { mouse-cursor: pointer; clicked => { Dt.abrir(l.chave); } }
                         Fila {
                             padding-top: Tema.linha;
                             padding-bottom: Tema.linha;
                             Cel { parte: 2; txt: l.loja; color: Tema.texto; font-weight: 700; }
                             Cel { num: true; txt: l.n; color: Tema.apagado; }
-                            Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; }
-                            Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.ano; font-weight: 700; vertical-alignment: center; }
+                            Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.mes; vertical-alignment: center; color: Tema.negativo; }
+                            Dinheiro { coluna: true; horizontal-stretch: 1; preferred-width: 0; min-width: 0; valor: l.ano; font-weight: 700; vertical-alignment: center; color: Tema.negativo; }
                         }
                     }
                 }

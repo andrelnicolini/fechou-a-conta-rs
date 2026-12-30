@@ -56,8 +56,8 @@ pub fn cartoes(d: &Dados, m: AnoMes) -> Vec<Resumo> {
         ..Resumo::default()
     };
     vec![
-        card("Entradas previstas", r.entradas, format!("Recebido: {}", r.recebido), "entradas"),
-        card("Saídas previstas", r.saidas, format!("Pago: {}", r.pago), "saidas"),
+        Resumo { tom: 1, ..card("Entradas previstas", r.entradas, format!("Recebido: {}", r.recebido), "entradas") },
+        Resumo { tom: 2, ..card("Saídas previstas", r.saidas, format!("Pago: {}", r.pago), "saidas") },
         card("Resultado previsto", r.entradas - r.saidas, "se tudo for pago e recebido".into(), "mes"),
         card("Resultado realizado", r.recebido - r.pago, "o que de fato entrou e saiu".into(), "realizado"),
         card("💰 Economizei com descontos", r.economia, format!("{comdesc} conta(s) com desconto"), "economia"),

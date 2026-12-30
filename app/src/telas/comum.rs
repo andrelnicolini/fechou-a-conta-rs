@@ -36,6 +36,15 @@ pub fn dia_e_hora(d: &chrono::DateTime<chrono::Local>) -> String {
     format!("{} às {}", dia(d.date_naive()), d.format("%H:%M"))
 }
 
+/// A cor de um valor: 1 é dinheiro que entra (verde), 2 é o que sai (vermelho), 0 é nenhum dos dois.
+pub fn entra_ou_sai(v: fc_core::dinheiro::Centavos) -> i32 {
+    match v.0.signum() {
+        1 => 1,
+        -1 => 2,
+        _ => 0,
+    }
+}
+
 pub fn modelo<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }

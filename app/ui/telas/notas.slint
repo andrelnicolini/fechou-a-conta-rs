@@ -148,7 +148,7 @@ component PainelNota inherits Rectangle {
                 }
                 Acao { horizontal-stretch: 0; width: 36px; texto: "×"; letra: Tema.tamanho * 1.6; descricao: "Fechar"; clicked => { Nt.fechar(); } }
             }
-            Dinheiro { valor: Nt.p-total; horizontal-alignment: left; font-size: Tema.tamanho * 2.2; font-weight: 300; }
+            Dinheiro { color: Tema.negativo; valor: Nt.p-total; horizontal-alignment: left; font-size: Tema.tamanho * 2.2; font-weight: 300; }
             Prazo { txt: Nt.p-sit; urgente: Nt.p-urgente; paga: Nt.p-paga; }
 
             Secao { txt: "DOCUMENTO"; }
@@ -317,7 +317,7 @@ component Lista inherits VerticalLayout {
                 if n.itens != "": TextoIcone { txt: n.itens; color: Tema.apagado; font-size: Tema.tamanho * 0.85; }
             }
             IconeTexto { horizontal-stretch: 0.8; min-width: Tema.tamanho * 9; preferred-width: 0; txt: n.tipo; }
-            Dinheiro { coluna: true; width: root.w-valor; valor: n.total; font-weight: 700; vertical-alignment: center; }
+            Dinheiro { coluna: true; width: root.w-valor; valor: n.total; font-weight: 700; vertical-alignment: center; color: Tema.negativo; }
             IconeTexto {
                 horizontal-stretch: 1; min-width: 0; preferred-width: 0;
                 txt: n.sit;

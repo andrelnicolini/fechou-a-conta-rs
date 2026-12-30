@@ -348,7 +348,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
         r("Nas contas", contas, em.clone()),
         r("Em aplicações", guardado, em.clone()),
         r("Contas + aplicações", contas + guardado, em),
-        r("Faturas dos cartões", faturas, format!("de {}", e.rotulo_mes())),
+        Resumo { tom: 2, ..r("Faturas dos cartões", faturas, format!("de {}", e.rotulo_mes())) },
     ]));
     bc.set_bancos(modelo(bancos_ativos(d).map(|b| cartao(d, b, e.mes, e.hoje)).collect()));
     bc.set_soltos(modelo(da_conta(d, None, e.mes, e.hoje)));

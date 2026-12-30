@@ -95,7 +95,7 @@ export component TelaPlataformas inherits Rectangle {
                             padding-bottom: 6px;
                             Cel { horizontal-stretch: 1.8; txt: l.nome; font-weight: 700; horizontal-alignment: left; }
                             Cel { txt: l.vendas; }
-                            for v in [l.total, l.media, l.recebido, l.falta]: Cel { txt: Tema.discreto ? "•••" : v; coluna: true; }
+                            for v in [l.total, l.media, l.recebido, l.falta]: Cel { txt: Tema.discreto ? "•••" : v; coluna: true; color: Tema.positivo; }
                             Cel { txt: l.dias; }
                         } }
                     }

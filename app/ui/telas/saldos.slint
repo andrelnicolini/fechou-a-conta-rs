@@ -109,8 +109,8 @@ component Quadro inherits Painel {
                         }
                         if !s.livre || Tema.discreto: Dinheiro { coluna: true; valor: "R$ " + s.inicio-app; }
                     }
-                    Dinheiro { coluna: true; width: root.w-valor; valor: s.entrou; vertical-alignment: center; }
-                    Dinheiro { coluna: true; width: root.w-valor; valor: s.saiu; vertical-alignment: center; }
+                    Dinheiro { coluna: true; width: root.w-valor; valor: s.entrou; vertical-alignment: center; color: Tema.positivo; }
+                    Dinheiro { coluna: true; width: root.w-valor; valor: s.saiu; vertical-alignment: center; color: Tema.negativo; }
                     if !root.aplic: Dinheiro { coluna: true; width: root.w-valor; valor: s.deveria; font-weight: 700; vertical-alignment: center; }
                     VerticalLayout {
                         width: root.w-valor;

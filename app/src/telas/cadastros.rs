@@ -762,6 +762,11 @@ fn total(c: Cad, cols: &[Col], ls: &[Linha]) -> Centavos {
     ls.iter().filter(|l| !encerrada(l)).filter_map(|l| principal(c, cols, l).1).sum()
 }
 
+/// Nas outras listas o valor é saldo, limite ou orçamento.
+fn e_gasto(c: Cad) -> bool {
+    matches!(c, Cad::Lojas | Cad::Assinaturas)
+}
+
 fn item(c: Cad, cols: &[Col], l: &Linha) -> ItemCad {
     let cel = |tipo| cols.iter().position(|k| k.tipo == tipo).map(|i| &l.celulas[i]);
     let (cor, icone) = (cel(Tipo::Cor), cel(Tipo::Icone));
@@ -791,6 +796,7 @@ fn item(c: Cad, cols: &[Col], l: &Linha) -> ItemCad {
         desenho,
         info: info.into(),
         valor: valor.map_or_default(|v| v.to_string()).into(),
+        gasto: e_gasto(c),
     }
 }
 
@@ -885,6 +891,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     });
     cd.set_tem_busca(quantos >= COM_BUSCA);
     cd.set_vazio(quantos == 0);
+    cd.set_total_gasto(e_gasto(c));
     cd.set_total(if c.soma().is_empty() || quantos == 0 {
         SharedString::new()
     } else {

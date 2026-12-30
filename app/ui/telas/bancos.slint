@@ -78,7 +78,7 @@ component Secundaria inherits Tira {
                 TextoIcone { txt: root.l.texto; color: Tema.texto; wrap: word-wrap; }
                 if root.l.detalhe != "": TextoIcone { txt: root.l.detalhe; color: Tema.apagado; font-size: Tema.tamanho * 0.85; wrap: word-wrap; }
             }
-            if root.l.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.l.valor; vertical-alignment: center; font-weight: 600; }
+            if root.l.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.l.valor; vertical-alignment: center; font-weight: 600; color: root.l.tela == "cartoes" ? Tema.negativo : Tema.texto; }
         }
     }
 }

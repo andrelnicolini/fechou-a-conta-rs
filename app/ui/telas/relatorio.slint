@@ -31,6 +31,10 @@ export component Tabela inherits VerticalLayout {
     // coluna do valor (verde ou vermelho) e da situação; -1 = nenhuma
     in property <int> col-valor: -1;
     in property <int> col-sit: -1;
+    // a cor de cada coluna: 1 é dinheiro que entra (verde), 2 é o que sai (vermelho)
+    in property <[int]> tons;
+    // a tarja da linha quando a tabela não tem coluna de resultado: a da última coluna
+    property <color> tarja: root.tons.length > 0 && root.tons[root.tons.length - 1] == 2 ? Tema.negativo : Tema.destaque;
     // nas tabelas de poucas colunas, "R$ 11.000,00" em negrito e as palavras cabem inteiros
     pure function minimo(i: int) -> length {
         return root.cab.length > 4 ? 0px : Tema.tamanho * (!root.num[i] ? 5.6 : root.larg[i] >= 1 ? 6.8 : 4.8);
@@ -58,7 +62,7 @@ export component Tabela inherits VerticalLayout {
         vertical-alignment: center;
     }
     for l in root.linhas: Tira {
-        faixa: root.col-valor < 0 ? Tema.destaque : l.neg ? Tema.negativo : Tema.positivo;
+        faixa: root.col-valor < 0 ? root.tarja : l.neg ? Tema.negativo : Tema.positivo;
         Abre {
         chave: l.chave;
         nome: l.c[0];
@@ -73,7 +77,7 @@ export component Tabela inherits VerticalLayout {
                 txt: Tema.discreto && root.num[i] ? "•••" : t;
                 wrap: word-wrap;
                 font-weight: l.total ? 700 : 400;
-                color: i == root.col-valor ? (l.neg ? Tema.negativo : Tema.positivo) : i == root.col-sit && l.tom < 0 ? Tema.negativo : Tema.texto;
+                color: i == root.col-valor ? (l.neg ? Tema.negativo : Tema.positivo) : i == root.col-sit && l.tom < 0 ? Tema.negativo : root.tons[i] == 1 ? Tema.positivo : root.tons[i] == 2 ? Tema.negativo : Tema.texto;
                 horizontal-alignment: root.num[i] ? right : left;
                 coluna: root.num[i];
             }
@@ -121,6 +125,7 @@ export component TelaRelatorio inherits Rectangle {
                             cab: ["Fonte", "Previsto", "Recebido"];
                             larg: [2, 1, 1];
                             num: [false, true, true];
+                            tons: [0, 1, 1];
                             linhas: Rl.entradas;
                             vazio: "Nenhuma entrada neste mês.";
                         }
@@ -131,6 +136,7 @@ export component TelaRelatorio inherits Rectangle {
                             cab: ["Loja", "Compras", "Total"];
                             larg: [2.4, 0.8, 1.2];
                             num: [false, true, true];
+                            tons: [0, 0, 2];
                             linhas: Rl.lojas;
                             vazio: "Sem lojas neste mês: importe notas fiscais ou preencha a loja no clipe das contas.";
                         }
@@ -145,6 +151,7 @@ export component TelaRelatorio inherits Rectangle {
                         cab: ["Categoria", "Previsto", "Pago", "% das saídas"];
                         larg: [2, 1.2, 1.2, 0.9];
                         num: [false, true, true, true];
+                        tons: [0, 2, 2];
                         linhas: Rl.saidas;
                         vazio: "Nenhuma saída neste mês.";
                     }
@@ -177,6 +184,7 @@ export component TelaRelatorio inherits Rectangle {
                         cab: ["Item", "Loja", "Qtd.", "Total"];
                         larg: [2.2, 1.6, 0.7, 1.1];
                         num: [false, false, true, true];
+                        tons: [0, 0, 0, 2];
                         linhas: Rl.itens;
                         vazio: "Importe o XML das notas fiscais (ou digite os itens no clipe da conta) para ver o que comprou.";
                     }

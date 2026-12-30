@@ -140,10 +140,9 @@ fn rendeu(a: &Aplicacao, hoje: NaiveDate) -> [Resumo; 2] {
     let no_mes = soma(&|m| m.rendimento() && AnoMes::de(m.data) == mes);
     let tudo = soma(&Movimento::rendimento);
     let antes = Some(aplic::saldo_em(a, add_dias(mes.primeiro_dia(), -1))).filter(|s| s.0 > 0).unwrap_or(guardado);
-    let tom = |v: Centavos| if v.0 < 0 { 2 } else { i32::from(v.0 > 0) };
     [
-        numero("Rendeu no mês".into(), no_mes, pct(no_mes, antes), tom(no_mes)),
-        numero("Rendeu desde a abertura".into(), tudo, pct(tudo, guardado), tom(tudo)),
+        numero("Rendeu no mês".into(), no_mes, pct(no_mes, antes), comum::entra_ou_sai(no_mes)),
+        numero("Rendeu desde a abertura".into(), tudo, pct(tudo, guardado), comum::entra_ou_sai(tudo)),
     ]
 }
 
@@ -188,12 +187,11 @@ pub fn ficha(c: Cad, d: &Dados, id: &Id, nome: &str, hoje: NaiveDate) -> Ficha {
         Cad::Categorias => {
             let gasto = |m| d.cats.iter().find(|k| k.id == *id).map_or(Centavos(0), |k| gasto_cat(d, k, m));
             let ano = (1..=12).map(|m| gasto(AnoMes { ano: mes.ano, mes: m })).sum();
-            vec![numero(rot_mes, gasto(mes), String::new(), 0), numero(rot_ano, ano, String::new(), 0)]
+            vec![numero(rot_mes, gasto(mes), String::new(), 2), numero(rot_ano, ano, String::new(), 2)]
         }
-        _ => vec![
-            numero(rot_mes, soma(&no_mes).abs(), String::new(), 0),
-            numero(rot_ano, soma(&no_ano).abs(), String::new(), 0),
-        ],
+        _ => [(rot_mes, soma(&no_mes)), (rot_ano, soma(&no_ano))]
+            .map(|(rot, v)| numero(rot, v.abs(), String::new(), comum::entra_ou_sai(v)))
+            .into(),
     };
     l.retain(|x| x.0 <= hoje);
     l.sort_by_key(|x| std::cmp::Reverse(x.0));

@@ -114,8 +114,8 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     };
     let rapida = l.iter().filter_map(|p| Some((p.dias?, p))).min_by_key(|x| x.0);
     let mut cards = vec![
-        card("🤝 Comissões em 12 meses", total.to_string(), String::new(), true),
-        card("📅 Média por mês", Centavos(total.0 / 12).to_string(), String::new(), true),
+        Resumo { tom: 1, ..card("🤝 Comissões em 12 meses", total.to_string(), String::new(), true) },
+        Resumo { tom: 1, ..card("📅 Média por mês", Centavos(total.0 / 12).to_string(), String::new(), true) },
     ];
     if let Some(p) = l.first() {
         cards.push(card("🏆 A que mais rendeu", rotulo(p).0, p.total().to_string(), false));

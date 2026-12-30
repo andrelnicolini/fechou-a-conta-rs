@@ -226,7 +226,7 @@ export component TelaCartoes inherits Rectangle {
                                 ChipCat { texto: p.cat; cor: p.cat-cor; }
                             }
                             TextoIcone { width: Tema.tamanho * 5.5; txt: p.parcela; color: Tema.apagado; vertical-alignment: center; }
-                            Dinheiro { coluna: true; width: root.w-valor; valor: p.valor; vertical-alignment: center; }
+                            Dinheiro { coluna: true; width: root.w-valor; valor: p.valor; color: p.estorno ? Tema.positivo : Tema.negativo; vertical-alignment: center; }
                             HorizontalLayout {
                                 width: 132px;
                                 Acao { width: 44px; texto: "✏️"; descricao: "Editar compra " + p.desc; clicked => { Cc.editar-compra(p.id); } }
@@ -238,7 +238,7 @@ export component TelaCartoes inherits Rectangle {
                     if Cc.compras.length > 0: Fila {
                         padding-top: Tema.linha;
                         Text { horizontal-stretch: 1; text: "Total"; color: Tema.texto; font-weight: 700; }
-                        Dinheiro { coluna: true; width: root.w-valor; valor: Cc.total; font-weight: 700; }
+                        Dinheiro { coluna: true; width: root.w-valor; valor: Cc.total; font-weight: 700; color: Tema.negativo; }
                         Rectangle { width: 132px; }
                     }
                 }

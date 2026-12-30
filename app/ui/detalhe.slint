@@ -57,7 +57,7 @@ export component JanelaDetalhe inherits Janela {
                     // "ERA PARA 15/12/2026" cabe inteiro
                     width: Tema.tamanho * 11.5;
                     alignment: center;
-                    Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; }
+                    Dinheiro { coluna: true; valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.negativo; }
                     if l.quando != "": TextoIcone { txt: l.quando; color: l.atraso ? Tema.negativo : Tema.apagado; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
                 }
                 if l.baixar != "": VerticalLayout {

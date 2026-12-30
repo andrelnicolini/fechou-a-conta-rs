@@ -87,8 +87,14 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let (qtd_mes, qtd_ano, qtd_dev) = (contar(&deste_mes), contar(&deste_ano), contar(&devolvidas));
     let mes = format!("{} de {ano}", mes_maiusculo(e.mes.mes));
     pd.set_cards(modelo(vec![
-        abre(card(&format!("🛍️ {mes}"), soma(deste_mes).to_string(), qtd_mes, true), e.mes.to_string()),
-        abre(card(&format!("📆 Em {ano}"), soma(deste_ano.clone()).to_string(), qtd_ano, true), ano.to_string()),
+        abre(
+            Resumo { tom: 2, ..card(&format!("🛍️ {mes}"), soma(deste_mes).to_string(), qtd_mes, true) },
+            e.mes.to_string(),
+        ),
+        abre(
+            Resumo { tom: 2, ..card(&format!("📆 Em {ano}"), soma(deste_ano.clone()).to_string(), qtd_ano, true) },
+            ano.to_string(),
+        ),
         Resumo {
             tom: if atrasadas.is_empty() { 0 } else { 2 },
             ..card(
@@ -98,7 +104,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
                 false,
             )
         },
-        card("↩️ Falta o reembolso", soma(devolvidas).to_string(), qtd_dev, true),
+        Resumo { tom: 1, ..card("↩️ Falta o reembolso", soma(devolvidas).to_string(), qtd_dev, true) },
     ]));
     let linhas = |f: &dyn Fn(&&Comprada) -> bool| modelo(l.iter().filter(f).map(|c| linha(d, c, hoje)).collect());
     let espera = |c: &&Comprada| pendente(c.pedido.situacao(hoje));

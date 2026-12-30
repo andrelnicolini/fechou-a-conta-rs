@@ -227,6 +227,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
             valor: total.to_string().into(),
             detalhe: format!("{notas} nota(s) e cupom(ns)").into(),
             dinheiro: true,
+            tom: 2,
             ..Resumo::default()
         },
         Resumo {

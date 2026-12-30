@@ -167,7 +167,7 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     let fim = l.last().map_or(Centavos::ZERO, |x| x.certo);
     pl.set_do_mes(modelo(vec![
         card("Entradas", soma(1), 1),
-        card("Saídas", soma(0), 0),
+        card("Saídas", soma(0), 2),
         card("Comissões", soma(2), 1),
         card(if d2 < hoje { "Terminou com" } else { "Deve terminar com" }, fim, 0),
     ]));

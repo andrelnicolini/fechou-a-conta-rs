@@ -8,7 +8,7 @@ import { Botao, BalaoDica, Dinheiro, NomeBanco, Selo, Resumo, Fila, Tira } from 
 import { Painel, Acao } from "contas.slint";
 
 // desenho: o ícone ou a inicial; cor transparente = as cores do tema
-export struct ItemCad { id: string, nome: string, cor: color, letra: color, desenho: string, info: string, valor: string }
+export struct ItemCad { id: string, nome: string, cor: color, letra: color, desenho: string, info: string, valor: string, gasto: bool }
 // os itens da lista; sem título quando o cadastro tem um grupo só
 export struct GrupoCad { titulo: string, itens: [ItemCad] }
 // alerta: 0 normal, 1 perto do limite, 2 passou
@@ -27,6 +27,7 @@ export global Cd {
     in property <bool> vazio;
     in property <string> total-rot;
     in property <string> total;
+    in property <bool> total-gasto;
     in property <bool> tem-busca;
     in-out property <string> busca;
     callback filtrar();
@@ -105,7 +106,7 @@ component Item inherits Tira {
                 TextoIcone { txt: root.i.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
                 if root.i.info != "": TextoIcone { txt: root.i.info; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
             }
-            if root.i.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: root.i.valor; font-weight: 700; vertical-alignment: center; }
+            if root.i.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: root.i.valor; color: root.i.gasto ? Tema.negativo : Tema.texto; font-weight: 700; vertical-alignment: center; }
         }
     }
 }
@@ -203,7 +204,7 @@ component Lista inherits Painel {
                 padding-right: 10px;
                 padding-bottom: 2px;
                 Text { horizontal-stretch: 1; min-width: 0; text: Cd.total-rot; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
-                Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: Cd.total; font-weight: 700; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: Cd.total; font-weight: 700; color: Cd.total-gasto ? Tema.negativo : Tema.texto; }
             }
         }
         if Cd.padrao: HorizontalLayout {

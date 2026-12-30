@@ -216,14 +216,14 @@ export component TelaGastos inherits Rectangle {
                             accessible-role: button;
                             accessible-label: "Editar " + p.nome;
                             toque := TouchArea { mouse-cursor: pointer; clicked => { Gs.abrir(p.k); } }
-                            Moldura { sobre: toque.has-hover; escolhida: Gs.aberto == p.k; }
+                            Moldura { sobre: toque.has-hover; escolhida: Gs.aberto == p.k; faixa: Tema.negativo; }
                             Fila {
                                 padding-top: Tema.linha;
                                 padding-bottom: Tema.linha;
                                 TextoIcone { horizontal-stretch: 2; min-width: root.w-nome; preferred-width: 0; txt: p.nome + "  ✏️"; color: Tema.texto; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
                                 TextoIcone { width: Tema.tamanho * 5; txt: p.compras; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
                                 TextoIcone { width: Tema.tamanho * 6; txt: p.qtd; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; }
-                                Dinheiro { coluna: true; width: root.w-valor; valor: p.total; font-weight: 700; vertical-alignment: center; }
+                                Dinheiro { coluna: true; width: root.w-valor; valor: p.total; font-weight: 700; vertical-alignment: center; color: Tema.negativo; }
                                 Dinheiro { coluna: true; width: root.w-valor; valor: p.medio; vertical-alignment: center; }
                                 Dinheiro { coluna: true; width: root.w-valor; valor: p.ultimo; vertical-alignment: center; }
                                 TextoIcone { width: m-data.preferred-width; txt: p.ultima; color: Tema.apagado; vertical-alignment: center; }

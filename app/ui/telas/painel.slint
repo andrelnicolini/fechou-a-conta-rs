@@ -113,7 +113,7 @@ component LinhaAviso inherits HorizontalLayout {
         }
     }
     TextoIcone { horizontal-stretch: 1; min-width: 90px; txt: a.texto; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-    if a.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 9; valor: a.valor; color: root.urgente ? Tema.negativo : Tema.texto; font-size: Tema.tamanho * 1.1; font-weight: 700; vertical-alignment: center; }
+    if a.valor != "": Dinheiro { coluna: true; width: Tema.tamanho * 9; valor: a.valor; color: a.icone == "🟡" ? Tema.positivo : Tema.negativo; font-size: Tema.tamanho * 1.1; font-weight: 700; vertical-alignment: center; }
     if a.botao != "": VerticalLayout {
         alignment: center;
         Botao { min-width: Tema.tamanho * 8; min-height: 28px; texto: a.botao; descricao: a.botao + ": " + a.texto; clicked => { Pn.acao(a.acao); } }
@@ -215,7 +215,7 @@ component GraficoDias inherits Bloco {
             alignment: start;
             VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: i == 0 ? Tema.positivo : Tema.negativo; } }
             Text { text: t.rot; color: Tema.texto; vertical-alignment: center; }
-            Dinheiro { valor: t.valor; font-weight: 800; font-size: Tema.tamanho * 1.15; vertical-alignment: center; }
+            Dinheiro { valor: t.valor; color: i == 0 ? Tema.positivo : Tema.negativo; font-weight: 800; font-size: Tema.tamanho * 1.15; vertical-alignment: center; }
             if t.dif != "": Diferenca { text: t.dif; tom: t.tom; }
         }
         if !Pn.fluxo-vazio: HorizontalLayout {
@@ -347,7 +347,7 @@ component BlocoGastos inherits Bloco {
             HorizontalLayout {
                 spacing: 6px;
                 Text { horizontal-stretch: 1; min-width: 0; text: g.nome; color: Tema.texto; overflow: elide; vertical-alignment: center; }
-                Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: g.valor; font-weight: 700; vertical-alignment: center; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: g.valor; font-weight: 700; vertical-alignment: center; color: Tema.negativo; }
                 Diferenca { min-width: Tema.tamanho * 3.4; text: g.dif; tom: g.tom; font-size: Tema.tamanho * 0.9; horizontal-alignment: right; }
             }
             Rectangle {
@@ -390,7 +390,7 @@ component BlocoContas inherits Bloco {
             HorizontalLayout {
                 spacing: 6px;
                 NomeBanco { horizontal-stretch: 1; min-width: 0; txt: c.nome; }
-                Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: c.valor; font-weight: 700; color: c.neg ? Tema.negativo : Tema.texto; vertical-alignment: center; }
+                Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: c.valor; font-weight: 700; color: c.neg || c.cartao ? Tema.negativo : Tema.texto; vertical-alignment: center; }
             }
             if c.pct >= 0: HorizontalLayout {
                 spacing: 8px;
@@ -418,7 +418,7 @@ component LinhaTotal inherits HorizontalLayout {
     spacing: 6px;
     VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: root.cor; } }
     Text { horizontal-stretch: 1; min-width: 0; text: root.rot; color: Tema.texto; vertical-alignment: center; }
-    Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.valor; font-weight: 700; vertical-alignment: center; }
+    Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: root.valor; font-weight: 700; vertical-alignment: center; color: Tema.positivo; }
 }
 
 component BlocoComissoes inherits Bloco {
@@ -427,7 +427,7 @@ component BlocoComissoes inherits Bloco {
     vis: "con";
     HorizontalLayout {
         spacing: 8px;
-        Dinheiro { valor: Pn.comissao.total; font-weight: 800; font-size: Tema.tamanho * 1.9; }
+        Dinheiro { color: Tema.positivo; valor: Pn.comissao.total; font-weight: 800; font-size: Tema.tamanho * 1.9; }
         Diferenca { horizontal-stretch: 1; text: Pn.comissao.dif; tom: Pn.comissao.tom; }
     }
     // verde: já recebidas; amarelo: a receber
@@ -464,7 +464,7 @@ component BlocoUltimos inherits Bloco {
             padding-bottom: 5px;
             Text { min-width: Tema.tamanho * 3; text: l.dia; color: Tema.apagado; vertical-alignment: center; }
             Text { horizontal-stretch: 1; min-width: 0; text: Icones.resto(l.desc, Tema.discreto); color: Tema.texto; overflow: elide; vertical-alignment: center; }
-            Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.texto; vertical-alignment: center; }
+            Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: l.valor; font-weight: 700; color: l.entra ? Tema.positivo : Tema.negativo; vertical-alignment: center; }
         }
     } } }
 }
@@ -495,8 +495,8 @@ component Legenda inherits VerticalLayout {
         padding-top: 3px;
         padding-bottom: 3px;
         TextoIcone { horizontal-stretch: 1; min-width: 60px; txt: f.nome; color: Tema.texto; wrap: word-wrap; vertical-alignment: center; }
-        Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: f.total; color: Tema.apagado; vertical-alignment: center; }
-        TextoIcone { width: Tema.tamanho * 4.2; coluna: true; txt: f.valor; font-weight: 700; color: Tema.texto; horizontal-alignment: right; vertical-alignment: center; }
+        Dinheiro { coluna: true; width: Tema.tamanho * 8; valor: f.total; color: f.sobra ? Tema.positivo : Tema.negativo; vertical-alignment: center; }
+        TextoIcone { width: Tema.tamanho * 4.2; coluna: true; txt: f.valor; font-weight: 700; color: f.sobra ? Tema.positivo : Tema.negativo; horizontal-alignment: right; vertical-alignment: center; }
     } } }
 }
 
@@ -522,8 +522,8 @@ export component GraficoMeses inherits Quadro {
     HorizontalLayout {
         spacing: 16px;
         alignment: start;
-        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: Tema.destaque; } Text { text: "Entradas"; color: Tema.texto; } }
-        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: Tema.destaque.with-alpha(0.4); } Text { text: "Saídas (contas)"; color: Tema.texto; } }
+        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: Tema.positivo; } Text { text: "Entradas"; color: Tema.texto; } }
+        HorizontalLayout { spacing: 6px; Rectangle { width: 12px; height: 12px; y: (parent.height - 12px) / 2; border-radius: 3px; background: Tema.negativo; } Text { text: "Saídas (contas)"; color: Tema.texto; } }
     }
     HorizontalLayout {
         spacing: 6px;
@@ -558,7 +558,7 @@ export component GraficoMeses inherits Quadro {
                             width: parent.bw;
                             height: c.e * parent.height;
                             border-radius: 3px;
-                            background: Tema.destaque;
+                            background: Tema.positivo;
                         }
                         Rectangle {
                             x: parent.width / 2 + 1px;
@@ -566,7 +566,7 @@ export component GraficoMeses inherits Quadro {
                             width: parent.bw;
                             height: c.s * parent.height;
                             border-radius: 3px;
-                            background: Tema.destaque.with-alpha(0.4);
+                            background: Tema.negativo;
                         }
                     }
                     TextoIcone {
@@ -593,7 +593,7 @@ export component Barras inherits VerticalLayout {
         HorizontalLayout {
             spacing: 10px;
             TextoIcone { horizontal-stretch: 1; min-width: 80px; txt: b.rot; color: Tema.texto; wrap: word-wrap; }
-            Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: b.valor; font-weight: 700; }
+            Dinheiro { coluna: true; width: Tema.tamanho * 8.5; valor: b.valor; font-weight: 700; color: Tema.positivo; }
         }
         Rectangle {
             height: 10px;

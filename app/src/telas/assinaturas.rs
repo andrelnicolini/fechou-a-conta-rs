@@ -18,7 +18,7 @@ use super::comum::{
 use super::contas::{cats_em_ordem, ler_data};
 use crate::acesso::novo_id;
 use crate::estado::{AppEstado, Estado};
-use crate::{Cx, LinhaAss, LinhaDesc, Principal, servicos};
+use crate::{Cx, LinhaAss, LinhaDesc, Principal, Resumo, servicos};
 
 /// De quantos em quantos meses, na ordem da lista do formulário.
 const CADA: [(u32, &str); 6] = [
@@ -100,8 +100,8 @@ pub fn mostrar(cx: &Cx, e: &AppEstado) {
     let quantas = format!("{} cadastrada(s) · {} descoberta(s)", minhas.len(), novas.len());
     cx.set_cards(modelo(vec![
         card("🔄 Assinaturas", (minhas.len() + novas.len()).to_string(), quantas, false),
-        card("📅 Por mês, em média", Centavos(ano.0 / 12).to_string(), String::new(), true),
-        card("📆 Por ano", ano.to_string(), String::new(), true),
+        Resumo { tom: 2, ..card("📅 Por mês, em média", Centavos(ano.0 / 12).to_string(), String::new(), true) },
+        Resumo { tom: 2, ..card("📆 Por ano", ano.to_string(), String::new(), true) },
     ]));
     let linhas: Vec<LinhaAss> = minhas
         .into_iter()

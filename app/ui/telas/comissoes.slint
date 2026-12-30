@@ -121,7 +121,7 @@ component LinhaUma inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0;
             alignment: center;
-            Dinheiro { coluna: true; valor: root.l.valor; font-weight: 700; }
+            Dinheiro { coluna: true; valor: root.l.valor; font-weight: 700; color: Tema.positivo; }
         }
         VerticalLayout {
             horizontal-stretch: 1.2; min-width: Tema.tamanho * 7.2; preferred-width: 0;
@@ -201,7 +201,7 @@ export component TelaComissoes inherits Rectangle {
                         Rectangle { horizontal-stretch: 2; min-width: root.w.produto; preferred-width: 0; }
                         Dinheiro { coluna: true; horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-venda; font-weight: 700; }
                         Rectangle { horizontal-stretch: 0.6; min-width: Tema.tamanho * 3; preferred-width: 0; }
-                        Dinheiro { coluna: true; horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-valor; font-weight: 700; }
+                        Dinheiro { coluna: true; horizontal-stretch: 1; min-width: root.w.valor; preferred-width: 0; valor: Cm.total-valor; font-weight: 700; color: Tema.positivo; }
                         Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 7.2; preferred-width: 0; }
                         Rectangle { horizontal-stretch: 0; min-width: 112px; }
                     }
