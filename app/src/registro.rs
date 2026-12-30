@@ -99,6 +99,7 @@ pub const MENU: [(&str, &str, &[Item]); 11] = [
         "🤝",
         &[
             i("comissoes", "con", "🤝", "Comissões"),
+            i("comissoes", "produtos", "📦", "Meus Produtos"),
             i("comissoes", "plataformas", "📊", "Plataformas"),
             i("planejar", "metas", "🎯", "Metas"),
         ],
@@ -230,6 +231,7 @@ pub fn cadastro(tela: &str, vis: &str) -> Option<Botao> {
     Some(match tela {
         "contas" => ("➕ Saída", "ctrlN", "contas"),
         "receb" => ("➕ Entrada", "ctrlE", "receb"),
+        "comissoes" if vis == "produtos" => ("➕ Novo produto", "", "produto"),
         "comissoes" => ("➕ Nova comissão", "", "comissoes"),
         "cartoes" if vis == "cad" => ("➕ Novo cartão", "", "cartao"),
         "cartoes" => ("➕ Nova compra", "", "cartoes"),
@@ -396,6 +398,9 @@ mod testes {
         assert_eq!(nome("config", "dados").0, "Configurações");
         assert_eq!(nome("planejar", "dividas"), ("Planejamento", "Dívidas"));
         assert_eq!(nome("planejar", "metas"), ("Minhas Vendas", "Metas"));
+        assert_eq!(nome("comissoes", "produtos"), ("Minhas Vendas", "Meus Produtos"));
+        assert_eq!(cadastro("comissoes", "produtos").unwrap().2, "produto");
+        assert_eq!(cadastro("comissoes", "con").unwrap().2, "comissoes");
         assert_eq!(nome("planejar", "patrimonio"), ("Meus Bancos", "Patrimônio"));
         assert_eq!(nome("compras", "etiquetas"), ("Meu Fechamento", "Relatórios"));
         assert_eq!(nome("compras", "assinaturas"), ("Meu Movimento", "Assinaturas"));
@@ -419,7 +424,7 @@ mod testes {
     #[test]
     fn busca_ignora_acentos_e_repete_uma_vez() {
         let r = buscar("COMISSÕ");
-        assert_eq!(r.len(), 3, "consulta, plataformas e cadastro");
+        assert_eq!(r.len(), 4, "consulta, produtos, plataformas e cadastro");
         assert!(buscar("CONCILIACAO").iter().any(|i| i.tela == "extrato"));
         assert_eq!(buscar("  "), []);
         assert!(buscar("relatorio anual").iter().all(|i| i.tela == "anual"));

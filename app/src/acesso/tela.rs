@@ -665,6 +665,7 @@ fn entrou(ui: &Principal, dados: Dados, sessao: Option<Sessao>, demo: bool) {
     crate::telas::contas::reiniciar();
     crate::telas::receb::reiniciar();
     crate::telas::comissoes::reiniciar();
+    crate::telas::produtos::reiniciar(ui);
     crate::mostrar(ui, &e);
     crate::telas::config::dados::ao_entrar();
     // backup automático "ao abrir o app" (se o último tem mais de backupHoras)

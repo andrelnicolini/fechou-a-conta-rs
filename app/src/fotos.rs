@@ -134,6 +134,41 @@ fn com_comissoes(ui: &Principal) {
 }
 
 /// Dados inventados para as funções novas: 12 meses de comissões, bens, dívidas, metas, etiquetas, garantia, preços…
+/// Os produtos à venda e três vendas: uma no banco, uma a receber atrasada e uma no saldo da plataforma.
+fn meus_produtos(d: &mut fc_core::entidades::Dados, hoje: chrono::NaiveDate, banco: fc_core::id::Id) {
+    use fc_core::data::add_dias;
+    use fc_core::dinheiro::Centavos;
+    use fc_core::regras::produtos::{Destino, Produto, Venda, guardar, vender};
+    let l = serde_json::json!([
+        { "id": "p1", "nome": "Dom Casmurro", "tipo": "Livro", "preco": 3_500, "custo": 1_200, "qtd": 1, "estado": "Usado", "autor": "Machado de Assis", "editora": "Editora Exemplo", "ano": "2008", "isbn": "9780000000002",
+          "anuncios": [{ "onde": "Shopee", "link": "https://exemplo.com/1" }, { "onde": "Mercado Livre", "link": "https://exemplo.com/2" }] },
+        { "id": "p2", "nome": "Caderno costurado à mão", "tipo": "Artesanato", "preco": 4_900, "custo": 1_800, "qtd": 6, "estado": "Novo", "anuncios": [{ "onde": "Shopee", "link": "https://exemplo.com/3" }] },
+        { "id": "p3", "nome": "Relógio de parede dos anos 60", "tipo": "Item único", "preco": 28_000, "custo": 9_000, "qtd": 1, "estado": "Usado", "reservado": true, "anuncios": [{ "onde": "Mercado Livre", "link": "" }] },
+        { "id": "p4", "nome": "Coleção de discos de vinil", "tipo": "Item único", "preco": 45_000, "qtd": 1, "estado": "Usado", "anuncios": [] },
+        { "id": "p5", "nome": "Marcador de páginas personalizado", "tipo": "Artesanato", "preco": 1_200, "custo": 300, "qtd": null, "anuncios": [{ "onde": "Shopee", "link": "https://exemplo.com/4" }] },
+        { "id": "p6", "nome": "Box de romances policiais", "tipo": "Livro", "preco": 12_000, "custo": 13_000, "qtd": 1, "estado": "Seminovo", "autor": "Vários autores" },
+        { "id": "p7", "nome": "Enciclopédia ilustrada", "tipo": "Livro", "preco": 9_000, "custo": 2_000, "qtd": 1, "estado": "Usado" }]);
+    let l: Vec<Produto> = serde_json::from_value(l).unwrap_or_default();
+    guardar(d, l);
+    let venda = |dias: i64, valor: i64, taxa: i64, onde: &str| Venda {
+        data: add_dias(hoje, -dias),
+        qtd: 1,
+        valor: Centavos(valor),
+        taxa: Centavos(taxa),
+        frete: Centavos(500),
+        onde: onde.into(),
+        ..Venda::default()
+    };
+    let novo = &mut crate::acesso::novo_id;
+    for (id, v, destino) in [
+        ("p7", venda(9, 9_000, 1_260, "Mercado Livre"), Destino::Banco(banco.clone())),
+        ("p6", venda(6, 12_000, 0, ""), Destino::AReceber(banco, add_dias(hoje, -1))),
+        ("p5", venda(2, 1_200, 200, "Shopee"), Destino::Plataforma),
+    ] {
+        let _ = vender(d, id, v, destino, novo);
+    }
+}
+
 #[allow(clippy::too_many_lines, reason = "a lista dos exemplos")]
 fn com_novidades(ui: &Principal) {
     use fc_core::data::dia_no_mes;
@@ -247,6 +282,7 @@ fn com_novidades(ui: &Principal) {
         { "id": "3", "nome": "Domínio do site", "valor": 4_000, "meses": 12, "desde": hoje_30, "catId": null }]);
     d.eu[0].extras.insert("assinaturas".into(), assinaturas);
     d.cfg.extras.insert("metaComissoes".into(), 80_000.into());
+    meus_produtos(d, hoje, fc_core::id::Id(banco.clone()));
     if let Some(p) = d.plats.iter_mut().find(|p| p.nome == "Natura") {
         p.extras.insert("metaComissoes".into(), 20_000.into());
     }
@@ -514,6 +550,70 @@ fn proxima(ui: &Principal, pasta: PathBuf, mut fila: std::vec::IntoIter<(String,
         "pedido-novo" => {
             com_novidades(ui);
             ui.global::<crate::Form>().set_aberto("pedido".into());
+        }
+        "prod-novo" => {
+            com_novidades(ui);
+            ui.global::<crate::Form>().set_aberto("produto".into());
+        }
+        "prod-editar" => {
+            com_novidades(ui);
+            ui.global::<crate::Pr>().invoke_editar("p1".into());
+        }
+        // tira o primeiro anúncio e põe outro: fica o do Mercado Livre e um em branco
+        "prod-anuncios" => {
+            com_novidades(ui);
+            let pr = ui.global::<crate::Pr>();
+            pr.invoke_editar("p1".into());
+            pr.invoke_tirar_anuncio(0);
+            pr.invoke_novo_anuncio();
+        }
+        "prod-erro" => {
+            com_novidades(ui);
+            ui.global::<crate::Form>().set_aberto("produto".into());
+            ui.global::<crate::Pr>().invoke_salvar();
+        }
+        "prod-venda" => {
+            com_novidades(ui);
+            let pr = ui.global::<crate::Pr>();
+            pr.invoke_vender("p2".into());
+            pr.set_v_qtd("2".into());
+            pr.invoke_mudou_qtd();
+            pr.set_v_taxa("9,80".into());
+            pr.set_v_destino(1);
+            pr.invoke_calcular();
+        }
+        // a venda até o fim, na conta escolhida
+        "prod-vendido" => {
+            com_novidades(ui);
+            let pr = ui.global::<crate::Pr>();
+            pr.invoke_vender("p3".into());
+            pr.set_v_destino(0);
+            pr.set_v_banco(1);
+            pr.invoke_salvar_venda();
+        }
+        "prod-busca" => {
+            com_novidades(ui);
+            let pr = ui.global::<crate::Pr>();
+            pr.set_busca("vinil".into());
+            pr.invoke_filtrar();
+        }
+        "prod-total" => {
+            com_novidades(ui);
+            ui.global::<crate::Dt>().invoke_abrir("vendas-falta|tudo|".into());
+        }
+        // com FC_FOTO, também põe foto em dois produtos
+        "prod-vitrine" => {
+            com_novidades(ui);
+            let pr = ui.global::<crate::Pr>();
+            pr.set_busca("".into());
+            if std::env::var_os("FC_FOTO").is_some() {
+                for id in ["p1", "p4"] {
+                    pr.invoke_editar(id.into());
+                    pr.invoke_escolher_foto();
+                    pr.invoke_salvar();
+                }
+            }
+            pr.invoke_mostrar_como(1);
         }
         "pedido-total" => {
             com_novidades(ui);
@@ -789,6 +889,17 @@ pub fn ligar(ui: &Principal) -> bool {
         ("compras", "marketplace", "pedido-editar"),
         ("compras", "marketplace", "pedido-salvo"),
         ("compras", "marketplace", "pedido-total"),
+        ("comissoes", "produtos", "novo"),
+        ("comissoes", "produtos", "prod-novo"),
+        ("comissoes", "produtos", "prod-erro"),
+        ("comissoes", "produtos", "prod-editar"),
+        ("comissoes", "produtos", "prod-anuncios"),
+        ("comissoes", "produtos", "prod-venda"),
+        ("comissoes", "produtos", "prod-vendido"),
+        ("comissoes", "produtos", "prod-busca"),
+        ("comissoes", "produtos", "prod-vitrine"),
+        // por último: o extrato ao lado fica aberto nas cenas da mesma aba
+        ("comissoes", "produtos", "prod-total"),
         ("compras", "etiquetas", "dividir"),
         ("gastos", "", "produto"),
         ("notas", "con", "nota"),

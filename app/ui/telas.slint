@@ -18,6 +18,7 @@ import { TelaNotas } from "telas/notas.slint";
 import { TelaGastos } from "telas/gastos.slint";
 import { TelaCompras } from "telas/compras.slint";
 import { TelaPedidos } from "telas/pedidos.slint";
+import { TelaProdutos } from "telas/produtos.slint";
 import { TelaPlataformas } from "telas/plataformas.slint";
 import { TelaImposto } from "telas/imposto.slint";
 import { TelaPlanejar } from "telas/planejar.slint";
@@ -42,10 +43,11 @@ export component Conteudo inherits Rectangle {
     if root.tela == "painel": TelaPainel { vis: root.vis; }
     if root.tela == "contas": TelaMovimento { vis: root.vis; }
     if root.tela == "comissoes" && root.vis == "plataformas": TelaPlataformas { }
+    if root.tela == "comissoes" && root.vis == "produtos": TelaProdutos { }
     if root.tela == "imposto": TelaImposto { }
     if root.tela == "compras" && root.vis != "marketplace" && !Cd.ativo: TelaCompras { vis: root.vis; }
     if root.tela == "compras" && root.vis == "marketplace": TelaPedidos { }
-    if root.tela == "comissoes" && root.vis != "plataformas": TelaComissoes { vis: root.vis; }
+    if root.tela == "comissoes" && root.vis != "plataformas" && root.vis != "produtos": TelaComissoes { vis: root.vis; }
     if root.tela == "cartoes" && !Cd.ativo: TelaCartoes { vis: root.vis; }
     if root.tela == "bancos" && !Cd.ativo: TelaBancos { vis: root.vis; ir(t) => { root.ir-para(t, "con"); } }
     if root.tela == "aplic" && !Cd.ativo: TelaAplic { vis: root.vis; }

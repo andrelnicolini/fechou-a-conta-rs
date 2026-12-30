@@ -103,6 +103,7 @@ pub fn renomear(d: &mut Dados, id: &Id, novo: &str) -> Result<bool, String> {
             r.origem = Some(novo.to_owned());
         }
     }
+    fc_core::regras::produtos::renomear_onde(d, &antigo, novo);
     if let Some(p) = d.plats.iter_mut().find(|p| p.id == *id) {
         novo.clone_into(&mut p.nome);
     }

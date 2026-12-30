@@ -37,6 +37,7 @@ pub mod pedidos;
 pub mod pix;
 pub mod planejar;
 pub mod plataformas;
+pub mod produtos;
 pub mod projecao;
 pub mod protegido;
 pub mod receb;
@@ -75,6 +76,7 @@ pub fn ligar_todas(ui: &Principal, estado: &Estado) {
     compras::ligar(ui, estado);
     assinaturas::ligar(ui, estado);
     pedidos::ligar(ui, estado);
+    produtos::ligar(ui, estado);
     dolar::ligar(ui, estado);
     detalhe::ligar(ui, estado);
     sobre::ligar(ui, estado);
@@ -90,6 +92,7 @@ pub fn mostrar(ui: &Principal, e: &crate::estado::AppEstado) {
             contas::mostrar(ui, e);
             receb::mostrar(ui, e);
         }
+        "comissoes" if e.vis == "produtos" => produtos::mostrar(ui, e),
         "comissoes" => {
             comissoes::mostrar(ui, e);
             if e.vis == "plataformas" {

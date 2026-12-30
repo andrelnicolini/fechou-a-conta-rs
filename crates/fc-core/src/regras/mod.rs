@@ -8,5 +8,6 @@ pub mod conciliacao;
 pub mod lancamentos;
 pub mod pagamento;
 pub mod pedidos;
+pub mod produtos;
 pub mod relatorios;
 pub mod transferencia;

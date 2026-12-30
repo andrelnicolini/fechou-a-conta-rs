@@ -464,17 +464,18 @@ impl Sessao {
         Ok(self.base.gravar_meta(chave, valor)?)
     }
 
-    /// Apaga os arquivos que nenhuma conta usa mais.
+    /// Apaga os arquivos que nenhuma conta nem produto usa mais.
     ///
     /// # Errors
     /// Erro de SQL.
     pub fn apagar_anexos_orfaos(&self, d: &Dados) -> Result<usize, Erro> {
-        let usados: Vec<&str> =
-            d.contas.iter().flat_map(|c| c.anexos.iter().flatten()).map(|a| a.id.as_str()).collect();
+        let produtos = fc_core::regras::produtos::produtos(d);
+        let das_contas = d.contas.iter().flat_map(|c| c.anexos.iter().flatten()).map(|a| a.id.as_str());
+        let usados: Vec<&str> = das_contas.chain(produtos.iter().filter_map(|p| p.foto.as_deref())).collect();
         Ok(fc_store::anexos::apagar_orfaos(self.base.conexao(), &usados)?)
     }
 
-    /// Guarda o arquivo de uma conta (cifrado, dentro do banco do perfil).
+    /// Guarda o arquivo de uma conta ou de um produto (cifrado, dentro do banco do perfil).
     ///
     /// # Errors
     /// Erro de SQL.

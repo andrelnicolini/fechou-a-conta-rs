@@ -18,6 +18,7 @@ use fc_core::regras::compras::etiquetas;
 use fc_core::regras::conciliacao::{Origem, movimentos, saldo_real};
 use fc_core::regras::lancamentos::economia;
 use fc_core::regras::pedidos::compradas;
+use fc_core::regras::produtos::produtos;
 use slint::{ComponentHandle, SharedString};
 
 use super::comissoes::recebimento;
@@ -26,6 +27,7 @@ use super::contas::ler_data;
 use super::extratos::{self, textos};
 use super::painel::saldo_no_dia;
 use super::planejar::{agenda, dividas::da_divida};
+use super::produtos::falta_cair;
 use super::receb::rotulo_fonte;
 use crate::estado::{AppEstado, Estado};
 use crate::{Dt, LinhaDt, LinhaRl, NumeroDt, Principal};
@@ -374,6 +376,23 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
             let compras = d.compras.iter().filter(|c| c.desc == nome && no(c.data)).map(|c| da_compra(d, c));
             contas(&na_loja).into_iter().chain(compras).collect()
         }
+        "vendas" | "vendas-sobrou" | "vendas-falta" => produtos(d)
+            .iter()
+            .flat_map(|p| p.vendas.iter().map(move |v| (p, v)))
+            .filter(|(_, v)| no(v.data) && (tipo != "vendas-falta" || falta_cair(d, v)))
+            .map(|(p, v)| Linha {
+                ir: format!("produto:{}", p.id),
+                dia: Some(v.data),
+                desc: p.nome.clone(),
+                onde: rotulo_fonte(d, Some(&v.onde)).0,
+                valor: match tipo {
+                    "vendas" => v.valor,
+                    "vendas-sobrou" => v.sobrou(),
+                    _ => v.liquido(),
+                },
+                ..Linha::default()
+            })
+            .collect(),
         "marketplace" => compradas(d)
             .into_iter()
             .filter(|c| (nome.is_empty() || c.pedido.loja == nome) && no(c.data) && c.pedido.reembolso.is_none())
@@ -446,6 +465,9 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
         "outras" => "Outras categorias".into(),
         "comissoes" => "Comissões".into(),
         "marketplace" if nome.is_empty() => "Compras em marketplace".into(),
+        "vendas" => "Meus produtos vendidos".into(),
+        "vendas-sobrou" => "Quanto sobrou nas vendas".into(),
+        "vendas-falta" => "Vendas que faltam cair no banco".into(),
         "etiqueta" => format!("🏷️ {nome}"),
         "fonte" | "comissao" if nome.is_empty() => "Sem fonte".into(),
         _ => titulo,
@@ -454,6 +476,9 @@ pub fn montar(d: &Dados, chave: &str, mes: AnoMes, hoje: NaiveDate) -> Option<Ex
         let (entra, sai): (Vec<&Linha>, Vec<&Linha>) = linhas.iter().partition(|l| !l.ir.starts_with("conta:"));
         let (entra, sai) = (soma(entra), soma(sai));
         vec![("Entradas", entra, 1), ("Saídas", sai, 0), ("Resultado", entra + sai, 0)]
+    } else if tipo == "vendas-sobrou" {
+        // aqui o sinal conta: uma venda pode dar prejuízo
+        vec![("Total", soma(&linhas), 0)]
     } else {
         vec![("Total", soma(&linhas).abs(), 0)]
     };
@@ -533,6 +558,7 @@ pub(super) fn ao_clicar(ui: &Principal, estado: &Estado, ir: &str) {
             super::cartoes::mostrar(ui, &estado.borrow());
             ui.global::<crate::Cc>().invoke_editar_compra(id.into());
         }
+        "produto" => super::produtos::ao_editar(ui, &mut estado.borrow_mut(), com_id),
         "banco" => ui.global::<crate::Bc>().invoke_extrato(id.into()),
         "aplic" => ui.invoke_ir_para("aplic".into(), "con".into()),
         _ => {}

@@ -20,6 +20,7 @@ import { EmDolar } from "telas/dolar.slint";
 import { Pl } from "telas/planejar.slint";
 import { Cx } from "telas/compras.slint";
 import { Pd } from "telas/pedidos.slint";
+import { Pr, FotoProduto } from "telas/produtos.slint";
 
 component Rodape inherits HorizontalLayout {
     in property <string> salvar: "Adicionar";
@@ -582,6 +583,92 @@ component FormPedido inherits Janela {
     Rodape { salvar: root.nova ? "Adicionar" : "Salvar alteração"; ok => { Pd.salvar(); } cancelar => { root.cancelar(); } }
 }
 
+component FormProduto inherits Janela {
+    property <bool> nova: Pr.p-id == "";
+    property <bool> livro: Pr.p-tipo == Pr.tipo-livro;
+    titulo: root.nova ? "📦 Novo produto" : "✏️ Editar o produto";
+    lado: !root.nova;
+    lateral: 570px;
+    cancelar => { Form.cancelar(); }
+    Linha {
+        Campo { horizontal-stretch: 2; rotulo: "Nome"; erro-se: "Escreva o nome"; CampoTexto { primeiro: true; text <=> Pr.p-nome; placeholder-text: "Ex.: Livro de receitas"; } }
+        Campo { rotulo: "Tipo"; ComboBox { model: Pr.tipos; current-index <=> Pr.p-tipo; } }
+    }
+    Linha {
+        Campo { rotulo: "Preço de venda"; erro-se: "Informe o preço"; CampoValor { text <=> Pr.p-preco; } }
+        Campo { rotulo: "Paguei (opcional)"; erro-se: "O que você pagou"; CampoValor { text <=> Pr.p-custo; } }
+        Campo { rotulo: "Quantos tenho"; erro-se: "Escreva quantos"; CampoTexto { text <=> Pr.p-qtd; input-type: number; placeholder-text: "Sob demanda"; } }
+    }
+    Linha {
+        Campo { rotulo: "Estado"; ComboBox { model: Pr.estados; current-index <=> Pr.p-estado; } }
+        Campo { rotulo: "Situação"; Segmento { opcoes: ["À venda", "Reservado"]; atual: Pr.p-reservado; escolher(i) => { Pr.p-reservado = i; } } }
+    }
+    if root.livro: Linha {
+        Campo { rotulo: "Autor"; CampoTexto { text <=> Pr.p-autor; } }
+        Campo { rotulo: "Editora"; CampoTexto { text <=> Pr.p-editora; } }
+    }
+    if root.livro: Linha {
+        Campo { rotulo: "Ano"; CampoTexto { text <=> Pr.p-ano; } }
+        Campo { rotulo: "ISBN"; CampoTexto { text <=> Pr.p-isbn; } }
+    }
+    TextoIcone { txt: "Onde está anunciado"; color: Tema.texto; font-weight: 600; }
+    for a[i] in Pr.p-anuncios: Linha {
+        ComboBox { horizontal-stretch: 1; min-width: 150px; preferred-width: 0; model: Pr.ondes; current-index: a.onde; selected => { Pr.anuncio-onde(i, self.current-index); } }
+        CampoTexto { horizontal-stretch: 2; min-width: 0; preferred-width: 0; text: a.link; placeholder-text: "Cole o link do anúncio"; edited(t) => { Pr.anuncio-link(i, t); } }
+        Acao { texto: "📋"; descricao: "Copiar o link"; clicked => { Pr.copiar(a.link); } }
+        Acao { texto: "🗑️"; descricao: "Tirar o anúncio"; clicked => { Pr.tirar-anuncio(i); } }
+    }
+    HorizontalLayout { alignment: start; Botao { texto: "➕ Adicionar anúncio"; clicked => { Pr.novo-anuncio(); } } }
+    HorizontalLayout {
+        spacing: 12px;
+        FotoProduto { width: 96px; height: 96px; foto: Pr.p-foto; tem: Pr.p-tem-foto; icone: "📷"; }
+        VerticalLayout {
+            alignment: space-between;
+            Campo { rotulo: "Observação (opcional)"; CampoTexto { text <=> Pr.p-obs; accepted => { Pr.salvar(); } } }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Botao { texto: "📷 Escolher foto…"; clicked => { Pr.escolher-foto(); } }
+                if Pr.p-tem-foto: Botao { texto: "Sem foto"; clicked => { Pr.sem-foto(); } }
+            }
+        }
+    }
+    Dica { txt: "O que você pagou só serve para mostrar quanto sobrou: não vira gasto. Em branco, “Quantos tenho” é para o que é feito sob demanda e não acaba."; }
+    Rodape { salvar: root.nova ? "Adicionar" : "Salvar alteração"; ok => { Pr.salvar(); } cancelar => { root.cancelar(); } }
+}
+
+component FormVenda inherits Janela {
+    titulo: "🤝 Vender: " + Pr.v-produto;
+    cancelar => { Form.cancelar(); }
+    Linha {
+        Campo { preferred-width: 0; rotulo: "Vendido em"; ComboBox { model: Pr.ondes; current-index <=> Pr.v-onde; } }
+        Campo { preferred-width: 0; rotulo: "Data da venda"; erro-se: "Escreva a data"; CampoData { text <=> Pr.v-data; } }
+        if Pr.v-varios: Campo { preferred-width: 0; rotulo: "Quantos vendi"; erro-se: "Escreva quantos"; CampoTexto { text <=> Pr.v-qtd; input-type: number; edited => { Pr.mudou-qtd(); } } }
+    }
+    Linha {
+        Campo { preferred-width: 0; rotulo: "Valor da venda"; erro-se: "Informe o valor"; CampoValor { text <=> Pr.v-valor; mudou => { Pr.calcular(); } } }
+        Campo { preferred-width: 0; rotulo: "Taxa da plataforma (opcional)"; erro-se: "A taxa"; CampoValor { text <=> Pr.v-taxa; mudou => { Pr.calcular(); } } }
+        Campo { preferred-width: 0; rotulo: "Frete que eu paguei (opcional)"; erro-se: "O frete"; CampoValor { text <=> Pr.v-frete; mudou => { Pr.calcular(); } } }
+    }
+    HorizontalLayout {
+        spacing: 24px;
+        alignment: start;
+        HorizontalLayout { spacing: 8px; Text { text: "Chega para mim"; color: Tema.apagado; vertical-alignment: center; } Dinheiro { valor: Pr.v-chega; font-weight: 700; vertical-alignment: center; } }
+        HorizontalLayout { spacing: 8px; Text { text: "Sobra"; color: Tema.apagado; vertical-alignment: center; } Dinheiro { valor: Pr.v-sobra; color: Pr.v-negativo ? Tema.negativo : Tema.positivo; font-size: Tema.tamanho * 1.25; font-weight: 700; vertical-alignment: center; } }
+    }
+    Campo {
+        rotulo: "Onde está o dinheiro?";
+        erro-se: "Diga onde";
+        Segmento { opcoes: ["Caiu no banco", "Falta receber", "Ficou na plataforma"]; atual: Pr.v-destino; escolher(i) => { Pr.v-destino = i; } }
+    }
+    if Pr.v-destino == 0 || Pr.v-destino == 1: Linha {
+        Campo { rotulo: Pr.v-destino == 0 ? "Em que conta caiu" : "Em que conta vai cair"; erro-se: "Escolha a conta"; EscolhaBanco { model: Pr.bancos; current-index <=> Pr.v-banco; } }
+        if Pr.v-destino == 1: Campo { rotulo: "Deve cair em"; erro-se: "Escreva o dia"; CampoData { text <=> Pr.v-previsao; accepted => { Pr.salvar-venda(); } } }
+    }
+    Dica { txt: Pr.v-destino == 2 ? "Não entra no banco agora: quando você sacar, o saque aparece no extrato, como nas comissões." : "Vira uma entrada em Meu Movimento, já sem a taxa e o frete."; }
+    Rodape { salvar: "Registrar a venda"; ok => { Pr.salvar-venda(); } cancelar => { root.cancelar(); } }
+}
+
 component FormDivida inherits Janela {
     titulo: Pl.div-id != "" ? "🧾 Editar a dívida" : "🧾 Nova dívida ou empréstimo";
     cancelar => { Form.cancelar(); }
@@ -619,4 +706,6 @@ export component Formularios inherits Rectangle {
     if Form.aberto == "divida": FormDivida { }
     if Form.aberto == "assinatura": FormAssinatura { }
     if Form.aberto == "pedido": FormPedido { }
+    if Form.aberto == "produto": FormProduto { }
+    if Form.aberto == "venda": FormVenda { }
 }

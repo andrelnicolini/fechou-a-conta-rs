@@ -1,0 +1,293 @@
+// Aba "Meus Produtos" (Minhas Vendas): o que a pessoa tem para vender, em lista ou vitrine, e as vendas do mês.
+// Feito em src/telas/produtos.rs.
+import { ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
+import { TextoIcone, Icone } from "../icone.slint";
+import { Tema } from "../tema.slint";
+import { Botao, Cartoes, Resumo, Campo, Dinheiro, Segmento, Moldura, Fila, Sit, Etiqueta } from "../comum.slint";
+import { Acao, Chip, Linha, Dica, Prazo } from "contas.slint";
+import { Secao } from "relatorio.slint";
+import { Cel } from "compras.slint";
+
+export struct AnuncioPr { nome: string, link: string }
+// sit: como em Sit (0 à venda, 3 reservado)
+export struct ProdutoPr { id: string, nome: string, sub: string, tipo: string, tipo-icone: string, tipo-cor: color, anuncios: [AnuncioPr], qtd: string, preco: string, sit: int, sit-texto: string, foto: image, tem-foto: bool }
+// botao: 1 = Recebi (abre a janela de receber), 2 = Saquei, 3 = desfazer o saque
+export struct VendaPr { id: string, produto-id: string, produto: string, data: string, onde: string, valor: string, descontos: string, sobrou: string, negativo: bool, sit: int, sit-texto: string, prazo: string, botao: int }
+// um anúncio no formulário: a posição da plataforma na lista e o link
+export struct AnuncioForm { onde: int, link: string }
+
+export global Pr {
+    in property <[Resumo]> cards;
+    in property <[ProdutoPr]> produtos;
+    in property <[VendaPr]> vendas;
+    in property <string> vazio;
+    in property <string> vendas-titulo;
+    in property <string> total-valor;
+    in property <string> total-sobrou;
+    // filtros
+    in-out property <string> busca;
+    in-out property <int> f-tipo;
+    in-out property <int> f-onde;
+    in-out property <int> f-sit;
+    in property <[string]> f-tipos;
+    in property <[string]> f-ondes;
+    in property <bool> vitrine;
+    callback filtrar();
+    callback mostrar-como(int);
+    // o formulário do produto; p-id vazio = novo
+    in-out property <string> p-id;
+    in-out property <string> p-nome;
+    in-out property <int> p-tipo;
+    in-out property <string> p-preco;
+    in-out property <string> p-custo;
+    in-out property <string> p-qtd;
+    in-out property <int> p-estado;
+    in-out property <int> p-reservado;
+    in-out property <string> p-autor;
+    in-out property <string> p-editora;
+    in-out property <string> p-ano;
+    in-out property <string> p-isbn;
+    in-out property <string> p-obs;
+    in-out property <[AnuncioForm]> p-anuncios;
+    in-out property <image> p-foto;
+    in-out property <bool> p-tem-foto;
+    in property <[string]> tipos;
+    in property <int> tipo-livro;
+    in property <[string]> estados;
+    in property <[string]> ondes;
+    callback salvar();
+    callback editar(string);
+    callback excluir(string);
+    callback novo-anuncio();
+    callback tirar-anuncio(int);
+    // (qual, a plataforma) e (qual, o link)
+    callback anuncio-onde(int, int);
+    callback anuncio-link(int, string);
+    callback escolher-foto();
+    callback sem-foto();
+    callback copiar(string);
+    // a janela da venda
+    in property <string> v-produto;
+    in property <bool> v-varios;
+    in-out property <int> v-onde;
+    in-out property <string> v-data;
+    in-out property <string> v-qtd;
+    in-out property <string> v-valor;
+    in-out property <string> v-taxa;
+    in-out property <string> v-frete;
+    // -1 = a pessoa ainda não disse, 0 = no banco, 1 = falta receber, 2 = ficou na plataforma
+    in-out property <int> v-destino: -1;
+    in-out property <int> v-banco;
+    in-out property <string> v-previsao;
+    in property <string> v-chega;
+    in property <string> v-sobra;
+    in property <bool> v-negativo;
+    in property <[string]> bancos;
+    callback vender(string);
+    callback mudou-qtd();
+    callback calcular();
+    callback salvar-venda();
+    callback recebi(string);
+    callback sacar(string);
+    callback desfazer-venda(string);
+}
+
+component Foto inherits Rectangle {
+    in property <image> foto;
+    in property <bool> tem;
+    in property <string> icone;
+    background: Tema.fundo;
+    border-radius: Tema.raio;
+    clip: true;
+    if root.tem: Image { width: 100%; height: 100%; source: root.foto; image-fit: contain; }
+    if !root.tem: Icone { emoji: root.icone; lado: min(root.height * 0.45, 64px); }
+}
+export { Foto as FotoProduto }
+
+// onde está anunciado: o clique copia o link
+component Anuncios inherits VerticalLayout {
+    in property <[AnuncioPr]> itens;
+    alignment: center;
+    for a in root.itens: HorizontalLayout {
+        alignment: start;
+        if a.link != "": Acao { texto: "📋 " + a.nome; descricao: "Copiar o link do anúncio: " + a.nome; clicked => { Pr.copiar(a.link); } }
+        if a.link == "": HorizontalLayout { padding-left: 7px; TextoIcone { txt: a.nome; color: Tema.texto; vertical-alignment: center; } }
+    }
+}
+
+component Botoes inherits HorizontalLayout {
+    in property <ProdutoPr> p;
+    alignment: end;
+    spacing: 2px;
+    Acao { texto: "🤝 Vender"; descricao: "Registrar a venda de " + root.p.nome; clicked => { Pr.vender(root.p.id); } }
+    Acao { texto: "✏️"; descricao: "Editar " + root.p.nome; clicked => { Pr.editar(root.p.id); } }
+    Acao { texto: "🗑️"; descricao: "Excluir " + root.p.nome; clicked => { Pr.excluir(root.p.id); } }
+}
+
+component Lista inherits VerticalLayout {
+    property <length> botoes: Tema.tamanho * 12;
+    Fila {
+        padding-bottom: 6px;
+        Cel { parte: 3; min-width: Tema.tamanho * 9; txt: "Produto"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.2; min-width: Tema.tamanho * 8; txt: "Tipo"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
+        Cel { parte: 1.4; min-width: Tema.tamanho * 8; txt: "Anunciado em"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 0.7; min-width: Tema.tamanho * 5; txt: "Quantos"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; }
+        Rectangle { width: Tema.tamanho * 7.2; HorizontalLayout { Cel { txt: "Situação"; color: Tema.apagado; font-weight: 600; horizontal-alignment: center; } } }
+        Cel { min-width: Tema.tamanho * 6.5; num: true; txt: "Preço"; color: Tema.apagado; font-weight: 600; }
+        Rectangle { width: root.botoes; }
+    }
+    for p in Pr.produtos: Rectangle {
+        Moldura { sobre: toque.has-hover; faixa: Sit.cor(p.sit); }
+        toque := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Pr.editar(p.id); }
+            Fila {
+                padding-top: Tema.linha;
+                padding-bottom: Tema.linha;
+                VerticalLayout {
+                    horizontal-stretch: 3; min-width: Tema.tamanho * 9; preferred-width: 0;
+                    alignment: center;
+                    TextoIcone { txt: p.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                    if p.sub != "": TextoIcone { txt: p.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1.2; min-width: Tema.tamanho * 8; preferred-width: 0;
+                    alignment: center;
+                    Chip { texto: p.tipo-icone + " " + p.tipo; cor: p.tipo-cor; }
+                }
+                Anuncios { horizontal-stretch: 1.4; min-width: Tema.tamanho * 8; preferred-width: 0; itens: p.anuncios; }
+                Cel { parte: 0.7; min-width: Tema.tamanho * 5; txt: p.qtd; color: Tema.texto; horizontal-alignment: center; }
+                VerticalLayout { width: Tema.tamanho * 7.2; alignment: center; Etiqueta { texto: p.sit-texto; cor: Sit.cor(p.sit); } }
+                VerticalLayout {
+                    horizontal-stretch: 1; min-width: Tema.tamanho * 6.5; preferred-width: 0;
+                    alignment: center;
+                    Dinheiro { valor: p.preco; font-weight: 700; }
+                }
+                Botoes { width: root.botoes; p: p; }
+            }
+        }
+    }
+}
+
+component Vitrine inherits FlexboxLayout {
+    in property <length> largura;
+    spacing: 12px;
+    for p in Pr.produtos: Rectangle {
+        width: root.largura;
+        border-radius: Tema.raio;
+        border-width: 1px;
+        border-color: toque.has-hover ? Tema.destaque : Tema.borda;
+        toque := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Pr.editar(p.id); }
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Foto { height: 150px; foto: p.foto; tem: p.tem-foto; icone: p.tipo-icone; }
+                // com a largura dita, a altura do cartão já conta as linhas quebradas
+                TextoIcone { width: root.largura - 20px; txt: p.nome; color: Tema.texto; font-weight: 700; wrap: word-wrap; }
+                if p.sub != "": TextoIcone { width: root.largura - 20px; txt: p.sub; color: Tema.apagado; font-size: Tema.tamanho * 0.9; wrap: word-wrap; }
+                TextoIcone { txt: p.qtd == "1" ? "Só 1" : p.qtd == "Sob demanda" ? p.qtd : "Tenho " + p.qtd; color: Tema.apagado; font-size: Tema.tamanho * 0.9; }
+                Rectangle { vertical-stretch: 1; }
+                if p.anuncios.length > 0: Anuncios { itens: p.anuncios; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Dinheiro { horizontal-stretch: 1; valor: p.preco; horizontal-alignment: left; vertical-alignment: center; font-size: Tema.tamanho * 1.35; font-weight: 700; }
+                    VerticalLayout { alignment: center; Etiqueta { texto: p.sit-texto; cor: Sit.cor(p.sit); } }
+                }
+                Botoes { p: p; }
+            }
+        }
+    }
+}
+
+component Vendas inherits VerticalLayout {
+    property <length> botoes: Tema.tamanho * 8.5;
+    Fila {
+        padding-bottom: 6px;
+        Cel { min-width: Tema.tamanho * 5.7; txt: "Data"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 2.6; min-width: Tema.tamanho * 8; txt: "Produto"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.2; min-width: Tema.tamanho * 6.2; txt: "Vendido em"; color: Tema.apagado; font-weight: 600; }
+        Cel { parte: 1.3; min-width: Tema.tamanho * 8.9; txt: "Dinheiro"; color: Tema.apagado; font-weight: 600; }
+        Cel { min-width: Tema.tamanho * 6; num: true; txt: "Venda"; color: Tema.apagado; font-weight: 600; }
+        Cel { min-width: Tema.tamanho * 6.7; num: true; txt: "Taxa e frete"; color: Tema.apagado; font-weight: 600; }
+        Cel { min-width: Tema.tamanho * 6; num: true; txt: "Sobrou"; color: Tema.apagado; font-weight: 600; }
+        Rectangle { width: root.botoes; }
+    }
+    for v in Pr.vendas: Rectangle {
+        Moldura { sobre: toque.has-hover; faixa: Sit.cor(v.sit); }
+        toque := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Pr.editar(v.produto-id); }
+            Fila {
+                padding-top: Tema.linha;
+                padding-bottom: Tema.linha;
+                Cel { min-width: Tema.tamanho * 5.7; txt: v.data; color: Tema.apagado; }
+                Cel { parte: 2.6; min-width: Tema.tamanho * 8; txt: v.produto; color: Tema.texto; font-weight: 700; }
+                Cel { parte: 1.2; min-width: Tema.tamanho * 6.2; txt: v.onde; color: Tema.texto; }
+                VerticalLayout {
+                    horizontal-stretch: 1.3; min-width: Tema.tamanho * 8.9; preferred-width: 0;
+                    alignment: center;
+                    HorizontalLayout { alignment: start; Etiqueta { texto: v.sit-texto; cor: Sit.cor(v.sit); } }
+                    if v.prazo != "": Prazo { txt: v.prazo; urgente: v.sit == 2; font-size: Tema.tamanho * 0.9; }
+                }
+                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; alignment: center; Dinheiro { valor: v.valor; } }
+                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6.7; preferred-width: 0; alignment: center; Dinheiro { valor: v.descontos; color: Tema.apagado; } }
+                VerticalLayout { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; alignment: center; Dinheiro { valor: v.sobrou; color: v.negativo ? Tema.negativo : Tema.positivo; font-weight: 700; } }
+                HorizontalLayout {
+                    width: root.botoes;
+                    alignment: end;
+                    spacing: 2px;
+                    if v.botao == 1: Acao { texto: "✅ Recebi"; descricao: "O dinheiro caiu: " + v.produto; clicked => { Pr.recebi(v.id); } }
+                    if v.botao == 2: Acao { texto: "✅ Saquei"; descricao: "Já saquei da plataforma: " + v.produto; clicked => { Pr.sacar(v.id); } }
+                    if v.botao == 3: Acao { texto: "⏳"; descricao: "Ainda está na plataforma: " + v.produto; clicked => { Pr.sacar(v.id); } }
+                    Acao { texto: "↩️"; descricao: "Desfazer a venda de " + v.produto; clicked => { Pr.desfazer-venda(v.id); } }
+                }
+            }
+        }
+    }
+    Fila {
+        padding-top: 8px;
+        Cel { min-width: Tema.tamanho * 5.7; txt: "Total"; color: Tema.texto; font-weight: 700; }
+        Rectangle { horizontal-stretch: 2.6; min-width: Tema.tamanho * 8; preferred-width: 0; }
+        Rectangle { horizontal-stretch: 1.2; min-width: Tema.tamanho * 6.2; preferred-width: 0; }
+        Rectangle { horizontal-stretch: 1.3; min-width: Tema.tamanho * 8.9; preferred-width: 0; }
+        Dinheiro { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; valor: Pr.total-valor; font-weight: 700; }
+        Rectangle { horizontal-stretch: 1; min-width: Tema.tamanho * 6.7; preferred-width: 0; }
+        Dinheiro { horizontal-stretch: 1; min-width: Tema.tamanho * 6; preferred-width: 0; valor: Pr.total-sobrou; font-weight: 700; }
+        Rectangle { width: root.botoes; }
+    }
+}
+
+export component TelaProdutos inherits Rectangle {
+    // colunas iguais pela largura da tela, como em Meus Bancos: sem laço de layout
+    property <length> util: rolagem.visible-width - 2 * 28px - 2 * 18px - 2px;
+    property <int> colunas: max(1, floor((self.util + 12px) / 242px));
+    rolagem := ScrollView {
+        VerticalLayout {
+            padding: 28px;
+            spacing: Tema.vao;
+            alignment: start;
+            Cartoes { itens: Pr.cards; }
+            Secao {
+                titulo: "Para vender";
+                Linha {
+                    Campo { horizontal-stretch: 2; rotulo: "Buscar"; LineEdit { min-width: 110px; text <=> Pr.busca; placeholder-text: "Nome, autor ou ISBN"; edited => { Pr.filtrar(); } } }
+                    Campo { rotulo: "Tipo"; ComboBox { min-width: 110px; model: Pr.f-tipos; current-index <=> Pr.f-tipo; selected => { Pr.filtrar(); } } }
+                    Campo { rotulo: "Plataforma"; ComboBox { min-width: 110px; model: Pr.f-ondes; current-index <=> Pr.f-onde; selected => { Pr.filtrar(); } } }
+                    Campo { rotulo: "Situação"; ComboBox { min-width: 110px; model: ["Todas", "À venda", "Reservados"]; current-index <=> Pr.f-sit; selected => { Pr.filtrar(); } } }
+                    Campo { horizontal-stretch: 0; rotulo: "Mostrar como"; Segmento { opcoes: ["Lista", "Vitrine"]; atual: Pr.vitrine ? 1 : 0; escolher(i) => { Pr.mostrar-como(i); } } }
+                }
+                if Pr.vazio != "": TextoIcone { txt: Pr.vazio; color: Tema.apagado; wrap: word-wrap; }
+                if Pr.produtos.length > 0 && !Pr.vitrine: Lista { }
+                if Pr.produtos.length > 0 && Pr.vitrine: Vitrine { largura: floor((root.util - (root.colunas - 1) * 12px) / root.colunas / 1px) * 1px; }
+            }
+            Secao {
+                titulo: Pr.vendas-titulo;
+                if Pr.vendas.length == 0: TextoIcone { txt: "Nenhuma venda aqui. Quando vender, clique em “Vender” na linha do produto."; color: Tema.apagado; wrap: word-wrap; }
+                if Pr.vendas.length > 0: Vendas { }
+            }
+            Dica { txt: "O que caiu no banco ou falta receber também aparece em Meu Movimento. O que ficou na plataforma só mexe no banco quando o saque aparece no extrato, como nas comissões."; }
+        }
+    }
+}
