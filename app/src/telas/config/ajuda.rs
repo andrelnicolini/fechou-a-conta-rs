@@ -16,9 +16,9 @@ pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
 const NOVIDADES: [&str; 3] = [
-    "📦 Minhas Vendas › Meus Produtos: os livros e itens que você vende, em lista ou vitrine, com foto, custo, lucro e o link do anúncio.",
-    "🎨 Todas as listas no mesmo padrão: tarja colorida, ícone no início e texto no meio.",
-    "💵 Nas colunas de valores, o R$ fica à esquerda e o número à direita.",
+    "💵 Em todas as telas e gráficos, o dinheiro que entra fica em verde e o que sai, em vermelho.",
+    "🎨 As tarjas continuam mostrando a situação: paga, em aberto, vence logo ou vencida.",
+    "📅 Calendário: na janela pequena, as palavras não quebram mais no meio.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.

@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.10.** Novo: aba Meus Produtos, para os livros e itens que você vende, e todas as listas no mesmo padrão, com tarja colorida, ícones e valores alinhados.
+> **Versão 0.9.11.** Novo: o dinheiro que entra aparece em verde e o que sai, em vermelho, em todas as telas e gráficos.
 
 Todos os prints usam os dados de exemplo do app.
 
