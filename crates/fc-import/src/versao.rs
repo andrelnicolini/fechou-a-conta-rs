@@ -112,7 +112,9 @@ mod tests {
 
     #[test]
     fn compara_versoes_e_le_a_release() {
-        assert!(maior("0.10.0", "0.9.3") && maior("1.0", "0.9.9") && maior("v0.1.1", "0.1.0"));
+        assert!(
+            maior("0.10.0", "0.9.3") && maior("0.9.10", "0.9.9") && maior("1.0", "0.9.9") && maior("v0.1.1", "0.1.0")
+        );
         assert!(!maior("0.1.0", "0.1.0") && !maior("0.1.0", "0.2.0"));
         let p =
             ler_resposta(r#"{"tag_name":"v0.2.0","html_url":"https://github.com/x/y/releases/tag/v0.2.0"}"#).unwrap();

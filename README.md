@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.9.** Novo: calendário com o nome dos lançamentos em cada dia, Dashboard numa tela só com gráficos novos, tarjas coloridas nas comissões e procura de versão nova sempre que o app abre.
+> **Versão 0.9.10.** Novo: aba Meus Produtos, para os livros e itens que você vende, e todas as listas no mesmo padrão, com tarja colorida, ícones e valores alinhados.
 
 Todos os prints usam os dados de exemplo do app.
 

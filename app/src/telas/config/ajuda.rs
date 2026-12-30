@@ -15,11 +15,10 @@ use crate::{CfAjuda, Form, Principal, servicos};
 pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
-const NOVIDADES: [&str; 4] = [
-    "📅 Calendário com o nome e o valor dos lançamentos em cada dia. Bloco verde: entrou mais. Vermelho: saiu mais.",
-    "📊 Dashboard numa tela só, com gráficos novos e comparação com o mês passado. Os quadros que saíram estão em Meu Fechamento › Relatórios.",
-    "🤝 Comissões com tarja: verde recebida, amarela a receber, vermelha atrasada.",
-    "✨ O app procura versão nova sempre que abre e pergunta se você quer instalar.",
+const NOVIDADES: [&str; 3] = [
+    "📦 Minhas Vendas › Meus Produtos: os livros e itens que você vende, em lista ou vitrine, com foto, custo, lucro e o link do anúncio.",
+    "🎨 Todas as listas no mesmo padrão: tarja colorida, ícone no início e texto no meio.",
+    "💵 Nas colunas de valores, o R$ fica à esquerda e o número à direita.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
