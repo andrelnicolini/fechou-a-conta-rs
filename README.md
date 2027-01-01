@@ -14,7 +14,7 @@ Controle financeiro pessoal para Windows: contas a pagar, entradas, cartões, ba
 
 Esta é a versão nativa em Rust do Fechou a Conta!, sem navegador embutido.
 
-> **Versão 0.9.11.** Novo: o dinheiro que entra aparece em verde e o que sai, em vermelho, em todas as telas e gráficos.
+> **Versão 0.9.12.** Corrigido: salvar o PDF do fechamento, e qualquer outro arquivo, não trava mais o app.
 
 Todos os prints usam os dados de exemplo do app.
 

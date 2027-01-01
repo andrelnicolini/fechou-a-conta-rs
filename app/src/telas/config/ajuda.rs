@@ -16,9 +16,9 @@ pub const VERSAO: &str = env!("CARGO_PKG_VERSION");
 
 /// `NOVIDADES` desta versão.
 const NOVIDADES: [&str; 3] = [
-    "💵 Em todas as telas e gráficos, o dinheiro que entra fica em verde e o que sai, em vermelho.",
-    "🎨 As tarjas continuam mostrando a situação: paga, em aberto, vence logo ou vencida.",
-    "📅 Calendário: na janela pequena, as palavras não quebram mais no meio.",
+    "📄 O PDF do fechamento não trava mais o app na hora de salvar. Vale para todos os PDFs e planilhas.",
+    "📁 Escolher um arquivo, uma foto ou uma pasta também não prende mais a tela.",
+    "⏳ O PDF é montado depois que você escolhe onde salvar, e um aviso mostra quando fica pronto.",
 ];
 
 /// `TOUR`, sem destacar a parte da tela: um quadro por passo, começando no Dashboard.
