@@ -124,11 +124,11 @@ fn marcar(e: &mut AppEstado, m: AnoMes, fechar: bool) {
 }
 
 fn pdf(ui: &Principal, est: &Estado) {
-    let (res, m) = {
-        let e = est.borrow();
-        (fc_report::pdf::fechamento(&e.dados, e.mes, chrono::Local::now().date_naive()), e.mes)
-    };
-    super::relatorio::salvar_pdf(ui, &format!("fechamento-{m}.pdf"), res);
+    let e = est.borrow();
+    let (d, m) = (e.dados.clone(), e.mes);
+    super::relatorio::salvar_pdf(ui, &format!("fechamento-{m}.pdf"), move || {
+        fc_report::pdf::fechamento(&d, m, chrono::Local::now().date_naive())
+    });
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

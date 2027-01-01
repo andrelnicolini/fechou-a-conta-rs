@@ -24,7 +24,8 @@ fc-legacy = { workspace = true }
 fc-import = { workspace = true }
 fc-sync = { workspace = true }
 fc-report = { workspace = true }
-slint = { workspace = true }
+# a janela de arquivos do Windows fica presa à do app
+slint = { workspace = true, features = ["raw-window-handle-06"] }
 chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

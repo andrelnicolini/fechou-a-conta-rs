@@ -3,7 +3,7 @@
 //! mudança nos dados, nunca por cima do que o tablet salvou e ele ainda não viu. A lógica de decidir e de aplicar fica em `fc_sync::pasta`.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat, Utc};
@@ -14,7 +14,7 @@ use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{gravar, gravar_sem_perguntar, modelo};
-use crate::{CfSync, LinhaSync, Principal, servicos, tema};
+use crate::{CfSync, LinhaSync, Principal, arquivos, servicos, tema};
 
 thread_local! {
     static RELOGIO: Timer = Timer::default();
@@ -245,12 +245,15 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
 fn escolher_pasta(ui: &Principal, est: &Estado) {
     // só em testes (build de depuração): FC_SYNC é a pasta escolhida, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SYNC").ok()).flatten();
-    let Some(p) = teste
-        .map(PathBuf::from)
-        .or_else(|| rfd::FileDialog::new().set_title("PASTA DO GOOGLE DRIVE PARA A SINCRONIZAÇÃO").pick_folder())
-    else {
-        return;
-    };
+    if let Some(p) = teste {
+        return usar_pasta(ui, est, Path::new(&p));
+    }
+    let janela = arquivos::janela(ui, "PASTA DO GOOGLE DRIVE PARA A SINCRONIZAÇÃO").pick_folder();
+    let est = est.clone();
+    arquivos::escolher(ui, janela, move |ui, p| usar_pasta(ui, &est, p.path()));
+}
+
+fn usar_pasta(ui: &Principal, est: &Estado, p: &Path) {
     est.borrow_mut().dados.cfg.extras.insert("pastaSync".into(), p.display().to_string().into());
     gravar(ui, &mut est.borrow_mut());
     // se o tablet já gravou algo lá, oferece carregar antes de gravar por cima

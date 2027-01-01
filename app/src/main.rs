@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod acesso;
+mod arquivos;
 mod erros;
 mod estado;
 #[cfg(debug_assertions)]

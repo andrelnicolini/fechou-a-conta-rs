@@ -15,7 +15,7 @@ use super::{
     nome_valido, pasta_backups_padrao, perfis, raiz, restaurar_backup, senha_valida,
 };
 use crate::estado::Estado;
-use crate::{Ac, PerfilAntigo, Principal, servicos, trabalho};
+use crate::{Ac, PerfilAntigo, Principal, arquivos, servicos, trabalho};
 
 /// Perfil aberto esperando um passo antes de entrar (escolher a pergunta, ver o relatório da importação).
 type Pendente = (Sessao, Dados);
@@ -216,15 +216,16 @@ fn pasta_do_backup(ui: &Principal) -> PathBuf {
 fn restaurar(ui: &Principal) {
     // só em testes (build de depuração): FC_RESTAURAR é o arquivo, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_RESTAURAR").ok()).flatten();
-    let Some(arq) = teste.map(PathBuf::from).or_else(|| {
-        rfd::FileDialog::new()
-            .set_title("RESTAURAR UM BACKUP")
-            .add_filter("Backup do Fechou a Conta", &["fcbak"])
-            .set_directory(pasta_do_backup(ui))
-            .pick_file()
-    }) else {
-        return;
-    };
+    if let Some(p) = teste {
+        return restaurar_de(ui, p.into());
+    }
+    let janela = arquivos::janela(ui, "RESTAURAR UM BACKUP")
+        .add_filter("Backup do Fechou a Conta", &["fcbak"])
+        .set_directory(pasta_do_backup(ui));
+    arquivos::escolher(ui, janela.pick_file(), |ui, f| restaurar_de(ui, arquivos::caminho(&f)));
+}
+
+fn restaurar_de(ui: &Principal, arq: PathBuf) {
     let m = match ler_manifesto(&arq) {
         Ok(m) => m,
         Err(e) => return servicos::avisar(ui, &format!("⚠️ {}", e.0)),

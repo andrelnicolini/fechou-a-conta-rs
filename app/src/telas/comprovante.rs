@@ -44,11 +44,9 @@ pub fn abrir(ui: &Principal, est: &Estado, id: &str) {
         _ => return servicos::avisar(ui, "Esse arquivo não está neste computador (foi guardado em outro aparelho)."),
     };
     let caminho = pasta().join(arquivo);
-    let feito = std::fs::create_dir_all(pasta())
-        .and_then(|()| std::fs::write(&caminho, bytes))
-        .and_then(|()| open::that_detached(&caminho));
-    if feito.is_err() {
-        servicos::avisar(ui, "⚠️ Não consegui abrir. Se o arquivo já está aberto, feche e tente de novo.");
+    match std::fs::create_dir_all(pasta()).and_then(|()| std::fs::write(&caminho, bytes)) {
+        Ok(()) => crate::arquivos::abrir(ui, caminho),
+        Err(_) => servicos::avisar(ui, "⚠️ Não consegui abrir. Se o arquivo já está aberto, feche e tente de novo."),
     }
 }
 

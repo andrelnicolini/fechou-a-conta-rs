@@ -17,7 +17,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{gravar, modelo};
 use crate::telas::contas::ler_data;
 use crate::telas::protegido;
-use crate::{CfEu, FichaEu, LinhaFichas, Principal, servicos};
+use crate::{CfEu, FichaEu, LinhaFichas, Principal, arquivos, servicos};
 
 /// `EMOJIS_AV`.
 const EMOJIS: [&str; 40] = [
@@ -397,12 +397,15 @@ fn escolher_avatar(ui: &Principal, a: String) {
 fn escolher_foto(ui: &Principal) {
     // só em testes (build de depuração): FC_FOTO é a imagem escolhida, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_FOTO").ok()).flatten();
-    let Some(caminho) = teste.map(std::path::PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("FOTO").add_filter("Imagem", &["jpg", "jpeg", "png", "webp"]).pick_file()
-    }) else {
-        return;
-    };
-    match std::fs::read(&caminho).ok().as_deref().and_then(foto_de_arquivo) {
+    if let Some(p) = teste {
+        return usar_foto(ui, std::path::Path::new(&p));
+    }
+    let janela = arquivos::janela(ui, "FOTO").add_filter("Imagem", &["jpg", "jpeg", "png", "webp"]).pick_file();
+    arquivos::escolher(ui, janela, |ui, f| usar_foto(ui, f.path()));
+}
+
+fn usar_foto(ui: &Principal, caminho: &std::path::Path) {
+    match std::fs::read(caminho).ok().as_deref().and_then(foto_de_arquivo) {
         Some(a) => escolher_avatar(ui, a),
         None => servicos::avisar(ui, "⚠️ Não consegui abrir essa imagem."),
     }

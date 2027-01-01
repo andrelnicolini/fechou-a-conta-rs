@@ -21,7 +21,7 @@ use slint::{ComponentHandle, SharedString};
 use super::comum::{self, maior_palavra, modelo, nome_banco, opcoes};
 use super::saldos::{guardar_fim, guardar_parcial, ultimo_dia};
 use crate::estado::{AppEstado, Estado};
-use crate::{Ex, LinhaDif, LinhaExt, LinhaPv, Principal, Pv, servicos};
+use crate::{Ex, LinhaDif, LinhaExt, LinhaPv, Principal, Pv, arquivos, servicos};
 
 fn iso(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
@@ -763,14 +763,19 @@ const IMAGENS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "bmp"];
 pub fn escolher_e_importar(ui: &Principal, estado: &Estado, banco: Option<Id>) {
     // só em testes (build de depuração): FC_ARQUIVOS pula o diálogo, como em Enviar documentos
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ARQUIVOS").ok()).flatten();
-    let arqs = teste.map(|t| t.split(';').map(std::path::PathBuf::from).collect()).or_else(|| {
-        rfd::FileDialog::new()
-            .set_title("IMPORTAR EXTRATO")
-            .add_filter("Extrato (OFX, CSV ou print da tela)", &[&["csv", "ofx", "txt"], &IMAGENS[..]].concat())
-            .add_filter("Todos os arquivos", &["*"])
-            .pick_files()
+    if let Some(t) = teste {
+        return abrir_arquivos(ui, estado, t.split(';').map(std::path::PathBuf::from).collect(), banco);
+    }
+    let janela = arquivos::janela(ui, "IMPORTAR EXTRATO")
+        .add_filter("Extrato (OFX, CSV ou print da tela)", &[&["csv", "ofx", "txt"], &IMAGENS[..]].concat())
+        .add_filter("Todos os arquivos", &["*"]);
+    let est = estado.clone();
+    arquivos::escolher(ui, janela.pick_files(), move |ui, l| {
+        abrir_arquivos(ui, &est, l.iter().map(arquivos::caminho).collect(), banco);
     });
-    let Some(arqs) = arqs else { return };
+}
+
+fn abrir_arquivos(ui: &Principal, estado: &Estado, arqs: Vec<std::path::PathBuf>, banco: Option<Id>) {
     let imagem = |p: &std::path::PathBuf| {
         p.extension().is_some_and(|x| IMAGENS.contains(&x.to_string_lossy().to_lowercase().as_str()))
     };

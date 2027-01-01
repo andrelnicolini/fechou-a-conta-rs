@@ -40,7 +40,8 @@ slint = "1.19.1"
 slint-build = "1.19.1"
 tray-icon = "0.28.0"
 auto-launch = "0.6.1"
-open = "5.4.5"
+# sem isto, abrir um arquivo passa pelo PowerShell, que leva segundos só para começar
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
 directories = "6.0.0"
 proptest = "1.12.0"
 httpmock = "0.9.0"

@@ -2,7 +2,7 @@
 //! (`cfg.pastaRel`) e o "Exportar para Excel" (as planilhas CSV de `fc_report::csv`). E o próprio relatório
 //! automático (`relatorioAutomatico`): ao entrar num mês novo, salva o PDF do mês que passou.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use chrono::{Datelike, NaiveDate};
 use fc_core::data::{AnoMes, MESES_LONGOS, data_br};
@@ -15,8 +15,8 @@ use slint::ComponentHandle;
 use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{gravar, modelo};
 use crate::telas::contas::ler_data;
-use crate::telas::relatorio::salvar_como;
-use crate::{CfRel, ColunaVis, Principal, servicos};
+use crate::telas::relatorio::{PLANILHA, salvar_como};
+use crate::{CfRel, ColunaVis, Principal, arquivos, servicos};
 
 fn texto<'a>(d: &'a Dados, k: &str) -> &'a str {
     d.cfg.extras.get(k).and_then(Value::as_str).unwrap_or("")
@@ -85,8 +85,11 @@ pub fn automatico(ui: &Principal, e: &mut AppEstado) {
             e.dados.cfg.extras.insert("relAutoFeito".into(), m.to_string().into());
             gravar(ui, e);
             let nome = MESES_LONGOS[m.mes as usize - 1];
+            let fraca = ui.as_weak();
             servicos::avisar_com(ui, &format!("📄 Relatório de {nome} salvo"), "Abrir pasta", move || {
-                let _ = open::that_detached(&destino);
+                if let Some(ui) = fraca.upgrade() {
+                    arquivos::abrir(&ui, destino);
+                }
             });
         }
         Err(erro) => servicos::avisar(ui, &format!("⚠️ Relatório automático: {erro}")),
@@ -113,12 +116,16 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
 fn escolher_pasta(ui: &Principal, est: &Estado) {
     // só em testes (build de depuração): FC_SALVAR é a pasta escolhida, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
+    if let Some(p) = teste {
+        return usar_pasta(ui, est, Path::new(&p));
+    }
     let atual = pasta(&est.borrow().dados);
-    let Some(p) = teste.map(PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("PASTA DO RELATÓRIO AUTOMÁTICO").set_directory(&atual).pick_folder()
-    }) else {
-        return;
-    };
+    let janela = arquivos::janela(ui, "PASTA DO RELATÓRIO AUTOMÁTICO").set_directory(&atual).pick_folder();
+    let est = est.clone();
+    arquivos::escolher(ui, janela, move |ui, p| usar_pasta(ui, &est, p.path()));
+}
+
+fn usar_pasta(ui: &Principal, est: &Estado, p: &Path) {
     let mut e = est.borrow_mut();
     e.dados.cfg.extras.insert("pastaRel".into(), p.display().to_string().into());
     gravar(ui, &mut e);
@@ -148,9 +155,7 @@ fn exportar(ui: &Principal, est: &Estado, notas: bool) {
         return;
     };
     let arquivo = format!("{nome}_{de}_a_{ate}.csv");
-    if salvar_como(ui, &arquivo, "Planilha (CSV)", "csv", txt.as_bytes()).is_some() {
-        servicos::avisar(ui, "📊 Planilha salva");
-    }
+    salvar_como(ui, &arquivo, PLANILHA, txt.into_bytes(), |ui| servicos::avisar(ui, "📊 Planilha salva"));
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

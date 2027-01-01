@@ -139,12 +139,11 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
 }
 
 fn pdf(ui: &Principal, est: &Estado) {
-    let (res, ano) = {
-        let e = est.borrow();
-        let ano = ano(&e);
-        (fc_report::pdf::anual(&e.dados, ano, chrono::Local::now().date_naive()), ano)
-    };
-    super::relatorio::salvar_pdf(ui, &format!("relatorio-anual-{ano}.pdf"), res);
+    let e = est.borrow();
+    let (d, ano) = (e.dados.clone(), ano(&e));
+    super::relatorio::salvar_pdf(ui, &format!("relatorio-anual-{ano}.pdf"), move || {
+        fc_report::pdf::anual(&d, ano, chrono::Local::now().date_naive())
+    });
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

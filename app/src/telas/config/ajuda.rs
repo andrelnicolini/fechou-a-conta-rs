@@ -35,6 +35,12 @@ const TOUR: [(&str, &str); 7] = [
     ("Busca", "Ctrl + K procura em tudo. Este tour fica em Configurações › App."),
 ];
 
+fn ver_pagina(ui: &slint::Weak<Principal>, pagina: String) {
+    if let Some(ui) = ui.upgrade() {
+        crate::arquivos::abrir(&ui, pagina);
+    }
+}
+
 fn tour_passo(ui: &Principal, estado: &Estado, i: usize) {
     let Some((tit, txt)) = TOUR.get(i) else {
         let mut e = estado.borrow_mut();
@@ -158,7 +164,8 @@ pub fn checar_versao(ui: &Principal, e: &AppEstado, manual: bool) {
                     quando_livre(&ui, move |ui| perguntar_atualizar(ui, &p.versao, pagina, i));
                 } else {
                     let texto = format!("✨ Versão {} disponível (você tem a {VERSAO})", p.versao);
-                    servicos::avisar_com(&ui, &texto, "Ver", move || drop(open::that_detached(&pagina)));
+                    let fraca = ui.as_weak();
+                    servicos::avisar_com(&ui, &texto, "Ver", move || ver_pagina(&fraca, pagina));
                 }
             }
             Ok(_) if manual => servicos::avisar(&ui, &format!("✅ Você já tem a versão mais nova ({VERSAO})")),
@@ -207,7 +214,7 @@ pub fn perguntar_atualizar(ui: &Principal, versao: &str, pagina: String, i: Inst
                 });
                 if let Err(erro) = r.and_then(|()| crate::sistema::instalar(&msi)) {
                     let texto = format!("⚠️ Não atualizei: {}.", erro.trim_end_matches('.'));
-                    return servicos::avisar_com(&ui, &texto, "Ver", move || drop(open::that_detached(&pagina)));
+                    return servicos::avisar_com(&ui, &texto, "Ver", move || ver_pagina(&fraca, pagina));
                 }
                 let _ = slint::quit_event_loop();
             },

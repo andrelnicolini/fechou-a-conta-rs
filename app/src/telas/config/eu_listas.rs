@@ -565,7 +565,7 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
                 servicos::avisar(&ui, "⭐ Agora é o principal");
             }
             "abrir" => {
-                let _ = open::that_detached(s(&x, "valor"));
+                crate::arquivos::abrir(&ui, s(&x, "valor"));
             }
             "editar" => {
                 RASCUNHO.with(|r| {

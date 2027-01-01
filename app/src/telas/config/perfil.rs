@@ -2,7 +2,7 @@
 //! (painel "Perfis" do original) e "Levar as configurações" (exportar e importar só o `cfg`, no mesmo arquivo do app
 //! antigo: um arquivo de lá também serve aqui).
 
-use std::path::PathBuf;
+use std::path::Path;
 
 use fc_core::config::{CFG_LOCAL, Config};
 use fc_core::entidades::Dados;
@@ -15,7 +15,7 @@ use crate::acesso::tela::{estado, voltar_ao_acesso};
 use crate::acesso::{perfis, raiz};
 use crate::estado::Estado;
 use crate::telas::comum::gravar;
-use crate::{Ac, CfPerfil, Principal, servicos, tema};
+use crate::{Ac, CfPerfil, Principal, arquivos, servicos, tema};
 
 const TIPO: &str = "minhas-contas-configuracoes";
 
@@ -108,23 +108,25 @@ fn exportar_arquivo(ui: &Principal, est: &Estado) {
         (exportar(&e.dados), e.hoje)
     };
     let nome = format!("fechou-a-conta-configuracoes-{}.json", hoje.format("%Y-%m-%d"));
-    if crate::telas::relatorio::salvar_como(ui, &nome, "Configurações (JSON)", "json", json.as_bytes()).is_some() {
+    crate::telas::relatorio::salvar_como(ui, &nome, ("Configurações (JSON)", "json"), json.into_bytes(), |ui| {
         servicos::avisar(ui, "📦 Configurações exportadas");
-    }
+    });
 }
 
 fn importar_arquivo(ui: &Principal, est: &Estado) {
     // só em testes (build de depuração): FC_ABRIR é o arquivo, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ABRIR").ok()).flatten();
-    let Some(arq) = teste.map(PathBuf::from).or_else(|| {
-        rfd::FileDialog::new()
-            .set_title("IMPORTAR CONFIGURAÇÕES")
-            .add_filter("Configurações (JSON)", &["json"])
-            .pick_file()
-    }) else {
-        return;
-    };
-    let lido = std::fs::read_to_string(&arq).map_err(|_| "Não consegui ler esse arquivo.");
+    if let Some(p) = teste {
+        return ler_arquivo(ui, est, Path::new(&p));
+    }
+    let janela =
+        arquivos::janela(ui, "IMPORTAR CONFIGURAÇÕES").add_filter("Configurações (JSON)", &["json"]).pick_file();
+    let est = est.clone();
+    arquivos::escolher(ui, janela, move |ui, f| ler_arquivo(ui, &est, f.path()));
+}
+
+fn ler_arquivo(ui: &Principal, est: &Estado, arq: &Path) {
+    let lido = std::fs::read_to_string(arq).map_err(|_| "Não consegui ler esse arquivo.");
     let antes = est.borrow().dados.cfg.clone();
     match lido.and_then(|t| importar(&antes, &t)) {
         Ok(cfg) => {

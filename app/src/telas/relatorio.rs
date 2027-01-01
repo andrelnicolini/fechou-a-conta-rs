@@ -14,7 +14,7 @@ use slint::{ComponentHandle, SharedString};
 use super::comum::modelo;
 use super::detalhe::{chave, com_chave};
 use crate::estado::{AppEstado, Estado};
-use crate::{LinhaRl, Pn, Principal, Resumo, Rl, servicos};
+use crate::{LinhaRl, Pn, Principal, Resumo, Rl, arquivos, servicos};
 
 /// Quantos itens das notas a tabela mostra (`it.slice(0, 40)`).
 const MAX_ITENS: usize = 40;
@@ -130,66 +130,79 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
     super::painel::mostrar_graficos(&ui.global::<Pn>(), d, m);
 }
 
-/// Pergunta onde salvar (começando em Documentos) e grava. Devolve o caminho, ou `None` se a pessoa desistiu.
-pub fn salvar_como(ui: &Principal, nome: &str, filtro: &str, ext: &str, bytes: &[u8]) -> Option<PathBuf> {
+/// O tipo de arquivo das planilhas: o nome na janela e a terminação.
+pub const PLANILHA: (&str, &str) = ("Planilha (CSV)", "csv");
+
+/// Pergunta onde salvar (começando em Documentos) e roda `depois` com o caminho, se a pessoa não desistir.
+fn onde_salvar(ui: &Principal, nome: &str, tipo: (&str, &str), depois: impl FnOnce(&Principal, PathBuf) + 'static) {
     // só em testes (build de depuração): FC_SALVAR é a pasta onde gravar sem perguntar
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
-    let caminho = teste.map(|p| PathBuf::from(p).join(nome)).or_else(|| {
-        let mut dlg = rfd::FileDialog::new().set_title("SALVAR").set_file_name(nome).add_filter(filtro, &[ext]);
-        if let Some(docs) = directories::UserDirs::new().and_then(|u| u.document_dir().map(PathBuf::from)) {
-            dlg = dlg.set_directory(docs);
-        }
-        dlg.save_file()
-    })?;
-    match std::fs::write(&caminho, bytes) {
-        Ok(()) => Some(caminho),
-        Err(erro) => {
-            servicos::avisar(ui, &format!("⚠️ Não consegui salvar o arquivo: {erro}"));
-            None
-        }
+    if let Some(p) = teste {
+        return depois(ui, PathBuf::from(p).join(nome));
     }
+    let mut janela = arquivos::janela(ui, "SALVAR").set_file_name(nome).add_filter(tipo.0, &[tipo.1]);
+    if let Some(docs) = directories::UserDirs::new().and_then(|u| u.document_dir().map(PathBuf::from)) {
+        janela = janela.set_directory(docs);
+    }
+    arquivos::escolher(ui, janela.save_file(), |ui, f| depois(ui, arquivos::caminho(&f)));
 }
 
-/// Salva o PDF pronto onde a pessoa escolher e abre, como o original (`shell.openPath`).
-pub fn salvar_pdf(ui: &Principal, nome: &str, res: Result<Vec<u8>, fc_report::pdf::ErroPdf>) {
-    match res {
-        Ok(bytes) => {
-            if let Some(caminho) = salvar_como(ui, nome, "PDF", "pdf", &bytes) {
-                servicos::avisar(ui, "📄 PDF salvo");
+/// Pergunta onde salvar, grava e roda `pronto`.
+pub fn salvar_como(
+    ui: &Principal,
+    nome: &str,
+    tipo: (&str, &str),
+    bytes: Vec<u8>,
+    pronto: impl FnOnce(&Principal) + 'static,
+) {
+    onde_salvar(ui, nome, tipo, |ui, caminho| match std::fs::write(&caminho, bytes) {
+        Ok(()) => pronto(ui),
+        Err(erro) => servicos::avisar(ui, &format!("⚠️ Não consegui salvar o arquivo: {erro}")),
+    });
+}
+
+/// Pergunta onde salvar o PDF e só então monta, grava e abre, tudo fora da thread da interface.
+pub fn salvar_pdf(
+    ui: &Principal,
+    nome: &str,
+    montar: impl FnOnce() -> Result<Vec<u8>, fc_report::pdf::ErroPdf> + Send + 'static,
+) {
+    onde_salvar(ui, nome, ("PDF", "pdf"), |ui, caminho| {
+        servicos::avisar(ui, "⏳ Montando o PDF…");
+        let fraca = ui.as_weak();
+        crate::trabalho::em_segundo_plano(
+            move || {
+                std::fs::write(&caminho, montar()?)?;
                 if std::env::var_os("FC_SALVAR").is_none() {
                     let _ = open::that_detached(&caminho);
                 }
-            }
-        }
-        Err(erro) => servicos::avisar(ui, &format!("⚠️ Não consegui gerar o PDF: {erro}")),
-    }
+                Ok::<_, fc_report::pdf::ErroPdf>(())
+            },
+            move |r| {
+                let Some(ui) = fraca.upgrade() else { return };
+                match r {
+                    Ok(()) => servicos::avisar(&ui, "📄 PDF salvo"),
+                    Err(erro) => servicos::avisar(&ui, &format!("⚠️ Não consegui gerar o PDF: {erro}")),
+                }
+            },
+        );
+    });
 }
 
 fn pdf(ui: &Principal, estado: &Estado) {
-    let (res, m) = {
-        let e = estado.borrow();
-        (
-            fc_report::pdf::relatorio_mes(
-                &e.dados,
-                e.mes,
-                e.hoje,
-                chrono::Local::now().date_naive(),
-                &super::comum::selo_pdf,
-            ),
-            e.mes,
-        )
-    };
-    salvar_pdf(ui, &format!("relatorio-{m}.pdf"), res);
+    let e = estado.borrow();
+    let (d, m, hoje) = (e.dados.clone(), e.mes, e.hoje);
+    salvar_pdf(ui, &format!("relatorio-{m}.pdf"), move || {
+        fc_report::pdf::relatorio_mes(&d, m, hoje, chrono::Local::now().date_naive(), &super::comum::selo_pdf)
+    });
 }
 
 fn csv(ui: &Principal, estado: &Estado) {
-    let (txt, m) = {
-        let e = estado.borrow();
-        (fc_report::csv::relatorio_mes(&e.dados, e.mes, e.hoje), e.mes)
-    };
-    if salvar_como(ui, &format!("relatorio-{m}.csv"), "Planilha (CSV)", "csv", txt.as_bytes()).is_some() {
+    let e = estado.borrow();
+    let txt = fc_report::csv::relatorio_mes(&e.dados, e.mes, e.hoje);
+    salvar_como(ui, &format!("relatorio-{}.csv", e.mes), PLANILHA, txt.into_bytes(), |ui| {
         servicos::avisar(ui, "💾 Planilha salva");
-    }
+    });
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {

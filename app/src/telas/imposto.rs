@@ -230,13 +230,12 @@ pub fn mostrar(ui: &Principal, e: &AppEstado) {
 }
 
 fn pdf(ui: &Principal, est: &Estado) {
-    let (res, ano) = {
-        let e = est.borrow();
-        let ano = ano(&e);
-        let a = montar(&e.dados, ano, e.hoje);
-        (fc_report::pdf::imposto(&e.dados, ano, chrono::Local::now().date_naive(), &a.cards, &a.secoes), ano)
-    };
-    super::relatorio::salvar_pdf(ui, &format!("imposto-de-renda-{ano}.pdf"), res);
+    let e = est.borrow();
+    let (d, ano, hoje) = (e.dados.clone(), ano(&e), e.hoje);
+    super::relatorio::salvar_pdf(ui, &format!("imposto-de-renda-{ano}.pdf"), move || {
+        let a = montar(&d, ano, hoje);
+        fc_report::pdf::imposto(&d, ano, chrono::Local::now().date_naive(), &a.cards, &a.secoes)
+    });
 }
 
 pub fn ligar(ui: &Principal, estado: &Estado) {
@@ -263,9 +262,9 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
             (fc_report::csv::secoes(&e.dados, &montar(&e.dados, ano, e.hoje).secoes), ano)
         };
         let nome = format!("imposto-de-renda-{ano}.csv");
-        if super::relatorio::salvar_como(&ui, &nome, "Planilha (CSV)", "csv", planilha.as_bytes()).is_some() {
-            servicos::avisar(&ui, "💾 Planilha salva");
-        }
+        super::relatorio::salvar_como(&ui, &nome, super::relatorio::PLANILHA, planilha.into_bytes(), |ui| {
+            servicos::avisar(ui, "💾 Planilha salva");
+        });
     });
 }
 

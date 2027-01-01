@@ -27,7 +27,7 @@ use super::detalhe;
 use super::receb::rotulo_fonte;
 use crate::acesso::novo_id;
 use crate::estado::{AppEstado, Estado};
-use crate::{AnuncioForm, AnuncioPr, Pr, Principal, ProdutoPr, Resumo, VendaPr, servicos};
+use crate::{AnuncioForm, AnuncioPr, Pr, Principal, ProdutoPr, Resumo, VendaPr, arquivos, servicos};
 
 /// Nome, ícone e cor de cada tipo.
 const TIPOS: [(&str, &str, &str); 6] = [
@@ -429,12 +429,15 @@ fn ao_salvar(ui: &Principal, e: &mut AppEstado) {
 fn escolher_foto(ui: &Principal) {
     // só em testes (build de depuração): FC_FOTO é a imagem escolhida, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_FOTO").ok()).flatten();
-    let Some(caminho) = teste.map(std::path::PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("FOTO").add_filter("Imagem", &["jpg", "jpeg", "png", "webp"]).pick_file()
-    }) else {
-        return;
-    };
-    let Some(jpg) = std::fs::read(&caminho).ok().as_deref().and_then(reduzir) else {
+    if let Some(p) = teste {
+        return usar_foto(ui, std::path::Path::new(&p));
+    }
+    let janela = arquivos::janela(ui, "FOTO").add_filter("Imagem", &["jpg", "jpeg", "png", "webp"]).pick_file();
+    arquivos::escolher(ui, janela, |ui, f| usar_foto(ui, f.path()));
+}
+
+fn usar_foto(ui: &Principal, caminho: &std::path::Path) {
+    let Some(jpg) = std::fs::read(caminho).ok().as_deref().and_then(reduzir) else {
         return servicos::avisar(ui, "⚠️ Não consegui abrir essa imagem.");
     };
     mostrar_foto(&ui.global::<Pr>(), imagem(&jpg));

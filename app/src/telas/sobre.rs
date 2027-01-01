@@ -78,8 +78,9 @@ pub fn ligar(ui: &Principal, _estado: &Estado) {
     ui.global::<Sb>().on_licencas(move || {
         let Some(ui) = fraca.upgrade() else { return };
         let caminho = std::env::temp_dir().join("fechou-a-conta-licencas.txt");
-        if let Err(erro) = std::fs::write(&caminho, LICENCAS).and_then(|()| open::that_detached(&caminho)) {
-            servicos::avisar(&ui, &format!("⚠️ Não consegui abrir as licenças: {erro}"));
+        match std::fs::write(&caminho, LICENCAS) {
+            Ok(()) => crate::arquivos::abrir(&ui, caminho),
+            Err(erro) => servicos::avisar(&ui, &format!("⚠️ Não consegui abrir as licenças: {erro}")),
         }
     });
 }

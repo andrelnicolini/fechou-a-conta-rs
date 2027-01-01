@@ -25,7 +25,7 @@ use super::notas::{
 use super::pagar::{de_onde_sai, lugares};
 use super::pagas::ler_pago_em;
 use crate::estado::Estado;
-use crate::{Ev, Principal, leitura, servicos, trabalho};
+use crate::{Ev, Principal, arquivos, leitura, servicos, trabalho};
 
 /// Um arquivo já lido, esperando a conferência.
 pub struct Lido {
@@ -521,20 +521,21 @@ fn escolher(ui: &Principal) {
     }
     // só em testes (build de depuração): FC_ARQUIVOS="a;b" pula o diálogo, para os testes da janela
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_ARQUIVOS").ok()).flatten();
-    let arqs = if let Some(lista) = teste {
-        Some(lista.split(';').map(std::path::PathBuf::from).collect())
-    } else {
-        rfd::FileDialog::new()
-            .set_title("ENVIAR DOCUMENTOS")
-            .add_filter(
-                "Notas, cupons, boletos e faturas",
-                &["xml", "pdf", "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "tif", "tiff"],
-            )
-            .pick_files()
-    };
-    let Some(arqs) = arqs else { return };
+    if let Some(lista) = teste {
+        return ler_arquivos(ui, &lista.split(';').map(std::path::PathBuf::from).collect::<Vec<_>>());
+    }
+    let janela = arquivos::janela(ui, "ENVIAR DOCUMENTOS").add_filter(
+        "Notas, cupons, boletos e faturas",
+        &["xml", "pdf", "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "tif", "tiff"],
+    );
+    arquivos::escolher(ui, janela.pick_files(), |ui, l| {
+        ler_arquivos(ui, &l.iter().map(arquivos::caminho).collect::<Vec<_>>());
+    });
+}
+
+fn ler_arquivos(ui: &Principal, arqs: &[std::path::PathBuf]) {
     let (mut lista, mut falhas) = (VecDeque::new(), Vec::new());
-    for p in &arqs {
+    for p in arqs {
         let nome = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         // sem o arquivo inteiro na mão não há o que guardar: fica de fora, e a pessoa é avisada
         match abrir_arquivo(p) {

@@ -2,7 +2,7 @@
 //! legível, o que está guardado, modo demonstração e "Apagar todos os dados" (os painéis da aba `dados` do original).
 
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat, Utc};
@@ -18,7 +18,7 @@ use crate::estado::{AppEstado, Estado};
 use crate::telas::comum::{dia_e_hora, gravar, gravar_sem_perguntar, modelo};
 use crate::telas::notas::eh_doc;
 use crate::telas::protegido;
-use crate::{CfDados, InfoPar, Principal, servicos, tema};
+use crate::{CfDados, InfoPar, Principal, arquivos, servicos, tema};
 
 thread_local! {
     /// Depois de uma falha, o backup automático espera 1 hora para tentar de novo (o original tenta de hora em hora).
@@ -273,21 +273,25 @@ pub(crate) fn backup_agora(ui: &Principal, est: &Estado, aviso: &str) {
 fn escolher_pasta(ui: &Principal, est: &Estado) {
     // só em testes (build de depuração): FC_SALVAR é a pasta escolhida, sem abrir o diálogo
     let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
+    if let Some(p) = teste {
+        return usar_pasta(ui, est, &PathBuf::from(p));
+    }
     let atual = pasta(&est.borrow());
-    // o diálogo fica fora do borrow: enquanto ele está aberto, o relógio do app continua rodando
-    let Some(p) = teste.map(PathBuf::from).or_else(|| {
-        rfd::FileDialog::new().set_title("PASTA PARA OS BACKUPS AUTOMÁTICOS").set_directory(&atual).pick_folder()
-    }) else {
-        return;
-    };
+    let janela = arquivos::janela(ui, "PASTA PARA OS BACKUPS AUTOMÁTICOS").set_directory(&atual).pick_folder();
+    let est = est.clone();
+    arquivos::escolher(ui, janela, move |ui, p| usar_pasta(ui, &est, p.path()));
+}
+
+fn usar_pasta(ui: &Principal, est: &Estado, p: &Path) {
     est.borrow_mut().dados.cfg.extras.insert("pastaBackup".into(), p.display().to_string().into());
     backup_agora(ui, est, "📁 Pasta escolhida e backup feito");
 }
 
 fn abrir_pasta(ui: &Principal, est: &Estado) {
     let p = pasta(&est.borrow());
-    if let Err(erro) = std::fs::create_dir_all(&p).and_then(|()| open::that_detached(&p)) {
-        servicos::avisar(ui, &format!("⚠️ Não consegui abrir a pasta: {erro}"));
+    match std::fs::create_dir_all(&p) {
+        Ok(()) => arquivos::abrir(ui, p),
+        Err(erro) => servicos::avisar(ui, &format!("⚠️ Não consegui abrir a pasta: {erro}")),
     }
 }
 
@@ -317,13 +321,15 @@ fn exportar_json(ui: &Principal, est: &Estado) {
         Err(erro) => return servicos::avisar(ui, &format!("⚠️ {erro}")),
     };
     let nome = format!("fechou-a-conta-backup-{}.json", hoje.format("%Y-%m-%d"));
-    if super::super::relatorio::salvar_como(ui, &nome, "Backup legível (JSON)", "json", json.as_bytes()).is_some() {
+    let est = est.clone();
+    let tipo = ("Backup legível (JSON)", "json");
+    super::super::relatorio::salvar_como(ui, &nome, tipo, json.into_bytes(), move |ui| {
         let mut e = est.borrow_mut();
         // conta para o lembrete de backup, como no original
         e.dados.cfg.extras.insert("ultimoExport".into(), agora_iso().into());
         gravar(ui, &mut e);
         servicos::avisar(ui, "💾 Backup legível salvo");
-    }
+    });
 }
 
 /// Volta o perfil a um perfil novo (categorias padrão). Ficam as escolhas do backup e o `dispositivo`. A troca com o
@@ -376,7 +382,7 @@ fn apagar(ui: &Principal, est: &Estado) {
 
 /// "Baixar meus dados": o que o app sabe de quem usa, num PDF.
 fn meus_dados(ui: &Principal, est: &Estado) {
-    let (res, dia) = {
+    let (d, secoes, dia) = {
         let e = est.borrow();
         let d = &e.dados;
         let txt = |s: &str| Cel::Txt(s.to_owned());
@@ -406,9 +412,11 @@ fn meus_dados(ui: &Principal, est: &Estado) {
         v.push(secao("Chaves PIX", &["Nome", "Tipo", "Chave", "Banco"], 2, pix));
         let resto = resumo(&e).into_iter().map(|(a, b)| vec![txt(a), Cel::Txt(b)]).collect();
         v.push(secao("O que mais está guardado", &["O quê", "Quanto"], 0, resto));
-        (fc_report::pdf::meus_dados(d, Local::now().date_naive(), &v), e.hoje)
+        (d.clone(), v, e.hoje)
     };
-    crate::telas::relatorio::salvar_pdf(ui, &format!("meus-dados-{}.pdf", dia.format("%Y-%m-%d")), res);
+    crate::telas::relatorio::salvar_pdf(ui, &format!("meus-dados-{}.pdf", dia.format("%Y-%m-%d")), move || {
+        fc_report::pdf::meus_dados(&d, Local::now().date_naive(), &secoes)
+    });
 }
 
 /// Limpa o Meu Perfil (dados, foto, apelido, endereços e contatos). Contas, vendas e notas ficam; os bens, as
@@ -487,12 +495,12 @@ pub fn ligar(ui: &Principal, estado: &Estado) {
         let Some(ui) = fraca.upgrade() else { return };
         // só em testes (build de depuração): FC_SALVAR é a pasta escolhida, sem abrir o diálogo
         let teste = cfg!(debug_assertions).then(|| std::env::var("FC_SALVAR").ok()).flatten();
-        let p = teste
-            .map(PathBuf::from)
-            .or_else(|| rfd::FileDialog::new().set_title("PASTA DA SEGUNDA CÓPIA DO BACKUP").pick_folder());
-        if let Some(p) = p {
-            definir_segunda(&ui, &est, Some(p));
+        if let Some(p) = teste {
+            return definir_segunda(&ui, &est, Some(p.into()));
         }
+        let janela = arquivos::janela(&ui, "PASTA DA SEGUNDA CÓPIA DO BACKUP").pick_folder();
+        let est = est.clone();
+        arquivos::escolher(&ui, janela, move |ui, p| definir_segunda(ui, &est, Some(arquivos::caminho(&p))));
     });
     let (fraca, est) = (ui.as_weak(), estado.clone());
     c.on_segunda_desligar(move || {
